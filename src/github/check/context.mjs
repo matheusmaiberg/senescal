@@ -1,0 +1,177 @@
+/**
+ * github/check/context.mjs — Contexto da sessão de trabalho
+ *
+ * Comando: manage github check context
+ *          manage github check context --json
+ *
+ * Agrega em uma chamada:
+ *   - Branch atual
+ *   - PR aberto (número, título, draft/open, URL)
+ *   - Task(s) In Progress no board
+ *   - Resumo de reviews pendentes
+ *   - Idade do build em dist/
+ *
+ * Usar no início de cada sessão para ter contexto completo sem
+ * precisar rodar 4 comandos separados.
+ *
+ * Read-only — não modifica nada.
+ */
+
+import { execSync } from 'node:child_process';
+import fsSync from 'node:fs';
+import nodePath from 'node:path';
+import { requireToken, getCurrentBranch, listProjectItems } from '../lib/graphql.mjs';
+import { REPO_OWNER, REPO_NAME } from '../lib/config.mjs';
+
+function gh(args, timeout = 10000) {
+  return execSync(`gh ${args}`, {
+    encoding: 'utf-8',
+    stdio: ['pipe', 'pipe', 'pipe'],
+    timeout,
+  }).trim();
+}
+
+function buildAge(distDir) {
+  try {
+    const indexHtml = nodePath.join(distDir, 'index.html');
+    const stat = fsSync.statSync(indexHtml);
+    const ageMins = Math.round((Date.now() - stat.mtimeMs) / 60000);
+    if (ageMins < 60) return `${ageMins}min atrás`;
+    const ageH = Math.round(ageMins / 60);
+    if (ageH < 24) return `${ageH}h atrás`;
+    return `${Math.round(ageH / 24)}d atrás`;
+  } catch {
+    return null;
+  }
+}
+
+const STATE_ICON = {
+  APPROVED: '✓',
+  CHANGES_REQUESTED: '✗',
+  COMMENTED: '·',
+  DISMISSED: null,
+  PENDING: null,
+};
+
+export default {
+  name: 'github-check-context',
+  description: 'Contexto da sessão: branch, PR, board task, reviews pendentes, build age',
+  severity: 'warn',
+  when: ['manual'],
+
+  async run({ log, paths }) {
+    try { requireToken(); } catch (err) {
+      return { ok: false, message: err.message, fix_hint: 'Execute: gh auth login' };
+    }
+
+    const branch = getCurrentBranch(paths.root);
+    const distDir = nodePath.join(paths.root, 'app', 'dist');
+
+    log.info('Carregando contexto...');
+
+    // ── 1. PR aberto ──────────────────────────────────────────────────────────
+
+    let pr = null;
+    try {
+      const prs = JSON.parse(
+        gh(`pr list --head "${branch}" --state open --json number,url,title,isDraft,reviewDecision`)
+      );
+      pr = prs[0] ?? null;
+    } catch { /* best-effort */ }
+
+    // ── 2. Board tasks In Progress ────────────────────────────────────────────
+
+    let inProgress = [];
+    try {
+      const all = listProjectItems();
+      inProgress = all.filter(i => i.status === 'In Progress');
+
+      // Tenta associar task à branch pelo número da issue no nome da branch
+      const branchNumMatch = branch.match(/[/-](\d{2,})/);
+      if (branchNumMatch) {
+        const n = branchNumMatch[1];
+        const linked = inProgress.filter(i => String(i.number) === n);
+        if (linked.length) inProgress = linked; // prioriza task vinculada
+      }
+    } catch { /* best-effort */ }
+
+    // ── 3. Reviews ────────────────────────────────────────────────────────────
+
+    let reviewCount = 0;
+    let hasChangesRequested = false;
+    if (pr) {
+      try {
+        const data = JSON.parse(gh(`pr view ${pr.number} --json reviews,comments`));
+        const reviews = (data.reviews ?? []).filter(r => STATE_ICON[r.state] != null && r.body?.trim());
+        const comments = (data.comments ?? []).filter(c => c.body?.trim());
+        reviewCount = reviews.length + comments.length;
+        hasChangesRequested = reviews.some(r => r.state === 'CHANGES_REQUESTED');
+      } catch { /* best-effort */ }
+    }
+
+    // ── 4. Build age ──────────────────────────────────────────────────────────
+
+    const age = buildAge(distDir);
+
+    // ── Montar output ─────────────────────────────────────────────────────────
+
+    const details = [];
+
+    // Branch
+    details.push(`Branch: ${branch}`);
+
+    // PR
+    if (pr) {
+      const draftLabel = pr.isDraft ? ' [DRAFT]' : '';
+      details.push(`PR #${pr.number}${draftLabel}: ${pr.title}`);
+      details.push(`  ${pr.url}`);
+    } else {
+      details.push(`PR: nenhum aberto → manage github sync pr <substring> para criar`);
+    }
+
+    // Board
+    if (inProgress.length) {
+      details.push('');
+      for (const t of inProgress) {
+        const num = t.number ? `#${t.number} ` : '';
+        details.push(`Board: [In Progress] ${num}${t.title}`);
+      }
+    } else {
+      details.push(`Board: nenhuma task In Progress`);
+    }
+
+    // Reviews
+    details.push('');
+    if (!pr) {
+      details.push('Reviews: N/A (sem PR)');
+    } else if (reviewCount === 0) {
+      details.push('Reviews: nenhuma pendente');
+    } else {
+      const changesLabel = hasChangesRequested ? ' ✗ CHANGES REQUESTED' : '';
+      details.push(`Reviews: ${reviewCount} pendente(s)${changesLabel} → manage github check reviews --json`);
+    }
+
+    // Build
+    details.push('');
+    if (age) {
+      details.push(`Build: dist/ gerado ${age}`);
+    } else {
+      details.push(`Build: dist/ não encontrado → manage build run full`);
+    }
+
+    // ── Mensagem de resumo ────────────────────────────────────────────────────
+
+    const prLabel = pr ? `PR #${pr.number}` : 'sem PR';
+    const taskLabel = inProgress.length
+      ? inProgress.map(t => (t.number ? `#${t.number}` : t.title.slice(0, 20))).join(', ')
+      : 'sem task';
+    const reviewLabel = reviewCount ? `${reviewCount} review(s)` : 'sem reviews';
+    const buildLabel = age ? `build ${age}` : 'sem build';
+
+    return {
+      ok: true,
+      message: `${branch} · ${prLabel} · ${taskLabel} · ${reviewLabel} · ${buildLabel}`,
+      details,
+    };
+  },
+};

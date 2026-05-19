@@ -1,0 +1,184 @@
+/**
+ * github/sync/subtasks.mjs — Gerencia sub-issues de uma issue
+ *
+ * Comando: manage github sync subtasks <titulo>
+ *          manage github sync subtasks <titulo> --create <titulo-sub>
+ *          manage github sync subtasks <titulo> --link <numero>
+ *
+ * Flags:
+ *   --create, -c  Criar nova sub-issue com este título
+ *   --link, -l    Vincular issue existente como sub-issue (número)
+ *   (sem flag)    Lista as sub-issues da issue
+ *
+ * Nota: usa GraphQL-Features: sub_issues (API experimental do GitHub)
+ */
+
+import {
+  requireToken,
+  findIssue,
+  findIssueByNumber,
+  execGraphQLSubIssues,
+} from '../lib/graphql.mjs';
+
+import { REPO_ID } from '../lib/config.mjs';
+
+export default {
+  name: 'github-sync-subtasks',
+  description: 'Lista, cria ou vincula sub-issues de uma issue',
+  when: ['manual'],
+  supports_dry_run: true,
+
+  async run(ctx) {
+    const { log, args } = ctx;
+    const { dryRun, flags, positional } = args;
+
+    const titleQuery  = positional[0];
+    const createTitle = flags.create ?? flags.c;
+    const linkNumber  = flags.link   ?? flags.l;
+
+    if (!titleQuery) {
+      return {
+        ok: false,
+        message: 'Argumento obrigatório: substring do título da issue',
+        fix_hint: 'Uso: manage github sync subtasks <titulo> [--create <titulo>] [--link <numero>]',
+      };
+    }
+
+    try {
+      requireToken();
+    } catch (err) {
+      return { ok: false, message: err.message, fix_hint: 'Execute: gh auth login' };
+    }
+
+    // Encontrar issue pai
+    log.info(`Buscando issue: "${titleQuery}"`);
+    let issue;
+    try {
+      issue = findIssue(titleQuery);
+    } catch (err) {
+      return { ok: false, message: err.message, fix_hint: 'Verifique o título no GitHub' };
+    }
+    log.info(`Encontrada: #${issue.number} — "${issue.title}"`);
+
+    // ── Criar sub-issue ──────────────────────────────────────────────────────
+    if (createTitle) {
+      if (dryRun) {
+        return {
+          ok: true,
+          dry_run: true,
+          message: `Criaria sub-issue "${createTitle}" vinculada a #${issue.number}`,
+          details: [`Parent: #${issue.number} — ${issue.title}`, `Nova sub-issue: "${createTitle}"`],
+        };
+      }
+
+      log.info(`Criando sub-issue: "${createTitle}"`);
+      const mutation = `
+        mutation($input: CreateIssueInput!) {
+          createIssue(input: $input) {
+            issue { number title url }
+          }
+        }
+      `;
+      const result = execGraphQLSubIssues(mutation, {
+        input: { repositoryId: REPO_ID, title: createTitle, parentIssueId: issue.issueId },
+      });
+
+      if (result.errors) {
+        return { ok: false, message: `GraphQL error: ${JSON.stringify(result.errors)}` };
+      }
+
+      const sub = result.data.createIssue.issue;
+      return {
+        ok: true,
+        message: `Sub-issue criada: #${sub.number} — "${sub.title}"`,
+        details: [`URL: ${sub.url}`],
+      };
+    }
+
+    // ── Vincular sub-issue existente ─────────────────────────────────────────
+    if (linkNumber) {
+      log.info(`Buscando issue #${linkNumber}...`);
+      let subIssue;
+      try {
+        subIssue = findIssueByNumber(Number(linkNumber));
+      } catch (err) {
+        return { ok: false, message: err.message };
+      }
+
+      if (dryRun) {
+        return {
+          ok: true,
+          dry_run: true,
+          message: `Vincularia #${subIssue.number} como sub-issue de #${issue.number}`,
+          details: [`Parent: #${issue.number} — ${issue.title}`, `Sub-issue: #${subIssue.number} — ${subIssue.title}`],
+        };
+      }
+
+      log.info(`Vinculando #${subIssue.number} como sub-issue de #${issue.number}...`);
+      const mutation = `
+        mutation($input: AddSubIssueInput!) {
+          addSubIssue(input: $input) {
+            issue { title number }
+            subIssue { title number }
+          }
+        }
+      `;
+      const result = execGraphQLSubIssues(mutation, {
+        input: { issueId: issue.issueId, subIssueId: subIssue.issueId },
+      });
+
+      if (result.errors) {
+        return { ok: false, message: `GraphQL error: ${JSON.stringify(result.errors)}` };
+      }
+
+      return {
+        ok: true,
+        message: `Sub-issue vinculada: #${subIssue.number} → #${issue.number}`,
+        details: [`#${subIssue.number}: ${subIssue.title}`],
+      };
+    }
+
+    // ── Listar sub-issues (read-only, dry-run não muda comportamento) ────────
+    log.info('Buscando sub-issues...');
+    const query = `
+      query($id: ID!) {
+        node(id: $id) {
+          ... on Issue {
+            subIssues(first: 50) {
+              nodes { number title state }
+            }
+            subIssuesSummary { total completed percentCompleted }
+          }
+        }
+      }
+    `;
+    const result = execGraphQLSubIssues(query, { id: issue.issueId });
+
+    if (result.errors) {
+      return { ok: false, message: `GraphQL error: ${JSON.stringify(result.errors)}` };
+    }
+
+    const subIssues = result.data.node.subIssues.nodes ?? [];
+    const summary   = result.data.node.subIssuesSummary ?? {};
+
+    const lines = [
+      `Sub-issues de #${issue.number}: "${issue.title}"`,
+      `Progresso: ${summary.completed ?? 0}/${summary.total ?? 0} (${summary.percentCompleted ?? 0}%)`,
+    ];
+
+    if (subIssues.length === 0) {
+      lines.push('(nenhuma sub-issue)');
+    } else {
+      for (const sub of subIssues) {
+        const state = sub.state.padEnd(10);
+        lines.push(`#${sub.number} [${state}] ${sub.title}`);
+      }
+    }
+
+    return {
+      ok: true,
+      message: `${subIssues.length} sub-issue(s) encontrada(s)`,
+      details: lines,
+    };
+  },
+};

@@ -1,0 +1,20 @@
+#!/bin/sh
+. "$(dirname "$0")/_/husky.sh"
+
+cd app
+
+# Verifica se há console.log de debug
+if grep -rn "console.log" src/ --include="*.ts" --include="*.tsx" | grep -v "// eslint-disable" | grep -v "logger"; then
+  echo "❌ Remova console.log de debug antes de commitar"
+  exit 1
+fi
+
+# Roda lint
+echo "🔍 Rodando ESLint..."
+npm run lint || exit 1
+
+# Roda build para garantir que não quebra
+echo "🔨 Rodando build..."
+npm run build || exit 1
+
+echo "✅ Pre-commit passou"

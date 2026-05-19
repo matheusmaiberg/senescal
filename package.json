@@ -1,0 +1,17 @@
+{
+  "name": "@fimdatrilha/manage",
+  "version": "1.0.0",
+  "description": "CLI de gerenciamento do projeto fimdatrilha.com.br",
+  "bin": {
+    "manage": "./bin/manage.mjs"
+  },
+  "scripts": {
+    "lint": "eslint ."
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "imports": {
+    "#lib/*": "./src/lib/*.mjs"
+  }
+}
