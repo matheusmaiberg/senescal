@@ -17,6 +17,7 @@ import {
   registrySet,
   git,
 } from '../lib/worktree.mjs';
+import { freshBaseRef } from '../../lib/git.mjs';
 
 export default {
   name: 'agent-sync-start',
@@ -25,7 +26,7 @@ export default {
   supports_dry_run: true,
 
   async run(ctx) {
-    const { paths, args } = ctx;
+    const { paths, args, log } = ctx;
     const { dryRun, flags } = args;
     const name = args.positional[0];
 
@@ -34,15 +35,16 @@ export default {
       return {
         ok: false,
         message: nameErr,
-        fix_hint: 'Uso: manage agent sync start <nome> [--base <ref>] [--task "descrição"]',
+        fix_hint: 'Uso: manage agent sync start <nome> [--base <ref>] [--task "descrição"] [--no-sync]',
       };
     }
 
     const cfg = agentConfig(ctx);
     const branch = branchName(ctx, name);
     const wtPath = worktreePath(ctx, name);
-    const base = typeof flags.base === 'string' ? flags.base : cfg.integrationBranch;
     const task = typeof flags.task === 'string' ? flags.task : '';
+    const noSync = flags['no-sync'] === true;
+    const explicitBase = typeof flags.base === 'string' ? flags.base : null;
 
     if (branchExists(ctx, branch)) {
       return {
@@ -56,17 +58,23 @@ export default {
     }
 
     if (dryRun) {
+      const baseLabel =
+        explicitBase ?? (noSync ? cfg.integrationBranch : `origin/${cfg.integrationBranch} (apos git fetch)`);
       return {
         ok: true,
         dry_run: true,
         message: `[dry-run] criaria o agente "${name}"`,
         details: [
-          `Branch: ${branch} (a partir de ${base})`,
+          `Branch: ${branch} (a partir de ${baseLabel})`,
           `Worktree: ${wtPath}`,
           task ? `Tarefa: ${task}` : 'Sem descrição de tarefa',
         ],
       };
     }
+
+    // Base da worktree: --base explicito vence; senao, com autoSync, faz git fetch
+    // e nasce de origin/<branch de integracao> (worktree fresca). --no-sync desliga.
+    const base = explicitBase ?? (noSync ? cfg.integrationBranch : freshBaseRef(ctx, cfg.integrationBranch, { cwd: paths.root, log }));
 
     // git worktree add -b <branch> <path> <base>
     const res = git(['worktree', 'add', '-b', branch, wtPath, base], { cwd: paths.root, allowFail: true });
