@@ -42,19 +42,40 @@ async function loadEnv(): Promise<Record<string, string>> {
   }
 }
 
+/** Token de escrita: aceita token de serviço OU login de superuser (e-mail/senha). */
+async function resolveToken(pbUrl: string, env: Record<string, string>): Promise<string> {
+  const direct = String(
+    env.PB_SERVICE_BFF_TOKEN || env.PB_ADMIN_TOKEN || env.PB_SUPERUSER_TOKEN || '',
+  ).trim();
+  if (direct && !direct.startsWith('COLE_')) return direct;
+  const identity = String(env.PB_SUPERUSER_EMAIL || '').trim();
+  const password = String(env.PB_SUPERUSER_PASSWORD || '').trim();
+  if (identity && password && !password.startsWith('COLE_')) {
+    const res = await fetch(`${pbUrl}/api/collections/_superusers/auth-with-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identity, password }),
+    });
+    if (!res.ok) throw new Error(`Login de superuser falhou (${res.status}). ${await res.text()}`);
+    console.log('🔑 Login de superuser OK');
+    return ((await res.json()) as { token: string }).token;
+  }
+  return '';
+}
+
 async function main() {
   const DRY_RUN = process.argv.includes('--dry-run');
   const FORCE = process.argv.includes('--force');
   const env = { ...(await loadEnv()), ...process.env };
   const PB_URL = String(env.PB_URL || env.VITE_PB_URL || '').trim().replace(/\/$/, '');
-  const PB_TOKEN = String(env.PB_SERVICE_BFF_TOKEN || env.PB_ADMIN_TOKEN || '');
 
   if (!PB_URL) {
     console.error('❌ PB_URL não definida. Crie .env.local na raiz com PB_URL=...');
     process.exit(1);
   }
+  const PB_TOKEN = DRY_RUN ? '' : await resolveToken(PB_URL, env);
   if (!PB_TOKEN && !DRY_RUN) {
-    console.error('❌ PB_SERVICE_BFF_TOKEN não definido (em dry-run é OK).');
+    console.error('❌ Sem credenciais. Em .env.local: PB_SERVICE_BFF_TOKEN OU PB_SUPERUSER_EMAIL+PB_SUPERUSER_PASSWORD.');
     process.exit(1);
   }
 
