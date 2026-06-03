@@ -19,6 +19,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { ROOMS, toPocketBasePayload } from '../app/src/data/rooms/index';
 import { loadFeriadosAplicaveis, buildSpecialPeriodsForRoom } from './feriados-to-special-periods';
+import { mergePreservingOwnerEdits, countOwnerPeriods, type ExistingRecord } from './rooms-seed-merge';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.join(__dirname, '..');
@@ -46,6 +47,7 @@ async function loadEnv(): Promise<Record<string, string>> {
 
 async function main() {
   const DRY_RUN = process.argv.includes('--dry-run');
+  const FORCE = process.argv.includes('--force');
   const env = { ...(await loadEnv()), ...process.env };
   const PB_URL = String(env.PB_URL || env.VITE_PB_URL || '').replace(/\/$/, '');
   const PB_TOKEN = String(env.PB_SERVICE_BFF_TOKEN || env.PB_ADMIN_TOKEN || '');
@@ -111,21 +113,25 @@ async function main() {
         headers: { Authorization: `Bearer ${PB_TOKEN}` },
       });
       if (!findRes.ok) throw new Error(`Find ${payload.slug}: ${findRes.status} ${await findRes.text()}`);
-      const findData = (await findRes.json()) as { items: Array<{ id: string }> };
+      const findData = (await findRes.json()) as { items: ExistingRecord[] };
       const existing = findData.items?.[0];
 
       if (existing) {
+        // Merge não-destrutivo: preserva o que o dono editou no painel (a menos que --force).
+        const body = FORCE ? payload : mergePreservingOwnerEdits(payload, existing);
         const res = await fetch(`${PB_URL}/api/collections/rooms/records/${existing.id}`, {
           method: 'PATCH',
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${PB_TOKEN}`,
           },
-          body: JSON.stringify(payload),
+          body: JSON.stringify(body),
         });
         if (!res.ok) throw new Error(`PATCH ${payload.slug}: ${res.status} ${await res.text()}`);
         updated++;
-        console.log(`  ↻ ${payload.slug.padEnd(22)} atualizado (${existing.id})`);
+        const ownerKept = FORCE ? 0 : countOwnerPeriods(existing);
+        const how = FORCE ? 'sobrescrito (--force)' : `merge · ${ownerKept} período(s) do dono mantido(s)`;
+        console.log(`  ↻ ${payload.slug.padEnd(22)} ${how} (${existing.id})`);
       } else {
         const res = await fetch(`${PB_URL}/api/collections/rooms/records`, {
           method: 'POST',
