@@ -1,4 +1,9 @@
 {
   "baseUrl": "https://fimdatrilha.com.br",
-  "locales": ["pt-br", "en"]
+  "locales": ["pt-br", "en"],
+  "agents": {
+    "worktreesDir": "worktrees",
+    "integrationBranch": "master",
+    "branchPrefix": "agent/"
+  }
 }
