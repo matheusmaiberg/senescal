@@ -5,5 +5,9 @@
     "worktreesDir": "worktrees",
     "integrationBranch": "master",
     "branchPrefix": "agent/"
+  },
+  "git": {
+    "autoSync": true,
+    "remote": "origin"
   }
 }

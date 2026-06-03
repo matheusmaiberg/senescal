@@ -11,9 +11,9 @@
  * Tudo aqui é síncrono (spawnSync) — segue o padrão de github/sync/push.mjs.
  */
 
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { git } from '../../lib/git.mjs';
 
 // ── Config (lê o bloco `agents` de manage.config.json, com defaults) ─────────
 
@@ -57,21 +57,10 @@ export function branchName(ctx, name) {
   return agentConfig(ctx).branchPrefix + name;
 }
 
-// ── Wrapper de git (spawnSync — sem shell, seguro no Windows) ────────────────
-
-/**
- * Roda `git <args>`. Por padrão lança em falha; com allowFail devolve o status.
- * @returns {{ ok: boolean, stdout: string, stderr: string, status: number }}
- */
-export function git(args, { cwd, allowFail = false } = {}) {
-  const res = spawnSync('git', args, { cwd, encoding: 'utf-8' });
-  const stdout = (res.stdout ?? '').replace(/\r\n/g, '\n').trim();
-  const stderr = (res.stderr ?? '').replace(/\r\n/g, '\n').trim();
-  if (res.status !== 0 && !allowFail) {
-    throw new Error(`git ${args.join(' ')} falhou: ${stderr || stdout || 'erro desconhecido'}`);
-  }
-  return { ok: res.status === 0, stdout, stderr, status: res.status ?? 1 };
-}
+// ── Wrapper de git: fonte unica em lib/git.mjs (sem shell, seguro no Windows) ─
+// Re-exportado para nao quebrar os imports existentes (`import { git } from
+// '../lib/worktree.mjs'`) dos plugins do dominio agent.
+export { git }
 
 // ── Registry (metadata local; fonte da verdade da existência = git worktree) ──
 
