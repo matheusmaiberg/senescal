@@ -57,6 +57,11 @@ export function mergePreservingOwnerEdits(
     media: {
       ...codeMeta.media,
       video: pbMeta.media?.video ?? codeMeta.media?.video ?? null,
+      // hero (capa) e gallery são editados pelo painel (upload de imagens via R2):
+      // o PB manda quando o dono já enviou fotos — o seed NUNCA apaga o que ele subiu.
+      // (`??` preserva inclusive uma galeria esvaziada de propósito pelo dono.)
+      hero: pbMeta.media?.hero ?? codeMeta.media.hero,
+      gallery: pbMeta.media?.gallery ?? codeMeta.media.gallery,
     },
     pricing: {
       ...codeMeta.pricing,
