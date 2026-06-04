@@ -80,11 +80,11 @@ async function main() {
     check('2 noites confirmadas', (await confirmedCount(env, R1)) === 2)
     check('nenhum hold restante', (await heldRows(env, R1)).length === 0)
     const avA = await getAvailability(env, CI, CO)
-    check('família free=0 após confirmar', avA.find((t) => t.slug === 'familia')!.free === 0)
+    check('apto-8 (família) free=0 após confirmar', avA.find((t) => t.slug === 'apto-8')!.free === 0)
 
     // 2) FIX: hold expirou (apagado) ANTES de confirmar → re-segura + confirma
     console.log('\n— Fix re-entrante (hold sumiu antes do pagamento confirmar):')
-    const c2 = await claimUnit(env, 'refugio', CI, CO, R2)
+    const c2 = await claimUnit(env, 'apto-2', CI, CO, R2)
     check('claim refúgio ok', c2.ok)
     // simula expiração lazy: apaga as linhas held de R2
     const held2 = await heldRows(env, R2)
@@ -92,15 +92,14 @@ async function main() {
     check('held de R2 apagado (simula expiração)', (await heldRows(env, R2)).length === 0)
     check('R2 sem nenhuma linha (booking ficaria SEM bloqueio)', (await confirmedCount(env, R2)) === 0)
     // webhook confirma COM fallback (tipo + datas do booking)
-    await confirmOccupancy(env, R2, { roomType: 'refugio', checkIn: CI, checkOut: CO })
+    await confirmOccupancy(env, R2, { roomType: 'apto-2', checkIn: CI, checkOut: CO })
     check('FIX: 2 noites recriadas como confirmed', (await confirmedCount(env, R2)) === 2)
     const avB = await getAvailability(env, CI, CO)
-    const refB = avB.find((t) => t.slug === 'refugio')!
-    check('refúgio teve 1 unidade ocupada (free caiu)', refB.free === refB.total - 1)
+    check('apto-2 (refúgio) ficou ocupado (free=0)', avB.find((t) => t.slug === 'apto-2')?.free === 0)
 
     // 3) IDEMPOTÊNCIA: webhook duplicado não recria/duplica
     console.log('\n— Idempotência (webhook duplicado):')
-    await confirmOccupancy(env, R2, { roomType: 'refugio', checkIn: CI, checkOut: CO })
+    await confirmOccupancy(env, R2, { roomType: 'apto-2', checkIn: CI, checkOut: CO })
     check('continua com exatamente 2 noites (sem duplicar)', (await confirmedCount(env, R2)) === 2)
 
     // 4) SEM fallback e sem held/confirmed → no-op silencioso (não cria nada)
@@ -111,13 +110,13 @@ async function main() {
     // 5) CORRIDA: 2 confirms concorrentes do MESMO booking após hold expirar.
     //    UNIQUE(booking,date) impede ocupar 2 unidades (não pode virar 4 linhas / 2 aptos).
     console.log('\n— Corrida: 2 webhooks pagos concorrentes (mesmo booking):')
-    const c5 = await claimUnit(env, 'refugio', CI, CO, R4)
+    const c5 = await claimUnit(env, 'apto-4', CI, CO, R4)
     check('claim refúgio ok', c5.ok)
     const held5 = await heldRows(env, R4)
     await Promise.all(held5.map((r) => pbDelete(env, 'room_occupancy', String(r.id)).catch(() => {})))
     await Promise.all([
-      confirmOccupancy(env, R4, { roomType: 'refugio', checkIn: CI, checkOut: CO }),
-      confirmOccupancy(env, R4, { roomType: 'refugio', checkIn: CI, checkOut: CO }),
+      confirmOccupancy(env, R4, { roomType: 'apto-4', checkIn: CI, checkOut: CO }),
+      confirmOccupancy(env, R4, { roomType: 'apto-4', checkIn: CI, checkOut: CO }),
     ])
     const rowsR4 = await pbFindMany(env, 'room_occupancy', `booking = ${pbFilterValue(R4)} && status = "confirmed"`, { perPage: 200 })
     const distinctRooms = new Set(rowsR4.map((r) => String(r.room))).size

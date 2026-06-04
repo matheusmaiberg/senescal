@@ -73,8 +73,8 @@ async function main() {
 
     // 2) Vitrine esconde mel-premium na data
     const av1 = await getAvailability(env, CI, CO)
-    const mel1 = av1.find((t) => t.slug === 'mel-premium')!
-    check('disponibilidade: mel-premium free=0 / esgotado', mel1.free === 0 && !mel1.available)
+    const mel1 = av1.find((t) => t.slug === 'apto-3')!
+    check('disponibilidade: apto-3 (mel-premium) free=0 / esgotado', mel1.free === 0 && !mel1.available)
 
     // 3) CHAVE: hóspede NÃO consegue reservar o quarto bloqueado
     const claimBlocked = await claimUnit(env, 'mel-premium', CI, CO, G1)
@@ -84,8 +84,8 @@ async function main() {
     console.log('— Dono desbloqueia:')
     await removeOwnerBlock(env, B_MEL)
     const av2 = await getAvailability(env, CI, CO)
-    const mel2 = av2.find((t) => t.slug === 'mel-premium')!
-    check('disponibilidade: mel-premium free=1 de novo', mel2.free === 1 && mel2.available)
+    const mel2 = av2.find((t) => t.slug === 'apto-3')!
+    check('disponibilidade: apto-3 (mel-premium) free=1 de novo', mel2.free === 1 && mel2.available)
     const claimFree = await claimUnit(env, 'mel-premium', CI, CO, G2)
     check('claimUnit agora reserva normalmente', claimFree.ok)
 

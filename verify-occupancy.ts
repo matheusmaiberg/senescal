@@ -76,8 +76,8 @@ async function main() {
 
     // 2) Disponibilidade família = 0 livre depois do claim
     const av1 = await getAvailability(env, CI, CO)
-    const fam = av1.find((t) => t.slug === 'familia')!
-    check('availability família free=0 / available=false', fam.free === 0 && !fam.available)
+    const fam = av1.find((t) => t.slug === 'apto-8')!
+    check('availability apto-8 (família) free=0 / available=false', fam.free === 0 && !fam.available)
 
     // 3) ESPECIAL = 3 unidades (apto-5/6/7): 4 claims simultâneos → 3 ok (distintos), 1 esgotado
     console.log('— Especial (3 unidades) · 4 claims simultâneos:')
@@ -92,14 +92,14 @@ async function main() {
 
     // 4) availability especial = 0 livre; refúgio (não tocado) segue livre
     const av2 = await getAvailability(env, CI, CO)
-    check('especial free=0', av2.find((t) => t.slug === 'especial')!.free === 0)
-    check('refúgio (não reservado) ainda livre', av2.find((t) => t.slug === 'refugio')!.available)
+    check('especial (apto-5/6/7) todos free=0', ['apto-5', 'apto-6', 'apto-7'].every((s) => av2.find((t) => t.slug === s)?.free === 0))
+    check('refúgio (apto-2, não reservado) ainda livre', av2.find((t) => t.slug === 'apto-2')!.available)
 
     // 5) Liberar a família → volta a ter vaga
     await releaseOccupancy(env, refs.find((r) => r.includes('fam-A')) ?? '')
     await releaseOccupancy(env, refs.find((r) => r.includes('fam-B')) ?? '')
     const av3 = await getAvailability(env, CI, CO)
-    check('após liberar, família volta a ter vaga', av3.find((t) => t.slug === 'familia')!.available)
+    check('após liberar, apto-8 (família) volta a ter vaga', av3.find((t) => t.slug === 'apto-8')!.available)
   } finally {
     // limpeza total
     for (const r of refs) await releaseOccupancy(env, r).catch(() => {})
