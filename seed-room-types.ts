@@ -10,7 +10,9 @@
  *   npx tsx scripts/seed-room-types.ts --force     # RESETA os 3 pros defaults do código
  *
  * Merge não-destrutivo: se o tipo já existe no PB, NÃO sobrescreve (preserva o
- * que o dono editou). Só cria os que faltam. `--force` ignora isso e reseta.
+ * que o dono editou — inclusive price_low/price_high/max_guests). Só cria os que
+ * faltam. `--force` ignora isso e RESETA tudo, INCLUSIVE preço e capacidade, pros
+ * defaults do código — use com cuidado (apaga as edições do dono no painel).
  *
  * Env (.env.local na raiz): PB_URL + PB_SERVICE_BFF_TOKEN
  * Pré-requisito: a collection `room_types` precisa existir (ver
@@ -24,6 +26,24 @@ import { ROOM_TYPES, roomTypeToPayload } from '../app/src/data/room-types';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.join(__dirname, '..');
+
+/**
+ * Decisão (pura, testável) do que o seed faz com um tipo, dada a existência no PB
+ * e o flag `--force`. Espelha o merge não-destrutivo da vitrine:
+ *  - `create`   → não existe ainda; grava os defaults do código.
+ *  - `preserve` → já existe e SEM `--force`; NÃO sobrescreve (preserva preço/capacidade
+ *                 e tudo mais que o dono editou no painel — Risco R1 / R-B2.1).
+ *  - `reset`    → já existe e COM `--force`; reseta tudo pros defaults do código,
+ *                 inclusive preço e capacidade (R-B2.2).
+ *
+ * Extraída pra um módulo testável (mesma filosofia de scripts/rooms-seed-merge.ts).
+ */
+export type SeedAction = 'create' | 'preserve' | 'reset';
+
+export function decideSeedAction(exists: boolean, force: boolean): SeedAction {
+  if (!exists) return 'create';
+  return force ? 'reset' : 'preserve';
+}
 
 async function loadEnv(): Promise<Record<string, string>> {
   try {
@@ -100,14 +120,15 @@ async function main() {
       const findRes = await fetch(findUrl, { headers: { Authorization: `Bearer ${PB_TOKEN}` } });
       if (!findRes.ok) throw new Error(`Find ${payload.slug}: ${findRes.status} ${await findRes.text()}`);
       const existing = ((await findRes.json()) as { items: Array<{ id: string }> }).items?.[0];
+      const decision = decideSeedAction(Boolean(existing), FORCE);
 
-      if (existing && !FORCE) {
+      if (decision === 'preserve') {
         kept++;
-        console.log(`  = ${payload.slug.padEnd(8)} já existe — preservado (não sobrescreve edição do dono)`);
+        console.log(`  = ${payload.slug.padEnd(8)} já existe — preservado (não sobrescreve preço/capacidade nem nada editado pelo dono)`);
         continue;
       }
 
-      if (existing && FORCE) {
+      if (decision === 'reset' && existing) {
         const res = await fetch(`${PB_URL}/api/collections/room_types/records/${existing.id}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${PB_TOKEN}` },
@@ -115,7 +136,11 @@ async function main() {
         });
         if (!res.ok) throw new Error(`PATCH ${payload.slug}: ${res.status} ${await res.text()}`);
         reset++;
-        console.log(`  ↻ ${payload.slug.padEnd(8)} RESETADO pros defaults (--force)`);
+        console.log(
+          `  ↻ ${payload.slug.padEnd(8)} RESETADO pros defaults (--force) ` +
+            `— ⚠️ RESETA preços/capacidade do dono: ` +
+            `R$${payload.price_low}/${payload.price_high}, ${payload.max_guests} hóspedes`,
+        );
         continue;
       }
 
@@ -139,7 +164,16 @@ async function main() {
   console.log('✅ Vitrine sincronizada.\n');
 }
 
-main().catch((err) => {
-  console.error('❌ Erro fatal:', err);
-  process.exit(1);
-});
+// Só executa o seed quando rodado como entry-point (`tsx scripts/seed-room-types.ts`).
+// Quando IMPORTADO (ex.: pelo teste, pra reusar decideSeedAction), NÃO roda main().
+const isEntryPoint =
+  typeof process !== 'undefined' &&
+  Array.isArray(process.argv) &&
+  fileURLToPath(import.meta.url) === path.resolve(process.argv[1] ?? '');
+
+if (isEntryPoint) {
+  main().catch((err) => {
+    console.error('❌ Erro fatal:', err);
+    process.exit(1);
+  });
+}
