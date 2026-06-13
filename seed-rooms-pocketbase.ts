@@ -11,7 +11,7 @@
  *
  * Idempotente: re-executável sem efeito colateral (PATCH se slug já existe).
  *
- * Pra mais detalhes: docs/03-specs/rooms/SEED-RUNBOOK.md
+ * Pra mais detalhes: docs/arquitetura/rooms/SEED-RUNBOOK.md
  */
 
 import { readFile } from 'fs/promises';

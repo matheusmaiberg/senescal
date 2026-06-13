@@ -4,7 +4,7 @@ import path from 'path';
 
 const DIR = 'app/public/acervo/casamentos';
 const OUT_JSON = 'app/src/data/casamento-image-dimensions.json';
-const OUT_MD = 'docs/02-strategy/casamento-metadata-report.md';
+const OUT_MD = 'docs/conteudo/estrategia/casamento-metadata-report.md';
 
 const files = (await readdir(DIR))
   .filter((f) => /\.(jpe?g|png)$/i.test(f) && f !== 'casal-calculando.png')

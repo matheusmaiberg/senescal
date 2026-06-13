@@ -1,6 +1,6 @@
 /**
  * Merge não-destrutivo do seed de quartos (Fase 0 do painel admin).
- * Ver docs/03-specs/rooms-admin/prd.md §2 (Fonte da Verdade).
+ * Ver docs/especificacoes/rooms-admin/prd.md §2 (Fonte da Verdade).
  *
  * Regra: o código (.ts) é a base; o PocketBase manda nos campos que o DONO
  * edita pelo painel. Rodar o seed NÃO pode apagar o trabalho do dono.

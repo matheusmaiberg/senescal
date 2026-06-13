@@ -7,7 +7,7 @@
  * (Não é um teste do vitest — é um verificador standalone, pra rodar sem
  *  depender do runner que vive em app/.)
  *
- * Ver: docs/03-specs/rooms-admin/prd.md §2 e docs/03-specs/rooms/SEED-RUNBOOK.md
+ * Ver: docs/especificacoes/rooms-admin/prd.md §2 e docs/arquitetura/rooms/SEED-RUNBOOK.md
  */
 import { ROOMS, toPocketBasePayload } from '../app/src/data/rooms/index';
 import { mergePreservingOwnerEdits, countOwnerPeriods, type ExistingRecord } from './rooms-seed-merge';
