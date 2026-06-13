@@ -77,7 +77,7 @@ function register(cmd) {
 
 async function discover() {
   if (!fs.existsSync(COMMANDS_DIR)) {
-    logError(`Diretório de comandos não encontrado: ${COMMANDS_DIR}`);
+    logDebug(`src/commands/ não existe — engine legado ignorado`);
     return;
   }
 
