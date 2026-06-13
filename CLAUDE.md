@@ -1,3 +1,12 @@
+<!-- pnpm-note -->
+# Instrucoes do projeto
+
+Use **pnpm** como gerenciador de pacotes. NAO use `npm` nem `yarn`.
+Motivo: pnpm usa um store global com hardlinks e economiza muito espaco em disco.
+
+- Instalar deps: `pnpm install`
+- Rodar script:  `pnpm <script>`
+- Adicionar dep: `pnpm add <pacote>`
 # CLAUDE.md
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
@@ -31,25 +40,25 @@ npm run package
 
 ```plain
 src/
-├── extension.ts           # Extension entry point, command registration
-├── constants.ts          # Centralized configuration constants
-├── features/            # Business logic for features
-│   ├── spec/
-│   │   └── specManager.ts      # Spec lifecycle management
-│   └── steering/
-│       └── steeringManager.ts  # Steering document management
-├── providers/           # VSCode TreeDataProviders
-│   ├── claudeCodeProvider.ts   # Claude CLI integration
-│   ├── specExplorerProvider.ts # Spec tree view
-│   ├── steeringExplorerProvider.ts # Steering tree view
-│   ├── hooksExplorerProvider.ts    # Hooks tree view
-│   ├── mcpExplorerProvider.ts      # MCP servers tree view
-│   └── overviewProvider.ts         # Settings overview
-├── prompts/            # AI prompt templates
-│   ├── specPrompts.ts          # Spec generation prompts
-│   └── steeringPrompts.ts      # Steering doc prompts
-└── utils/              # Utility functions
-    └── configManager.ts        # Configuration management
+â”œâ”€â”€ extension.ts           # Extension entry point, command registration
+â”œâ”€â”€ constants.ts          # Centralized configuration constants
+â”œâ”€â”€ features/            # Business logic for features
+â”‚   â”œâ”€â”€ spec/
+â”‚   â”‚   â””â”€â”€ specManager.ts      # Spec lifecycle management
+â”‚   â””â”€â”€ steering/
+â”‚       â””â”€â”€ steeringManager.ts  # Steering document management
+â”œâ”€â”€ providers/           # VSCode TreeDataProviders
+â”‚   â”œâ”€â”€ claudeCodeProvider.ts   # Claude CLI integration
+â”‚   â”œâ”€â”€ specExplorerProvider.ts # Spec tree view
+â”‚   â”œâ”€â”€ steeringExplorerProvider.ts # Steering tree view
+â”‚   â”œâ”€â”€ hooksExplorerProvider.ts    # Hooks tree view
+â”‚   â”œâ”€â”€ mcpExplorerProvider.ts      # MCP servers tree view
+â”‚   â””â”€â”€ overviewProvider.ts         # Settings overview
+â”œâ”€â”€ prompts/            # AI prompt templates
+â”‚   â”œâ”€â”€ specPrompts.ts          # Spec generation prompts
+â”‚   â””â”€â”€ steeringPrompts.ts      # Steering doc prompts
+â””â”€â”€ utils/              # Utility functions
+    â””â”€â”€ configManager.ts        # Configuration management
 ```
 
 ### Core Components
@@ -71,21 +80,21 @@ User data is stored in workspace `.claude/` directory:
 
 ```plain
 .claude/
-├── specs/{spec-name}/
-│   ├── requirements.md
-│   ├── design.md
-│   └── tasks.md
-├── steering/*.md
-└── settings/prisma.settings.json
+â”œâ”€â”€ specs/{spec-name}/
+â”‚   â”œâ”€â”€ requirements.md
+â”‚   â”œâ”€â”€ design.md
+â”‚   â””â”€â”€ tasks.md
+â”œâ”€â”€ steering/*.md
+â””â”€â”€ settings/prisma.settings.json
 ```
 
 ## Spec Workflow Implementation
 
 The spec workflow follows these states:
 
-1. Requirements → Review → Design
-2. Design → Review → Tasks
-3. Tasks → Review → Complete
+1. Requirements â†’ Review â†’ Design
+2. Design â†’ Review â†’ Tasks
+3. Tasks â†’ Review â†’ Complete
 
 Each transition requires explicit user approval. The workflow is implemented in `specPrompts.ts` and enforced by the spec agent system prompt.
 

@@ -75,7 +75,7 @@ export class YamlConfigLoader {
             return this.cachedConfigs;
         }
 
-        const configDir = path.join(workspaceRoot, '.prisma/configuracoes/prisma');
+        const configDir = path.join(workspaceRoot, '.prismanage/configuracoes/prismanage');
 
         try {
             // Verifica se diretório existe
@@ -257,11 +257,11 @@ export class YamlConfigLoader {
 
     private getDefaultPaths() {
         return {
-            agents: '.claude/agents/prisma',
+            agents: '.claude/agents/prismanage',
             prompts: '.claude/system-prompts',
-            commands: '.claude/commands/prisma',
+            commands: '.claude/commands/prismanage',
             templates: '.claude/templates',
-            specs: '.prisma/projeto/especificacoes',
+            specs: '.prismanage/specifications',
             steering: '.claude/steering',
             settings: '.claude/settings'
         };
@@ -287,22 +287,22 @@ export class YamlConfigLoader {
     }
 
     private getDefaultPathsYaml(): string {
-        return `# Configuração de Paths - Prisma for Claude Code
+        return `# Configuração de Paths - Prismanage for Claude Code
 # Paths são relativos ao workspace root
 
 paths:
-  agents: .claude/agents/prisma
+  agents: .claude/agents/prismanage
   prompts: .claude/system-prompts
-  commands: .claude/commands/prisma
+  commands: .claude/commands/prismanage
   templates: .claude/templates
-  specs: .prisma/projeto/especificacoes
+  specs: .prismanage/specifications
   steering: .claude/steering
   settings: .claude/settings
 `;
     }
 
     private getDefaultIntegrationsYaml(): string {
-        return `# Configuração de Integrações - Prisma for Claude Code
+        return `# Configuração de Integrações - Prismanage for Claude Code
 
 claude:
   invocationMode: cli  # cli | extension
@@ -313,7 +313,7 @@ claude:
     }
 
     private getDefaultQualityYaml(): string {
-        return `# Configuração de Validação - Prisma for Claude Code
+        return `# Configuração de Validação - Prismanage for Claude Code
 
 validation:
   enabled: true

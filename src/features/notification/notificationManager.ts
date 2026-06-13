@@ -137,7 +137,7 @@ export class NotificationManager implements vscode.Disposable {
 	 */
 	public async openConfig(): Promise<void> {
 		const configManager = ConfigManager.getInstance();
-		const settingsPath = configManager.getAbsolutePath('settings') + '/prisma.settings.json';
+		const settingsPath = configManager.getAbsolutePath('settings') + '/prismanage.settings.json';
 
 		try {
 			const doc = await vscode.workspace.openTextDocument(settingsPath);
@@ -240,7 +240,7 @@ export class NotificationManager implements vscode.Disposable {
 	private setupConfigWatcher(context: vscode.ExtensionContext): void {
 		try {
 			const configManager = ConfigManager.getInstance();
-			const settingsPath = configManager.getAbsolutePath('settings') + '/prisma.settings.json';
+			const settingsPath = configManager.getAbsolutePath('settings') + '/prismanage.settings.json';
 
 			this.configWatcher = vscode.workspace.createFileSystemWatcher(settingsPath);
 

@@ -6,13 +6,13 @@ import { CleanupCommand } from './commands/cleanup';
 import { logger } from './utils/logger';
 
 const COMMANDS = {
-    init: 'Inicializar estrutura do Prisma (.prisma/)',
-    sync: 'Sincronizar arquivos do Prisma (.prisma/ → .claude/)',
+    init: 'Inicializar estrutura do Prismanage (.prismanage/)',
+    sync: 'Sincronizar arquivos do Prismanage (.prismanage/ → .claude/)',
     cleanup: 'Limpar arquivos sincronizados',
     help: 'Mostrar ajuda'
 };
 
-class PrismaCLI {
+class PrismanageCLI {
     async run(args: string[]): Promise<void> {
         const command = args[2];
 
@@ -74,10 +74,10 @@ class PrismaCLI {
     private showHelp(): void {
         console.log(`
 ╔═══════════════════════════════════════════════╗
-║         Prisma CLI - Claude Code Tools        ║
+║      Prismanage CLI - Claude Code Tools       ║
 ╚═══════════════════════════════════════════════╝
 
-Uso: prisma <comando>
+Uso: prismanage <comando>
 
 Comandos disponíveis:
 `);
@@ -88,19 +88,19 @@ Comandos disponíveis:
 
         console.log(`
 Exemplos:
-  $ prisma init        # Inicializar estrutura do Prisma
-  $ prisma sync        # Sincronizar arquivos
-  $ prisma cleanup     # Limpar arquivos sincronizados
-  $ prisma help        # Mostrar esta ajuda
+  $ prismanage init        # Inicializar estrutura do Prismanage
+  $ prismanage sync        # Sincronizar arquivos
+  $ prismanage cleanup     # Limpar arquivos sincronizados
+  $ prismanage help        # Mostrar esta ajuda
 
 Mais informações:
-  https://github.com/matheusmaiberg/prisma
+  https://github.com/matheusmaiberg/prismanage
 `);
     }
 }
 
 // Executar CLI
-const cli = new PrismaCLI();
+const cli = new PrismanageCLI();
 cli.run(process.argv).catch(error => {
     logger.error(`Erro fatal: ${error.message}`);
     process.exit(1);

@@ -102,7 +102,7 @@ export class PermissionManager {
 
                 // 先显示确认对话框
                 const confirm = await vscode.window.showWarningMessage(
-                    'Are you sure you want to uninstall Prisma for Claude Code?',
+                    'Are you sure you want to uninstall Prismanage?',
                     'Keep It',
                     'Uninstall'
                 );
@@ -110,12 +110,12 @@ export class PermissionManager {
                 if (confirm === 'Uninstall') {
                     try {
                         // 执行卸载命令
-                        await vscode.commands.executeCommand('workbench.extensions.uninstallExtension', 'matheusmaiberg.prisma-for-cc');
+                        await vscode.commands.executeCommand('workbench.extensions.uninstallExtension', 'matheusmaiberg.prismanage');
                         this.outputChannel.appendLine('[PermissionManager] Uninstall command executed');
                     } catch (error) {
                         this.outputChannel.appendLine(`[PermissionManager] Failed to uninstall: ${error}`);
                     }
-                    await vscode.commands.executeCommand('extension.open', 'matheusmaiberg.prisma-for-cc');
+                    await vscode.commands.executeCommand('extension.open', 'matheusmaiberg.prismanage');
                     break;
                 }
 

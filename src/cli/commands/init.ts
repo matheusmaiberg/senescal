@@ -10,11 +10,11 @@ export class InitCommand {
         const cwd = process.cwd();
         // Recursos estão dentro do dist após build
         this.resourcesPath = path.join(__dirname, '../../resources');
-        this.prismaPath = path.join(cwd, '.prisma');
+        this.prismaPath = path.join(cwd, '.prismanage');
     }
 
     async execute(): Promise<void> {
-        logger.info('🚀 Inicializando Prisma...\n');
+        logger.info('Inicializando Prismanage...\n');
 
         try {
             // Criar estrutura de diretórios
@@ -23,11 +23,11 @@ export class InitCommand {
             // Copiar arquivos de recursos
             await this.copyResources();
 
-            logger.success('\n✅ Prisma inicializado com sucesso!');
-            logger.info(`📁 Estrutura criada em: ${this.prismaPath}`);
-            logger.info('\n📝 Próximos passos:');
-            logger.info('  1. Edite os agentes em .prisma/agents/ conforme necessário');
-            logger.info('  2. Execute "prisma sync" para sincronizar com .claude/');
+            logger.success('\nPrismanage inicializado com sucesso!');
+            logger.info(`Estrutura criada em: ${this.prismaPath}`);
+            logger.info('\nProximos passos:');
+            logger.info('  1. Edite os agentes em .prismanage/agents/ conforme necessario');
+            logger.info('  2. Execute "prismanage sync" para sincronizar com .claude/');
         } catch (error: any) {
             logger.error(`Erro ao inicializar: ${error.message}`);
             throw error;

@@ -1,4 +1,11 @@
 {
+  // ===== Desliga e esconde TODO o Copilot / AI built-in da Microsoft =====
+  "chat.disableAIFeatures": true,
+  "chat.commandCenter.enabled": false,
+  "github.copilot.enable": { "*": false },
+  "github.copilot.chat.enabled": false,
+  "chat.agent.enabled": false,
+  "inlineChat.enabled": false,
   "locale": "pt-br",
   "editor.fontSize": 14,
   "editor.tabSize": 2,

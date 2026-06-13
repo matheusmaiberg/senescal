@@ -1,3 +1,6 @@
+<!-- pnpm-note -->
+> **Gerenciador de pacotes: use pnpm** (nao use npm/yarn). pnpm economiza espaco em disco via store global com hardlinks.
+
 # Prisma for Claude Code
 
 <p align="center">
@@ -5,7 +8,7 @@
 </p>
 
 <p align="center">
-  <strong>Gerenciamento profissional de especificações, agentes e configurações para Claude Code</strong>
+  <strong>Gerenciamento profissional de especificaÃ§Ãµes, agentes e configuraÃ§Ãµes para Claude Code</strong>
 </p>
 
 <p align="center">
@@ -16,24 +19,24 @@
 
 ---
 
-## 📖 Sobre
+## ðŸ“– Sobre
 
-**Prisma for Claude Code** é uma extensão VSCode profissional que oferece ferramentas completas para gerenciar especificações, agentes customizados, steering e configurações do Claude Code.
+**Prisma for Claude Code** Ã© uma extensÃ£o VSCode profissional que oferece ferramentas completas para gerenciar especificaÃ§Ãµes, agentes customizados, steering e configuraÃ§Ãµes do Claude Code.
 
-Desenvolvida com foco em produtividade e organização, a extensão inclui 20 agentes especializados em português, sistema de internacionalização completo e interface intuitiva.
+Desenvolvida com foco em produtividade e organizaÃ§Ã£o, a extensÃ£o inclui 20 agentes especializados em portuguÃªs, sistema de internacionalizaÃ§Ã£o completo e interface intuitiva.
 
-### ✨ Features Principais
+### âœ¨ Features Principais
 
-- 🤖 **20 Agentes Customizados**: Agentes especializados em português para todas as etapas do desenvolvimento
-- 🌍 **i18n Completo**: Interface em português e inglês com detecção automática
-- 📋 **Gestão de Especificações**: Crie, edite e organize specs com comandos dedicados
-- 🎯 **Steering Avançado**: Configure direcionamento personalizado para o Claude
-- ⚡ **Sync Automático**: File watchers mantêm tudo sincronizado
-- 🎨 **Interface Moderna**: Views dedicadas para cada funcionalidade
+- ðŸ¤– **20 Agentes Customizados**: Agentes especializados em portuguÃªs para todas as etapas do desenvolvimento
+- ðŸŒ **i18n Completo**: Interface em portuguÃªs e inglÃªs com detecÃ§Ã£o automÃ¡tica
+- ðŸ“‹ **GestÃ£o de EspecificaÃ§Ãµes**: Crie, edite e organize specs com comandos dedicados
+- ðŸŽ¯ **Steering AvanÃ§ado**: Configure direcionamento personalizado para o Claude
+- âš¡ **Sync AutomÃ¡tico**: File watchers mantÃªm tudo sincronizado
+- ðŸŽ¨ **Interface Moderna**: Views dedicadas para cada funcionalidade
 
 ---
 
-## 🚀 Instalação
+## ðŸš€ InstalaÃ§Ã£o
 
 ### Via Marketplace (Recomendado)
 
@@ -50,42 +53,42 @@ code --install-extension prisma-for-cc-1.0.0.vsix
 
 ---
 
-## 📚 Como Usar
+## ðŸ“š Como Usar
 
 ### Agentes Prisma
 
-A extensão inclui 20 agentes especializados que são automaticamente copiados para `.claude/agents/prisma/` ao abrir um workspace:
+A extensÃ£o inclui 20 agentes especializados que sÃ£o automaticamente copiados para `.claude/agents/prisma/` ao abrir um workspace:
 
 - **analista**: Cria e refina documentos de requisitos usando formato EARS
-- **arquiteto**: Documenta arquitetura técnica automaticamente
-- **auditor**: Auditoria profunda de especificações
-- **avaliador-riscos**: Análise de riscos técnicos e de negócio
-- **configurador**: Inicializa projetos com padrões de alta qualidade
-- **conformista**: Verifica conformidade com regras e padrões
+- **arquiteto**: Documenta arquitetura tÃ©cnica automaticamente
+- **auditor**: Auditoria profunda de especificaÃ§Ãµes
+- **avaliador-riscos**: AnÃ¡lise de riscos tÃ©cnicos e de negÃ³cio
+- **configurador**: Inicializa projetos com padrÃµes de alta qualidade
+- **conformista**: Verifica conformidade com regras e padrÃµes
 - **decisor**: Orquestrador de quality gates
-- **designer**: Cria documentos de design técnico
-- **documentador**: Gera documentação estruturada
-- **elicitador**: Análise de alinhamento automática
+- **designer**: Cria documentos de design tÃ©cnico
+- **documentador**: Gera documentaÃ§Ã£o estruturada
+- **elicitador**: AnÃ¡lise de alinhamento automÃ¡tica
 - **idealizador**: Facilita brainstorming sistematizado
-- **implementador**: Implementa código funcional
-- **juiz**: Avalia e seleciona melhor versão entre candidatos
-- **meta**: Meta-agente para otimização
-- **planejador**: Decompõe design em tarefas
+- **implementador**: Implementa cÃ³digo funcional
+- **juiz**: Avalia e seleciona melhor versÃ£o entre candidatos
+- **meta**: Meta-agente para otimizaÃ§Ã£o
+- **planejador**: DecompÃµe design em tarefas
 - **prisma**: Orquestrador principal do sistema
-- **regulador**: Validação e enforcement de padrões
-- **revisor**: Revisão profissional de código
-- **testador**: Geração automática de testes
-- **testador-specs**: Cria documentos e código de teste
+- **regulador**: ValidaÃ§Ã£o e enforcement de padrÃµes
+- **revisor**: RevisÃ£o profissional de cÃ³digo
+- **testador**: GeraÃ§Ã£o automÃ¡tica de testes
+- **testador-specs**: Cria documentos e cÃ³digo de teste
 
-### Comandos Disponíveis
+### Comandos DisponÃ­veis
 
 Acesse via Command Palette (Ctrl/Cmd + Shift + P):
 
-#### Especificações
+#### EspecificaÃ§Ãµes
 
-- `Prisma: Create New Spec` - Criar nova especificação
+- `Prisma: Create New Spec` - Criar nova especificaÃ§Ã£o
 - `Prisma: New Spec with Agents` - Criar spec com agentes
-- `Prisma: Delete Spec` - Excluir especificação
+- `Prisma: Delete Spec` - Excluir especificaÃ§Ã£o
 - `Prisma: Refresh Specs` - Atualizar lista
 
 #### Steering
@@ -99,28 +102,28 @@ Acesse via Command Palette (Ctrl/Cmd + Shift + P):
 
 - `Prisma: Refresh Agents` - Atualizar lista de agentes
 
-#### Configurações
+#### ConfiguraÃ§Ãµes
 
-- `Prisma: Prisma Settings` - Abrir configurações
-- `Prisma: Check for Updates` - Verificar atualizações
-- `Prisma: Prisma Help` - Abrir documentação
+- `Prisma: Prisma Settings` - Abrir configuraÃ§Ãµes
+- `Prisma: Check for Updates` - Verificar atualizaÃ§Ãµes
+- `Prisma: Prisma Help` - Abrir documentaÃ§Ã£o
 
 ### Views na Sidebar
 
-A extensão adiciona uma seção "PRISMA" na sidebar com:
+A extensÃ£o adiciona uma seÃ§Ã£o "PRISMA" na sidebar com:
 
-- **Especificações**: Visualize e gerencie suas specs
-- **Agentes**: Navegue pelos agentes disponíveis
+- **EspecificaÃ§Ãµes**: Visualize e gerencie suas specs
+- **Agentes**: Navegue pelos agentes disponÃ­veis
   - User Agents: Agentes globais para todos os projetos
-  - Project Agents: Agentes específicos do projeto
+  - Project Agents: Agentes especÃ­ficos do projeto
 - **Direcionamento**: Configure steering rules
 - **Hooks**: Gerencie hooks do Claude Code
 - **Servidores MCP**: Configure servidores MCP
-- **Configurações**: Acesse configurações rápidas
+- **ConfiguraÃ§Ãµes**: Acesse configuraÃ§Ãµes rÃ¡pidas
 
 ---
 
-## ⚙️ Configuração
+## âš™ï¸ ConfiguraÃ§Ã£o
 
 ### Workspace Settings
 
@@ -135,11 +138,11 @@ A extensão adiciona uma seção "PRISMA" na sidebar com:
 }
 ```
 
-### Configuração YAML (Recomendado)
+### ConfiguraÃ§Ã£o YAML (Recomendado)
 
-A partir da v1.0.0, Prisma suporta configuração via arquivos YAML modulares em `.prisma/configuracoes/prisma/`:
+A partir da v1.0.0, Prisma suporta configuraÃ§Ã£o via arquivos YAML modulares em `.prisma/configuracoes/prisma/`:
 
-#### Arquivos de Configuração
+#### Arquivos de ConfiguraÃ§Ã£o
 
 **caminhos.yaml** - Paths relativos ao workspace root
 ```yaml
@@ -153,7 +156,7 @@ paths:
   settings: .claude/settings
 ```
 
-**integracoes.yaml** - Configurações de integração com Claude
+**integracoes.yaml** - ConfiguraÃ§Ãµes de integraÃ§Ã£o com Claude
 ```yaml
 claude:
   invocationMode: cli  # cli | extension
@@ -162,7 +165,7 @@ claude:
     activationDelay: 800  # ms
 ```
 
-**qualidade.yaml** - Configurações de validação
+**qualidade.yaml** - ConfiguraÃ§Ãµes de validaÃ§Ã£o
 ```yaml
 validation:
   enabled: true
@@ -171,35 +174,35 @@ validation:
   showNotifications: true
 ```
 
-#### Precedência de Configuração
+#### PrecedÃªncia de ConfiguraÃ§Ã£o
 
-1. **YAML** (`.prisma/configuracoes/prisma/*.yaml`) - Prioridade máxima
+1. **YAML** (`.prisma/configuracoes/prisma/*.yaml`) - Prioridade mÃ¡xima
 2. **JSON** (`.claude/settings/prisma.settings.json`) - Fallback
-3. **Defaults** - Valores padrão internos
+3. **Defaults** - Valores padrÃ£o internos
 
-#### Segurança (ADR-001)
+#### SeguranÃ§a (ADR-001)
 
-Todos os paths são validados contra:
-- ✅ Path traversal (`../../../etc/passwd`)
-- ✅ Paths absolutos (`/etc/passwd`, `C:\Windows\System32`)
-- ✅ Resolução fora do workspace
+Todos os paths sÃ£o validados contra:
+- âœ… Path traversal (`../../../etc/passwd`)
+- âœ… Paths absolutos (`/etc/passwd`, `C:\Windows\System32`)
+- âœ… ResoluÃ§Ã£o fora do workspace
 
-Paths inválidos são automaticamente substituídos por defaults seguros.
+Paths invÃ¡lidos sÃ£o automaticamente substituÃ­dos por defaults seguros.
 
-### Migrando de JSON para YAML (v1.0 → v1.1+)
+### Migrando de JSON para YAML (v1.0 â†’ v1.1+)
 
-Se você já usa Prisma v1.0 com configuração JSON (`.claude/settings/prisma.settings.json`), pode migrar gradualmente para YAML:
+Se vocÃª jÃ¡ usa Prisma v1.0 com configuraÃ§Ã£o JSON (`.claude/settings/prisma.settings.json`), pode migrar gradualmente para YAML:
 
-#### Migração Automática (Recomendado)
+#### MigraÃ§Ã£o AutomÃ¡tica (Recomendado)
 
-O Prisma detecta automaticamente configurações YAML e usa-as com prioridade sobre JSON:
+O Prisma detecta automaticamente configuraÃ§Ãµes YAML e usa-as com prioridade sobre JSON:
 
 1. Crie `.prisma/configuracoes/prisma/` na raiz do workspace
-2. Copie os arquivos YAML default da extensão (aparecerão automaticamente na primeira execução)
-3. Edite os YAMLs conforme necessário
-4. Mantenha o JSON como backup (fallback automático)
+2. Copie os arquivos YAML default da extensÃ£o (aparecerÃ£o automaticamente na primeira execuÃ§Ã£o)
+3. Edite os YAMLs conforme necessÃ¡rio
+4. Mantenha o JSON como backup (fallback automÃ¡tico)
 
-#### Migração Manual
+#### MigraÃ§Ã£o Manual
 
 **De JSON:**
 ```json
@@ -225,16 +228,16 @@ paths:
   prompts: .claude/system-prompts
   commands: .claude/commands/prisma
   templates: .claude/templates
-  specs: .prisma/projeto/especificacoes  # ← Copiado do JSON
-  steering: .claude/steering              # ← Copiado do JSON
-  settings: .claude/settings              # ← Copiado do JSON
+  specs: .prisma/projeto/especificacoes  # â† Copiado do JSON
+  steering: .claude/steering              # â† Copiado do JSON
+  settings: .claude/settings              # â† Copiado do JSON
 ```
 
 **integracoes.yaml:**
 ```yaml
 claude:
-  invocationMode: cli  # ← Copiado do JSON
-  cliPath: claude      # ← Copiado do JSON
+  invocationMode: cli  # â† Copiado do JSON
+  cliPath: claude      # â† Copiado do JSON
   terminal:
     activationDelay: 800
 ```
@@ -250,46 +253,46 @@ validation:
 
 #### Compatibilidade
 
-- ✅ **Backward compatible**: JSON continua funcionando
-- ✅ **Gradual migration**: Migre um campo por vez
-- ✅ **Fallback automático**: YAML → JSON → defaults
-- ✅ **No breaking changes**: Extensão funciona com ou sem YAML
+- âœ… **Backward compatible**: JSON continua funcionando
+- âœ… **Gradual migration**: Migre um campo por vez
+- âœ… **Fallback automÃ¡tico**: YAML â†’ JSON â†’ defaults
+- âœ… **No breaking changes**: ExtensÃ£o funciona com ou sem YAML
 
-#### Verificação
+#### VerificaÃ§Ã£o
 
-Para verificar que YAML está sendo usado:
+Para verificar que YAML estÃ¡ sendo usado:
 
-1. Abra DevTools do VSCode (Help → Toggle Developer Tools)
+1. Abra DevTools do VSCode (Help â†’ Toggle Developer Tools)
 2. Console deve mostrar: `[YamlConfigLoader] Loaded configs from YAML`
-3. Se mostrar `[ConfigManager] Failed to load YAML configs`, está usando JSON
+3. Se mostrar `[ConfigManager] Failed to load YAML configs`, estÃ¡ usando JSON
 
 #### Troubleshooting
 
-**YAML não está sendo carregado:**
-- Verifique sintaxe YAML (indentação correta)
+**YAML nÃ£o estÃ¡ sendo carregado:**
+- Verifique sintaxe YAML (indentaÃ§Ã£o correta)
 - Paths devem ser relativos ao workspace root
-- Não use tabs, apenas espaços (2 espaços)
+- NÃ£o use tabs, apenas espaÃ§os (2 espaÃ§os)
 
-**Paths customizados não funcionam:**
-- Verifique validação de segurança (não use `..` ou paths absolutos)
-- Console mostra warnings se path for inválido
-- Path inválido é substituído por default automaticamente
+**Paths customizados nÃ£o funcionam:**
+- Verifique validaÃ§Ã£o de seguranÃ§a (nÃ£o use `..` ou paths absolutos)
+- Console mostra warnings se path for invÃ¡lido
+- Path invÃ¡lido Ã© substituÃ­do por default automaticamente
 
-### Estrutura de Diretórios
+### Estrutura de DiretÃ³rios
 
 ```
 .claude/
-├── agents/
-│   └── prisma/           # 20 agentes customizados
-├── especificacoes/       # Specs (PT) ou specs/ (EN)
-├── system-prompts/       # Prompts de sistema
-├── commands/             # Comandos slash
-└── templates/            # Templates
+â”œâ”€â”€ agents/
+â”‚   â””â”€â”€ prisma/           # 20 agentes customizados
+â”œâ”€â”€ especificacoes/       # Specs (PT) ou specs/ (EN)
+â”œâ”€â”€ system-prompts/       # Prompts de sistema
+â”œâ”€â”€ commands/             # Comandos slash
+â””â”€â”€ templates/            # Templates
 ```
 
 ---
 
-## 🛠️ Desenvolvimento
+## ðŸ› ï¸ Desenvolvimento
 
 ### Requisitos
 
@@ -299,17 +302,17 @@ Para verificar que YAML está sendo usado:
 ### Setup
 
 ```bash
-# Clone o repositório
+# Clone o repositÃ³rio
 git clone https://github.com/matheusmaiberg/prisma.git
 cd prisma
 
-# Instale dependências
+# Instale dependÃªncias
 npm install
 
 # Execute em modo dev
 npm run watch
 
-# Build produção
+# Build produÃ§Ã£o
 npm run package-web
 
 # Gerar VSIX
@@ -328,44 +331,44 @@ npm run test:coverage
 
 ---
 
-## 📝 Changelog
+## ðŸ“ Changelog
 
-Veja [CHANGELOG.md](CHANGELOG.md) para histórico completo de versões.
+Veja [CHANGELOG.md](CHANGELOG.md) para histÃ³rico completo de versÃµes.
 
 ---
 
-## 🤝 Contribuindo
+## ðŸ¤ Contribuindo
 
-Contribuições são bem-vindas! Por favor:
+ContribuiÃ§Ãµes sÃ£o bem-vindas! Por favor:
 
-1. Faça fork do projeto
+1. FaÃ§a fork do projeto
 2. Crie uma branch para sua feature (`git checkout -b feature/MinhaFeature`)
-3. Commit suas mudanças (`git commit -m 'Add: Minha feature incrível'`)
+3. Commit suas mudanÃ§as (`git commit -m 'Add: Minha feature incrÃ­vel'`)
 4. Push para a branch (`git push origin feature/MinhaFeature`)
 5. Abra um Pull Request
 
 ---
 
-## 📄 Licença
+## ðŸ“„ LicenÃ§a
 
-Este projeto está sob a licença MIT. Veja [LICENSE](LICENSE) para detalhes.
+Este projeto estÃ¡ sob a licenÃ§a MIT. Veja [LICENSE](LICENSE) para detalhes.
 
 ---
 
-## 🙏 Créditos
+## ðŸ™ CrÃ©ditos
 
 **Prisma for Claude Code** - Inspirado em [Kiro for Claude Code](https://github.com/notdp/kiro-for-cc)
 
-Desenvolvido com ❤️ por [Matheus Maiberg](https://github.com/matheusmaiberg)
+Desenvolvido com â¤ï¸ por [Matheus Maiberg](https://github.com/matheusmaiberg)
 
 ---
 
-## 📬 Suporte
+## ðŸ“¬ Suporte
 
-- 🐛 [Reportar Bug](https://github.com/matheusmaiberg/prisma/issues)
-- 💡 [Solicitar Feature](https://github.com/matheusmaiberg/prisma/issues)
-- 📖 [Documentação](https://github.com/matheusmaiberg/prisma#readme)
+- ðŸ› [Reportar Bug](https://github.com/matheusmaiberg/prisma/issues)
+- ðŸ’¡ [Solicitar Feature](https://github.com/matheusmaiberg/prisma/issues)
+- ðŸ“– [DocumentaÃ§Ã£o](https://github.com/matheusmaiberg/prisma#readme)
 
 ---
 
-<p align="center">Made with ⚡ by Claude Code</p>
+<p align="center">Made with âš¡ by Claude Code</p>

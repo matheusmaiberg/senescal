@@ -43,7 +43,7 @@ export class SpecTaskCodeLensProvider implements vscode.CodeLensProvider {
                 const codeLens = new vscode.CodeLens(range, {
                     title: "▶ Start Task",
                     tooltip: "Click to implement this task with Claude Code",
-                    command: "prisma.spec.implTask",
+                    command: "prismanage.spec.implTask",
                     arguments: [document.uri, i, taskDescription]
                 });
 

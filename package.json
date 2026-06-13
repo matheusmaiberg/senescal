@@ -1,5 +1,5 @@
 {
-  "name": "prisma-for-cc",
+  "name": "prismanage",
   "displayName": "%displayName%",
   "description": "%description%",
   "version": "1.0.0",
@@ -7,7 +7,7 @@
   "icon": "icon.png",
   "repository": {
     "type": "git",
-    "url": "https://github.com/matheusmaiberg/prisma"
+    "url": "https://github.com/matheusmaiberg/prismanage"
   },
   "engines": {
     "vscode": "^1.84.0"
@@ -22,334 +22,334 @@
   ],
   "main": "./dist/extension.js",
   "bin": {
-    "prisma": "./dist/cli/index.js"
+    "prismanage": "./dist/cli/index.js"
   },
   "contributes": {
     "viewsContainers": {
       "activitybar": [
         {
-          "id": "prisma",
+          "id": "prismanage",
           "title": "Prisma",
-          "icon": "./icons/prisma.svg"
+          "icon": "./icons/prismanage.svg"
         }
       ]
     },
     "views": {
-      "prisma": [
+      "prismanage": [
         {
-          "id": "prisma.views.specExplorer",
+          "id": "prismanage.views.specExplorer",
           "name": "%views.specs%",
-          "when": "!(workbenchState == empty || workspaceFolderCount == 0) && config.prisma.views.specs.visible"
+          "when": "!(workbenchState == empty || workspaceFolderCount == 0) && config.prismanage.views.specs.visible"
         },
         {
-          "id": "prisma.views.agentsExplorer",
+          "id": "prismanage.views.agentsExplorer",
           "name": "%views.agents%",
-          "when": "!(workbenchState == empty || workspaceFolderCount == 0) && config.prisma.views.agents.visible"
+          "when": "!(workbenchState == empty || workspaceFolderCount == 0) && config.prismanage.views.agents.visible"
         },
         {
-          "id": "prisma.views.steeringExplorer",
+          "id": "prismanage.views.steeringExplorer",
           "name": "%views.steering%",
-          "when": "!(workbenchState == empty || workspaceFolderCount == 0) && config.prisma.views.steering.visible"
+          "when": "!(workbenchState == empty || workspaceFolderCount == 0) && config.prismanage.views.steering.visible"
         },
         {
-          "id": "prisma.views.mcpServerStatus",
+          "id": "prismanage.views.mcpServerStatus",
           "name": "%views.mcpServers%",
-          "when": "!(workbenchState == empty || workspaceFolderCount == 0) && config.prisma.views.mcp.visible"
+          "when": "!(workbenchState == empty || workspaceFolderCount == 0) && config.prismanage.views.mcp.visible"
         },
         {
-          "id": "prisma.views.hooksStatus",
+          "id": "prismanage.views.hooksStatus",
           "name": "%views.hooks%",
-          "when": "!(workbenchState == empty || workspaceFolderCount == 0) && config.prisma.views.hooks.visible"
+          "when": "!(workbenchState == empty || workspaceFolderCount == 0) && config.prismanage.views.hooks.visible"
         },
         {
-          "id": "prisma.views.overview",
+          "id": "prismanage.views.overview",
           "name": "%views.settings%",
           "visibility": "collapsed",
-          "when": "!(workbenchState == empty || workspaceFolderCount == 0) && config.prisma.views.settings.visible"
+          "when": "!(workbenchState == empty || workspaceFolderCount == 0) && config.prismanage.views.settings.visible"
         }
       ]
     },
     "viewsWelcome": [
       {
-        "view": "prisma.views.overview",
+        "view": "prismanage.views.overview",
         "contents": "%welcome.overview%"
       },
       {
-        "view": "prisma.views.specExplorer",
+        "view": "prismanage.views.specExplorer",
         "contents": "%welcome.specs%"
       },
       {
-        "view": "prisma.views.hooksStatus",
+        "view": "prismanage.views.hooksStatus",
         "contents": "%welcome.hooks%"
       },
       {
-        "view": "prisma.views.steeringExplorer",
+        "view": "prismanage.views.steeringExplorer",
         "contents": "%welcome.steering%"
       },
       {
-        "view": "prisma.views.mcpServerStatus",
+        "view": "prismanage.views.mcpServerStatus",
         "contents": "%welcome.mcp%"
       }
     ],
     "commands": [
       {
-        "command": "prisma.spec.create",
+        "command": "prismanage.spec.create",
         "title": "%cmd.spec.create%",
-        "category": "Prisma",
+        "category": "Prismanage",
         "icon": "$(plus)"
       },
       {
-        "command": "prisma.spec.createWithAgents",
+        "command": "prismanage.spec.createWithAgents",
         "title": "%cmd.spec.createWithAgents%",
-        "category": "Prisma",
+        "category": "Prismanage",
         "icon": "$(sparkle)"
       },
       {
-        "command": "prisma.steering.create",
+        "command": "prismanage.steering.create",
         "title": "%cmd.steering.create%",
-        "category": "Prisma",
+        "category": "Prismanage",
         "icon": "$(plus)"
       },
       {
-        "command": "prisma.steering.generateInitial",
+        "command": "prismanage.steering.generateInitial",
         "title": "%cmd.steering.init%",
-        "category": "Prisma",
+        "category": "Prismanage",
         "icon": "$(sparkle)"
       },
       {
-        "command": "prisma.steering.refine",
+        "command": "prismanage.steering.refine",
         "title": "%cmd.steering.refine%",
-        "category": "Prisma",
+        "category": "Prismanage",
         "icon": "$(sparkle)"
       },
       {
-        "command": "prisma.spec.delete",
+        "command": "prismanage.spec.delete",
         "title": "%cmd.spec.delete%",
-        "category": "Prisma",
+        "category": "Prismanage",
         "icon": "$(trash)"
       },
       {
-        "command": "prisma.steering.delete",
+        "command": "prismanage.steering.delete",
         "title": "%cmd.steering.delete%",
-        "category": "Prisma",
+        "category": "Prismanage",
         "icon": "$(trash)"
       },
       {
-        "command": "prisma.steering.createUserRule",
+        "command": "prismanage.steering.createUserRule",
         "title": "%cmd.steering.createUserRule%",
-        "category": "Prisma",
+        "category": "Prismanage",
         "icon": "$(globe)"
       },
       {
-        "command": "prisma.steering.createProjectRule",
+        "command": "prismanage.steering.createProjectRule",
         "title": "%cmd.steering.createProjectRule%",
-        "category": "Prisma",
+        "category": "Prismanage",
         "icon": "$(root-folder)"
       },
       {
-        "command": "prisma.hooks.refresh",
+        "command": "prismanage.hooks.refresh",
         "title": "%cmd.hooks.refresh%",
-        "category": "Prisma",
+        "category": "Prismanage",
         "icon": "$(refresh)"
       },
       {
-        "command": "prisma.mcp.refresh",
+        "command": "prismanage.mcp.refresh",
         "title": "%cmd.mcp.refresh%",
-        "category": "Prisma",
+        "category": "Prismanage",
         "icon": "$(refresh)"
       },
       {
-        "command": "prisma.settings.open",
+        "command": "prismanage.settings.open",
         "title": "%cmd.settings.open%",
-        "category": "Prisma",
+        "category": "Prismanage",
         "icon": "$(gear)"
       },
       {
-        "command": "prisma.checkForUpdates",
+        "command": "prismanage.checkForUpdates",
         "title": "%cmd.checkForUpdates%",
-        "category": "Prisma",
+        "category": "Prismanage",
         "icon": "$(sync)"
       },
       {
-        "command": "prisma.spec.refresh",
+        "command": "prismanage.spec.refresh",
         "title": "%cmd.spec.refresh%",
-        "category": "Prisma",
+        "category": "Prismanage",
         "icon": "$(refresh)"
       },
       {
-        "command": "prisma.steering.refresh",
+        "command": "prismanage.steering.refresh",
         "title": "%cmd.steering.refresh%",
-        "category": "Prisma",
+        "category": "Prismanage",
         "icon": "$(refresh)"
       },
       {
-        "command": "prisma.agents.refresh",
+        "command": "prismanage.agents.refresh",
         "title": "%cmd.agents.refresh%",
-        "category": "Prisma",
+        "category": "Prismanage",
         "icon": "$(refresh)"
       },
       {
-        "command": "prisma.help.open",
+        "command": "prismanage.help.open",
         "title": "%cmd.help.open%",
-        "category": "Prisma",
+        "category": "Prismanage",
         "icon": "$(question)"
       },
       {
-        "command": "prisma.menu.open",
+        "command": "prismanage.menu.open",
         "title": "%cmd.menu.open%",
-        "category": "Prisma",
+        "category": "Prismanage",
         "icon": "$(ellipsis)"
       },
       {
-        "command": "prisma.permission.check",
+        "command": "prismanage.permission.check",
         "title": "%cmd.permission.check%",
-        "category": "Prisma",
+        "category": "Prismanage",
         "icon": "$(info)"
       },
       {
-        "command": "prisma.permission.reset",
+        "command": "prismanage.permission.reset",
         "title": "%cmd.permission.reset%",
-        "category": "Prisma",
+        "category": "Prismanage",
         "icon": "$(debug-restart)"
       },
       {
-        "command": "prisma.spec.implTask",
+        "command": "prismanage.spec.implTask",
         "title": "%cmd.spec.implTask%",
-        "category": "Prisma"
+        "category": "Prismanage"
       }
     ],
     "menus": {
       "view/title": [
         {
-          "command": "prisma.menu.open",
-          "when": "view == prisma.views.overview",
+          "command": "prismanage.menu.open",
+          "when": "view == prismanage.views.overview",
           "group": "navigation"
         },
         {
-          "command": "prisma.spec.create",
-          "when": "view == prisma.views.specExplorer",
+          "command": "prismanage.spec.create",
+          "when": "view == prismanage.views.specExplorer",
           "group": "navigation@1"
         },
         {
-          "command": "prisma.spec.createWithAgents",
-          "when": "view == prisma.views.specExplorer",
+          "command": "prismanage.spec.createWithAgents",
+          "when": "view == prismanage.views.specExplorer",
           "group": "navigation@2"
         },
         {
-          "command": "prisma.spec.refresh",
-          "when": "view == prisma.views.specExplorer",
+          "command": "prismanage.spec.refresh",
+          "when": "view == prismanage.views.specExplorer",
           "group": "navigation@3"
         },
         {
-          "command": "prisma.steering.generateInitial",
-          "when": "view == prisma.views.steeringExplorer",
+          "command": "prismanage.steering.generateInitial",
+          "when": "view == prismanage.views.steeringExplorer",
           "group": "navigation@2"
         },
         {
-          "command": "prisma.steering.create",
-          "when": "view == prisma.views.steeringExplorer",
+          "command": "prismanage.steering.create",
+          "when": "view == prismanage.views.steeringExplorer",
           "group": "navigation@1"
         },
         {
-          "command": "prisma.steering.refresh",
-          "when": "view == prisma.views.steeringExplorer",
+          "command": "prismanage.steering.refresh",
+          "when": "view == prismanage.views.steeringExplorer",
           "group": "navigation@3"
         },
         {
-          "command": "prisma.mcp.refresh",
-          "when": "view == prisma.views.mcpServerStatus",
+          "command": "prismanage.mcp.refresh",
+          "when": "view == prismanage.views.mcpServerStatus",
           "group": "navigation"
         },
         {
-          "command": "prisma.hooks.refresh",
-          "when": "view == prisma.views.hooksStatus",
+          "command": "prismanage.hooks.refresh",
+          "when": "view == prismanage.views.hooksStatus",
           "group": "navigation"
         },
         {
-          "command": "prisma.agents.refresh",
-          "when": "view == prisma.views.agentsExplorer",
+          "command": "prismanage.agents.refresh",
+          "when": "view == prismanage.views.agentsExplorer",
           "group": "navigation"
         }
       ],
       "view/item/context": [
         {
-          "command": "prisma.spec.delete",
-          "when": "view == prisma.views.specExplorer && viewItem == spec",
+          "command": "prismanage.spec.delete",
+          "when": "view == prismanage.views.specExplorer && viewItem == spec",
           "group": "7_modification"
         },
         {
-          "command": "prisma.steering.refine",
-          "when": "view == prisma.views.steeringExplorer && viewItem == steering-document",
+          "command": "prismanage.steering.refine",
+          "when": "view == prismanage.views.steeringExplorer && viewItem == steering-document",
           "group": "inline"
         },
         {
-          "command": "prisma.steering.delete",
-          "when": "view == prisma.views.steeringExplorer && viewItem == steering-document",
+          "command": "prismanage.steering.delete",
+          "when": "view == prismanage.views.steeringExplorer && viewItem == steering-document",
           "group": "7_modification"
         }
       ],
       "commandPalette": [
         {
-          "command": "prisma.spec.create"
+          "command": "prismanage.spec.create"
         },
         {
-          "command": "prisma.steering.create",
+          "command": "prismanage.steering.create",
           "when": "workspaceFolderCount > 0"
         },
         {
-          "command": "prisma.checkForUpdates"
+          "command": "prismanage.checkForUpdates"
         }
       ]
     },
     "configuration": {
       "title": "%displayName%",
       "properties": {
-        "prisma.claudePath": {
+        "prismanage.claudePath": {
           "type": "string",
           "default": "claude",
           "description": "%config.claudePath%"
         },
-        "prisma.autoRefreshSpecs": {
+        "prismanage.autoRefreshSpecs": {
           "type": "boolean",
           "default": true,
           "description": "%config.autoRefreshSpecs%"
         },
-        "prisma.showWelcomeMessage": {
+        "prismanage.showWelcomeMessage": {
           "type": "boolean",
           "default": true,
           "description": "%config.showWelcomeMessage%"
         },
-        "prisma.views.specs.visible": {
+        "prismanage.views.specs.visible": {
           "type": "boolean",
           "default": true,
           "description": "%config.views.specs.visible%"
         },
-        "prisma.views.agents.visible": {
+        "prismanage.views.agents.visible": {
           "type": "boolean",
           "default": true,
           "description": "%config.views.agents.visible%"
         },
-        "prisma.views.hooks.visible": {
+        "prismanage.views.hooks.visible": {
           "type": "boolean",
           "default": true,
           "description": "%config.views.hooks.visible%"
         },
-        "prisma.views.steering.visible": {
+        "prismanage.views.steering.visible": {
           "type": "boolean",
           "default": true,
           "description": "%config.views.steering.visible%"
         },
-        "prisma.views.mcp.visible": {
+        "prismanage.views.mcp.visible": {
           "type": "boolean",
           "default": true,
           "description": "%config.views.mcp.visible%"
         },
-        "prisma.views.settings.visible": {
+        "prismanage.views.settings.visible": {
           "type": "boolean",
           "default": false,
           "description": "%config.views.settings.visible%"
         },
-        "prisma.claude.invocationMode": {
+        "prismanage.claude.invocationMode": {
           "type": "string",
           "enum": [
             "cli",
@@ -363,7 +363,7 @@
           "description": "%config.claude.invocationMode.description%",
           "order": 1
         },
-        "prisma.claude.cliPath": {
+        "prismanage.claude.cliPath": {
           "type": "string",
           "default": "claude",
           "description": "%config.claude.cliPath.description%",
@@ -384,9 +384,9 @@
     "test": "jest",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
-    "prisma:init": "node dist/cli/index.js init",
-    "prisma:sync": "node dist/cli/index.js sync",
-    "prisma:cleanup": "node dist/cli/index.js cleanup",
+    "prismanage:init": "node dist/cli/index.js init",
+    "prismanage:sync": "node dist/cli/index.js sync",
+    "prismanage:cleanup": "node dist/cli/index.js cleanup",
     "changelog:update": "node scripts/update-changelog.js",
     "hooks:install": "node scripts/install-hooks.js",
     "postinstall": "npm run hooks:install"

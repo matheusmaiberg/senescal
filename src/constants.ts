@@ -1,10 +1,10 @@
 import { getVSCodeLanguage, getDirectoryNames } from './utils/language';
 
 // VSCode configuration namespace for this extension
-export const VSC_CONFIG_NAMESPACE = 'prisma';
+export const VSC_CONFIG_NAMESPACE = 'prismanage';
 
 // File names
-export const CONFIG_FILE_NAME = 'prisma.settings.json';
+export const CONFIG_FILE_NAME = 'prismanage.settings.json';
 
 /**
  * Get default configuration based on VSCode language
@@ -15,7 +15,7 @@ export function getDefaultConfig() {
 
     return {
         paths: {
-            specs: `.prisma/projeto/${dirs.specs}`,
+            specs: `.prismanage/specifications`,
             steering: `.claude/${dirs.steering}`,
             settings: `.claude/${dirs.settings}`
         },

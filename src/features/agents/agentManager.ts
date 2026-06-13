@@ -34,7 +34,7 @@ export class AgentManager {
         'juiz',
         'meta',
         'planejador',
-        'prisma',
+        'prismanage',
         'regulador',
         'revisor',
         'testador',
@@ -102,7 +102,7 @@ export class AgentManager {
 
         // Fixed Claude default path (always in English)
         const promptsDir = path.join(this.workspaceRoot, this.configManager.getPath('prompts'));
-        const prompts = ['elicitacoes.md', 'prisma-prompt.md', 'prisma-system.md'];
+        const prompts = ['elicitacoes.md', 'prismanage-prompt.md', 'prismanage-system.md'];
 
         try {
             // Ensure directory exists
@@ -133,8 +133,8 @@ export class AgentManager {
             return;
         }
 
-        // Copy from dist/resources/comandos/prisma/ to .claude/commands/prisma/
-        const sourceDir = path.join(this.extensionPath, 'dist/resources/comandos/prisma');
+        // Copy from dist/resources/comandos/prismanage/ to .claude/commands/prismanage/
+        const sourceDir = path.join(this.extensionPath, 'dist/resources/comandos/prismanage');
         const targetDir = path.join(this.workspaceRoot, this.configManager.getPath('commands'));
 
         try {
@@ -237,8 +237,8 @@ export class AgentManager {
                 const fullPath = path.join(dirPath, fileName);
                 
                 // Skip prisma directory if excludePrisma is true
-                if (excludePrisma && fileName === 'prisma' && fileType === vscode.FileType.Directory) {
-                    this.outputChannel.appendLine(`[AgentManager] Skipping prisma directory (built-in agents)`);
+                if (excludePrisma && fileName === 'prismanage' && fileType === vscode.FileType.Directory) {
+                    this.outputChannel.appendLine(`[AgentManager] Skipping prismanage directory (built-in agents)`);
                     continue;
                 }
                 

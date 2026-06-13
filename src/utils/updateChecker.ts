@@ -2,8 +2,8 @@ import * as vscode from 'vscode';
 import { NotificationUtils } from './notificationUtils';
 
 export class UpdateChecker {
-    private static readonly SKIP_VERSION_KEY = 'prisma.skipVersion';
-    private static readonly LAST_CHECK_KEY = 'prisma.lastUpdateCheck';
+    private static readonly SKIP_VERSION_KEY = 'prismanage.skipVersion';
+    private static readonly LAST_CHECK_KEY = 'prismanage.lastUpdateCheck';
     private static readonly CHECK_INTERVAL = 24 * 60 * 60 * 1000; // 24 hours
     
     constructor(
@@ -57,7 +57,7 @@ export class UpdateChecker {
      * Get current extension version
      */
     private getCurrentVersion(): string | undefined {
-        const extension = vscode.extensions.getExtension('matheusmaiberg.prisma-for-cc');
+        const extension = vscode.extensions.getExtension('matheusmaiberg.prismanage');
         return extension?.packageJSON.version;
     }
     
@@ -67,7 +67,7 @@ export class UpdateChecker {
     private async fetchLatestRelease(): Promise<any> {
         try {
             this.outputChannel.appendLine('[UpdateChecker] Fetching latest release from GitHub...');
-            const response = await fetch('https://api.github.com/repos/matheusmaiberg/prisma/releases/latest');
+            const response = await fetch('https://api.github.com/repos/matheusmaiberg/prismanage/releases/latest');
             
             if (!response.ok) {
                 this.outputChannel.appendLine(`[UpdateChecker] GitHub API returned ${response.status}: ${response.statusText}`);
@@ -87,7 +87,7 @@ export class UpdateChecker {
      * Show update notification
      */
     private showUpdateNotification(currentVersion: string, latestVersion: string): void {
-        const message = `🎉 Prisma ${latestVersion} is available! (current: ${currentVersion})`;
+        const message = `🎉 Prismanage ${latestVersion} is available! (current: ${currentVersion})`;
         this.outputChannel.appendLine(`[UpdateChecker] Showing update notification: ${message}`);
         
         vscode.window.showInformationMessage(
@@ -97,7 +97,7 @@ export class UpdateChecker {
         ).then(async (selection) => {
             if (selection === 'View Changelog') {
                 // Open GitHub releases page
-                const releaseUrl = 'https://github.com/matheusmaiberg/prisma/releases/latest';
+                const releaseUrl = 'https://github.com/matheusmaiberg/prismanage/releases/latest';
                 await vscode.env.openExternal(vscode.Uri.parse(releaseUrl));
             } else if (selection === 'Skip') {
                 // Remember skipped version

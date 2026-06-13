@@ -156,7 +156,7 @@ export class ConfigManager {
      * Get excluded agents list
      */
     getExcludedAgents(): string[] {
-        return this.settings?.agents?.exclude || ['prisma'];
+        return this.settings?.agents?.exclude || ['prismanage'];
     }
 
     /**
@@ -203,7 +203,7 @@ export class ConfigManager {
                 cliPath: 'claude'
             },
             agents: {
-                exclude: ['prisma']
+                exclude: ['prismanage']
             },
             notifications: DEFAULT_NOTIFICATION_SETTINGS
         };
