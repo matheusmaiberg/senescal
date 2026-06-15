@@ -41,21 +41,6 @@ export const CLOUDFLARE = {
   accountId: process.env.CF_ACCOUNT_ID || '',
 };
 
-export const CATEGORIES = {
-  praia: 'praias',
-  trilha: 'trilhas',
-  atracao: 'atracoes',
-  passeio: 'passeios',
-  pousada: 'pousadas',
-  restaurante: 'restaurantes',
-  morro: 'morros',
-  vila: 'vilas',
-  ilha: 'ilhas',
-  trapiche: 'trapiches',
-};
-
-export const LANGS = ['es', 'en', 'de', 'fr'];
-
 /** IA bots para robots.txt */
 export const IA_BOTS = [
   'GPTBot',

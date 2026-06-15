@@ -6,7 +6,7 @@ const GEO_STEPS = [
   ['build', 'make', 'llms'],
   ['build', 'make', 'robots'],
   ['build', 'make', 'api-json'],
-  ['build', 'make', 'sitemap'],
+  // sitemap saiu: o canônico é app/scripts/generate-sitemap.cjs (rodado no prerender).
 ];
 
 function stepKey(d, a, s) { return `${d} ${a} ${s}`; }

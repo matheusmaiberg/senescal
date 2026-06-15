@@ -1,10 +1,10 @@
 /**
  * build make llms — Gera public/llms.txt e public/llms-full.txt
  *
- * Lê entidades e posts publicados, gera arquivos para consumo por LLMs.
- * Referências:
- *   - scripts/src/factories/llms.mjs
- *   - scripts/app/build/llms-factory.mjs
+ * Lê os posts publicados do blog e gera arquivos para consumo por LLMs.
+ * (As entidades de turismo saíram — a pousada não tem esse catálogo de
+ * praias/trilhas; o conteúdo é o blog.)
+ * Ref: scripts/src/factories/llms.mjs
  *
  * Comando: prismanage build make llms
  */
@@ -12,30 +12,11 @@
 import nodePath from 'node:path';
 import { writeText } from '#lib/fs';
 import { generateLLMsTxt, generateLLMsFullTxt } from '../../factories/llms.mjs';
-import { SITE, CATEGORIES } from '../../config/index.mjs';
-import { APP_DATA, APP_DIST, APP_PUBLIC, APP_BLOG } from '../../utils/paths.mjs';
+import { SITE } from '../../config/index.mjs';
+import { APP_DIST, APP_PUBLIC, APP_BLOG } from '../../utils/paths.mjs';
 import fsSync from 'node:fs';
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
-
-function loadJsonSync(filePath) {
-  try {
-    return JSON.parse(fsSync.readFileSync(filePath, 'utf-8'));
-  } catch {
-    return [];
-  }
-}
-
-function getAllEntities() {
-  const all = [];
-  for (const [cat, file] of Object.entries(CATEGORIES)) {
-    const items = loadJsonSync(nodePath.join(APP_DATA, `${file}.json`));
-    for (const item of items.filter((e) => e.status === 'published')) {
-      all.push({ ...item, category: cat });
-    }
-  }
-  return all;
-}
 
 function getBlogPosts() {
   if (!fsSync.existsSync(APP_BLOG)) return [];
@@ -48,11 +29,8 @@ function getBlogPosts() {
     .map((f) => {
       const slug = f.replace('.mdx', '');
       const content = fsSync.readFileSync(nodePath.join(dir, f), 'utf-8');
-
-      // Extrai título do frontmatter JS (suporta valor na mesma linha ou na próxima)
       const titleMatch = content.match(/title:\s*\n?\s*['"`](.*?)['"`]/);
       const draftMatch = /draft:\s*true/.test(content);
-
       return {
         slug,
         title: titleMatch ? titleMatch[1].trim() : slug,
@@ -71,18 +49,14 @@ function getOutDir() {
 
 export default {
   name: 'build-make-llms',
-
-  description: 'Gera public/llms.txt e public/llms-full.txt para consumo por LLMs',
-
+  description: 'Gera public/llms.txt e public/llms-full.txt (blog) para consumo por LLMs',
   when: ['post-build', 'manual'],
 
   async run(ctx) {
     const { log } = ctx;
 
-    const entities = getAllEntities();
+    const entities = []; // pousada não tem catálogo de entidades de turismo
     const blogPosts = getBlogPosts();
-
-    log.info(`${entities.length} entidade(s) publicada(s)`);
     log.info(`${blogPosts.length} post(s) publicado(s)`);
 
     const llmsTxt = generateLLMsTxt({ entities, blogPosts, site: SITE });
@@ -91,27 +65,21 @@ export default {
     const outDir = getOutDir();
     const llmsPath = nodePath.join(outDir, 'llms.txt');
     const llmsFullPath = nodePath.join(outDir, 'llms-full.txt');
-
     const llmsExists = fsSync.existsSync(llmsPath);
-    const llmsFullExists = fsSync.existsSync(llmsFullPath);
 
     await writeText(llmsPath, llmsTxt);
     await writeText(llmsFullPath, llmsFullTxt);
 
     log.success(`llms.txt ${llmsExists ? 'sobrescrito' : 'criado'} (${llmsTxt.length} chars)`);
-    log.success(`llms-full.txt ${llmsFullExists ? 'sobrescrito' : 'criado'} (${llmsFullTxt.length} chars)`);
-
-    const resultType = llmsExists ? 'overwritten' : 'created';
 
     return {
       ok: true,
-      result: resultType,
+      result: llmsExists ? 'overwritten' : 'created',
       path: outDir,
-      message: `llms.txt e llms-full.txt ${resultType === 'overwritten' ? 'sobrescritos' : 'criados'}`,
+      message: `llms.txt e llms-full.txt ${llmsExists ? 'sobrescritos' : 'criados'}`,
       details: [
         `llms.txt: ${llmsTxt.length} chars`,
         `llms-full.txt: ${llmsFullTxt.length} chars`,
-        `Entidades: ${entities.length}`,
         `Posts: ${blogPosts.length}`,
         `Diretório: ${outDir}`,
       ],
