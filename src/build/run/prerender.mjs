@@ -1,10 +1,12 @@
 import { execSync } from 'node:child_process';
 import nodePath from 'node:path';
 
+// Defere ao build CANÔNICO do app (cwd=app/): usa os scripts que existem em
+// app/scripts/ e leem o domínio do config (generate-sitemap.cjs). RSS saiu
+// daqui — virou o plugin `build make rss` (self-contained, domínio do config).
 const SCRIPTS = [
   { label: 'prerender', cmd: 'node scripts/prerender.mjs' },
-  { label: 'sitemap',   cmd: 'node scripts/sitemap.cjs'   },
-  { label: 'rss-feed',  cmd: 'node scripts/rss-feed.cjs'  },
+  { label: 'sitemap',   cmd: 'node scripts/generate-sitemap.cjs' },
 ];
 
 export default {

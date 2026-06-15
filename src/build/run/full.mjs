@@ -13,7 +13,7 @@ function stepKey(d, a, s) { return `${d} ${a} ${s}`; }
 
 export default {
   name: 'build-run-full',
-  description: 'Pipeline completo: feriados → build → prerender → geo → indexnow',
+  description: 'Pipeline completo: feriados → build → prerender → geo',
   when: ['manual', 'ci'],
   supports_dry_run: true,
   depends: ['content check frontmatter'],
@@ -77,16 +77,8 @@ export default {
       }
     }
 
-    // 8. indexnow
-    if (dryRun) {
-      log.warn('[dry-run] prismanage build run indexnow');
-      steps.push({ key: 'build run indexnow', status: 'skipped' });
-    } else {
-      log.info('Passo 8/8: build run indexnow');
-      const r = await runPlugin('build', 'run', 'indexnow', [], { jsonMode });
-      steps.push({ key: 'build run indexnow', status: r.status, message: r.results[0]?.message });
-      if (r.status === 'error') return { ok: false, dry_run: false, message: 'Pipeline abortado em build run indexnow', steps };
-    }
+    // (IndexNow saiu do pipeline: era vemprailhadomel-específico — key/rotas do
+    // projeto antigo. Reimplementar p/ fimdatrilha lendo URLs do sitemap + key nova.)
 
     const okCount = steps.filter(s => s.status === 'ok').length;
     return {
