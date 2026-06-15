@@ -172,12 +172,13 @@ async function run(argv) {
     const { runChecksForDomain } = await import(
       pathToFileURL(path.join(ENGINE_DIR, 'orchestrator.mjs')).href
     );
-    const jsonMode = rest.includes('--json');
-    const verbose  = rest.includes('--verbose') || rest.includes('-v');
+    const flags    = argv.slice(2); // tudo após "check <domain>" — flags em qualquer posição
+    const jsonMode = flags.includes('--json');
+    const verbose  = flags.includes('--verbose') || flags.includes('-v');
     const result = await runChecksForDomain(domain, { jsonMode, verbose });
 
     if (jsonMode) {
-      const pretty = rest.includes('--pretty');
+      const pretty = flags.includes('--pretty');
       console.log(JSON.stringify(result, null, pretty ? 2 : undefined));
     } else {
       const statusIcon = result.status === 'ok' ? '\x1b[32m✓\x1b[0m'
