@@ -34,7 +34,7 @@ import { buildContext } from './context.mjs';
  * }>}
  */
 export async function runPlugin(domain, action, subcommand, args = [], opts = {}) {
-  const retryCommand = `manage ${domain} ${action} ${subcommand}`;
+  const retryCommand = `prismanage ${domain} ${action} ${subcommand}`;
   const jsonMode = opts.jsonMode ?? args.includes('--json');
   const ctx = buildContext(args, { jsonMode });
   const startMs = Date.now();
@@ -56,7 +56,7 @@ export async function runPlugin(domain, action, subcommand, args = [], opts = {}
     return makeErrorResponse({
       domain, action, subcommand, retryCommand,
       startMs, unexpected: false,
-      message: `Plugin não encontrado: manage ${domain} ${action} ${subcommand}`,
+      message: `Plugin não encontrado: prismanage ${domain} ${action} ${subcommand}`,
       rawError: null,
     });
   }

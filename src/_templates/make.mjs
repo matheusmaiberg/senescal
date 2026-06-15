@@ -5,7 +5,7 @@
  * Deve ser idempotente: rodar N vezes produz o mesmo resultado.
  *
  * Copiar para: scripts/src/<domain>/make/<nome>.mjs
- * Comando resultante: manage <domain> make <nome>
+ * Comando resultante: prismanage <domain> make <nome>
  *
  * Uso:
  *   cp scripts/src/_templates/make.mjs scripts/src/content/make/meu-gerador.mjs

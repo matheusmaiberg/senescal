@@ -1,7 +1,7 @@
 /**
  * agent/sync/start.mjs — Cria um agente: branch + worktree isolada.
  *
- * Comando: manage agent sync start <nome> [--base <ref>] [--task "descrição"]
+ * Comando: prismanage agent sync start <nome> [--base <ref>] [--task "descrição"]
  *
  * Cada agente trabalha numa worktree própria (worktrees/<nome>) na branch
  * agent/<nome>, sem atropelar o working dir principal nem outros agentes.
@@ -35,7 +35,7 @@ export default {
       return {
         ok: false,
         message: nameErr,
-        fix_hint: 'Uso: manage agent sync start <nome> [--base <ref>] [--task "descrição"] [--no-sync]',
+        fix_hint: 'Uso: prismanage agent sync start <nome> [--base <ref>] [--task "descrição"] [--no-sync]',
       };
     }
 
@@ -50,7 +50,7 @@ export default {
       return {
         ok: false,
         message: `Branch ${branch} já existe.`,
-        fix_hint: `Use outro nome, ou veja o estado: manage agent check status ${name}`,
+        fix_hint: `Use outro nome, ou veja o estado: prismanage agent check status ${name}`,
       };
     }
     if (existsSync(wtPath)) {
@@ -96,7 +96,7 @@ export default {
         `Branch: ${branch} (base ${base})`,
         task ? `Tarefa: ${task}` : null,
         'Próximo: abra uma aba do Claude Code com cwd nessa worktree e trabalhe isolado.',
-        'Acompanhe colisões com os outros agentes: manage agent check status --json',
+        'Acompanhe colisões com os outros agentes: prismanage agent check status --json',
       ].filter(Boolean),
       agent: { name, branch, path: wtPath, base, task },
     };

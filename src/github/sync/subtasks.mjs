@@ -1,9 +1,9 @@
 /**
  * github/sync/subtasks.mjs — Gerencia sub-issues de uma issue
  *
- * Comando: manage github sync subtasks <titulo>
- *          manage github sync subtasks <titulo> --create <titulo-sub>
- *          manage github sync subtasks <titulo> --link <numero>
+ * Comando: prismanage github sync subtasks <titulo>
+ *          prismanage github sync subtasks <titulo> --create <titulo-sub>
+ *          prismanage github sync subtasks <titulo> --link <numero>
  *
  * Flags:
  *   --create, -c  Criar nova sub-issue com este título
@@ -40,7 +40,7 @@ export default {
       return {
         ok: false,
         message: 'Argumento obrigatório: substring do título da issue',
-        fix_hint: 'Uso: manage github sync subtasks <titulo> [--create <titulo>] [--link <numero>]',
+        fix_hint: 'Uso: prismanage github sync subtasks <titulo> [--create <titulo>] [--link <numero>]',
       };
     }
 

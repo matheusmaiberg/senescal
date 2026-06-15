@@ -18,7 +18,7 @@ function getBranch() {
   }
 }
 
-const MANAGE = path.join(__dirname, "../bin/manage.mjs");
+const prismanage = path.join(__dirname, "../bin/prismanage.mjs");
 
 const PROTECTED_BRANCHES = ["master", "main", "deploy"];
 const OWNER = "matheusmaiberg";
@@ -62,8 +62,8 @@ function main() {
     log.info("  1. Trabalhe numa branch:  git checkout -b feat/minha-feature");
     log.info("  2. Commit:                 git commit -m \"feat: descricao\"");
     log.info("  3. Push da branch:         git push -u origin feat/minha-feature");
-    log.info("  4. Abrir PR:               node scripts/bin/manage.mjs github pr \"substring\"");
-    log.info("  5. Merge após review:      node scripts/bin/manage.mjs github done \"substring\"");
+    log.info("  4. Abrir PR:               node scripts/bin/prismanage.mjs github pr \"substring\"");
+    log.info("  5. Merge após review:      node scripts/bin/prismanage.mjs github done \"substring\"");
     log.info("");
     log.info("Para HOTFIX de produção (somente emergências):");
     log.info("   git push --no-verify  # pula hooks intencionalmente");
@@ -75,7 +75,7 @@ function main() {
   const remoteCheck = spawnSync("git", ["ls-remote", "--heads", "origin", branch], { encoding: "utf-8" });
   if (!remoteCheck.stdout.trim()) {
     log.info(`Primeiro push da branch '${branch}' — crie o PR em seguida:`);
-    log.info(`   node scripts/bin/manage.mjs github sync pr <substring-titulo>`);
+    log.info(`   node scripts/bin/prismanage.mjs github sync pr <substring-titulo>`);
     process.exit(0);
   }
 
@@ -90,7 +90,7 @@ function main() {
     log.error("PUSH BLOQUEADO — Nenhum PR aberto para branch '" + branch + "'.");
     log.info("");
     log.info("Antes de dar push, crie o PR:");
-    log.info("   node scripts/bin/manage.mjs github pr \"substring do titulo\"");
+    log.info("   node scripts/bin/prismanage.mjs github pr \"substring do titulo\"");
     log.info("");
     log.info("Se o PR já existe mas não foi detectado:");
     log.info("   gh pr list --head " + branch);
@@ -107,7 +107,7 @@ function main() {
   // Rodar plugins com when: ["pre-push"] (warns informativos, não bloqueiam)
   runPrePushPlugins();
 
-  // Mostrar reviews via manage --json (output limpo, sem ANSI)
+  // Mostrar reviews via prismanage --json (output limpo, sem ANSI)
   showReviews();
 
   process.exit(0);
@@ -116,7 +116,7 @@ function main() {
 function runPrePushPlugins() {
   try {
     // Descobrir plugins com when: ["pre-push"]
-    const listResult = spawnSync("node", [MANAGE, "--list", "--json"], { encoding: "utf-8", timeout: 10000 });
+    const listResult = spawnSync("node", [prismanage, "--list", "--json"], { encoding: "utf-8", timeout: 10000 });
     if (listResult.status !== 0 || !listResult.stdout.trim()) return;
 
     const { commands } = JSON.parse(listResult.stdout);
@@ -126,7 +126,7 @@ function runPrePushPlugins() {
     for (const { domain, action, subcommand } of plugins) {
       const result = spawnSync(
         "node",
-        [MANAGE, domain, action, subcommand, "--json"],
+        [prismanage, domain, action, subcommand, "--json"],
         { encoding: "utf-8", timeout: 20000 }
       );
       if (result.status !== 0 || !result.stdout.trim()) continue;
@@ -152,7 +152,7 @@ function showReviews() {
   try {
     const result = spawnSync(
       "node",
-      [MANAGE, "github", "check", "reviews", "--json"],
+      [prismanage, "github", "check", "reviews", "--json"],
       { encoding: "utf-8", timeout: 12000 }
     );
     if (result.status !== 0 || !result.stdout.trim()) return;
@@ -170,7 +170,7 @@ function showReviews() {
     for (const line of lines) {
       log.info(line ? `  ${line}` : "");
     }
-    log.info("  ℹ manage github check reviews --verbose para inline comments");
+    log.info("  ℹ prismanage github check reviews --verbose para inline comments");
     log.info("");
   } catch {
     // best-effort — não bloqueia o push

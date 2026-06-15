@@ -2,7 +2,7 @@
 /**
  * scripts/setup-shell.mjs
  *
- * Configura o alias `manage` no shell do desenvolvedor (bash e/ou PowerShell).
+ * Configura o alias `prismanage` no shell do desenvolvedor (bash e/ou PowerShell).
  * Roda uma vez por máquina nova. Idempotente — não duplica se já configurado.
  *
  * Uso:
@@ -82,10 +82,10 @@ function setupBash() {
   // Normaliza caminho para forward slashes (Git Bash no Windows precisa disso)
   const scriptPath = PROJECT_ROOT.replace(/\\/g, '/');
 
-  const MARKER = '# manage-cli vemprailhadomel';
+  const MARKER = '# prismanage-cli vemprailhadomel';
   const BLOCK = `\n${MARKER}
-# Alias: manage → node scripts/bin/manage.mjs (sempre encontra a raiz do git)
-alias manage='node "$(git rev-parse --show-toplevel 2>/dev/null || echo "${scriptPath}")/scripts/bin/manage.mjs"'`;
+# Alias: prismanage → node scripts/bin/prismanage.mjs (sempre encontra a raiz do git)
+alias prismanage='node "$(git rev-parse --show-toplevel 2>/dev/null || echo "${scriptPath}")/scripts/bin/prismanage.mjs"'`;
 
   const candidates = [
     nodePath.join(os.homedir(), '.bashrc'),
@@ -109,7 +109,7 @@ alias manage='node "$(git rev-parse --show-toplevel 2>/dev/null || echo "${scrip
   if (!DRY_RUN) {
     log('');
     log(GRAY('  Para ativar na sessão atual:'));
-    log(GRAY(`    alias manage='node "${scriptPath}/scripts/bin/manage.mjs"'`));
+    log(GRAY(`    alias prismanage='node "${scriptPath}/scripts/bin/prismanage.mjs"'`));
   }
 }
 
@@ -131,13 +131,13 @@ function setupPowerShell() {
 
   const scriptPath = PROJECT_ROOT.replace(/\\/g, '\\');
 
-  const MARKER = '# manage-cli vemprailhadomel';
+  const MARKER = '# prismanage-cli vemprailhadomel';
   const BLOCK = `\n${MARKER}
-# Funcao: manage -> node scripts/bin/manage.mjs (sempre encontra a raiz do git)
-function manage {
+# Funcao: prismanage -> node scripts/bin/prismanage.mjs (sempre encontra a raiz do git)
+function prismanage {
   $root = & git rev-parse --show-toplevel 2>$null
   if (-not $root) { $root = "${scriptPath}" }
-  & node "$root/scripts/bin/manage.mjs" @args
+  & node "$root/scripts/bin/prismanage.mjs" @args
 }`;
 
   const added = writeIdempotent(profilePath, MARKER, BLOCK);
@@ -152,14 +152,14 @@ function manage {
   if (!DRY_RUN) {
     log('');
     log(GRAY('  Para ativar na sessão atual (PowerShell):'));
-    log(GRAY(`    function manage { & node "${scriptPath.replace(/\\/g, '/')}/scripts/bin/manage.mjs" @args }`));
+    log(GRAY(`    function prismanage { & node "${scriptPath.replace(/\\/g, '/')}/scripts/bin/prismanage.mjs" @args }`));
   }
 }
 
 // ─── main ─────────────────────────────────────────────────────────────────────
 
 log('');
-log(BOLD('Setup: alias `manage` no shell'));
+log(BOLD('Setup: alias `prismanage` no shell'));
 if (DRY_RUN) log(YELLOW('  [modo dry-run — nenhum arquivo sera modificado]'));
 log('');
 log(GRAY(`  Projeto: ${PROJECT_ROOT}`));
@@ -169,6 +169,6 @@ if (doPwsh) setupPowerShell();
 
 log('');
 log(BOLD('Pronto! Teste com:'));
-log(GRAY('  manage --list'));
-log(GRAY('  manage docs check prd-convention --json'));
+log(GRAY('  prismanage --list'));
+log(GRAY('  prismanage docs check prd-convention --json'));
 log('');

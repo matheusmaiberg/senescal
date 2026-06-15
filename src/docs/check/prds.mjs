@@ -8,8 +8,8 @@
  *   - Tasks: quantas concluidas?
  *   - Status e Prioridade declarados?
  *
- * Comando: manage docs check prds
- *          manage docs check prds --verbose   (lista tasks de cada PRD)
+ * Comando: prismanage docs check prds
+ *          prismanage docs check prds --verbose   (lista tasks de cada PRD)
  *
  * severity: 'warn' — informativo, nunca bloqueia
  * when: ['manual']
@@ -91,7 +91,7 @@ export default {
       return {
         ok: false,
         message: `Pasta nao encontrada: ${PRDS_DIR}`,
-        fix_hint: 'Crie docs/projeto/prds/ ou execute manage docs make prd <tipo> <func> <branch>',
+        fix_hint: 'Crie docs/projeto/prds/ ou execute prismanage docs make prd <tipo> <func> <branch>',
       };
     }
 
@@ -217,9 +217,9 @@ export default {
     const ok = issues.length === 0;
 
     const hints = [
-      semTriplete > 0 && `ℹ manage docs make prd <tipo> <func> <branch> — cria o triplete completo`,
-      semPR > 0       && `ℹ manage github sync pr "<titulo>" — abre PR para a branch`,
-      !verbose        && `ℹ manage docs check prds --verbose — lista tasks de cada PRD`,
+      semTriplete > 0 && `ℹ prismanage docs make prd <tipo> <func> <branch> — cria o triplete completo`,
+      semPR > 0       && `ℹ prismanage github sync pr "<titulo>" — abre PR para a branch`,
+      !verbose        && `ℹ prismanage docs check prds --verbose — lista tasks de cada PRD`,
     ].filter(Boolean);
 
     return {

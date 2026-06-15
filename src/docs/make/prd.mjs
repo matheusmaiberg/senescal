@@ -4,12 +4,12 @@
  * Scaffolda PRD completo: arquivos + branch + commit + push + issue + board.
  *
  * Uso:
- *   manage docs make prd <tipo> <funcionalidade> <branch>
+ *   prismanage docs make prd <tipo> <funcionalidade> <branch>
  *
  * Exemplos:
- *   manage docs make prd fix utms-spa analytics
- *   manage docs make prd feat widgets-home seo
- *   manage docs make prd chore prd-convention prd-convention --dry-run
+ *   prismanage docs make prd fix utms-spa analytics
+ *   prismanage docs make prd feat widgets-home seo
+ *   prismanage docs make prd chore prd-convention prd-convention --dry-run
  *
  * Fluxo determinístico:
  *   1. Cria triplete prd + tasks + revisions a partir dos templates
@@ -111,7 +111,7 @@ export default {
       return {
         ok: false,
         message: 'Argumentos obrigatorios: <tipo> <funcionalidade> <branch>',
-        fix_hint: 'manage docs make prd fix utms-spa analytics',
+        fix_hint: 'prismanage docs make prd fix utms-spa analytics',
         details: [
           `tipo:           ${tipo ?? '(vazio)'}`,
           `funcionalidade: ${funcionalidade ?? '(vazio)'}`,
@@ -307,7 +307,7 @@ export default {
       `**PRD:** \`${PRDS_DIR}/${folderName}/${tipo}.prd.${funcionalidade}.md\``,
       `**Branch:** \`${branch}\``,
       '',
-      `_Scaffolded via \`manage docs make prd\`_`,
+      `_Scaffolded via \`prismanage docs make prd\`_`,
     ].join('\n');
 
     const tmpFile = nodePath.join(os.tmpdir(), `prd-issue-${Date.now()}.md`);
@@ -364,7 +364,7 @@ export default {
       `**PRD:** \`${PRDS_DIR}/${folderName}/${tipo}.prd.${funcionalidade}.md\``,
       `**Branch:** \`${branch}\``,
       '',
-      `_Scaffolded via \`manage docs make prd\`_`,
+      `_Scaffolded via \`prismanage docs make prd\`_`,
     ].join('\n');
     fsSync.writeFileSync(prTmpFile, prBody, 'utf-8');
 

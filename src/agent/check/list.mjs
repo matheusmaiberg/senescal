@@ -1,7 +1,7 @@
 /**
  * agent/check/list.mjs — Lista os agentes ativos e seu estado.
  *
- * Comando: manage agent check list [--json]
+ * Comando: prismanage agent check list [--json]
  */
 
 import { listAgents, worktreeStatus, aheadBehind, lastCommit, agentConfig } from '../lib/worktree.mjs';
@@ -33,7 +33,7 @@ export default {
       return {
         ok: true,
         message: 'Nenhum agente ativo.',
-        details: ['Crie um: manage agent sync start <nome>'],
+        details: ['Crie um: prismanage agent sync start <nome>'],
         agents: [],
       };
     }

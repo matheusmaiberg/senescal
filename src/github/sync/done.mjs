@@ -1,7 +1,7 @@
 /**
  * github/sync/done.mjs — Merge do PR e finalização da task
  *
- * Comando: manage github sync done <substring-do-titulo>
+ * Comando: prismanage github sync done <substring-do-titulo>
  *
  * Fluxo:
  *   1. Encontra PR aberto pelo título
@@ -36,7 +36,7 @@ export default {
       return {
         ok: false,
         message: 'Argumento obrigatório: substring do título do PR',
-        fix_hint: 'Uso: manage github sync done <substring-do-titulo>',
+        fix_hint: 'Uso: prismanage github sync done <substring-do-titulo>',
       };
     }
 

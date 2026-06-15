@@ -108,7 +108,7 @@ checkMarkdownLocation();
 // Valida convenções de documentos (severity: warn — educa, não bloqueia)
 log.info('📋 Verificando convenções de documentos...');
 try {
-  const manageScript = path.resolve(__dirname, '../bin/manage.mjs');
+  const manageScript = path.resolve(__dirname, '../bin/prismanage.mjs');
   execSync(`node "${manageScript}" docs check conventions`, { stdio: 'inherit' });
 } catch {
   // severity: warn — não bloqueia o commit, apenas educa

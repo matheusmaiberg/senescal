@@ -4,7 +4,7 @@
  * Gera robots.txt permitindo crawlers comuns e listando bots de IA explicitamente.
  * Referência: scripts/src/factories/robots.mjs
  *
- * Comando: manage build make robots
+ * Comando: prismanage build make robots
  */
 
 import nodePath from 'node:path';

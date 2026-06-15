@@ -1,7 +1,7 @@
 /**
  * agent/sync/remove.mjs — Descarta um agente SEM integrar.
  *
- * Comando: manage agent sync remove <nome> [--force]
+ * Comando: prismanage agent sync remove <nome> [--force]
  *
  * Remove a worktree e apaga a branch, abandonando o trabalho. Protege contra
  * perda acidental: recusa se houver commits não integrados ou mudanças
@@ -33,10 +33,10 @@ export default {
     const cfg = agentConfig(ctx);
 
     const nameErr = validateName(name);
-    if (nameErr) return { ok: false, message: nameErr, fix_hint: 'Uso: manage agent sync remove <nome> [--force]' };
+    if (nameErr) return { ok: false, message: nameErr, fix_hint: 'Uso: prismanage agent sync remove <nome> [--force]' };
 
     const agent = listAgents(ctx).find((a) => a.name === name);
-    if (!agent) return { ok: false, message: `Agente não encontrado: ${name}`, fix_hint: 'Veja: manage agent check list' };
+    if (!agent) return { ok: false, message: `Agente não encontrado: ${name}`, fix_hint: 'Veja: prismanage agent check list' };
 
     const branch = branchName(ctx, name);
     const ab = branchExists(ctx, branch) ? aheadBehind(ctx, branch, cfg.integrationBranch) : { ahead: 0, behind: 0 };
@@ -52,7 +52,7 @@ export default {
       return {
         ok: false,
         message: `"${name}" tem trabalho que seria PERDIDO: ${reasons.join('; ')}.`,
-        fix_hint: `Para integrar: manage agent sync finish ${name}. Para descartar mesmo assim: --force.`,
+        fix_hint: `Para integrar: prismanage agent sync finish ${name}. Para descartar mesmo assim: --force.`,
       };
     }
 

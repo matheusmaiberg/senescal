@@ -1,49 +1,62 @@
-# Manage CLI
+# prismanage CLI
 
-CLI de gerenciamento do projeto `vemprailhadomel.com.br`.
+CLI de gerenciamento do projeto `fimdatrilha.com.br`.
 
 ## Instalação
 
 ```bash
-# Via npm link (global)
+# Via npm link (global) — expõe o comando `prismanage`
 cd scripts && npm link
 
-# Ou rodar diretamente
-node scripts/bin/manage.mjs <comando> [subcomando]
+# Ou rodar diretamente, sem instalar
+node scripts/bin/prismanage.mjs <domain> <action> <subcommand>
 ```
+
+## Arquitetura — roteamento por filesystem (3 níveis)
+
+Todo comando é `prismanage <domain> <action> <subcommand>`, mapeado direto para
+`scripts/src/<domain>/<action>/<subcommand>.mjs`. **O arquivo existir É o
+registro** — não há registro nem import manual.
+
+```
+scripts/src/
+├── _engine/      # roteamento: discover, runner, orchestrator, list, status
+├── _templates/   # contrato de cada action (check / make / run / sync)
+├── <domain>/
+│   ├── check/    # validações read-only (severity ok | warn | error)
+│   ├── make/     # geração de artefatos
+│   ├── run/      # efeitos colaterais / pipelines
+│   └── sync/     # operações de git / GitHub
+├── lib/          # helpers compartilhados
+└── factories/    # lógica pura (dados → conteúdo, sem I/O)
+```
+
+Actions válidas: `check`, `make`, `run`, `sync`, `list`.
 
 ## Uso
 
 ```bash
-# Ver todos os comandos
-manage --help
+# Descobrir comandos
+prismanage list                      # lista todos os plugins (alias: --list)
+prismanage list github --json        # filtra por domain, saída machine-readable
 
-# Build completo
-manage build full
+# Estado e orquestração
+prismanage status                    # git + contagem de plugins por domain
+prismanage check <domain>            # roda todos os check/ de um domain
 
-# GitHub workflow
-manage github start "feat: minha feature"
-manage github pr "feat: minha feature"
-manage github done "feat: minha feature"
-
-# Projeto local
-manage project dev
-manage project build
-manage project lint
-
-# CMS
-manage cms seed
-manage cms sync
-
-# Dados
-manage data fetch
-manage data translate
-manage data photos
-
-# Deploy
-manage deploy frontend
-manage deploy cms
+# Exemplos reais
+prismanage github check context --json
+prismanage github sync start "feat: minha feature"
+prismanage github sync pr "feat: minha feature"
+prismanage content check frontmatter
+prismanage build run full
 ```
+
+> Em automação/IA, sempre use `--json` — saída estruturada, sem ruído ANSI.
+
+## Configuração
+
+O CLI lê `scripts/manage.config.json` (locales, bloco `git`, bloco `agents`, …).
 
 ## Variáveis de ambiente
 
@@ -58,15 +71,8 @@ Copie `scripts/.env.example` para `scripts/.env` e preencha os tokens:
 | `DEEPL_API_KEY` | DeepL API (tradução) |
 | `GOOGLE_PLACES_API_KEY` | Google Places API (fotos) |
 
-## Arquitetura
+## Hooks
 
-```
-scripts/src/
-├── commands/     # Orquestradores (CLI → ação)
-├── factories/    # Lógica pura (dados → conteúdo)
-├── services/     # APIs externas (GitHub, Cloudflare, Coolify)
-├── utils/        # Exec, git, logger, paths, env
-└── config/       # Configurações centralizadas
-```
-
-**Regra das Factories**: funções puras, sem I/O. Recebem dados, retornam conteúdo.
+Os hooks de git em `scripts/hooks/` (`pre-commit`, `pre-push`, `post-commit`)
+chamam o `prismanage` para validações automáticas. Veja cada arquivo para o
+detalhe do que roda em cada gatilho.

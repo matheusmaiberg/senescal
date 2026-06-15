@@ -1,7 +1,7 @@
 /**
  * github/sync/start.mjs — Converte DraftIssue em Issue real e inicia branch
  *
- * Comando: manage github sync start <substring-do-titulo>
+ * Comando: prismanage github sync start <substring-do-titulo>
  *
  * Fluxo:
  *   1. Encontra DraftIssue pelo título
@@ -46,7 +46,7 @@ export default {
       return {
         ok: false,
         message: 'Argumento obrigatório: substring do título do draft issue',
-        fix_hint: 'Uso: manage github sync start <substring-do-titulo>',
+        fix_hint: 'Uso: prismanage github sync start <substring-do-titulo>',
       };
     }
 
@@ -156,7 +156,7 @@ export default {
         `Issue: #${issueNumber} — ${issueUrl}`,
         `Branch: ${branchName}`,
         `Status: In Progress`,
-        `Próximo: Implementar, commitar, depois rode: manage github sync pr <titulo>`,
+        `Próximo: Implementar, commitar, depois rode: prismanage github sync pr <titulo>`,
       ],
     };
   },

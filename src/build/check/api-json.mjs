@@ -8,7 +8,7 @@
  * severity: 'warn' — dado incompleto não quebra o site imediatamente
  * when: ['manual']
  *
- * Comando: manage build check api-json
+ * Comando: prismanage build check api-json
  */
 
 import nodePath from 'node:path';
@@ -110,7 +110,7 @@ export default {
       return {
         ok: false,
         message: 'Diretório api/ não encontrado',
-        fix_hint: 'Execute: node scripts/bin/manage.mjs build make api-json',
+        fix_hint: 'Execute: node scripts/bin/prismanage.mjs build make api-json',
         details: [
           `Procurado em: ${APP_DIST}/api/`,
           `Procurado em: ${APP_PUBLIC}/api/`,
@@ -128,7 +128,7 @@ export default {
       return {
         ok: false,
         message: 'Nenhum arquivo JSON encontrado em api/',
-        fix_hint: 'Execute: node scripts/bin/manage.mjs build make api-json',
+        fix_hint: 'Execute: node scripts/bin/prismanage.mjs build make api-json',
         details: [`Diretório: ${apiDir}`],
       };
     }
@@ -177,7 +177,7 @@ export default {
         ok: false,
         message: `${errors.length} problema(s) encontrado(s) em api/*.json`,
         fix_hint:
-          'Verifique as factories de dados e regenere: node scripts/bin/manage.mjs build make api-json',
+          'Verifique as factories de dados e regenere: node scripts/bin/prismanage.mjs build make api-json',
         details: [
           ...details,
           '',

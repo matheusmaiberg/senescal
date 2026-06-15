@@ -9,7 +9,7 @@
  *   - Triplete: para cada funcionalidade numa pasta, os 3 artifacts devem existir
  *   - Secoes obrigatorias em *.prd.*: ## 1. Problema, ## 2. Objetivo, etc.
  *
- * Comando: manage docs check prd-convention
+ * Comando: prismanage docs check prd-convention
  * severity: 'warn' — educa sem bloquear
  * when: ['manual', 'pre-commit']
  */
@@ -172,7 +172,7 @@ export default {
       return {
         ok: false,
         message: `${errors.length} violacao(oes) na convencao de PRDs`,
-        fix_hint: 'manage docs make prd <tipo> <funcionalidade> <branch> cria os 3 arquivos corretos',
+        fix_hint: 'prismanage docs make prd <tipo> <funcionalidade> <branch> cria os 3 arquivos corretos',
         details: errors,
         open_questions: openQuestions,
       };

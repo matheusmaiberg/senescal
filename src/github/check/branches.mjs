@@ -1,7 +1,7 @@
 /**
  * github/check/branches.mjs — Classifica branches remotos como stale ou ativos
  *
- * Comando: manage github check branches
+ * Comando: prismanage github check branches
  *
  * Classifica cada branch remoto em:
  *   - merged        : git confirma que está em origin/master
@@ -134,9 +134,9 @@ export default {
       ok,
       message: ok
         ? `${allRefs.length} branch(es) — nenhum stale`
-        : `${staleCount} stale (${merged.length} merged + ${squashMerged.length} squash-merged) — rode: manage github sync cleanup`,
+        : `${staleCount} stale (${merged.length} merged + ${squashMerged.length} squash-merged) — rode: prismanage github sync cleanup`,
       fix_hint: staleCount > 0
-        ? 'manage github sync cleanup --dry-run   (adicione --force para incluir squash-merged)'
+        ? 'prismanage github sync cleanup --dry-run   (adicione --force para incluir squash-merged)'
         : null,
       details,
       open_questions: openQuestions,

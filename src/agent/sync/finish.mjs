@@ -1,7 +1,7 @@
 /**
  * agent/sync/finish.mjs — Integra a branch do agente e encerra.
  *
- * Comando: manage agent sync finish <nome> [--dry-run] [--force]
+ * Comando: prismanage agent sync finish <nome> [--dry-run] [--force]
  *
  * Igual ao merge, mas em caso de integração concluída remove a worktree e
  * apaga a branch. Se a branch de integração estiver em uso (status 'pending'),
@@ -33,11 +33,11 @@ export default {
     const cfg = agentConfig(ctx);
 
     const nameErr = validateName(name);
-    if (nameErr) return { ok: false, message: nameErr, fix_hint: 'Uso: manage agent sync finish <nome> [--dry-run] [--force]' };
+    if (nameErr) return { ok: false, message: nameErr, fix_hint: 'Uso: prismanage agent sync finish <nome> [--dry-run] [--force]' };
 
     const branch = branchName(ctx, name);
     if (!branchExists(ctx, branch)) {
-      return { ok: false, message: `Agente "${name}" não tem branch ${branch}.`, fix_hint: 'Veja: manage agent check list' };
+      return { ok: false, message: `Agente "${name}" não tem branch ${branch}.`, fix_hint: 'Veja: prismanage agent check list' };
     }
 
     const wtSt = worktreeStatus(ctx, worktreePath(ctx, name));
@@ -81,7 +81,7 @@ export default {
         message: `Merge LIMPO, mas ${r.integrationBranch} está em uso — agente NÃO encerrado (trabalho preservado).`,
         details: [
           `Integre quando ${r.integrationBranch} estiver livre (ou pela aba principal): git merge --no-ff ${branch}`,
-          `Depois encerre: manage agent sync remove ${name}`,
+          `Depois encerre: prismanage agent sync remove ${name}`,
         ],
       };
     }

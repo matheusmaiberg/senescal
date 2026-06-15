@@ -6,7 +6,7 @@
  *   - scripts/src/factories/api-json.mjs
  *   - scripts/app/build/api-json-factory.mjs
  *
- * Comando: manage build make api-json
+ * Comando: prismanage build make api-json
  */
 
 import nodePath from 'node:path';

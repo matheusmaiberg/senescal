@@ -5,7 +5,7 @@
  * Sempre seguro rodar em qualquer contexto.
  *
  * Copiar para: scripts/src/<domain>/check/<nome>.mjs
- * Comando resultante: manage <domain> check <nome>
+ * Comando resultante: prismanage <domain> check <nome>
  *
  * Uso:
  *   cp scripts/src/_templates/check.mjs scripts/src/content/check/meu-check.mjs
@@ -21,7 +21,7 @@ export default {
   /** Nome do plugin (snake-case, prefixo domain recomendado) */
   name: 'check-nome',
 
-  /** Descrição curta para manage --list */
+  /** Descrição curta para prismanage --list */
   description: 'Descrição do que este check verifica',
 
   /**

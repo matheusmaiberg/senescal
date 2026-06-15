@@ -6,7 +6,7 @@
  *   - scripts/src/factories/llms.mjs
  *   - scripts/app/build/llms-factory.mjs
  *
- * Comando: manage build make llms
+ * Comando: prismanage build make llms
  */
 
 import nodePath from 'node:path';

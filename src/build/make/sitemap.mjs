@@ -4,7 +4,7 @@
  * Lê posts publicados e rotas estáticas, gera sitemap multilíngue.
  * Referência: scripts/src/factories/sitemap.mjs
  *
- * Comando: manage build make sitemap
+ * Comando: prismanage build make sitemap
  */
 
 import nodePath from 'node:path';

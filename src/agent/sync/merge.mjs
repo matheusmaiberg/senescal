@@ -1,7 +1,7 @@
 /**
  * agent/sync/merge.mjs — Integra a branch de um agente na branch de integração.
  *
- * Comando: manage agent sync merge <nome> [--dry-run]
+ * Comando: prismanage agent sync merge <nome> [--dry-run]
  *
  *   --dry-run → prevê conflitos via `git merge-tree`, SEM tocar em nada.
  *   real      → integra de forma segura (worktree efêmera); se a branch de
@@ -25,11 +25,11 @@ export default {
     const cfg = agentConfig(ctx);
 
     const nameErr = validateName(name);
-    if (nameErr) return { ok: false, message: nameErr, fix_hint: 'Uso: manage agent sync merge <nome> [--dry-run]' };
+    if (nameErr) return { ok: false, message: nameErr, fix_hint: 'Uso: prismanage agent sync merge <nome> [--dry-run]' };
 
     const branch = branchName(ctx, name);
     if (!branchExists(ctx, branch)) {
-      return { ok: false, message: `Agente "${name}" não tem branch ${branch}.`, fix_hint: 'Veja: manage agent check list' };
+      return { ok: false, message: `Agente "${name}" não tem branch ${branch}.`, fix_hint: 'Veja: prismanage agent check list' };
     }
 
     if (dryRun) {
@@ -75,7 +75,7 @@ export default {
     return {
       ok: true,
       message: `Integrado: ${r.branch} → ${r.integrationBranch} (${r.sha?.slice(0, 8)})`,
-      details: [`A worktree do agente continua ativa. Para encerrar: manage agent sync finish ${name}`],
+      details: [`A worktree do agente continua ativa. Para encerrar: prismanage agent sync finish ${name}`],
       sha: r.sha,
     };
   },

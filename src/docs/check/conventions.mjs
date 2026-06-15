@@ -4,7 +4,7 @@
  * Valida que todos os arquivos em diretórios com .conventions.yml
  * respeitam as regras declaradas (prefixo, frontmatter, extensão).
  *
- * Comando: manage docs check conventions
+ * Comando: prismanage docs check conventions
  *
  * severity: 'warn' — não bloqueia, educa
  * when: ['manual', 'pre-commit']

@@ -1,7 +1,7 @@
 /**
  * _engine/list.mjs — Lista todos os plugins disponíveis.
  *
- * Usado por `manage --list [domain] [--json]`.
+ * Usado por `prismanage --list [domain] [--json]`.
  */
 
 import { discoverAll } from './discover.mjs';
@@ -77,7 +77,7 @@ export async function printList({ domain, action, json = false, pretty = false }
   console.log(`\n${BOLD}Plugins disponíveis (${commands.length}):${RESET}\n`);
 
   for (const cmd of commands) {
-    const cmdStr = `manage ${cmd.domain} ${cmd.action} ${cmd.subcommand}`;
+    const cmdStr = `prismanage ${cmd.domain} ${cmd.action} ${cmd.subcommand}`;
     const sevTag = cmd.severity ? ` [${cmd.severity}]` : '';
     console.log(`  ${CYAN}${cmdStr}${RESET}${YELLOW}${sevTag}${RESET}`);
     if (cmd.description) {

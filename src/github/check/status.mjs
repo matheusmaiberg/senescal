@@ -1,7 +1,7 @@
 /**
  * github/check/status.mjs — Status do projeto GitHub Projects
  *
- * Comando: manage github check status
+ * Comando: prismanage github check status
  *
  * Verifica se o projeto GitHub Projects está acessível e retorna
  * informações básicas (número, título).

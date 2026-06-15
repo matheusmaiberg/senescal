@@ -1,8 +1,8 @@
 /**
  * github/sync/update-desc.mjs — Atualiza body de DraftIssue ou Issue
  *
- * Comando: manage github sync update-desc --title <titulo> --body <texto>
- *          manage github sync update-desc --title <titulo> --body-file <arquivo>
+ * Comando: prismanage github sync update-desc --title <titulo> --body <texto>
+ *          prismanage github sync update-desc --title <titulo> --body-file <arquivo>
  *
  * Flags:
  *   --title, -t     Substring do título (obrigatório)
@@ -37,14 +37,14 @@ export default {
       return {
         ok: false,
         message: '--title (-t) é obrigatório',
-        fix_hint: 'Uso: manage github sync update-desc --title <titulo> --body <texto>',
+        fix_hint: 'Uso: prismanage github sync update-desc --title <titulo> --body <texto>',
       };
     }
     if (!body && !bodyFile) {
       return {
         ok: false,
         message: 'Forneça --body (-b) ou --body-file (-f)',
-        fix_hint: 'Uso: manage github sync update-desc --title <titulo> --body-file <arquivo>',
+        fix_hint: 'Uso: prismanage github sync update-desc --title <titulo> --body-file <arquivo>',
       };
     }
 

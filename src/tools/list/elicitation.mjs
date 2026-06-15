@@ -3,9 +3,9 @@
  *
  * Lista métodos de elicitação disponíveis no catálogo.
  *
- * Comando: manage tools list elicitation
- *          manage tools list elicitation --category <cat>
- *          manage tools list elicitation --context <ctx>
+ * Comando: prismanage tools list elicitation
+ *          prismanage tools list elicitation --category <cat>
+ *          prismanage tools list elicitation --context <ctx>
  *
  * severity: 'info'
  * when: ['manual']

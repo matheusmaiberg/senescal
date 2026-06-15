@@ -7,7 +7,7 @@
  * severity: 'error' — schema inválido pode prejudicar SEO
  * when: ['post-build']
  *
- * Comando: manage build check schemas-jsonld
+ * Comando: prismanage build check schemas-jsonld
  */
 
 import nodePath from 'node:path';
@@ -106,7 +106,7 @@ export default {
       return {
         ok: false,
         message: 'Diretório dist não encontrado — execute o build primeiro',
-        fix_hint: 'Execute: node scripts/bin/manage.mjs build make sitemap (ou npm run build)',
+        fix_hint: 'Execute: node scripts/bin/prismanage.mjs build make sitemap (ou npm run build)',
         details: [`Caminho esperado: ${distDir}`],
       };
     }

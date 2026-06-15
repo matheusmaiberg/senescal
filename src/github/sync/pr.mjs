@@ -1,7 +1,7 @@
 /**
  * github/sync/pr.mjs — Push da branch e abertura de PR
  *
- * Comando: manage github sync pr <substring-do-titulo>
+ * Comando: prismanage github sync pr <substring-do-titulo>
  *
  * Fluxo:
  *   1. Encontra Issue pelo título
@@ -36,7 +36,7 @@ export default {
       return {
         ok: false,
         message: 'Argumento obrigatório: substring do título da issue',
-        fix_hint: 'Uso: manage github sync pr <substring-do-titulo>',
+        fix_hint: 'Uso: prismanage github sync pr <substring-do-titulo>',
       };
     }
 
@@ -114,7 +114,7 @@ export default {
       details: [
         `PR: ${prUrl}`,
         `Status: Review`,
-        `Próximo: Aguarde aprovação, depois rode: manage github sync done <titulo>`,
+        `Próximo: Aguarde aprovação, depois rode: prismanage github sync done <titulo>`,
       ],
     };
   },

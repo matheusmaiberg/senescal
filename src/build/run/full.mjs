@@ -27,7 +27,7 @@ export default {
 
     // 1. feriados
     if (dryRun) {
-      log.warn('[dry-run] manage build make feriados');
+      log.warn('[dry-run] prismanage build make feriados');
       steps.push({ key: 'build make feriados', status: 'skipped' });
     } else {
       log.info('Passo 1/8: build make feriados');
@@ -54,7 +54,7 @@ export default {
 
     // 3. prerender
     if (dryRun) {
-      log.warn('[dry-run] manage build run prerender');
+      log.warn('[dry-run] prismanage build run prerender');
       steps.push({ key: 'build run prerender', status: 'skipped' });
     } else {
       log.info('Passo 3/8: build run prerender');
@@ -67,7 +67,7 @@ export default {
     for (let i = 0; i < GEO_STEPS.length; i++) {
       const [d, a, s] = GEO_STEPS[i];
       if (dryRun) {
-        log.warn(`[dry-run] manage ${d} ${a} ${s}`);
+        log.warn(`[dry-run] prismanage ${d} ${a} ${s}`);
         steps.push({ key: stepKey(d, a, s), status: 'skipped' });
       } else {
         log.info(`Passo ${4 + i}/8: ${d} ${a} ${s}`);
@@ -79,7 +79,7 @@ export default {
 
     // 8. indexnow
     if (dryRun) {
-      log.warn('[dry-run] manage build run indexnow');
+      log.warn('[dry-run] prismanage build run indexnow');
       steps.push({ key: 'build run indexnow', status: 'skipped' });
     } else {
       log.info('Passo 8/8: build run indexnow');

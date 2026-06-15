@@ -34,7 +34,7 @@ export function agentConfig(ctx) {
 
 /** Valida o nome do agente. Retorna mensagem de erro, ou null se válido. */
 export function validateName(name) {
-  if (!name) return 'Informe o nome do agente. Ex.: manage agent sync start dashboard';
+  if (!name) return 'Informe o nome do agente. Ex.: prismanage agent sync start dashboard';
   if (name === INTEGRATION_NAME) return `Nome reservado: "${INTEGRATION_NAME}".`;
   if (!NAME_RE.test(name)) {
     return 'Nome inválido. Use só letras minúsculas, números e hífen (ex.: dashboard, login-fix).';

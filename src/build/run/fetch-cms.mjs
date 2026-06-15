@@ -1,8 +1,8 @@
 /**
  * build run fetch-cms — Busca dados do Payload CMS e gera JSONs estáticos
  *
- * Comando: manage build run fetch-cms
- *          manage build run fetch-cms --dry-run   (lista o que seria gerado)
+ * Comando: prismanage build run fetch-cms
+ *          prismanage build run fetch-cms --dry-run   (lista o que seria gerado)
  *
  * Env vars:
  *   CMS_URL  — URL base do Payload (default: https://admin.vemprailhadomel.com.br)

@@ -1,7 +1,7 @@
 /**
  * agent/check/status.mjs — Radar de colisão entre agentes.
  *
- * Comando: manage agent check status [<nome>] [--json]
+ * Comando: prismanage agent check status [<nome>] [--json]
  *
  * Sem nome: cruza os arquivos tocados por cada agente e destaca os que 2+
  * agentes mexeram (risco de conflito no merge). Com nome: lista os arquivos
@@ -27,7 +27,7 @@ export default {
     if (target) {
       const a = agents.find((x) => x.name === target);
       if (!a) {
-        return { ok: false, message: `Agente não encontrado: ${target}`, fix_hint: 'Veja a lista: manage agent check list' };
+        return { ok: false, message: `Agente não encontrado: ${target}`, fix_hint: 'Veja a lista: prismanage agent check list' };
       }
       const files = agentFiles(ctx, a);
       return {

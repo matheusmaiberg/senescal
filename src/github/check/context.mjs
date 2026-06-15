@@ -1,8 +1,8 @@
 /**
  * github/check/context.mjs — Contexto da sessão de trabalho
  *
- * Comando: manage github check context
- *          manage github check context --json
+ * Comando: prismanage github check context
+ *          prismanage github check context --json
  *
  * Agrega em uma chamada:
  *   - Branch atual
@@ -126,7 +126,7 @@ export default {
       details.push(`PR #${pr.number}${draftLabel}: ${pr.title}`);
       details.push(`  ${pr.url}`);
     } else {
-      details.push(`PR: nenhum aberto → manage github sync pr <substring> para criar`);
+      details.push(`PR: nenhum aberto → prismanage github sync pr <substring> para criar`);
     }
 
     // Board
@@ -148,7 +148,7 @@ export default {
       details.push('Reviews: nenhuma pendente');
     } else {
       const changesLabel = hasChangesRequested ? ' ✗ CHANGES REQUESTED' : '';
-      details.push(`Reviews: ${reviewCount} pendente(s)${changesLabel} → manage github check reviews --json`);
+      details.push(`Reviews: ${reviewCount} pendente(s)${changesLabel} → prismanage github check reviews --json`);
     }
 
     // Build
@@ -156,7 +156,7 @@ export default {
     if (age) {
       details.push(`Build: dist/ gerado ${age}`);
     } else {
-      details.push(`Build: dist/ não encontrado → manage build run full`);
+      details.push(`Build: dist/ não encontrado → prismanage build run full`);
     }
 
     // ── Mensagem de resumo ────────────────────────────────────────────────────
