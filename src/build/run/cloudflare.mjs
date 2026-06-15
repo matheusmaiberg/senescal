@@ -3,7 +3,8 @@ import { runPlugin } from '../../_engine/runner.mjs';
 import { runFrameworkBuild } from '#lib/framework';
 
 const PLUGIN_STEPS = [
-  ['build', 'make', 'sitemap'],
+  // sitemap saiu: o canônico é app/scripts/generate-sitemap.cjs (rodado no prerender).
+  ['build', 'run',  'prerender'],
   ['build', 'make', 'rss'],
   ['build', 'make', 'api-json'],
   ['build', 'make', 'robots'],

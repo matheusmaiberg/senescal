@@ -91,7 +91,7 @@ export default {
       return {
         ok: false,
         message: 'sitemap.xml não encontrado',
-        fix_hint: 'Execute: node scripts/bin/prismanage.mjs build make sitemap',
+        fix_hint: 'Execute: node scripts/bin/prismanage.mjs build run prerender',
         details: [
           `Procurado em: ${APP_DIST}/sitemap.xml`,
           `Procurado em: ${APP_PUBLIC}/sitemap.xml`,
@@ -145,7 +145,7 @@ export default {
         ok: false,
         message: `${orphanUrls.length} URL(s) no sitemap sem post correspondente`,
         fix_hint:
-          'Regenere o sitemap (prismanage build make sitemap) ou adicione/restaure os posts faltantes.',
+          'Regenere o sitemap (prismanage build run prerender) ou adicione/restaure os posts faltantes.',
         details: [
           `Total URLs sitemap: ${allUrls.length}`,
           `URLs blog (PT): ${sitemapSlugs.length}`,
