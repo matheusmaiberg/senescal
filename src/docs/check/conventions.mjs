@@ -224,6 +224,39 @@ export default {
       }
     }
 
+    // required_files: conjunto canônico por FEATURE. Uma "feature" é qualquer pasta
+    // (recursiva, sob o dir do .conventions.yml) que contenha o arquivo-âncora
+    // (default prd.md). Ela deve conter todos os required_files. Pastas-grupo (sem
+    // âncora) e `_template`/ocultas são ignoradas. Não bloqueia (severity: warn).
+    for (const { dir, conventions } of conventionsDirs) {
+      const reqFiles = conventions.required_files;
+      if (!Array.isArray(reqFiles) || reqFiles.length === 0) continue;
+      const anchor = conventions.required_files_anchor || 'prd.md';
+      const stack = [dir];
+      while (stack.length) {
+        const d = stack.pop();
+        let ents;
+        try {
+          ents = await fsPromises.readdir(d, { withFileTypes: true });
+        } catch {
+          continue;
+        }
+        const fileNames = new Set(ents.filter((e) => e.isFile()).map((e) => e.name));
+        if (fileNames.has(anchor)) {
+          const missing = reqFiles.filter((f) => !fileNames.has(f));
+          if (missing.length) {
+            const rel = nodePath.relative(root, d).replace(/\\/g, '/');
+            errors.push(`${rel}/: faltam ${missing.join(', ')}`);
+          }
+        }
+        for (const e of ents) {
+          if (!e.isDirectory()) continue;
+          if (e.name.startsWith('_') || e.name.startsWith('.') || GLOBAL_IGNORE.includes(e.name)) continue;
+          stack.push(nodePath.join(d, e.name));
+        }
+      }
+    }
+
     log.info(`${errors.length} violacao(oes) encontrada(s).`);
 
     if (errors.length > 0) {
