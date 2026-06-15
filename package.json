@@ -6,7 +6,8 @@
     "prismanage": "./bin/prismanage.mjs"
   },
   "scripts": {
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test": "node --test"
   },
   "engines": {
     "node": ">=20"
