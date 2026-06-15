@@ -3,7 +3,7 @@
  * Verifica se o commit está vinculado a uma task do GitHub Project.
  *
  * Regra: toda branch feat/*, fix/*, docs/*, etc. DEVE ter um item
- * correspondente no GitHub Project #4 (vemprailhadomel.com.br).
+ * correspondente no GitHub Project (config: manage.config.json → githubProject).
  */
 const { spawnSync } = require("child_process");
 const { defaultLogger: log } = require("./lib/logger.cjs");

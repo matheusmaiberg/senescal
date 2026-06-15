@@ -1,26 +1,36 @@
 /**
- * Configurações centralizadas do projeto
+ * Configurações derivadas do projeto.
  *
- * Valores estáticos (não secrets) que são usados em múltiplos scripts.
- * Secrets devem vir de process.env via utils/env.js
+ * FONTE ÚNICA = scripts/manage.config.json (lido via lib/manage-config.mjs).
+ * Aqui só DERIVAMOS os objetos no shape que os consumidores esperam — não
+ * hardcode owner/repo/url aqui (foi o que causou o drift vemprailhadomel).
+ * Secrets vêm de process.env.
  */
 
+import { loadManageConfig } from '#lib/manage-config';
+
+const cfg = loadManageConfig();
+const site = cfg.site ?? {};
+const repo = cfg.repo ?? {};
+const project = cfg.githubProject ?? {};
+
 export const PROJECT = {
-  name: 'vemprailhadomel.com.br',
-  number: 4,
-  owner: 'matheusmaiberg',
-  repo: 'vemprailhadomel.com.br',
+  name: repo.name ?? 'fimdatrilha.com.br',
+  number: project.number ?? 4,
+  owner: repo.owner ?? 'groufy',
+  repo: repo.name ?? 'fimdatrilha.com.br',
 };
 
 export const SITE = {
-  url: 'https://vemprailhadomel.com.br',
-  name: 'Vem Pra Ilha do Mel',
-  description:
-    'Guia turistico completo e independente da Ilha do Mel, litoral do Parana, Brasil. Praias, trilhas, pousadas, restaurantes, passeios e dicas praticas para planejar sua viagem.',
+  url: site.url ?? cfg.baseUrl ?? 'https://fimdatrilha.com.br',
+  name: site.name ?? 'Pousada Fim da Trilha',
+  description: site.description ?? '',
 };
 
+// LEGADO: o Payload CMS foi descontinuado — os dados vêm do PocketBase (PB_URL,
+// ver wrangler.toml / .env). Mantido só como override por env p/ scripts antigos.
 export const CMS = {
-  url: process.env.CMS_URL || 'https://admin.vemprailhadomel.com.br',
+  url: process.env.CMS_URL || '',
 };
 
 export const COOLIFY = {

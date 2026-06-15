@@ -1,46 +1,55 @@
 /**
  * Namespace gitu — queries e constantes do GitHub GraphQL (Projects v2)
  *
- * Consumidores:
- *   scripts/hooks/check-project-link.cjs  →  require("./lib/queries")
- *   scripts/src/commands/github.js        →  require("../../hooks/lib/queries")
+ * FONTE ÚNICA das constantes = scripts/manage.config.json (blocos `repo` e
+ * `githubProject`). As queries/mutations (strings GraphQL) ficam aqui.
+ *
+ * Consumidor vivo: scripts/hooks/check-project-link.cjs → require("./lib/queries")
  */
 
+// scripts/hooks/lib/ → scripts/  (env > config > fallback)
+let _cfg = {};
+try { _cfg = require("../../manage.config.json"); } catch {}
+const _repo = _cfg.repo ?? {};
+const _proj = _cfg.githubProject ?? {};
+const _statusOpt = _proj.statusOptions ?? {};
+const _typeOpt = _proj.typeOptions ?? {};
+
 const gitu = {
-  /* ── Constantes do projeto ────────────────────────────────────── */
-  PROJECT_ID:  "PVT_kwHOBxvlyc4AZYLI",
-  PROJECT_NUM: 1,
-  REPO_OWNER:  "matheusmaiberg",
-  REPO_NAME:   "fimdatrilha.com.br",
-  REPO_ID:     "R_kgDOSVO70g",
+  /* ── Constantes do projeto (do manage.config.json) ────────────── */
+  PROJECT_ID:  _proj.projectId ?? "PVT_kwHOBxvlyc4BVHO_",
+  PROJECT_NUM: _proj.number ?? 4,
+  REPO_OWNER:  process.env.GITHUB_REPO_OWNER ?? _repo.owner ?? "groufy",
+  REPO_NAME:   process.env.GITHUB_REPO_NAME ?? _repo.name ?? "fimdatrilha.com.br",
+  REPO_ID:     _proj.repoId ?? "R_kgDOSVO70g",
 
   /* ── IDs dos campos do Project v2 ────────────────────────────── */
   fields: {
-    status:    "PVTSSF_lAHOBxvlyc4BVHO_zhQlPJ0",
-    type:      "PVTSSF_lAHOBxvlyc4BVHO_zhQlRKg",
-    startDate: "PVTF_lAHOBxvlyc4BVHO_zhQlRKs",
+    status:    _proj.statusFieldId ?? "PVTSSF_lAHOBxvlyc4BVHO_zhQlPJ0",
+    type:      _proj.typeFieldId ?? "PVTSSF_lAHOBxvlyc4BVHO_zhQlRKg",
+    startDate: _proj.startDateFieldId ?? "PVTF_lAHOBxvlyc4BVHO_zhQlRKs",
   },
 
   /* ── Option IDs do campo Status ──────────────────────────────── */
   status: {
-    inProgress: "150b4c4a",
-    review:     "a6fcd18c",
-    done:       "4afb546b",
+    inProgress: _statusOpt.in_progress ?? "150b4c4a",
+    review:     _statusOpt.review ?? "a6fcd18c",
+    done:       _statusOpt.done ?? "4afb546b",
   },
 
   /* ── Option IDs do campo Type (mapeados por prefixo de commit) ── */
   types: {
-    feat:     "79ec9007", // Feature
-    fix:      "e6342b3d", // Bug
-    docs:     "06c051b7", // Docs
-    refactor: "d9eb403c", // Refactor
-    perf:     "5d143a15", // DevOps
-    test:     "5d143a15", // DevOps
-    chore:    "5d143a15", // DevOps
-    style:    "9da4b900", // Design
-    seo:      "efbb42af", // SEO
-    content:  "c6a9b8af", // Content
-    data:     "c6a9b8af", // Content
+    feat:     _typeOpt.feat ?? "79ec9007",     // Feature
+    fix:      _typeOpt.fix ?? "e6342b3d",      // Bug
+    docs:     _typeOpt.docs ?? "06c051b7",     // Docs
+    refactor: _typeOpt.refactor ?? "d9eb403c", // Refactor
+    perf:     _typeOpt.perf ?? "5d143a15",     // DevOps
+    test:     _typeOpt.test ?? "5d143a15",     // DevOps
+    chore:    _typeOpt.chore ?? "5d143a15",    // DevOps
+    style:    _typeOpt.style ?? "9da4b900",    // Design
+    seo:      _typeOpt.seo ?? "efbb42af",      // SEO
+    content:  _typeOpt.content ?? "c6a9b8af",  // Content
+    data:     _typeOpt.data ?? "c6a9b8af",     // Content
   },
 
   /* ── Queries ─────────────────────────────────────────────────── */

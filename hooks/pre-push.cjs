@@ -21,8 +21,12 @@ function getBranch() {
 const prismanage = path.join(__dirname, "../bin/prismanage.mjs");
 
 const PROTECTED_BRANCHES = ["master", "main", "deploy"];
-const OWNER = "matheusmaiberg";
-const REPO = "vemprailhadomel.com.br";
+
+// FONTE ÚNICA: lê owner/repo do manage.config.json (bloco `repo`). env > config > fallback.
+let _cfg = {};
+try { _cfg = require("../manage.config.json"); } catch {}
+const OWNER = process.env.GITHUB_REPO_OWNER ?? _cfg.repo?.owner ?? "groufy";
+const REPO = process.env.GITHUB_REPO_NAME ?? _cfg.repo?.name ?? "fimdatrilha.com.br";
 
 function getOpenPRsForBranch(branch) {
   const result = spawnSync(
