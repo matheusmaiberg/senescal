@@ -35,3 +35,32 @@ export function loadManageConfig() {
   }
   return _cache;
 }
+
+/**
+ * Aplica um patch no manage.config.json e grava (merge raso por bloco de topo).
+ * Usado pelo domínio `setup` para persistir valores descobertos (ex.: IDs do
+ * GitHub Project). Invalida o cache. Sempre lê do disco antes de mesclar.
+ *
+ * @param {Record<string, any>} patch — ex.: { githubProject: { projectId: '...' } }
+ * @returns {Record<string, any>} config resultante (já gravado)
+ */
+export function updateManageConfig(patch) {
+  let current = {};
+  try {
+    current = JSON.parse(fsSync.readFileSync(CONFIG_PATH, 'utf8'));
+  } catch {
+    current = {};
+  }
+
+  const next = { ...current };
+  for (const [key, value] of Object.entries(patch)) {
+    const isPlainObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
+    next[key] = isPlainObj(value) && isPlainObj(current[key])
+      ? { ...current[key], ...value }
+      : value;
+  }
+
+  fsSync.writeFileSync(CONFIG_PATH, JSON.stringify(next, null, 2) + '\n', 'utf8');
+  _cache = next;
+  return next;
+}
