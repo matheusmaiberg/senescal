@@ -13,6 +13,7 @@ import { listAgents, agentFiles, detectOverlaps } from '../lib/worktree.mjs';
 export default {
   name: 'agent-check-status',
   description: 'Radar de colisão: arquivos tocados por cada agente e conflitos potenciais entre eles',
+  severity: 'warn',
   when: ['manual'],
 
   async run(ctx) {

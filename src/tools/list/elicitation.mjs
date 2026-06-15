@@ -25,6 +25,8 @@ const CATEGORY_LABELS = {
 };
 
 export default {
+  name: 'tools-list-elicitation',
+  description: 'Lista os métodos de elicitação disponíveis no catálogo',
   severity: 'info',
   when: ['manual'],
 

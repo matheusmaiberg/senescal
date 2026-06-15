@@ -9,6 +9,7 @@ import { listAgents, worktreeStatus, aheadBehind, lastCommit, agentConfig } from
 export default {
   name: 'agent-check-list',
   description: 'Lista os agentes ativos (worktrees + branches) e seu estado (sujo, ahead/behind, órfão)',
+  severity: 'warn',
   when: ['manual'],
 
   async run(ctx) {
