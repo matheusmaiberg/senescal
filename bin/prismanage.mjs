@@ -104,7 +104,14 @@ function createGlobalHelp() {
 /* ─── DISPATCH ─── */
 
 async function run(argv) {
-  const [arg0, arg1, arg2, ...rest] = argv;
+  let [arg0, arg1, arg2, ...rest] = argv;
+
+  // Normaliza `prismanage <domain> check [flags]` (sem subcomando) para
+  // `prismanage check <domain> [flags]` — roda todos os check/ do domínio.
+  if (arg1 === 'check' && arg0 !== 'check' && (arg2 === undefined || arg2.startsWith('-'))) {
+    argv = ['check', arg0, ...argv.slice(2)];
+    [arg0, arg1, arg2, ...rest] = argv;
+  }
 
   // ── --version ──────────────────────────────────────────────────────────
   if (arg0 === '--version' || arg0 === '-v') {
@@ -115,6 +122,20 @@ async function run(argv) {
   // ── --help / nenhum comando ──────────────────────────────────────────────
   if (!arg0 || arg0 === '--help' || arg0 === '-h') {
     console.log(createGlobalHelp());
+    // Lista dinâmica dos domínios descobertos (best-effort).
+    try {
+      const { discoverAll } = await import(
+        pathToFileURL(path.join(ENGINE_DIR, 'discover.mjs')).href
+      );
+      const counts = {};
+      for (const p of await discoverAll()) counts[p.domain] = (counts[p.domain] ?? 0) + 1;
+      const domStr = Object.entries(counts).sort().map(([d, n]) => `${d}(${n})`).join('  ');
+      if (domStr) {
+        console.log('Domínios disponíveis:');
+        console.log(`  ${domStr}`);
+        console.log('  → detalhe: prismanage list <domínio>\n');
+      }
+    } catch { /* lista dinâmica é opcional */ }
     return;
   }
 
