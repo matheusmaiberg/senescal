@@ -10,6 +10,8 @@
 
 import { execSync } from 'node:child_process';
 
+import { REPO_OWNER, REPO_NAME } from '../lib/config.mjs';
+
 export default {
   name: 'github-check-status',
   description: 'Verifica se o projeto GitHub Projects está acessível',
@@ -45,8 +47,8 @@ export default {
     let result;
     try {
       result = execSync(
-        `gh project list --owner "@me" --format json -q ".projects[] | select(.title==\\"vemprailhadomel.com.br\\") | {number, title, closed}"`,
-        { encoding: 'utf-8', timeout: 15000 }
+        `gh project list --owner ${REPO_OWNER} --format json -q ".projects[] | select(.title==\\"${REPO_NAME}\\") | {number, title, closed}"`,
+        { encoding: 'utf-8', timeout: 15000, stdio: ['pipe', 'pipe', 'pipe'] }
       ).trim();
     } catch (err) {
       return {
@@ -59,8 +61,8 @@ export default {
     if (!result) {
       return {
         ok: false,
-        message: 'Projeto "vemprailhadomel.com.br" não encontrado',
-        fix_hint: 'Verifique se o projeto existe em: https://github.com/users/matheusmaiberg/projects',
+        message: `Projeto "${REPO_NAME}" não encontrado`,
+        fix_hint: `Verifique o projeto em https://github.com/${REPO_OWNER}/projects (ou rode: gh auth refresh -s read:project)`,
         details: ['Nenhum projeto com esse título encontrado na conta'],
       };
     }

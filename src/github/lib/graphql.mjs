@@ -23,6 +23,39 @@ import {
   TYPE_OPTIONS,
 } from './config.mjs';
 
+// ─── getProjectId ────────────────────────────────────────────────────────────
+
+let _projectIdCache = null;
+
+/**
+ * Resolve o node-id do GitHub Project pelo TÍTULO (= REPO_NAME), via
+ * `gh project list`. Cai no PROJECT_ID configurado se o lookup falhar
+ * (ex.: token sem scope read:project → `gh auth refresh -s read:project`).
+ * Cacheado por processo.
+ *
+ * @returns {string} node-id do ProjectV2
+ */
+export function getProjectId() {
+  if (_projectIdCache) return _projectIdCache;
+  try {
+    const out = execSync(`gh project list --owner ${REPO_OWNER} --format json`, {
+      encoding: 'utf-8',
+      stdio: ['pipe', 'pipe', 'pipe'],
+      timeout: 15000,
+    });
+    const projects = JSON.parse(out)?.projects ?? [];
+    const match = projects.find((p) => p.title === REPO_NAME);
+    if (match?.id) {
+      _projectIdCache = match.id;
+      return _projectIdCache;
+    }
+  } catch {
+    // token sem read:project ou projeto inacessível → usa o fallback do config
+  }
+  _projectIdCache = PROJECT_ID;
+  return _projectIdCache;
+}
+
 // ─── execGraphQL ─────────────────────────────────────────────────────────────
 
 /**
@@ -161,7 +194,7 @@ export function findDraftIssue(titleQuery) {
   const matches = [];
   let after = null;
   do {
-    const data = execGraphQL(query, { projectId: PROJECT_ID, after });
+    const data = execGraphQL(query, { projectId: getProjectId(), after });
     const items = data?.data?.node?.items?.nodes ?? [];
     const pageInfo = data?.data?.node?.items?.pageInfo ?? {};
 
@@ -209,7 +242,7 @@ export function findIssue(titleQuery) {
   const matches = [];
   let after = null;
   do {
-    const data = execGraphQL(query, { projectId: PROJECT_ID, after });
+    const data = execGraphQL(query, { projectId: getProjectId(), after });
     const items = data?.data?.node?.items?.nodes ?? [];
     const pageInfo = data?.data?.node?.items?.pageInfo ?? {};
 
@@ -256,7 +289,7 @@ export function findIssueByNumber(issueNumber) {
 
   let after = null;
   do {
-    const data = execGraphQL(query, { projectId: PROJECT_ID, after });
+    const data = execGraphQL(query, { projectId: getProjectId(), after });
     const items = data?.data?.node?.items?.nodes ?? [];
     const pageInfo = data?.data?.node?.items?.pageInfo ?? {};
 
@@ -320,7 +353,7 @@ export function moveToStatus(itemId, optionId) {
       }
     }
   `;
-  return execGraphQL(query, { projectId: PROJECT_ID, itemId, fieldId: STATUS_FIELD_ID, optionId });
+  return execGraphQL(query, { projectId: getProjectId(), itemId, fieldId: STATUS_FIELD_ID, optionId });
 }
 
 // ─── setDate ─────────────────────────────────────────────────────────────────
@@ -344,7 +377,7 @@ export function setDate(itemId, fieldId, dateStr) {
       }
     }
   `;
-  return execGraphQL(query, { projectId: PROJECT_ID, itemId, fieldId, date: dateStr });
+  return execGraphQL(query, { projectId: getProjectId(), itemId, fieldId, date: dateStr });
 }
 
 // ─── setType ─────────────────────────────────────────────────────────────────
@@ -367,7 +400,7 @@ export function setType(itemId, optionId) {
       }
     }
   `;
-  return execGraphQL(query, { projectId: PROJECT_ID, itemId, fieldId: TYPE_FIELD_ID, optionId });
+  return execGraphQL(query, { projectId: getProjectId(), itemId, fieldId: TYPE_FIELD_ID, optionId });
 }
 
 // ─── listProjectItems ────────────────────────────────────────────────────────
@@ -407,7 +440,7 @@ export function listProjectItems() {
   const items = [];
   let after = null;
   do {
-    const data = execGraphQL(query, { projectId: PROJECT_ID, after });
+    const data = execGraphQL(query, { projectId: getProjectId(), after });
     const pageItems = data?.data?.node?.items?.nodes ?? [];
     const pageInfo  = data?.data?.node?.items?.pageInfo ?? {};
 
