@@ -37,7 +37,7 @@ function makeLogger(jsonMode = false) {
       if (!jsonMode) console.error(`${RED}[ERROR]${RESET} ${msg}`, ...args);
     },
     debug: (msg, ...args) => {
-      if (!jsonMode && process.env.MANAGE_DEBUG) {
+      if (!jsonMode && process.env.PRISMANAGE_DEBUG) {
         console.log(`${GRAY}[DEBUG]${RESET} ${msg}`, ...args);
       }
     },
