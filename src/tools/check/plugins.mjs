@@ -18,7 +18,7 @@ export default {
   name: 'tools-check-plugins',
   description: 'Valida o contrato de todos os plugins (metadata, action, run)',
   severity: 'error',
-  when: ['manual'],
+  when: ['manual', 'pre-push'],
 
   async run() {
     const all = await discoverAll();
