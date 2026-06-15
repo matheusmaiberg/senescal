@@ -14,8 +14,8 @@ import {
   claimUnit,
   getAvailability,
   releaseOccupancy,
-} from '../app/functions/api/_occupancy'
-import type { PbEnv } from '../app/functions/api/_pb-admin'
+} from '../app/functions/api/_lib/occupancy'
+import type { PbEnv } from '../app/functions/api/_lib/pb-admin'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 

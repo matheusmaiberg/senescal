@@ -59,7 +59,7 @@ const SCHEMA = [
   { k: 'TURNSTILE_SECRET_KEY', cls: 'secret', ph: 'secret do Turnstile' },
   { k: 'VITE_TURNSTILE_SITE_KEY', cls: 'var', ph: 'site key do Turnstile (build-time)' },
 
-  ['# Cron (só se testar /api/cron-runner local)'],
+  ['# Cron (só se testar /api/cron/run local)'],
   { k: 'CRON_SHARED_SECRET', cls: 'secret', gen: true },
 ]
 

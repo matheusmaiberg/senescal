@@ -16,8 +16,8 @@ import {
   confirmOccupancy,
   releaseOccupancy,
   getAvailability,
-} from '../app/functions/api/_occupancy'
-import { pbFindMany, pbDelete, pbFilterValue, type PbEnv } from '../app/functions/api/_pb-admin'
+} from '../app/functions/api/_lib/occupancy'
+import { pbFindMany, pbDelete, pbFilterValue, type PbEnv } from '../app/functions/api/_lib/pb-admin'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 

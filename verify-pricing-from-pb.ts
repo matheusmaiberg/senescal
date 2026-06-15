@@ -10,7 +10,7 @@
 import { readFile } from 'fs/promises'
 import path from 'path'
 import { fileURLToPath } from 'url'
-import { computeStayTotalCents } from '../app/functions/api/_pricing'
+import { computeStayTotalCents } from '../app/functions/api/_lib/pricing'
 import { ROOM_TYPES } from '../app/src/data/room-types'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))

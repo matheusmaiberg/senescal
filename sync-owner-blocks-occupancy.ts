@@ -11,9 +11,9 @@
 import { readFile } from 'fs/promises'
 import path from 'path'
 import { fileURLToPath } from 'url'
-import { writeOwnerBlock } from '../app/functions/api/_occupancy'
+import { writeOwnerBlock } from '../app/functions/api/_lib/occupancy'
 import { apartmentSlugForRoom } from '../app/src/data/room-types'
-import { pbFindMany, type PbEnv } from '../app/functions/api/_pb-admin'
+import { pbFindMany, type PbEnv } from '../app/functions/api/_lib/pb-admin'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
