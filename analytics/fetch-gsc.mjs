@@ -6,7 +6,7 @@
  *
  * Uso:
  *   node scripts/analytics/fetch-gsc.mjs
- *   ANALYTICS_GSC_SITE_URL=https://vemprailhadomel.com.br/ node scripts/analytics/fetch-gsc.mjs
+ *   ANALYTICS_GSC_SITE_URL=https://fimdatrilha.com.br/ node scripts/analytics/fetch-gsc.mjs
  *   ANALYTICS_START_DATE=2026-04-01 ANALYTICS_END_DATE=2026-04-30 node scripts/analytics/fetch-gsc.mjs
  */
 import { writeFileSync, existsSync, mkdirSync } from 'fs';

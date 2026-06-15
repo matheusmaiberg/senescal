@@ -38,8 +38,8 @@ Crie um arquivo `.env` na raiz de `app/` ou defina as variáveis no shell:
 ANALYTICS_GA4_PROPERTY_ID=123456789
 
 # GSC — URL do site
-ANALYTICS_GSC_SITE_URL=sc-domain:vemprailhadomel.com.br
-# ou: ANALYTICS_GSC_SITE_URL=https://vemprailhadomel.com.br/
+ANALYTICS_GSC_SITE_URL=sc-domain:fimdatrilha.com.br
+# ou: ANALYTICS_GSC_SITE_URL=https://fimdatrilha.com.br/
 
 # Período (padrão: mês anterior até hoje)
 ANALYTICS_START_DATE=2026-04-01

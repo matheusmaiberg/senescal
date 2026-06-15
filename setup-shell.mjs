@@ -82,7 +82,7 @@ function setupBash() {
   // Normaliza caminho para forward slashes (Git Bash no Windows precisa disso)
   const scriptPath = PROJECT_ROOT.replace(/\\/g, '/');
 
-  const MARKER = '# prismanage-cli vemprailhadomel';
+  const MARKER = '# prismanage-cli fimdatrilha';
   const BLOCK = `\n${MARKER}
 # Alias: prismanage → node scripts/bin/prismanage.mjs (sempre encontra a raiz do git)
 alias prismanage='node "$(git rev-parse --show-toplevel 2>/dev/null || echo "${scriptPath}")/scripts/bin/prismanage.mjs"'`;
@@ -131,7 +131,7 @@ function setupPowerShell() {
 
   const scriptPath = PROJECT_ROOT.replace(/\\/g, '\\');
 
-  const MARKER = '# prismanage-cli vemprailhadomel';
+  const MARKER = '# prismanage-cli fimdatrilha';
   const BLOCK = `\n${MARKER}
 # Funcao: prismanage -> node scripts/bin/prismanage.mjs (sempre encontra a raiz do git)
 function prismanage {

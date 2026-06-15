@@ -19,7 +19,7 @@ const NAV_TIMEOUT = 15000;
 
 const args = process.argv.slice(2);
 const baseUrlFlag = args.find(a => a.startsWith('--url='));
-const baseUrl = baseUrlFlag ? baseUrlFlag.split('=')[1] : 'https://vemprailhadomel.com.br';
+const baseUrl = baseUrlFlag ? baseUrlFlag.split('=')[1] : 'https://fimdatrilha.com.br';
 
 /* ================================================================
  * ROTAS

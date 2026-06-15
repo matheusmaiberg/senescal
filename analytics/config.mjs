@@ -14,7 +14,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 export const GA4_PROPERTY_ID = process.env.ANALYTICS_GA4_PROPERTY_ID ?? '';
 
 // ─── Search Console ───
-export const GSC_SITE_URL = process.env.ANALYTICS_GSC_SITE_URL ?? 'sc-domain:vemprailhadomel.com.br';
+export const GSC_SITE_URL = process.env.ANALYTICS_GSC_SITE_URL ?? 'sc-domain:fimdatrilha.com.br';
 
 // ─── Service Account ───
 const SERVICE_ACCOUNT_PATH = process.env.GOOGLE_APPLICATION_CREDENTIALS

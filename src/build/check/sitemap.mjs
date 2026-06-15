@@ -117,7 +117,7 @@ export default {
     const allUrls = extractSitemapUrls(xml);
     log.info(`${allUrls.length} URL(s) no sitemap`);
 
-    // Filtra apenas URLs de blog (ex: https://vemprailhadomel.com.br/blog/meu-post)
+    // Filtra apenas URLs de blog (ex: https://fimdatrilha.com.br/blog/meu-post)
     const baseUrl = SITE.url;
     const blogPrefix = `${baseUrl}/blog/`;
 
