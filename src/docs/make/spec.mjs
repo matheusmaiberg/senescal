@@ -26,9 +26,7 @@ import nodePath from 'node:path';
 
 import { readText, writeText, exists } from '#lib/fs';
 import { git } from '#lib/git';
-
-const CORE = ['prd', 'ears', 'tasks', 'status', 'decisions', 'context'];
-const OPTIONAL = ['runbook'];
+import { specsConfig } from '#lib/specs';
 
 function slugToTitle(slug) {
   return slug.split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
@@ -56,7 +54,12 @@ export default {
   when: ['manual'],
   supports_dry_run: true,
 
-  async run({ log, paths, args }) {
+  async run(ctx) {
+    const { log, paths, args } = ctx;
+    const cfg = specsConfig(ctx);
+    const CORE = cfg.required_files.map((f) => f.replace('.md', ''));
+    const OPTIONAL = cfg.optional_files.map((f) => f.replace('.md', ''));
+
     let feature = (args.flags.feature ?? args.positional?.[0] ?? '').trim();
     const dryRun = args.dryRun ?? false;
     // Flags booleanos vindos ANTES do positional engolem a <feature> (limitação do
