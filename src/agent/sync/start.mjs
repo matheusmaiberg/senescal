@@ -7,7 +7,8 @@
  * agent/<nome>, sem atropelar o working dir principal nem outros agentes.
  */
 
-import { existsSync } from 'node:fs';
+import { existsSync, writeFileSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   agentConfig,
   validateName,
@@ -18,6 +19,7 @@ import {
   git,
 } from '../lib/worktree.mjs';
 import { freshBaseRef } from '../../lib/git.mjs';
+import { generateNonce, claimSession } from '../lib/session.mjs';
 
 export default {
   name: 'agent-sync-start',
@@ -87,6 +89,26 @@ export default {
     }
 
     registrySet(ctx, name, { base, task, branch, path: wtPath, createdAt: new Date().toISOString() });
+
+    // .agent-owner: marca a posse da worktree com nonce único por sessão.
+    // O pre-commit BLOQUEIA commits de qualquer sessão que não possua o nonce
+    // em ~/.prismanage/sessions/<nonce>. Arquivo local (não commitado).
+    const nonce = generateNonce();
+    try {
+      const ownerFile = join(wtPath, '.agent-owner');
+      writeFileSync(ownerFile, JSON.stringify({ name, task, branch, nonce, createdAt: new Date().toISOString() }, null, 2), 'utf-8');
+      // Exclui do tracking via .git/worktrees/<nome>/info/exclude no repo principal.
+      // Em worktrees, .git é um ARQUIVO (não dir) — o exclude real fica em
+      // <root>/.git/worktrees/<nome>/info/exclude.
+      const excludeFile = join(paths.root, '.git', 'worktrees', name, 'info', 'exclude');
+      const excludeEntry = '\n# worktree owner marker (local, nao commitar)\n.agent-owner\n';
+      try {
+        const existing = existsSync(excludeFile) ? readFileSync(excludeFile, 'utf-8') : '';
+        if (!existing.includes('.agent-owner')) writeFileSync(excludeFile, existing + excludeEntry, 'utf-8');
+      } catch { /* best-effort */ }
+      // Registra o nonce no disco da máquina criadora (~/.prismanage/sessions/<nonce>)
+      claimSession(nonce);
+    } catch { /* best-effort — não impede a criação da worktree */ }
 
     return {
       ok: true,

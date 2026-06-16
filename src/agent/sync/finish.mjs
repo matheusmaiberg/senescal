@@ -8,6 +8,7 @@
  * NÃO encerra — o trabalho fica preservado pra integração manual.
  */
 
+import { join } from 'node:path';
 import {
   validateName,
   branchExists,
@@ -19,6 +20,7 @@ import {
   teardownAgent,
   agentConfig,
 } from '../lib/worktree.mjs';
+import { readOwnerNonce, revokeSession } from '../lib/session.mjs';
 
 export default {
   name: 'agent-sync-finish',
@@ -85,6 +87,10 @@ export default {
         ],
       };
     }
+
+    // Revoga o nonce da sessão antes de remover (a worktree ainda existe aqui).
+    const nonce = readOwnerNonce(join(worktreePath(ctx, name)));
+    if (nonce) revokeSession(nonce);
 
     // Pós-merge a branch já está integrada com segurança → força a remoção
     // (o HEAD principal pode não ser a branch de integração, o que faria o -d falhar).

@@ -58,6 +58,62 @@ function checkBranchProtection() {
 
 checkBranchProtection();
 
+// ── Proteção de worktree-owner ────────────────────────────────────────────────
+// Se .agent-owner existir (criado por `prismanage agent sync start`), verifica se
+// esta sessão possui o nonce em ~/.prismanage/sessions/<nonce>.
+// Sessão dona → mostra banner informativo e continua.
+// Sessão alheia → BLOQUEIA o commit (saída 1).
+(function enforceWorktreeOwner() {
+  const ownerFile = path.join(process.cwd(), '.agent-owner');
+  if (!fs.existsSync(ownerFile)) return;
+
+  let owner;
+  try {
+    owner = JSON.parse(fs.readFileSync(ownerFile, 'utf-8'));
+  } catch { return; /* arquivo corrompido — deixa passar */ }
+
+  const { name, task, nonce, createdAt } = owner;
+
+  // Worktrees criadas antes do sistema de nonces não têm o campo `nonce`.
+  // Nesses casos, apenas exibe o aviso informativo (não bloqueia).
+  if (!nonce) {
+    log.warn('');
+    log.warn(`⚠ Esta worktree pertence ao agente "${name}"${task ? ` (${task})` : ''}.`);
+    log.warn('  Confirme que você é a sessão correta (sem nonce — proteção parcial).');
+    log.warn('');
+    return;
+  }
+
+  // Verifica se esta sessão possui o nonce em ~/.prismanage/sessions/<nonce>
+  const { homedir } = require('os');
+  const sessionFile = path.join(homedir(), '.prismanage', 'sessions', nonce);
+  const isOwner = fs.existsSync(sessionFile);
+
+  if (isOwner) {
+    // Sessão correta — banner informativo, não bloqueia.
+    log.warn('');
+    log.warn(`▸ Worktree do agente "${name}"${task ? ` — ${task}` : ''}`);
+    log.warn('');
+    return;
+  }
+
+  // Sessão errada — BLOQUEIA.
+  log.error('');
+  log.error('╔══════════════════════════════════════════════════════════════════╗');
+  log.error('║  COMMIT BLOQUEADO — WORKTREE DE OUTRA SESSÃO                     ║');
+  log.error('╠══════════════════════════════════════════════════════════════════╣');
+  log.error(`║  Agente  : ${String(name).padEnd(52)} ║`);
+  if (task)      log.error(`║  Tarefa  : ${String(task).slice(0, 52).padEnd(52)} ║`);
+  if (createdAt) log.error(`║  Criado  : ${new Date(createdAt).toLocaleString('pt-BR').padEnd(52)} ║`);
+  log.error('╠══════════════════════════════════════════════════════════════════╣');
+  log.error('║  Esta worktree foi criada por outra sessão do Claude Code.       ║');
+  log.error('║  Criar a sua própria:                                            ║');
+  log.error('║    prismanage agent sync start <nome> --task "sua tarefa"        ║');
+  log.error('╚══════════════════════════════════════════════════════════════════╝');
+  log.error('');
+  process.exit(1);
+})();
+
 // 📝 BLOQUEIO: .md só pode existir em docs/ (exceto AGENTS.md e README.md na raiz)
 function checkMarkdownLocation() {
   const repoRoot = path.resolve(__dirname, '../..');

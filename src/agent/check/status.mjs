@@ -14,7 +14,7 @@ export default {
   name: 'agent-check-status',
   description: 'Radar de colisão: arquivos tocados por cada agente e conflitos potenciais entre eles',
   severity: 'warn',
-  when: ['manual'],
+  when: ['manual', 'pre-commit'],
 
   async run(ctx) {
     const target = ctx.args.positional[0];

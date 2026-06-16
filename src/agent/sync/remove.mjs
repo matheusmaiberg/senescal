@@ -8,6 +8,7 @@
  * não-commitadas, a menos de --force.
  */
 
+import { join } from 'node:path';
 import {
   validateName,
   branchExists,
@@ -19,6 +20,7 @@ import {
   agentConfig,
   listAgents,
 } from '../lib/worktree.mjs';
+import { readOwnerNonce, revokeSession } from '../lib/session.mjs';
 
 export default {
   name: 'agent-sync-remove',
@@ -67,6 +69,11 @@ export default {
         ].filter(Boolean),
       };
     }
+
+    // Revoga o nonce antes de remover a worktree (ordem importa: revoga mesmo se
+    // a worktree já não existir no disco).
+    const nonce = readOwnerNonce(join(worktreePath(ctx, name)));
+    if (nonce) revokeSession(nonce);
 
     const done = teardownAgent(ctx, name, { deleteBranch: true, force: true });
     return { ok: true, message: `Agente "${name}" descartado.`, details: done };
