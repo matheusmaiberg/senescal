@@ -64,5 +64,16 @@
     "frontmatter_file": "status.md",
     "skip_dirs": ["_template"],
     "stale_days": 60
+  },
+
+  "issues": {
+    "_note": "Config para criação automática de issues GitHub a partir de violações de check plugins. labels: mapa severity→GitHub label. title_prefix: prefixo opcional nos títulos (ex: '[prismanage] ').",
+    "labels": {
+      "error": "bug",
+      "warn": "enhancement",
+      "info": "documentation"
+    },
+    "default_assignee": "",
+    "title_prefix": ""
   }
 }
