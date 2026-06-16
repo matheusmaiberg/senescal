@@ -46,7 +46,9 @@ function extractFrontmatter(content) {
     for (const line of lines) {
       const kv = line.match(/^(\S[^:]*?)\s*:\s*(.+)$/);
       if (kv) {
-        data[kv[1].trim()] = kv[2].trim();
+        let v = kv[2].trim().replace(/\s+#.*$/, '').trim(); // tira comentário inline
+        v = v.replace(/^["']|["']$/g, '');                  // tira aspas externas
+        data[kv[1].trim()] = v;
       }
     }
   }

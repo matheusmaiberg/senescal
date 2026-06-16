@@ -35,14 +35,13 @@ function slugToTitle(slug) {
 }
 
 function applyTemplate(template, vars) {
-  return template
-    .replace(/\{feature\}/g, vars.feature)
-    .replace(/\{title\}/g, vars.title)
-    .replace(/\{updated\}/g, vars.updated)
-    .replace(/\{created\}/g, vars.created)
-    .replace(/\{owner\}/g, vars.owner)
-    .replace(/\{branch\}/g, vars.branch)
-    .replace(/\{prefix\}/g, vars.prefix);
+  // Substituição com FUNÇÃO de replacement: o valor é inserido LITERALMENTE — sem o
+  // parser de `$&`/`$1`/`$\`` do String.replace corromper valores que contenham `$`
+  // (ex.: --owner "R$ 5 & cia").
+  return template.replace(
+    /\{(feature|title|updated|created|owner|branch|prefix)\}/g,
+    (_, k) => vars[k] ?? '',
+  );
 }
 
 function currentBranch(root) {
@@ -58,10 +57,21 @@ export default {
   supports_dry_run: true,
 
   async run({ log, paths, args }) {
-    const feature = (args.flags.feature ?? args.positional?.[0] ?? '').trim();
+    let feature = (args.flags.feature ?? args.positional?.[0] ?? '').trim();
     const dryRun = args.dryRun ?? false;
-    const overwrite = args.flags.overwrite === true;
-    const withRunbook = args.flags['with-runbook'] === true;
+    // Flags booleanos vindos ANTES do positional engolem a <feature> (limitação do
+    // parser: `--with-runbook minha-feat` vira {'with-runbook':'minha-feat'}).
+    // Normaliza p/ boolean e recupera a feature engolida.
+    let overwrite = args.flags.overwrite === true;
+    let withRunbook = args.flags['with-runbook'] === true;
+    for (const k of ['with-runbook', 'overwrite']) {
+      const v = args.flags[k];
+      if (typeof v === 'string') {
+        if (!feature) feature = v.trim();
+        if (k === 'with-runbook') withRunbook = true;
+        else overwrite = true;
+      }
+    }
 
     // ── validação ──────────────────────────────────────────────────────────────
     if (!feature) {

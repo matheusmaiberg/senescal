@@ -162,6 +162,36 @@ test('make spec: rejeita feature não-kebab e exige argumento', async () => {
   }
 });
 
+test('make spec: valores com `$` não corrompem o frontmatter (replacement literal)', async () => {
+  const root = tmpDir('specs-dollar-');
+  try {
+    const docs = nodePath.join(root, 'docs');
+    const ctx = makeCtx({ root, docs, positional: ['cifrao'], flags: { owner: 'a$&b $` c $1' } });
+    const r = await makeSpec.run(ctx);
+    assert.equal(r.ok, true);
+    const status = fsSync.readFileSync(nodePath.join(docs, 'especificacoes', 'cifrao', 'status.md'), 'utf8');
+    assert.match(status, /owner: "a\$&b \$` c \$1"/); // valor literal, sem expansão de $&/$1
+  } finally {
+    fsSync.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('make spec: flag booleano ANTES do positional não engole a feature', async () => {
+  const root = tmpDir('specs-swallow-');
+  try {
+    const docs = nodePath.join(root, 'docs');
+    // simula `docs make spec --with-runbook feat-z` (parser engole o positional)
+    const ctx = makeCtx({ root, docs, positional: [], flags: { 'with-runbook': 'feat-z' } });
+    const r = await makeSpec.run(ctx);
+    assert.equal(r.ok, true);
+    const outDir = nodePath.join(docs, 'especificacoes', 'feat-z');
+    assert.equal(fsSync.existsSync(outDir), true);             // feature recuperada
+    assert.equal(fsSync.readdirSync(outDir).length, 7);        // --with-runbook honrado
+  } finally {
+    fsSync.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 // ─── conventions config-driven ──────────────────────────────────────────────────
 
 test('check conventions: flagga núcleo incompleto, runbook ausente NÃO conta', async () => {
