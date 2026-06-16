@@ -7,9 +7,12 @@
  * O vault é Obsidian: depends_on/required_by são wikilinks [[feature]] que
  * alimentam o graph — por isso validamos que resolvem.
  *
+ * Convenção (root, âncora, núcleo, enum de status, staleness) vem do bloco `specs`
+ * do manage.config.json — FONTE ÚNICA, compartilhada com docs check conventions.
+ *
  * Audita (informativo, severity 'warn' — nunca bloqueia):
- *   - núcleo presente (prd/ears/tasks/status)
- *   - status válido (not-started | in-progress | blocked | shipped)
+ *   - núcleo presente (required_files do bloco specs)
+ *   - status válido (status_enum do bloco specs)
  *   - progresso de tasks (checkboxes)
  *   - branch declarada existe? PR aberto?
  *   - wikilinks depends_on/required_by resolvem (Obsidian-aware)
@@ -25,13 +28,10 @@
 import fsSync from 'node:fs';
 import nodePath from 'node:path';
 import { execSync, spawnSync } from 'node:child_process';
+import { specsConfig, findFeatureDirs } from '#lib/specs';
 
-const SPECS_REL = nodePath.join('docs', 'especificacoes');
-const ANCHOR = 'prd.md';
-const CORE = ['prd.md', 'ears.md', 'tasks.md', 'status.md'];
-const SKIP_DIRS = new Set(['_template']);
-const VALID_STATUS = new Set(['not-started', 'in-progress', 'blocked', 'shipped', 'done']);
-const STALE_DAYS = 60;
+// Convenção (root, âncora, núcleo, enum de status, staleness) vem do bloco `specs`
+// do manage.config.json — FONTE ÚNICA, compartilhada com docs check conventions.
 
 // ─── parsers ──────────────────────────────────────────────────────────────────
 
@@ -69,22 +69,6 @@ function daysSince(dateStr) {
 
 // ─── fs / git / gh helpers ──────────────────────────────────────────────────────
 
-function findFeatureDirs(root) {
-  const out = [];
-  const walk = (dir) => {
-    let entries;
-    try { entries = fsSync.readdirSync(dir, { withFileTypes: true }); } catch { return; }
-    if (entries.some((e) => e.isFile() && e.name === ANCHOR)) out.push(dir);
-    for (const e of entries) {
-      if (e.isDirectory() && !SKIP_DIRS.has(e.name) && !e.name.startsWith('.')) {
-        walk(nodePath.join(dir, e.name));
-      }
-    }
-  };
-  walk(root);
-  return out;
-}
-
 function gitSafe(cmd, cwd) {
   try {
     return execSync(cmd, { cwd, encoding: 'utf-8', timeout: 5000, stdio: ['pipe', 'pipe', 'pipe'] }).trim();
@@ -113,23 +97,29 @@ export default {
   severity: 'warn',
   when: ['manual'],
 
-  async run({ log, paths, args }) {
+  async run(ctx) {
+    const { log, paths, args } = ctx;
     const verbose = !!(args.flags.verbose ?? args.flags.v);
-    const specsRoot = nodePath.join(paths.docs, 'especificacoes');
+    const cfg = specsConfig(ctx);
+    const specsRel = cfg.root;
+    const CORE = cfg.required_files;
+    const VALID_STATUS = new Set(cfg.status_enum);
+    const STALE_DAYS = cfg.stale_days;
+    const specsRoot = nodePath.join(paths.root, cfg.root);
 
     if (!fsSync.existsSync(specsRoot)) {
-      return { ok: true, message: `${SPECS_REL} não existe — nada a validar` };
+      return { ok: true, message: `${specsRel} não existe — nada a validar` };
     }
 
-    const dirs = findFeatureDirs(specsRoot);
+    const dirs = findFeatureDirs(specsRoot, cfg.anchor, cfg.skip_dirs);
     if (dirs.length === 0) {
-      return { ok: true, message: `Nenhum PRD (prd.md) em ${SPECS_REL}` };
+      return { ok: true, message: `Nenhum PRD (prd.md) em ${specsRel}` };
     }
 
     const featureNames = new Set(dirs.map((d) => nodePath.basename(d)));
     const allBranches = gitSafe('git branch -a', paths.root).split('\n');
 
-    log.info(`Auditando ${dirs.length} PRD(s) em ${SPECS_REL}...`);
+    log.info(`Auditando ${dirs.length} PRD(s) em ${specsRel}...`);
 
     const rows = [];
     const brokenLinks = [];
@@ -217,7 +207,7 @@ export default {
     return {
       ok,
       message: ok
-        ? `${rows.length} PRD(s) em ${SPECS_REL} — sem problemas`
+        ? `${rows.length} PRD(s) em ${specsRel} — sem problemas`
         : `${rows.length} PRD(s) — ${issues.join(', ')}`,
       fix_hint: ok ? null
         : [brokenLinks.length && 'Conserte os wikilinks (Obsidian graph)',

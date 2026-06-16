@@ -1,13 +1,15 @@
 /**
- * docs/check/conventions.mjs
+ * docs/check/conventions.mjs — Valida convenções de docs (híbrido).
  *
- * Valida que todos os arquivos em diretórios com .conventions.yml
- * respeitam as regras declaradas (prefixo, frontmatter, extensão).
+ * (A) Walker genérico: qualquer diretório com .conventions.yml é checado por
+ *     prefixo/extensão/frontmatter (regras pontuais — capacidade futura).
+ * (B) Specs config-driven: TODA pasta-feature sob `specs.root` (manage.config.json)
+ *     que tenha a âncora (prd.md) deve conter os `required_files` e ter o frontmatter
+ *     obrigatório no `frontmatter_file` (status.md). FONTE ÚNICA = bloco `specs`
+ *     — antes a convenção vivia em .conventions.yml espalhados (validava ~nada).
  *
  * Comando: prismanage docs check conventions
- *
- * severity: 'warn' — não bloqueia, educa
- * when: ['manual', 'pre-commit']
+ * severity: 'warn' — não bloqueia, educa.  when: ['manual', 'pre-commit']
  */
 
 import fsPromises from 'node:fs/promises';
@@ -15,6 +17,7 @@ import nodePath from 'node:path';
 import { glob, readText, exists } from '#lib/fs';
 import { readYaml } from '#lib/yaml';
 import { pickForContext } from '#lib/elicitation';
+import { specsConfig, findFeatureDirs } from '#lib/specs';
 
 // Arquivos e diretórios a ignorar globalmente
 const GLOBAL_IGNORE = [
@@ -138,30 +141,24 @@ async function discoverConventions(rootDir) {
 
 export default {
   name: 'check-conventions',
-  description: 'Valida que arquivos respeitam .conventions.yml do diretório (prefixo, frontmatter, extensão)',
+  description: 'Valida o núcleo das specs (bloco `specs` do manage.config.json) + regras pontuais de .conventions.yml',
   severity: 'warn',
   when: ['manual', 'pre-commit'],
 
-  async run({ log, paths }) {
+  async run(ctx) {
+    const { log, paths } = ctx;
     const root = paths.root;
     const errors = [];
     const openQuestions = [];
 
+    // ── (A) Walker genérico de .conventions.yml — prefixo/extensão/frontmatter.
+    // Mantido para regras pontuais futuras. required_files NÃO vem mais daqui:
+    // virou config (bloco `specs` em manage.config.json). Hoje pode achar zero.
     log.info('Descobrindo .conventions.yml no projeto...');
     const conventionsDirs = await discoverConventions(root);
-
-    if (conventionsDirs.length === 0) {
-      log.info('Nenhum .conventions.yml encontrado no projeto.');
-      return {
-        ok: true,
-        message: 'Nenhum .conventions.yml encontrado — nada a validar',
-        fix_hint: null,
-        details: [],
-        open_questions: [],
-      };
+    if (conventionsDirs.length) {
+      log.info(`${conventionsDirs.length} diretório(s) com convenções pontuais.`);
     }
-
-    log.info(`${conventionsDirs.length} diretório(s) com convenções encontrado(s).`);
 
     for (const { dir, conventions } of conventionsDirs) {
       const {
@@ -224,35 +221,33 @@ export default {
       }
     }
 
-    // required_files: conjunto canônico por FEATURE. Uma "feature" é qualquer pasta
-    // (recursiva, sob o dir do .conventions.yml) que contenha o arquivo-âncora
-    // (default prd.md). Ela deve conter todos os required_files. Pastas-grupo (sem
-    // âncora) e `_template`/ocultas são ignoradas. Não bloqueia (severity: warn).
-    for (const { dir, conventions } of conventionsDirs) {
-      const reqFiles = conventions.required_files;
-      if (!Array.isArray(reqFiles) || reqFiles.length === 0) continue;
-      const anchor = conventions.required_files_anchor || 'prd.md';
-      const stack = [dir];
-      while (stack.length) {
-        const d = stack.pop();
+    // ── (B) Specs config-driven (bloco `specs`) — núcleo + frontmatter de metadados.
+    // Valida TODA pasta-feature sob specs.root que tenha a âncora — independente de
+    // existir .conventions.yml. optional_files (ex.: runbook.md) NÃO são exigidos.
+    const cfg = specsConfig(ctx);
+    const specsRoot = nodePath.join(root, cfg.root);
+    if (await exists(specsRoot)) {
+      const featureDirs = findFeatureDirs(specsRoot, cfg.anchor, cfg.skip_dirs);
+      log.info(`${featureDirs.length} feature(s) em ${cfg.root} (núcleo via config).`);
+      for (const dir of featureDirs) {
+        const rel = nodePath.relative(root, dir).replace(/\\/g, '/');
         let ents;
         try {
-          ents = await fsPromises.readdir(d, { withFileTypes: true });
+          ents = await fsPromises.readdir(dir, { withFileTypes: true });
         } catch {
+          openQuestions.push(`${rel}: erro ao listar diretório`);
           continue;
         }
-        const fileNames = new Set(ents.filter((e) => e.isFile()).map((e) => e.name));
-        if (fileNames.has(anchor)) {
-          const missing = reqFiles.filter((f) => !fileNames.has(f));
-          if (missing.length) {
-            const rel = nodePath.relative(root, d).replace(/\\/g, '/');
-            errors.push(`${rel}/: faltam ${missing.join(', ')}`);
-          }
-        }
-        for (const e of ents) {
-          if (!e.isDirectory()) continue;
-          if (e.name.startsWith('_') || e.name.startsWith('.') || GLOBAL_IGNORE.includes(e.name)) continue;
-          stack.push(nodePath.join(d, e.name));
+        const names = new Set(ents.filter((e) => e.isFile()).map((e) => e.name));
+
+        const missing = (cfg.required_files ?? []).filter((f) => !names.has(f));
+        if (missing.length) errors.push(`${rel}/: faltam ${missing.join(', ')}`);
+
+        if (cfg.required_frontmatter?.length && names.has(cfg.frontmatter_file)) {
+          let content = '';
+          try { content = await readText(nodePath.join(dir, cfg.frontmatter_file)); } catch { /* vazio */ }
+          const { ok: fmOk, missing: miss } = checkFrontmatter(content, cfg.required_frontmatter);
+          if (!fmOk) errors.push(`${rel}/${cfg.frontmatter_file}: frontmatter faltando ${miss.join(', ')}`);
         }
       }
     }
@@ -262,8 +257,8 @@ export default {
     if (errors.length > 0) {
       return {
         ok: false,
-        message: `${errors.length} arquivo(s) violam convencoes`,
-        fix_hint: 'verificar prefixo, frontmatter e extensao conforme .conventions.yml do diretorio',
+        message: `${errors.length} violação(ões) de convenção`,
+        fix_hint: 'núcleo incompleto → prismanage docs make spec <feature>; frontmatter → preencha o status.md',
         details: [
           ...errors,
           '',
@@ -275,7 +270,7 @@ export default {
 
     return {
       ok: true,
-      message: 'Todos os arquivos respeitam as convencoes',
+      message: 'Specs e arquivos respeitam as convenções',
       fix_hint: null,
       details: [],
       open_questions: openQuestions,

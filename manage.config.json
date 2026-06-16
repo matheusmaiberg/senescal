@@ -51,5 +51,18 @@
   "git": {
     "autoSync": true,
     "remote": "origin"
+  },
+
+  "specs": {
+    "_note": "Convenção das specs de feature (docs/especificacoes/<feature>/). FONTE ÚNICA — antes vivia em .conventions.yml espalhados. Templates do núcleo: scripts/templates/specs/. Scaffolder: prismanage docs make spec <feature>.",
+    "root": "docs/especificacoes",
+    "anchor": "prd.md",
+    "required_files": ["prd.md", "ears.md", "tasks.md", "status.md", "decisions.md", "context.md"],
+    "optional_files": ["runbook.md"],
+    "status_enum": ["draft", "not-started", "in-progress", "blocked", "shipped", "done"],
+    "required_frontmatter": ["feature", "type", "status", "updated"],
+    "frontmatter_file": "status.md",
+    "skip_dirs": ["_template"],
+    "stale_days": 60
   }
 }
