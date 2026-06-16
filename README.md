@@ -76,3 +76,9 @@ Copie `scripts/.env.example` para `scripts/.env` e preencha os tokens:
 Os hooks de git em `scripts/hooks/` (`pre-commit`, `pre-push`, `post-commit`)
 chamam o `prismanage` para validações automáticas. Veja cada arquivo para o
 detalhe do que roda em cada gatilho.
+
+Ative-os uma vez por clone com `prismanage setup run hooks` (seta
+`core.hooksPath=scripts/hooks` → branch-protection + pre-push). As guardas
+anti-colisão entre sessões do Claude Code ficam em `.claude/settings.json`
+(hooks `SessionStart`/`PreToolUse`); cheque o risco manualmente com
+`prismanage agent check session --json`.
