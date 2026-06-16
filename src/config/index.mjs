@@ -22,7 +22,7 @@ export const PROJECT = {
 };
 
 export const SITE = {
-  url: site.url ?? cfg.baseUrl ?? 'https://fimdatrilha.com.br',
+  url: site.url ?? cfg.baseUrl ?? 'https://www.fimdatrilha.com.br',
   name: site.name ?? 'Pousada Fim da Trilha',
   description: site.description ?? '',
 };

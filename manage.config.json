@@ -1,9 +1,9 @@
 {
-  "baseUrl": "https://fimdatrilha.com.br",
+  "baseUrl": "https://www.fimdatrilha.com.br",
   "locales": ["pt-br", "en"],
 
   "site": {
-    "url": "https://fimdatrilha.com.br",
+    "url": "https://www.fimdatrilha.com.br",
     "name": "Pousada Fim da Trilha",
     "description": "Pousada Fim da Trilha — hospedagem, reservas e casamentos na Ilha do Mel, litoral do Paraná."
   },
