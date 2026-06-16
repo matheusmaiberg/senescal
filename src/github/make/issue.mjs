@@ -1,0 +1,155 @@
+/**
+ * github/make/issue.mjs — Cria uma issue GitHub rica via gh issue create
+ *
+ * Comando: prismanage github make issue [flags]
+ *
+ * Flags:
+ *   --title <string>       Título da issue (obrigatório)
+ *   --body <string>        Corpo raw (sobrescreve gerado)
+ *   --severity <error|warn|info>  Para mapeamento de label (default: 'warn')
+ *   --labels <l1,l2>       Labels explícitas (merged com severity-mapped)
+ *   --assignee <user>      Override de default_assignee do config
+ *   --dry-run              Imprime o que seria criado, sem chamar gh
+ */
+
+import { spawnSync } from 'node:child_process';
+import { writeFileSync, unlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { requireToken } from '../lib/graphql.mjs';
+import { issuesConfig, issueBody } from '../../lib/issues.mjs';
+
+export default {
+  name: 'github-make-issue',
+  description: 'Cria uma issue GitHub rica a partir de flags ou resultado de check plugin',
+  when: ['manual'],
+  supports_dry_run: true,
+
+  async run(ctx) {
+    const { paths, args } = ctx;
+    const flags = args.flags ?? {};
+    const { dryRun } = args;
+
+    // ─── Título ────────────────────────────────────────────────────────────────
+    const rawTitle = flags.title;
+    if (!rawTitle) {
+      return {
+        ok: false,
+        message: 'Flag obrigatória: --title',
+        fix_hint: 'Uso: prismanage github make issue --title "Título da issue"',
+      };
+    }
+
+    // ─── Config ────────────────────────────────────────────────────────────────
+    const iCfg = issuesConfig(ctx);
+    const repo = ctx.config?.repo ?? { owner: 'groufy', name: 'fimdatrilha.com.br' };
+
+    // ─── Severidade + labels ───────────────────────────────────────────────────
+    const severity = flags.severity ?? 'warn';
+    const severityLabel = iCfg.labels[severity] ?? '';
+
+    const extraLabels = flags.labels
+      ? String(flags.labels).split(',').map((l) => l.trim()).filter(Boolean)
+      : [];
+
+    const allLabels = [severityLabel, ...extraLabels].filter(Boolean);
+
+    // ─── Assignee ──────────────────────────────────────────────────────────────
+    const assignee = flags.assignee ?? iCfg.default_assignee ?? '';
+
+    // ─── Título final ──────────────────────────────────────────────────────────
+    const prefix = iCfg.title_prefix ?? '';
+    const title = prefix ? `${prefix}${rawTitle}` : rawTitle;
+
+    // ─── Corpo ─────────────────────────────────────────────────────────────────
+    const body = flags.body
+      ? String(flags.body)
+      : issueBody(
+          {
+            message: rawTitle,
+            severity,
+            fix_hint: null,
+            details: [],
+            open_questions: [],
+          },
+          { plugin: null, repo },
+        );
+
+    // ─── Auth ──────────────────────────────────────────────────────────────────
+    try {
+      requireToken();
+    } catch (err) {
+      return { ok: false, message: err.message, fix_hint: 'Verifique auth: gh auth status' };
+    }
+
+    // ─── Montar args do gh ─────────────────────────────────────────────────────
+    const labelArgs = allLabels.flatMap((l) => ['--label', l]);
+    const assigneeArgs = assignee ? ['--assignee', assignee] : [];
+
+    // ─── Dry-run ───────────────────────────────────────────────────────────────
+    if (dryRun) {
+      const ghPreview = [
+        'gh issue create',
+        `--title "${title}"`,
+        '--body-file <tmp>',
+        ...labelArgs,
+        ...assigneeArgs,
+      ].join(' ');
+
+      const bodyPreview = body.split('\n').slice(0, 3).join(' | ');
+
+      return {
+        ok: true,
+        result: 'dry-run',
+        message: `dry-run: ${ghPreview}`,
+        details: [title, bodyPreview],
+      };
+    }
+
+    // ─── Escrever corpo em arquivo temporário ──────────────────────────────────
+    const tmpPath = join(tmpdir(), `prismanage-issue-${Date.now()}-${Math.random().toString(36).slice(2)}.md`);
+    let tmpWritten = false;
+
+    try {
+      writeFileSync(tmpPath, body, 'utf-8');
+      tmpWritten = true;
+
+      const repoRoot = paths.root;
+
+      const r = spawnSync(
+        'gh',
+        [
+          'issue', 'create',
+          '--title', title,
+          '--body-file', tmpPath,
+          ...labelArgs,
+          ...assigneeArgs,
+        ],
+        { encoding: 'utf8', cwd: repoRoot },
+      );
+
+      if (r.status !== 0) {
+        return {
+          ok: false,
+          message: `Falha ao criar issue: ${r.stderr?.trim()}`,
+          fix_hint: 'Verifique auth: gh auth status',
+        };
+      }
+
+      const url = r.stdout.trim();
+      const number = parseInt(url.split('/').pop(), 10);
+
+      return {
+        ok: true,
+        number,
+        url,
+        message: `Issue #${number} criada: ${url}`,
+      };
+    } finally {
+      if (tmpWritten) {
+        try { unlinkSync(tmpPath); } catch { /* ignorar falha de cleanup */ }
+      }
+    }
+  },
+};
