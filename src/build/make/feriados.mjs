@@ -1,4 +1,5 @@
 import { execSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import nodePath from 'node:path';
 
 export default {
@@ -13,6 +14,13 @@ export default {
     if (args.dryRun) {
       log.info(`[dry-run] node ${script}`);
       return { ok: true, result: 'fetched', message: '[dry-run] Feriados não baixados', dry_run: true };
+    }
+
+    // O fetcher nunca foi implementado (app/scripts/build/fetch-feriados.mjs ausente).
+    // Pula sem derrubar o pipeline (build run full) em vez de crashar.
+    if (!existsSync(script)) {
+      log.warn(`Fetcher de feriados ausente (${script}) — passo pulado.`);
+      return { ok: true, result: 'skipped', message: 'Feriados pulado (fetch-feriados.mjs não implementado)' };
     }
 
     execSync(`node "${script}"`, { cwd: paths.root, stdio: 'inherit' });
