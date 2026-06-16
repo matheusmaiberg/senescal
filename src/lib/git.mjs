@@ -75,6 +75,61 @@ export function ensureFresh(ctx, ref, { cwd, force = false } = {}) {
 }
 
 /**
+ * Sujeira local da working tree em `cwd`, via `git status --porcelain`.
+ * Pure-local e rapido (sem rede). Convencao das colunas do porcelain v1
+ * (campo de status XY de 2 chars, depois ' ' + caminho):
+ *   - `??`                 -> arquivo nao-rastreado (untracked)
+ *   - 1a coluna (X) != ' ' -> mudanca staged (index)
+ *   - 2a coluna (Y) != ' ' -> mudanca nao-staged (working tree)
+ *
+ * Cuidado: o wrapper `git()` faz .trim() na saida, o que remove o espaco
+ * inicial da PRIMEIRA linha quando ela e do tipo " M arquivo" (so working
+ * tree). Por isso reconstruimos o campo XY com tolerancia a esse trim.
+ *
+ * @param {string} cwd  diretorio do repo
+ * @returns {{ dirty: boolean, count: number, staged: number, modified: number, untracked: number }}
+ */
+export function isDirty(cwd) {
+  const lines = git(['status', '--porcelain'], { cwd, allowFail: true }).stdout
+    .split('\n')
+    .filter(Boolean);
+  let staged = 0, modified = 0, untracked = 0;
+  for (const l of lines) {
+    // XY canonico: se o char no indice 2 e o separador (' '), XY = l[0..1];
+    // senao o .trim() comeu o espaco inicial -> XY real = ' ' + l[0].
+    const xy = l[2] === ' ' ? l.slice(0, 2) : ' ' + l[0];
+    const x = xy[0], y = xy[1];
+    if (x === '?' && y === '?') { untracked++; continue; }
+    if (x !== ' ') staged++;
+    if (y !== ' ') modified++;
+  }
+  return { dirty: lines.length > 0, count: lines.length, staged, modified, untracked };
+}
+
+/**
+ * Quantos commits o HEAD local esta ATRAS de `<remote>/<ref>`.
+ *
+ * Com `fetch:false` (default) e 100% offline/side-effect-free: le apenas o
+ * remote-tracking ref ja existente via `git rev-list --count HEAD..<remote>/<ref>`
+ * (allowFail -> 0 se o ref for desconhecido). Com `fetch:true` faz `git fetch
+ * <remote> <ref>` antes (rede; so mexe no object store + refs/remotes/*).
+ *
+ * @param {string} ref               ex.: 'master'
+ * @param {object} [opts]
+ * @param {string} [opts.cwd]        diretorio do repo
+ * @param {string} [opts.remote]     default 'origin'
+ * @param {boolean} [opts.fetch]     default false (sem rede)
+ * @returns {number} commits atras (0 se desconhecido / offline)
+ */
+export function behindCount(ref, { cwd, remote = 'origin', fetch = false } = {}) {
+  if (fetch) {
+    git(['fetch', remote, ref], { cwd, allowFail: true });
+  }
+  const res = git(['rev-list', '--count', `HEAD..${remote}/${ref}`], { cwd, allowFail: true });
+  return res.ok ? (Number(res.stdout) || 0) : 0;
+}
+
+/**
  * Resolve a base "fresca" para criar uma worktree/branch: `<remote>/<ref>` quando
  * o fetch deu certo; senao o `<ref>` local (fallback offline). Loga a decisao.
  * Criar uma branch a partir do remote-tracking nao toca working tree nenhuma.
