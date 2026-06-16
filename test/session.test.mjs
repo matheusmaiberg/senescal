@@ -144,6 +144,11 @@ test('session run(): worktree principal numa feature branch limpa -> ok:true', a
     assert.ok(Array.isArray(r.details));
     assert.ok(Array.isArray(r.open_questions));
     assert.match(r.message, /[Ss]em risco/);
+    // signals machine-readable: hooks decidem sem parsear `details`.
+    assert.equal(typeof r.signals, 'object');
+    assert.equal(typeof r.signals.dirty, 'boolean');
+    assert.equal(typeof r.signals.isMain, 'boolean');
+    assert.equal(r.signals.dirty, false); // repo recem-commitado
   } finally {
     fsSync.rmSync(root, { recursive: true, force: true });
   }
@@ -165,6 +170,11 @@ test('session run(): branch protegida no dir principal -> risco (ok:false)', asy
     assert.equal(r.ok, false);
     assert.match(r.message, /colis/i);
     assert.match(r.fix_hint, /worktree isolada/);
+    // signals presentes tambem no branch de risco.
+    assert.equal(typeof r.signals, 'object');
+    assert.equal(typeof r.signals.dirty, 'boolean');
+    assert.equal(typeof r.signals.isMain, 'boolean');
+    assert.equal(r.signals.onProtected, true); // branch master = protegida
   } finally {
     fsSync.rmSync(root, { recursive: true, force: true });
   }

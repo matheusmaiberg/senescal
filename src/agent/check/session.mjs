@@ -78,6 +78,7 @@ export default {
           `sujo: ${dirt.dirty ? `sim (${dirt.staged}s/${dirt.modified}m/${dirt.untracked}u)` : 'nao'}`,
           `atras de ${cfg.integrationBranch}: ${behind}`,
         ],
+        signals: { isMain, dirty: dirt.dirty, behind, onProtected, branch },
         fix_hint: null,
         open_questions: [],
       };
@@ -98,6 +99,7 @@ export default {
         `atras de ${cfg.integrationBranch}: ${behind}${fast ? ' (sem fetch)' : ''}`,
         `${cfg.integrationBranch} em checkout em outra worktree: ${integrationElsewhere ? 'sim' : 'nao'}`,
       ],
+      signals: { isMain, dirty: dirt.dirty, behind, onProtected, branch },
       fix_hint:
         'Trabalhe numa worktree isolada: prismanage agent sync start <nome> (1 sessao por working dir).',
       open_questions: [],
