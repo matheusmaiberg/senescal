@@ -1,196 +1,249 @@
 /**
- * github/check/pr-issues.mjs — Issues vinculadas ao PR atual
+ * github/check/pr-issues.mjs — Pré-PR: cross-check issues vs branch
  *
  * Comando: prismanage github check pr-issues
- *          prismanage github check pr-issues --pr=187
- *          prismanage github check pr-issues --json
  *
- * Flags:
- *   --pr=N   número do PR a verificar (default: PR aberto na branch atual)
+ * Antes de criar um PR, mostra quais issues abertas esta branch resolve
+ * ou pode estar em conflito. Informativo — não bloqueia por si só.
  *
- * Lista issues referenciadas/fechadas pelo PR (via corpo + commits).
- * ok: false se nenhuma issue for encontrada — hint pra criar uma via
- *   `prismanage github make issue --title "..."`.
+ * Algoritmo:
+ *   1. Valida autenticação via requireToken()
+ *   2. Lê branch atual; recusa em branches protegidas
+ *   3. Lista issues abertas via `gh issue list`
+ *   4. Extrai números referenciados:
+ *      a. do nome da branch: regex [/-](\d{2,})
+ *      b. de commits recentes: git log origin/master..HEAD → #(\d+)
+ *   5. Cross-referencia: resolves / conflicts (heurística) / unrelated
  *
  * Read-only — não modifica nada.
  */
 
-import { execSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
+import { git } from '#lib/git';
 import { requireToken, getCurrentBranch } from '../lib/graphql.mjs';
 
-function gh(args, timeout = 10_000) {
-  return execSync(`gh ${args}`, {
-    encoding: 'utf-8',
-    stdio: ['pipe', 'pipe', 'pipe'],
-    timeout,
-  }).trim();
-}
+const PROTECTED_BRANCHES = new Set(['master', 'main', 'deploy']);
+const MAX_CONFLICTS = 3;
 
-/** Extrai números de issue de um texto (Closes #N, Fixes #N, Resolves #N, #N solto). */
-function extractIssueNumbers(text = '') {
-  const linked = new Set();
+/**
+ * Executa `gh issue list` retornando array de { number, title, labels }.
+ * Lança erro se o comando falhar.
+ */
+function fetchOpenIssues() {
+  const res = spawnSync(
+    'gh',
+    ['issue', 'list', '--state', 'open', '--json', 'number,title,labels', '--limit', '100'],
+    { encoding: 'utf-8', timeout: 30000 },
+  );
 
-  // Palavras-chave de fechamento (GitHub reconhece em inglês/pt)
-  for (const m of text.matchAll(
-    /(?:closes?|fixes?|resolves?|fecha|encerra)\s+#(\d+)/gi,
-  )) {
-    linked.add(parseInt(m[1], 10));
+  if (res.status !== 0) {
+    const stderr = (res.stderr ?? '').trim();
+    throw new Error(stderr || 'gh issue list falhou');
   }
 
-  // Referências genéricas (#N que não são PR) — captura mas marca separado
-  const generic = new Set();
-  for (const m of text.matchAll(/#(\d+)/g)) {
-    const n = parseInt(m[1], 10);
-    if (!linked.has(n)) generic.add(n);
-  }
+  const stdout = (res.stdout ?? '').trim();
+  if (!stdout) return [];
 
-  return { linked: [...linked], generic: [...generic] };
+  try {
+    return JSON.parse(stdout);
+  } catch {
+    throw new Error(`Resposta inesperada do gh issue list: ${stdout.slice(0, 120)}`);
+  }
 }
 
-const STATE_LABEL = {
-  OPEN: 'aberta',
-  CLOSED: 'fechada',
-};
+/**
+ * Extrai números de issue referenciados no nome da branch.
+ * Regex: [/-](\d{2,}) — qualquer número de 2+ dígitos precedido de / ou -
+ * @param {string} branch
+ * @returns {Set<number>}
+ */
+function numbersFromBranch(branch) {
+  const nums = new Set();
+  const re = /[/\-](\d{2,})/g;
+  let m;
+  while ((m = re.exec(branch)) !== null) {
+    nums.add(Number(m[1]));
+  }
+  return nums;
+}
+
+/**
+ * Extrai números de issue referenciados em mensagens de commit.
+ * git log origin/master..HEAD --format=%B → busca #(\d+)
+ * @param {string} repoRoot
+ * @returns {Set<number>}
+ */
+function numbersFromCommits(repoRoot) {
+  const res = git(
+    ['log', 'origin/master..HEAD', '--format=%B'],
+    { cwd: repoRoot, allowFail: true },
+  );
+
+  if (!res.ok || !res.stdout) return new Set();
+
+  const nums = new Set();
+  const re = /#(\d+)/g;
+  let m;
+  while ((m = re.exec(res.stdout)) !== null) {
+    nums.add(Number(m[1]));
+  }
+  return nums;
+}
+
+/**
+ * Extrai "palavras significativas" do slug da branch (comprimento >= 5).
+ * Remove prefixo de tipo (feat/, fix/, chore/, etc.) e números.
+ * @param {string} branch
+ * @returns {string[]}
+ */
+function slugWords(branch) {
+  return branch
+    .replace(/^[a-z]+\//, '')         // remove prefixo tipo: feat/, fix/
+    .split(/[/\-_]+/)
+    .filter(w => w.length >= 5 && !/^\d+$/.test(w))
+    .map(w => w.toLowerCase());
+}
+
+/**
+ * Verifica se o título de uma issue compartilha palavras significativas com o slug da branch.
+ * @param {string} issueTitle
+ * @param {string[]} words
+ * @returns {boolean}
+ */
+function hasWordOverlap(issueTitle, words) {
+  if (!words.length) return false;
+  const titleLower = issueTitle.toLowerCase();
+  return words.some(w => titleLower.includes(w));
+}
 
 export default {
   name: 'github-check-pr-issues',
-  description: 'Lista issues vinculadas/fechadas pelo PR atual (ou --pr=N)',
+  description: 'Pré-PR: mostra issues abertas que esta branch resolve ou conflita',
   severity: 'warn',
-  when: ['manual'],
+  when: ['manual', 'pre-push'],
 
   async run(ctx) {
-    const { log, paths, args } = ctx;
-    const flags = args.flags ?? {};
+    const { log, paths } = ctx;
 
-    try { requireToken(); } catch (err) {
-      return { ok: false, message: err.message, fix_hint: 'Execute: gh auth login' };
-    }
+    // ── 1. Autenticação ───────────────────────────────────────────────────────
 
-    // ─── Descobrir PR ──────────────────────────────────────────────────────────
-    let prNumber = flags.pr ? parseInt(String(flags.pr), 10) : null;
-    let prTitle = '';
-    let prBody = '';
-
-    if (!prNumber) {
-      const branch = getCurrentBranch(paths.root);
-      log.info(`Buscando PR para branch "${branch}"...`);
-      try {
-        const prs = JSON.parse(
-          gh(`pr list --head "${branch}" --state open --json number,title,body`),
-        );
-        if (!prs.length) {
-          return {
-            ok: false,
-            message: 'Nenhum PR aberto na branch atual.',
-            fix_hint: 'Crie um PR com: prismanage github sync pr <título>',
-          };
-        }
-        prNumber = prs[0].number;
-        prTitle = prs[0].title;
-        prBody = prs[0].body ?? '';
-      } catch (err) {
-        return {
-          ok: false,
-          message: `Erro ao buscar PR: ${err.message}`,
-          fix_hint: 'Verifique auth: gh auth status',
-        };
-      }
-    } else {
-      log.info(`Buscando PR #${prNumber}...`);
-      try {
-        const data = JSON.parse(gh(`pr view ${prNumber} --json number,title,body`));
-        prTitle = data.title;
-        prBody = data.body ?? '';
-      } catch (err) {
-        return {
-          ok: false,
-          message: `PR #${prNumber} não encontrado: ${err.message}`,
-          fix_hint: `Verifique se o PR existe: gh pr view ${prNumber}`,
-        };
-      }
-    }
-
-    // ─── Extrair refs do corpo ─────────────────────────────────────────────────
-    log.info(`Analisando PR #${prNumber}: ${prTitle}`);
-    const { linked, generic } = extractIssueNumbers(prBody);
-
-    // ─── Buscar commits do PR para mais refs ───────────────────────────────────
-    let commitMessages = '';
     try {
-      commitMessages = gh(`pr view ${prNumber} --json commits --jq "[.commits[].messageHeadline] | join(\\"\\\\n\\")"`)
-    } catch { /* best-effort */ }
-    const fromCommits = extractIssueNumbers(commitMessages);
-    for (const n of fromCommits.linked) {
-      if (!linked.includes(n)) linked.push(n);
+      requireToken();
+    } catch (err) {
+      return { ok: false, message: err.message, fix_hint: 'gh auth status' };
     }
 
-    // ─── Sem nenhuma referência ────────────────────────────────────────────────
-    if (!linked.length && !generic.length) {
+    // ── 2. Branch atual ───────────────────────────────────────────────────────
+
+    const branch = getCurrentBranch(paths.root);
+
+    if (PROTECTED_BRANCHES.has(branch)) {
       return {
         ok: false,
-        severity: 'warn',
-        message: `PR #${prNumber} não referencia nenhuma issue.`,
-        fix_hint:
-          'Crie uma issue e vincule: prismanage github make issue --title "..." ' +
-          'e adicione "Closes #N" no corpo do PR.',
-        details: [`PR: #${prNumber} — ${prTitle}`],
+        message: 'Em branch protegida — não há PR a criar',
+        open_questions: [],
       };
     }
 
-    // ─── Buscar estado das issues ──────────────────────────────────────────────
-    const allRefs = [...new Set([...linked, ...generic])];
-    const results = [];
+    log.info(`Verificando issues para branch: ${branch}`);
 
-    for (const n of allRefs) {
-      try {
-        const data = JSON.parse(gh(`issue view ${n} --json number,title,state,url`));
-        results.push({
-          number: data.number,
-          title: data.title,
-          state: data.state,
-          url: data.url,
-          closes: linked.includes(n),
-        });
-      } catch {
-        results.push({ number: n, title: '(não encontrada)', state: 'UNKNOWN', url: null, closes: linked.includes(n) });
+    // ── 3. Issues abertas ─────────────────────────────────────────────────────
+
+    let openIssues;
+    try {
+      openIssues = fetchOpenIssues();
+    } catch (err) {
+      return {
+        ok: false,
+        message: `Não foi possível listar issues: ${err.message}`,
+        fix_hint: 'gh auth status',
+        open_questions: [],
+      };
+    }
+
+    if (openIssues.length === 0) {
+      return {
+        ok: true,
+        message: 'Nenhuma issue aberta no repositório',
+        details: [],
+        open_questions: [],
+      };
+    }
+
+    // ── 4. Números referenciados ──────────────────────────────────────────────
+
+    const fromBranch  = numbersFromBranch(branch);
+    const fromCommits = numbersFromCommits(paths.root);
+    const referenced  = new Set([...fromBranch, ...fromCommits]);
+
+    // ── 5. Cross-reference ────────────────────────────────────────────────────
+
+    const openByNumber = new Map(openIssues.map(i => [i.number, i]));
+
+    // resolves: issues abertas cujo número está em referenced
+    const resolves = [];
+    for (const n of referenced) {
+      if (openByNumber.has(n)) {
+        resolves.push(openByNumber.get(n));
       }
     }
 
-    // ─── Montar output ─────────────────────────────────────────────────────────
-    const details = [`PR: #${prNumber} — ${prTitle}`, ''];
+    // conflicts: issues abertas não em referenced, mas com sobreposição de palavras
+    const resolveNumbers = new Set(resolves.map(i => i.number));
+    const words = slugWords(branch);
+    const conflicts = [];
 
-    const closes = results.filter((r) => r.closes);
-    const refs = results.filter((r) => !r.closes);
-
-    if (closes.length) {
-      details.push('Fecha:');
-      for (const r of closes) {
-        const state = STATE_LABEL[r.state] ?? r.state;
-        details.push(`  #${r.number} [${state}] ${r.title}`);
-      }
-    }
-    if (refs.length) {
-      details.push('');
-      details.push('Referencia (sem fechar):');
-      for (const r of refs) {
-        const state = STATE_LABEL[r.state] ?? r.state;
-        details.push(`  #${r.number} [${state}] ${r.title}`);
+    for (const issue of openIssues) {
+      if (resolveNumbers.has(issue.number)) continue;
+      if (referenced.has(issue.number)) continue;
+      if (hasWordOverlap(issue.title, words)) {
+        conflicts.push(issue);
+        if (conflicts.length >= MAX_CONFLICTS) break;
       }
     }
 
-    const openLinked = closes.filter((r) => r.state === 'OPEN').length;
-    const ok = closes.length > 0;
+    // unrelated: todos os demais
+    const conflictNumbers = new Set(conflicts.map(i => i.number));
+    const unrelatedCount = openIssues.filter(
+      i => !resolveNumbers.has(i.number) && !conflictNumbers.has(i.number),
+    ).length;
+
+    // ── 6. Resultado ──────────────────────────────────────────────────────────
+
+    const details = [];
+
+    for (const issue of resolves) {
+      details.push(`✓ Resolve #${issue.number}: ${issue.title}`);
+    }
+    for (const issue of conflicts) {
+      details.push(`⚠ Possível conflito #${issue.number}: ${issue.title} (heurística de palavras)`);
+    }
+    if (unrelatedCount > 0) {
+      details.push(`ℹ ${unrelatedCount} issues abertas não relacionadas`);
+    }
+
+    // Mensagem de resumo
+    const resolvePart   = resolves.length
+      ? `Resolve ${resolves.map(i => `#${i.number}`).join(', ')}`
+      : 'Nenhuma issue resolvida explicitamente';
+    const conflictPart  = `${conflicts.length} conflito${conflicts.length !== 1 ? 's' : ''}`;
+    const unrelatedPart = `${unrelatedCount} issues não relacionadas`;
+
+    const message = `${resolvePart} · ${conflictPart} · ${unrelatedPart}`;
+
+    // fix_hint: quando referenced não vazio mas resolves está vazio
+    // (números encontrados na branch/commits mas não estão em issues abertas,
+    // ou nenhuma referência encontrada — orienta o dev a adicionar Closes #N no PR)
+    const fix_hint = (resolves.length === 0 && referenced.size > 0)
+      ? "Adicione 'Closes #N' no corpo do PR para cada issue que esta branch resolve."
+      : undefined;
 
     return {
-      ok,
-      severity: 'warn',
-      message: ok
-        ? `PR #${prNumber} fecha ${closes.length} issue(s)${openLinked ? ` (${openLinked} ainda aberta(s))` : ''}.`
-        : `PR #${prNumber} referencia issues mas nenhuma com "Closes/Fixes/Resolves".`,
-      fix_hint: ok
-        ? null
-        : 'Adicione "Closes #N" no corpo do PR para vincular o fechamento.',
+      ok: true,
+      message,
       details,
+      ...(fix_hint !== undefined ? { fix_hint } : {}),
+      open_questions: [],
     };
   },
 };
