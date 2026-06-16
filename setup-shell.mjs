@@ -170,5 +170,5 @@ if (doPwsh) setupPowerShell();
 log('');
 log(BOLD('Pronto! Teste com:'));
 log(GRAY('  prismanage --list'));
-log(GRAY('  prismanage docs check prd-convention --json'));
+log(GRAY('  prismanage docs check prds --json'));
 log('');
