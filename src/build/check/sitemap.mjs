@@ -12,6 +12,7 @@
 
 import nodePath from 'node:path';
 import { readText } from '#lib/fs';
+import { pickForContext } from '#lib/elicitation';
 import { SITE } from '../../config/index.mjs';
 import { APP_DIST, APP_PUBLIC, APP_BLOG } from '../../utils/paths.mjs';
 import fsSync from 'node:fs';
