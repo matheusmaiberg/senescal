@@ -17,7 +17,7 @@ import {
   moveToStatus,
 } from '../lib/graphql.mjs';
 
-import { runSync } from '../lib/sh.mjs';
+import { ghCli } from '../lib/sh.mjs';
 
 import { STATUS_OPTIONS } from '../lib/config.mjs';
 import { git, gitConfig } from '../../lib/git.mjs';
@@ -75,7 +75,7 @@ export default {
 
     // Merge
     log.info('Fazendo merge...');
-    runSync(`gh pr merge ${pr.number} --squash --delete-branch`, { cwd: repoRoot });
+    ghCli(['pr', 'merge', String(pr.number), '--squash', '--delete-branch'], { cwd: repoRoot });
     log.info('Merge concluído, branch deletada');
 
     // Sincroniza com o remoto SEM mexer na working tree (seguro num working dir
