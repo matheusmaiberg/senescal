@@ -19,7 +19,7 @@
 
 import fsSync from 'node:fs';
 import nodePath from 'node:path';
-import { requireToken, listProjectItems } from '../lib/graphql.mjs';
+import { requireToken, listProjectItems } from '../lib/github.mjs';
 import { REPO_OWNER, REPO_NAME } from '../lib/config.mjs';
 import { getCurrentBranch, ghCli } from '../lib/sh.mjs';
 import { getActiveMilestone, listMilestones } from '../lib/milestones.mjs';

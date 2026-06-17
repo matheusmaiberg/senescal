@@ -19,7 +19,7 @@
  */
 
 import { git } from '#lib/git';
-import { requireToken } from '../lib/graphql.mjs';
+import { requireToken } from '../lib/github.mjs';
 import { ghCli, getCurrentBranch } from '../lib/sh.mjs';
 
 const PROTECTED_BRANCHES = new Set(['master', 'main', 'deploy']);

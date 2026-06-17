@@ -18,7 +18,7 @@ import { writeFileSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { requireToken } from '../lib/graphql.mjs';
+import { requireToken } from '../lib/github.mjs';
 import { sh } from '../lib/sh.mjs';
 import { issuesConfig, issueBody } from '../../lib/issues.mjs';
 

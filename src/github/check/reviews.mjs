@@ -13,7 +13,7 @@
  */
 
 import { REPO_OWNER, REPO_NAME } from '../lib/config.mjs';
-import { requireToken } from '../lib/graphql.mjs';
+import { requireToken } from '../lib/github.mjs';
 import { getCurrentBranch, ghCli } from '../lib/sh.mjs';
 
 // ─── helpers ─────────────────────────────────────────────────────────────────

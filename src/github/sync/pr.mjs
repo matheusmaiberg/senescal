@@ -21,7 +21,7 @@ import {
   findIssue,
   findIssueWithMetadata,
   moveToStatus,
-} from '../lib/graphql.mjs';
+} from '../lib/github.mjs';
 
 import { getCurrentBranch, sh } from '../lib/sh.mjs';
 

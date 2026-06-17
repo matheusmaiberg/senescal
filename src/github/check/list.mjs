@@ -13,7 +13,7 @@
  * Read-only — só consulta, não modifica nada.
  */
 
-import { requireToken, listProjectItems } from '../lib/graphql.mjs';
+import { requireToken, listProjectItems } from '../lib/github.mjs';
 import { PROJECT_NUMBER } from '../lib/config.mjs';
 
 const STATUS_ORDER = { 'In Progress': 1, Review: 2, Backlog: 3, Done: 4 };

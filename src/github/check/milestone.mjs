@@ -15,7 +15,7 @@
  * Read-only — não modifica nada.
  */
 
-import { requireToken } from '../lib/graphql.mjs';
+import { requireToken } from '../lib/github.mjs';
 import { REQUIRE_MILESTONE, REPO_OWNER, REPO_NAME } from '../lib/config.mjs';
 import { ghCli, getCurrentBranch } from '../lib/sh.mjs';
 

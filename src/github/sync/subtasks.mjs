@@ -18,7 +18,7 @@ import {
   findIssue,
   findIssueByNumber,
   execGraphQLSubIssues,
-} from '../lib/graphql.mjs';
+} from '../lib/github.mjs';
 
 import { REPO_ID } from '../lib/config.mjs';
 

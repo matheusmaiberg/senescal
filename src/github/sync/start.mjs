@@ -24,7 +24,7 @@ import {
   moveToStatus,
   setDate,
   setType,
-} from '../lib/graphql.mjs';
+} from '../lib/github.mjs';
 
 import { slugify, inferType } from '../lib/text.mjs';
 

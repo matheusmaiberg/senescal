@@ -17,7 +17,7 @@ import {
   requireToken,
   findIssueByNumber,
   moveToStatus,
-} from '../lib/graphql.mjs';
+} from '../lib/github.mjs';
 import { REPO_OWNER, PROJECT_NUMBER, STATUS_OPTIONS } from '../lib/config.mjs';
 import { ghCli } from '../lib/sh.mjs';
 

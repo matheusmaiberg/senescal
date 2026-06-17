@@ -15,7 +15,7 @@
  * Read-only — não modifica nada.
  */
 
-import { requireToken } from '../lib/graphql.mjs';
+import { requireToken } from '../lib/github.mjs';
 import { listMilestones, getActiveMilestone } from '../lib/milestones.mjs';
 
 export default {

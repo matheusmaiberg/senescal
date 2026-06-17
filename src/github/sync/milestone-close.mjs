@@ -14,7 +14,7 @@
  *   5. Limpa .milestone-active.json se era o milestone ativo
  */
 
-import { requireToken } from '../lib/graphql.mjs';
+import { requireToken } from '../lib/github.mjs';
 import { ghCli } from '../lib/sh.mjs';
 import { REPO_OWNER, REPO_NAME } from '../lib/config.mjs';
 import {

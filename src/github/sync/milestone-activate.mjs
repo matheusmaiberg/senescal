@@ -9,7 +9,7 @@
  * sync/milestone.mjs (criação) não é alterado.
  */
 
-import { requireToken } from '../lib/graphql.mjs';
+import { requireToken } from '../lib/github.mjs';
 import {
   getActiveMilestone,
   resolveMilestone,

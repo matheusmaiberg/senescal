@@ -15,7 +15,7 @@ import {
   findPR,
   findIssue,
   moveToStatus,
-} from '../lib/graphql.mjs';
+} from '../lib/github.mjs';
 
 import { ghCli } from '../lib/sh.mjs';
 

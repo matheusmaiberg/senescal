@@ -15,7 +15,7 @@ import {
   requireToken,
   resolveIssueOrDraft,
   execGraphQL,
-} from '../lib/graphql.mjs';
+} from '../lib/github.mjs';
 import { ghCli } from '../lib/sh.mjs';
 
 export default {
