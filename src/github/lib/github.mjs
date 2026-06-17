@@ -6,7 +6,8 @@
  * eliminando a necessidade de passar projectId/fieldId explicitamente.
  *
  * Dependências atuais:
- *   - lib/graphql.mjs  — implementação consolidada (camada 2 provisória)
+ *   - lib/graphql.mjs   — implementação consolidada (camada 2 provisória)
+ *   - lib/mutations.mjs — addItemToProject / updateDraftIssueBody (issue #253)
  *
  * Quando as issues #227–#229 forem implementadas:
  *   - lib/auth.mjs     — substituirá requireToken / getProjectId
@@ -17,6 +18,12 @@
  *
  * PRD: docs/especificacoes/github-sync-refactor/prd.md (Camada 3, passo 14)
  */
+
+import { PROJECT_ID } from './config.mjs';
+import {
+  addItemToProject as _addItemToProject,
+  updateDraftIssueBody as _updateDraftIssueBody,
+} from './mutations.mjs';
 
 export {
   // ── Auth / bootstrap ──────────────────────────────────────────────────────
@@ -43,3 +50,27 @@ export {
   setDate,
   setType,
 } from './graphql.mjs';
+
+// ── Mutations de escrita (mutations.mjs) ──────────────────────────────────────
+
+/**
+ * Adiciona uma issue/PR ao projeto configurado.
+ * Injeta PROJECT_ID de config.mjs automaticamente.
+ *
+ * @param {string} contentId — node-id da issue ou PR
+ * @returns {{ ok: boolean, data?: { itemId: string }, error?: string }}
+ */
+export function addItemToProject(contentId) {
+  return _addItemToProject(PROJECT_ID, contentId);
+}
+
+/**
+ * Atualiza o body de um DraftIssue no projeto.
+ *
+ * @param {string} draftId — node-id do DraftIssue
+ * @param {string} body    — novo conteúdo markdown
+ * @returns {{ ok: boolean, data?: object, error?: string }}
+ */
+export function updateDraftIssueBody(draftId, body) {
+  return _updateDraftIssueBody(draftId, body);
+}
