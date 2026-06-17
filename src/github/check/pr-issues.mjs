@@ -18,10 +18,9 @@
  * Read-only — não modifica nada.
  */
 
-import { spawnSync } from 'node:child_process';
 import { git } from '#lib/git';
 import { requireToken } from '../lib/graphql.mjs';
-import { getCurrentBranch } from '../lib/sh.mjs';
+import { ghCli, getCurrentBranch } from '../lib/sh.mjs';
 
 const PROTECTED_BRANCHES = new Set(['master', 'main', 'deploy']);
 const MAX_CONFLICTS = 3;
@@ -31,18 +30,10 @@ const MAX_CONFLICTS = 3;
  * Lança erro se o comando falhar.
  */
 function fetchOpenIssues() {
-  const res = spawnSync(
-    'gh',
-    ['issue', 'list', '--state', 'open', '--json', 'number,title,labels', '--limit', '100'],
-    { encoding: 'utf-8', timeout: 30000 },
-  );
+  const stdout = ghCli([
+    'issue', 'list', '--state', 'open', '--json', 'number,title,labels', '--limit', '100',
+  ]);
 
-  if (res.status !== 0) {
-    const stderr = (res.stderr ?? '').trim();
-    throw new Error(stderr || 'gh issue list falhou');
-  }
-
-  const stdout = (res.stdout ?? '').trim();
   if (!stdout) return [];
 
   try {
