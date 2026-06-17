@@ -113,29 +113,6 @@ export function execGraphQLSubIssues(query, variables = {}) {
   }
 }
 
-// ─── runSync ─────────────────────────────────────────────────────────────────
-
-/**
- * Executa comando shell síncrono retornando stdout sem whitespace.
- * @param {string} cmd
- * @param {{ cwd?: string }} [opts]
- * @returns {string}
- */
-export function runSync(cmd, { cwd } = {}) {
-  return execSync(cmd, { encoding: 'utf-8', cwd, timeout: 30000 }).trim();
-}
-
-// ─── getCurrentBranch ────────────────────────────────────────────────────────
-
-/**
- * Retorna o nome da branch atual.
- * @param {string} repoRoot — caminho absoluto da raiz do repo
- * @returns {string}
- */
-export function getCurrentBranch(repoRoot) {
-  return runSync('git branch --show-current', { cwd: repoRoot });
-}
-
 // ─── slugify ─────────────────────────────────────────────────────────────────
 
 /**
