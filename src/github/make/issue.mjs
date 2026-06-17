@@ -1,6 +1,8 @@
 /**
  * github/make/issue.mjs — Cria uma issue GitHub rica via gh issue create
  *
+ * Toda execução de processo externo passa por sh() de lib/sh.mjs (sem spawnSync direto).
+ *
  * Comando: prismanage github make issue [flags]
  *
  * Flags:
