@@ -12,10 +12,8 @@
  */
 
 import { execSync, spawnSync } from 'node:child_process';
-import { writeFileSync, unlinkSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { updateManageConfig } from '#lib/manage-config';
+import { applyMergeSettings, applyBranchProtection, PROTECTED_BRANCH, REQUIRED_CHECKS } from '../lib/branch-protection.mjs';
 
 // Views a criar manualmente (API não suporta criação de views em Projects v2)
 const PROJECT_VIEWS = [
@@ -113,6 +111,8 @@ export default {
         lines.push(`    Campos  : ${v.fields}`);
         return lines.join('\n');
       });
+      steps.push(applyMergeSettings(owner, name, { dryRun: true }).message);
+      steps.push(applyBranchProtection(owner, name, PROTECTED_BRANCH, { dryRun: true }).message);
       steps.push(
         `📋 Configure as ${PROJECT_VIEWS.length} views manualmente em:\n` +
         `   ${projectUrl}\n\n` +
@@ -154,37 +154,9 @@ export default {
     updateManageConfig({ githubProject });
     steps.push('manage.config.json atualizado (bloco githubProject)');
 
-    // 4. Merge settings — só merge commit
-    try {
-      sh(`gh api repos/${owner}/${name} --method PATCH \
-        --field allow_squash_merge=false \
-        --field allow_rebase_merge=false \
-        --field allow_merge_commit=true`);
-      steps.push('Merge settings: só merge commit (squash e rebase desabilitados)');
-    } catch {
-      steps.push('⚠ Merge settings: falhou (sem permissão de admin?)');
-    }
-
-    // 5. Branch protection em master
-    const REQUIRED_CHECKS = ['Cloudflare Pages'];
-    const protection = {
-      required_status_checks: { strict: true, contexts: REQUIRED_CHECKS },
-      enforce_admins: true,
-      required_pull_request_reviews: { required_approving_review_count: 0, dismiss_stale_reviews: false },
-      restrictions: null,
-      required_linear_history: false,
-      allow_force_pushes: false,
-      allow_deletions: false,
-    };
-    try {
-      const tmpFile = join(tmpdir(), `bp-prismanage.json`);
-      writeFileSync(tmpFile, JSON.stringify(protection));
-      sh(`gh api repos/${owner}/${name}/branches/master/protection --method PUT --input "${tmpFile}"`);
-      unlinkSync(tmpFile);
-      steps.push(`Branch protection em master: PR obrigatório + ${REQUIRED_CHECKS.join(', ')} + push direto bloqueado`);
-    } catch {
-      steps.push('⚠ Branch protection: falhou (sem permissão de admin?)');
-    }
+    // 4. Merge settings + branch protection (via lib compartilhada)
+    steps.push(applyMergeSettings(owner, name).message);
+    steps.push(applyBranchProtection(owner, name, PROTECTED_BRANCH).message);
 
     // 6. Views — API não suporta criação; guiar o usuário e abrir no browser
     const projectUrl = `https://github.com/orgs/${owner}/projects/${project.number}`;
