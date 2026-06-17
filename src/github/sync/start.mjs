@@ -12,7 +12,6 @@
  *   6. Cria branch feat/<slug>
  */
 
-import { execSync, spawnSync } from 'node:child_process';
 import { writeFileSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -26,10 +25,10 @@ import {
   setType,
   inferType,
   slugify,
-  runSync,
 } from '../lib/graphql.mjs';
 
 import { REPO_OWNER, PROJECT_NUMBER, STATUS_OPTIONS, START_DATE_FIELD_ID } from '../lib/config.mjs';
+import { ghCli, git } from '../lib/sh.mjs';
 
 export default {
   name: 'github-sync-start',
@@ -100,15 +99,7 @@ export default {
 
     let issueUrl;
     try {
-      const result = spawnSync('gh', ['issue', 'create', '--title', draft.title, '--body-file', tmpFile], {
-        cwd: repoRoot,
-        encoding: 'utf-8',
-        timeout: 30000,
-      });
-      if (result.status !== 0) {
-        throw new Error(result.stderr?.trim() || 'gh issue create falhou');
-      }
-      issueUrl = result.stdout.trim();
+      issueUrl = ghCli(['issue', 'create', '--title', draft.title, '--body-file', tmpFile], { cwd: repoRoot });
     } finally {
       try { unlinkSync(tmpFile); } catch { /* ignorar */ }
     }
@@ -121,10 +112,10 @@ export default {
 
     // 3. Adicionar ao projeto
     log.info('Adicionando ao projeto...');
-    runSync(`gh project item-add ${PROJECT_NUMBER} --owner "${REPO_OWNER}" --url ${issueUrl}`, { cwd: repoRoot });
+    ghCli(['project', 'item-add', String(PROJECT_NUMBER), '--owner', REPO_OWNER, '--url', issueUrl], { cwd: repoRoot });
 
     // 4. Aguardar propagação GraphQL
-    execSync('node -e "setTimeout(()=>process.exit(0), 2000)"', { stdio: 'ignore' });
+    await new Promise((resolve) => setTimeout(resolve, 2000));
 
     // 5. Buscar item no projeto e mover para In Progress
     log.info('Buscando item no projeto...');
@@ -151,10 +142,10 @@ export default {
     // 8. Criar ou fazer checkout da branch
     log.info(`Criando branch: ${branchName}`);
     try {
-      runSync(`git checkout -b ${branchName}`, { cwd: repoRoot });
+      git(['checkout', '-b', branchName], { cwd: repoRoot });
     } catch {
       log.warn(`Branch ${branchName} já existe, fazendo checkout`);
-      runSync(`git checkout ${branchName}`, { cwd: repoRoot });
+      git(['checkout', branchName], { cwd: repoRoot });
     }
 
     return {

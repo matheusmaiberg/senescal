@@ -11,13 +11,13 @@
  */
 
 import { readFileSync, existsSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
 import {
   requireToken,
   findDraftIssue,
   findIssue,
   execGraphQL,
 } from '../lib/graphql.mjs';
+import { ghCli } from '../lib/sh.mjs';
 
 export default {
   name: 'github-sync-update-desc',
@@ -108,11 +108,7 @@ export default {
       const issue = findIssue(title);
       log.info(`Issue encontrada: #${issue.number} — "${issue.title}"`);
 
-      spawnSync('gh', ['issue', 'edit', String(issue.number), '--body', newBody], {
-        cwd: paths.root,
-        stdio: 'inherit',
-        timeout: 30000,
-      });
+      ghCli(['issue', 'edit', String(issue.number), '--body', newBody], { cwd: paths.root });
 
       return {
         ok: true,
