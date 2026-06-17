@@ -18,6 +18,11 @@
  * PRD: docs/especificacoes/github-sync-refactor/prd.md (Camada 3, passo 14)
  */
 
+import { PROJECT_ID } from './config.mjs';
+import {
+  addItemToProject as _addItemToProject,
+} from './mutations.mjs';
+
 export {
   // ── Auth / bootstrap ──────────────────────────────────────────────────────
   requireToken,
@@ -43,3 +48,18 @@ export {
   setDate,
   setType,
 } from './graphql.mjs';
+
+export {
+  // ── Mutations de mutations.mjs ────────────────────────────────────────────
+  updateDraftIssueBody,
+} from './mutations.mjs';
+
+/**
+ * Adiciona uma issue (ou PR) ao projeto, com projectId injetado da config.
+ *
+ * @param {string} contentId — node-id da issue ou PR
+ * @returns {{ ok: boolean, data?: { itemId: string }, error?: string }}
+ */
+export function addItemToProject(contentId) {
+  return _addItemToProject(PROJECT_ID, contentId);
+}
