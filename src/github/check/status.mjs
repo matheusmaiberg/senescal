@@ -8,8 +8,8 @@
  * Read-only — não modifica nada.
  */
 
-import { requireToken, runSync } from '../lib/graphql.mjs';
-
+import { execSync } from 'node:child_process';
+import { requireToken } from '../lib/graphql.mjs';
 import { REPO_OWNER, REPO_NAME } from '../lib/config.mjs';
 
 export default {
@@ -35,11 +35,14 @@ export default {
 
     log.info('Buscando status do projeto...');
 
-    let result;
+    let allProjects;
     try {
-      result = runSync(
-        `gh project list --owner ${REPO_OWNER} --format json -q ".projects[] | select(.title==\\"${REPO_NAME}\\") | {number, title, closed}"`
-      );
+      const raw = execSync(`gh project list --owner ${REPO_OWNER} --format json`, {
+        encoding: 'utf-8',
+        stdio: ['pipe', 'pipe', 'pipe'],
+        timeout: 15000,
+      }).trim();
+      allProjects = JSON.parse(raw).projects ?? [];
     } catch (err) {
       return {
         ok: false,
@@ -48,21 +51,15 @@ export default {
       };
     }
 
-    if (!result) {
+    const projectInfo = allProjects.find(p => p.title === REPO_NAME);
+
+    if (!projectInfo) {
       return {
         ok: false,
         message: `Projeto "${REPO_NAME}" não encontrado`,
         fix_hint: `Verifique o projeto em https://github.com/${REPO_OWNER}/projects (ou rode: gh auth refresh -s read:project)`,
         details: ['Nenhum projeto com esse título encontrado na conta'],
       };
-    }
-
-    let projectInfo;
-    try {
-      projectInfo = JSON.parse(result);
-    } catch {
-      // resultado pode ser texto puro, não JSON
-      projectInfo = { raw: result };
     }
 
     const isClosed = projectInfo.closed === true;
