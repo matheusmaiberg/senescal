@@ -29,7 +29,7 @@ import {
   runSync,
 } from '../lib/graphql.mjs';
 
-import { PROJECT_NUMBER, STATUS_OPTIONS, START_DATE_FIELD_ID } from '../lib/config.mjs';
+import { REPO_OWNER, PROJECT_NUMBER, STATUS_OPTIONS, START_DATE_FIELD_ID } from '../lib/config.mjs';
 
 export default {
   name: 'github-sync-start',
@@ -113,7 +113,7 @@ export default {
 
     // 3. Adicionar ao projeto
     log.info('Adicionando ao projeto...');
-    runSync(`gh project item-add ${PROJECT_NUMBER} --owner "@me" --url ${issueUrl}`, { cwd: repoRoot });
+    runSync(`gh project item-add ${PROJECT_NUMBER} --owner "${REPO_OWNER}" --url ${issueUrl}`, { cwd: repoRoot });
 
     // 4. Aguardar propagação GraphQL
     execSync('node -e "setTimeout(()=>process.exit(0), 2000)"', { stdio: 'ignore' });
