@@ -1,7 +1,7 @@
 /**
  * github/sync/milestone-activate.mjs — Ativa um milestone existente no GitHub
  *
- * Comando: prismanage github sync milestone activate <query>
+ * Comando: prismanage github sync milestone-activate <query>
  *
  * Resolve o milestone por substring do título via resolveMilestone(),
  * seta .milestone-active.json e retorna ok com o milestone ativado.
@@ -30,7 +30,7 @@ export default {
       return {
         ok: false,
         message: 'Argumento obrigatório: substring do título do milestone',
-        fix_hint: 'Uso: prismanage github sync milestone activate <query>',
+        fix_hint: 'Uso: prismanage github sync milestone-activate <query>',
       };
     }
 
