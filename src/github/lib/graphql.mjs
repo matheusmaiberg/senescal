@@ -382,6 +382,32 @@ export function findIssueWithMetadata(issueNumber) {
   };
 }
 
+// ─── resolveIssueOrDraft ─────────────────────────────────────────────────────
+
+/**
+ * Tenta encontrar um DraftIssue primeiro; se não achar, tenta Issue real.
+ *
+ * @param {string} titleQuery — substring do título
+ * @returns {{ type: 'draft', itemId, draftId, title, body }
+ *          |{ type: 'issue', itemId, issueId, number, title, url }}
+ * @throws se nenhum dos dois for encontrado
+ */
+export function resolveIssueOrDraft(titleQuery) {
+  try {
+    const draft = findDraftIssue(titleQuery);
+    return { type: 'draft', ...draft };
+  } catch {
+    // Não era DraftIssue — tenta Issue real
+  }
+
+  try {
+    const issue = findIssue(titleQuery);
+    return { type: 'issue', ...issue };
+  } catch {
+    throw new Error(`Nenhum DraftIssue ou Issue encontrado com título "${titleQuery}"`);
+  }
+}
+
 // ─── requireToken ────────────────────────────────────────────────────────────
 
 /**

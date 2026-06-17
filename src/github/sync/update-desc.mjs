@@ -13,8 +13,7 @@
 import { readFileSync, existsSync } from 'node:fs';
 import {
   requireToken,
-  findDraftIssue,
-  findIssue,
+  resolveIssueOrDraft,
   execGraphQL,
 } from '../lib/graphql.mjs';
 import { ghCli } from '../lib/sh.mjs';
@@ -77,13 +76,21 @@ export default {
       };
     }
 
-    // Tenta DraftIssue primeiro, depois Issue real
     log.info(`Buscando "${title}" no projeto...`);
 
-    // Tentativa 1: DraftIssue
+    let resolved;
     try {
-      const draft = findDraftIssue(title);
-      log.info(`DraftIssue encontrado: "${draft.title}"`);
+      resolved = resolveIssueOrDraft(title);
+    } catch (err) {
+      return {
+        ok: false,
+        message: err.message,
+        fix_hint: 'Verifique o título no GitHub Projects',
+      };
+    }
+
+    if (resolved.type === 'draft') {
+      log.info(`DraftIssue encontrado: "${resolved.title}"`);
 
       const mutation = `
         mutation($id: ID!, $body: String!) {
@@ -92,35 +99,24 @@ export default {
           }
         }
       `;
-      execGraphQL(mutation, { id: draft.draftId, body: newBody });
+      execGraphQL(mutation, { id: resolved.draftId, body: newBody });
 
       return {
         ok: true,
-        message: `Body atualizado: DraftIssue "${draft.title}"`,
+        message: `Body atualizado: DraftIssue "${resolved.title}"`,
         details: [`Body: ${newBody.substring(0, 80)}${newBody.length > 80 ? '...' : ''}`],
       };
-    } catch (draftErr) {
-      // Não era DraftIssue — tenta Issue real
     }
 
-    // Tentativa 2: Issue real
-    try {
-      const issue = findIssue(title);
-      log.info(`Issue encontrada: #${issue.number} — "${issue.title}"`);
+    // Issue real
+    log.info(`Issue encontrada: #${resolved.number} — "${resolved.title}"`);
 
-      ghCli(['issue', 'edit', String(issue.number), '--body', newBody], { cwd: paths.root });
+    ghCli(['issue', 'edit', String(resolved.number), '--body', newBody], { cwd: paths.root });
 
-      return {
-        ok: true,
-        message: `Body atualizado: Issue #${issue.number} "${issue.title}"`,
-        details: [`Body: ${newBody.substring(0, 80)}${newBody.length > 80 ? '...' : ''}`],
-      };
-    } catch (issueErr) {
-      return {
-        ok: false,
-        message: `Nenhum DraftIssue ou Issue encontrado com título "${title}"`,
-        fix_hint: 'Verifique o título no GitHub Projects',
-      };
-    }
+    return {
+      ok: true,
+      message: `Body atualizado: Issue #${resolved.number} "${resolved.title}"`,
+      details: [`Body: ${newBody.substring(0, 80)}${newBody.length > 80 ? '...' : ''}`],
+    };
   },
 };
