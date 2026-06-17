@@ -16,8 +16,8 @@ import { writeFileSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { requireToken } from '../lib/auth.mjs';
 import {
+  requireToken,
   findIssue,
   findIssueWithMetadata,
   moveToStatus,
