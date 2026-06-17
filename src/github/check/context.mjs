@@ -43,8 +43,11 @@ function milestoneSlug(title) {
   };
   return title
     .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, '') // remove pontuação
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '') // remove diacríticos (ã→a, ç→c, etc.)
+    .replace(/[^a-z0-9\s]/g, '')    // remove pontuação
     .split(/\s+/)
+    .filter(Boolean)
     .map(word => wordMap[word] ?? word)
     .join('-');
 }
