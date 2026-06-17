@@ -12,9 +12,10 @@
  *   listMilestones({ state })                       — GET REST
  *   setIssueMilestone(issueNumber, milestoneNumber) — PATCH REST
  *   resolveMilestone(titleQuery)                    — resolve número por substring
+ *   getMilestoneDocPath(milestoneTitle, repoRoot)   — resolve path em docs/milestones/ pelo frontmatter
  */
 
-import { existsSync, readFileSync, writeFileSync, unlinkSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, unlinkSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { ghCli } from './sh.mjs';
@@ -130,4 +131,33 @@ export function setIssueMilestone(issueNumber, milestoneNumber) {
     '-X', 'PATCH',
     '-f', `milestone=${milestoneNumber}`,
   ]);
+}
+
+// ─── Docs locais ─────────────────────────────────────────────────────────────
+
+/**
+ * Resolve o path relativo do arquivo de doc de um milestone em docs/milestones/.
+ *
+ * Lê todos os .md em docs/milestones/, faz parse do frontmatter YAML e
+ * compara o campo `milestone:` com o título recebido.
+ *
+ * @param {string} milestoneTitle — título exato do milestone (campo `milestone:` no frontmatter)
+ * @param {string} repoRoot       — path absoluto da raiz do repositório
+ * @returns {string|null}         — path relativo (ex: "docs/milestones/foo.md") ou null se não encontrar
+ */
+export function getMilestoneDocPath(milestoneTitle, repoRoot) {
+  const docsDir = join(repoRoot, 'docs', 'milestones');
+  if (!existsSync(docsDir)) return null;
+
+  const files = readdirSync(docsDir).filter(f => f.endsWith('.md'));
+
+  for (const file of files) {
+    const content = readFileSync(join(docsDir, file), 'utf-8');
+    const match = content.match(/^---[\s\S]*?^milestone:\s*["']?(.+?)["']?\s*$/m);
+    if (match && match[1] === milestoneTitle) {
+      return `docs/milestones/${file}`;
+    }
+  }
+
+  return null;
 }
