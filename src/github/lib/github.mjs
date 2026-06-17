@@ -5,61 +5,184 @@
  * Re-exporta as funções de camada 2 com os IDs de config já preenchidos,
  * eliminando a necessidade de passar projectId/fieldId explicitamente.
  *
- * Dependências atuais:
- *   - lib/graphql.mjs  — implementação consolidada (camada 2 provisória)
- *
- * Quando as issues #227–#229 forem implementadas:
- *   - lib/auth.mjs     — substituirá requireToken / getProjectId
- *   - lib/queries.mjs  — substituirá find* / listProjectItems
- *   - lib/mutations.mjs — substituirá moveToStatus / setDate / setType
+ * Dependências:
+ *   - lib/auth.mjs      — requireToken, getProjectId
+ *   - lib/queries.mjs   — find* / listProjectItems (Camada 2)
+ *   - lib/mutations.mjs — moveToStatus / setDate / setType / addItemToProject /
+ *                         updateDraftIssueBody / withRetry (Camada 2)
+ *   - lib/transport/graphql.mjs — execGraphQL, execGraphQLSubIssues (Camada 1)
+ *   - lib/config.mjs    — IDs injetados automaticamente
  *
  * Plugins NUNCA devem importar de graphql.mjs diretamente — usar este módulo.
  *
  * PRD: docs/especificacoes/github-sync-refactor/prd.md (Camada 3, passo 14)
  */
 
-import { PROJECT_ID } from './config.mjs';
 import {
+  PROJECT_ID,
+  REPO_OWNER,
+  REPO_NAME,
+  STATUS_FIELD_ID,
+  TYPE_FIELD_ID,
+} from './config.mjs';
+
+import { getProjectId as _getProjectId } from './auth.mjs';
+
+import {
+  findDraftIssue as _findDraftIssue,
+  findIssue as _findIssue,
+  findIssueByNumber as _findIssueByNumber,
+  findPR as _findPR,
+  findIssueWithMetadata as _findIssueWithMetadata,
+  listProjectItems as _listProjectItems,
+} from './queries.mjs';
+
+import {
+  moveToStatus as _moveToStatus,
+  setDate as _setDate,
+  setType as _setType,
   addItemToProject as _addItemToProject,
 } from './mutations.mjs';
 
-export {
-  // ── Auth / bootstrap ──────────────────────────────────────────────────────
-  requireToken,
-  getProjectId,
-} from './auth.mjs';
+export { execGraphQL, execGraphQLSubIssues } from './transport/graphql.mjs';
 
-export {
-  // ── Transporte GraphQL ────────────────────────────────────────────────────
-  execGraphQL,
-  execGraphQLSubIssues,
+export { requireToken } from './auth.mjs';
 
-  // ── Queries de leitura ────────────────────────────────────────────────────
-  findDraftIssue,
-  findIssue,
-  findIssueByNumber,
-  findIssueWithMetadata,
-  findPR,
-  listProjectItems,
-  resolveIssueOrDraft,
+export { withRetry, updateDraftIssueBody } from './mutations.mjs';
 
-  // ── Mutations de escrita ──────────────────────────────────────────────────
-  moveToStatus,
-  setDate,
-  setType,
-} from './graphql.mjs';
-
-export {
-  // ── Mutations de mutations.mjs ────────────────────────────────────────────
-  updateDraftIssueBody,
-} from './mutations.mjs';
+// ─── getProjectId ─────────────────────────────────────────────────────────────
 
 /**
- * Adiciona uma issue (ou PR) ao projeto, com projectId injetado da config.
+ * Resolve o node-id do GitHub Project (delegado para auth.mjs com config injetado).
+ * @returns {string} node-id do ProjectV2
+ */
+export function getProjectId() {
+  return _getProjectId(REPO_OWNER, REPO_NAME, PROJECT_ID);
+}
+
+// ─── Queries de leitura — com projectId/repo injetados de config.mjs ──────────
+
+/**
+ * Busca um DraftIssue no projeto pelo substring do título.
+ * @param {string} titleQuery — substring do título (case-insensitive)
+ * @returns {{ itemId, draftId, title, body }}
+ * @throws se nenhum ou múltiplos encontrados
+ */
+export function findDraftIssue(titleQuery) {
+  return _findDraftIssue(getProjectId(), titleQuery);
+}
+
+/**
+ * Busca um Issue no projeto pelo substring do título.
+ * @param {string} titleQuery — substring do título (case-insensitive)
+ * @returns {{ itemId, issueId, number, title, url }}
+ * @throws se nenhum ou múltiplos encontrados
+ */
+export function findIssue(titleQuery) {
+  return _findIssue(getProjectId(), titleQuery);
+}
+
+/**
+ * Busca um Issue no projeto pelo número exato.
+ * @param {number} issueNumber — número da issue
+ * @returns {{ itemId, issueId, number, title, url }}
+ * @throws se não encontrado
+ */
+export function findIssueByNumber(issueNumber) {
+  return _findIssueByNumber(getProjectId(), issueNumber);
+}
+
+/**
+ * Busca um PR aberto pelo substring do título.
+ * @param {string} titleQuery — substring do título (case-insensitive)
+ * @returns {{ id, number, title, headRefName }}
+ * @throws se nenhum ou múltiplos encontrados
+ */
+export function findPR(titleQuery) {
+  return _findPR(REPO_OWNER, REPO_NAME, titleQuery);
+}
+
+/**
+ * Busca metadados completos de uma issue pelo número (REST API).
+ * @param {number} issueNumber — número da issue
+ * @returns {{ body: string, labels: string[], assignees: string[] }}
+ */
+export function findIssueWithMetadata(issueNumber) {
+  return _findIssueWithMetadata(REPO_OWNER, REPO_NAME, issueNumber);
+}
+
+/**
+ * Retorna todos os itens do projeto com título, número e status.
+ * @returns {Array<{ title, number, status }>}
+ */
+export function listProjectItems() {
+  return _listProjectItems(getProjectId());
+}
+
+// ─── resolveIssueOrDraft ──────────────────────────────────────────────────────
+
+/**
+ * Tenta encontrar um DraftIssue primeiro; se não achar, tenta Issue real.
  *
+ * @param {string} titleQuery — substring do título
+ * @returns {{ type: 'draft', itemId, draftId, title, body }
+ *          |{ type: 'issue', itemId, issueId, number, title, url }}
+ * @throws se nenhum dos dois for encontrado
+ */
+export function resolveIssueOrDraft(titleQuery) {
+  try {
+    const draft = findDraftIssue(titleQuery);
+    return { type: 'draft', ...draft };
+  } catch {
+    // Não era DraftIssue — tenta Issue real
+  }
+
+  try {
+    const issue = findIssue(titleQuery);
+    return { type: 'issue', ...issue };
+  } catch {
+    throw new Error(`Nenhum DraftIssue ou Issue encontrado com título "${titleQuery}"`);
+  }
+}
+
+// ─── Mutations de escrita — com projectId/fieldId injetados de config.mjs ─────
+
+/**
+ * Move um item do projeto para o status especificado.
+ * @param {string} itemId
+ * @param {string} optionId
+ * @returns {{ ok: boolean, data?: object, error?: string }}
+ */
+export function moveToStatus(itemId, optionId) {
+  return _moveToStatus(getProjectId(), itemId, STATUS_FIELD_ID, optionId);
+}
+
+/**
+ * Define um campo de data num item do projeto.
+ * @param {string} itemId
+ * @param {string} fieldId
+ * @param {string} dateStr — formato YYYY-MM-DD
+ * @returns {{ ok: boolean, data?: object, error?: string }}
+ */
+export function setDate(itemId, fieldId, dateStr) {
+  return _setDate(getProjectId(), itemId, fieldId, dateStr);
+}
+
+/**
+ * Define o campo Type de um item do projeto.
+ * @param {string} itemId
+ * @param {string} optionId
+ * @returns {{ ok: boolean, data?: object, error?: string }}
+ */
+export function setType(itemId, optionId) {
+  return _setType(getProjectId(), itemId, TYPE_FIELD_ID, optionId);
+}
+
+/**
+ * Adiciona uma issue (ou PR) ao projeto via GraphQL.
  * @param {string} contentId — node-id da issue ou PR
  * @returns {{ ok: boolean, data?: { itemId: string }, error?: string }}
  */
 export function addItemToProject(contentId) {
-  return _addItemToProject(PROJECT_ID, contentId);
+  return _addItemToProject(getProjectId(), contentId);
 }
