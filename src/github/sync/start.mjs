@@ -28,8 +28,9 @@ import {
   slugify,
 } from '../lib/graphql.mjs';
 
-import { REPO_OWNER, PROJECT_NUMBER, STATUS_OPTIONS, START_DATE_FIELD_ID } from '../lib/config.mjs';
+import { REPO_OWNER, PROJECT_NUMBER, STATUS_OPTIONS, START_DATE_FIELD_ID, REQUIRE_MILESTONE } from '../lib/config.mjs';
 import { ghCli, git } from '../lib/sh.mjs';
+import { getActiveMilestone, setIssueMilestone } from '../lib/milestones.mjs';
 
 export default {
   name: 'github-sync-start',
@@ -62,6 +63,18 @@ export default {
     }
 
     const repoRoot = paths.root;
+
+    // Gate opt-in: REQUIRE_MILESTONE bloqueia se não houver milestone ativo
+    if (REQUIRE_MILESTONE) {
+      const active = getActiveMilestone();
+      if (!active) {
+        return {
+          ok: false,
+          message: 'REQUIRE_MILESTONE=true mas nenhum milestone ativo encontrado',
+          fix_hint: 'Crie e ative um milestone: prismanage github sync milestone <nome>',
+        };
+      }
+    }
 
     // 1. Encontrar draft issue
     log.info(`Buscando draft issue: "${titleQuery}"`);
@@ -111,6 +124,17 @@ export default {
     }
     log.info(`Issue #${issueNumber} criada: ${issueUrl}`);
 
+    // 2b. Atribuir milestone ativo se existir
+    const activeMilestone = getActiveMilestone();
+    if (activeMilestone) {
+      log.info(`Atribuindo milestone ativo #${activeMilestone.number} "${activeMilestone.title}"...`);
+      try {
+        setIssueMilestone(Number(issueNumber), activeMilestone.number);
+      } catch (err) {
+        log.warn(`Não foi possível atribuir milestone: ${err.message}`);
+      }
+    }
+
     // 3. Adicionar ao projeto
     log.info('Adicionando ao projeto...');
     ghCli(['project', 'item-add', String(PROJECT_NUMBER), '--owner', REPO_OWNER, '--url', issueUrl], { cwd: repoRoot });
@@ -149,6 +173,10 @@ export default {
       git(['checkout', branchName], { cwd: repoRoot });
     }
 
+    const milestoneDetail = activeMilestone
+      ? `Milestone: #${activeMilestone.number} "${activeMilestone.title}"`
+      : null;
+
     return {
       ok: true,
       message: `Task iniciada: #${issueNumber} — branch ${branchName}`,
@@ -156,8 +184,9 @@ export default {
         `Issue: #${issueNumber} — ${issueUrl}`,
         `Branch: ${branchName}`,
         `Status: In Progress`,
+        milestoneDetail,
         `Próximo: Implementar, commitar, depois rode: prismanage github sync pr <titulo>`,
-      ],
+      ].filter(Boolean),
     };
   },
 };

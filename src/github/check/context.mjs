@@ -22,6 +22,7 @@ import nodePath from 'node:path';
 import { requireToken, listProjectItems } from '../lib/graphql.mjs';
 import { REPO_OWNER, REPO_NAME } from '../lib/config.mjs';
 import { getCurrentBranch, ghCli } from '../lib/sh.mjs';
+import { getActiveMilestone, listMilestones } from '../lib/milestones.mjs';
 
 function buildAge(distDir) {
   try {
@@ -154,6 +155,30 @@ export default {
       }
     } else {
       details.push(`Board: nenhuma task In Progress`);
+    }
+
+    // Milestone (leitura local — zero rede extra)
+    details.push('');
+    const activeMilestone = getActiveMilestone();
+    if (activeMilestone) {
+      // Tentar enriquecer com progresso via REST (best-effort)
+      let milestoneDetail = `Milestone: #${activeMilestone.number} "${activeMilestone.title}"`;
+      try {
+        const milestones = listMilestones({ state: 'open' });
+        const m = milestones.find(x => x.number === activeMilestone.number);
+        if (m) {
+          const open   = m.open_issues   ?? 0;
+          const closed = m.closed_issues ?? 0;
+          const total  = open + closed;
+          const pct    = total > 0 ? Math.round((closed / total) * 100) : 0;
+          const progress = total > 0 ? `${pct}% (${closed}/${total})` : 'sem issues';
+          const stateTag = m.state !== 'open' ? ` [${m.state}]` : ' (open)';
+          milestoneDetail = `Milestone: #${m.number} "${m.title}"${stateTag} — ${progress}`;
+        }
+      } catch { /* best-effort */ }
+      details.push(milestoneDetail);
+    } else {
+      details.push(`Milestone: nenhum ativo → prismanage github sync milestone <nome>`);
     }
 
     // Reviews
