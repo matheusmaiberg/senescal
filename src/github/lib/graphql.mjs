@@ -13,19 +13,18 @@
  * As funções find* e listProjectItems são re-exportadas de lib/queries.mjs
  * (Camada 2) com IDs injetados do config — compatibilidade temporária.
  *
+ * As mutações (moveToStatus, setDate, setType) são re-exportadas de
+ * lib/mutations.mjs com IDs de config já injetados.
+ *
  * Auth helpers (requireToken, getProjectId) foram movidos para lib/auth.mjs.
  */
-
-import { ghCli } from './sh.mjs';
 
 import {
   PROJECT_ID,
   REPO_OWNER,
   REPO_NAME,
-  REPO_ID,
   STATUS_FIELD_ID,
   TYPE_FIELD_ID,
-  TYPE_OPTIONS,
 } from './config.mjs';
 
 import { execGraphQL, execGraphQLSubIssues } from './transport/graphql.mjs';
@@ -39,6 +38,12 @@ import {
   findIssueWithMetadata as _findIssueWithMetadata,
   listProjectItems as _listProjectItems,
 } from './queries.mjs';
+
+import {
+  moveToStatus as _moveToStatus,
+  setDate as _setDate,
+  setType as _setType,
+} from './mutations.mjs';
 
 import { getProjectId as _getProjectId } from './auth.mjs';
 
@@ -97,78 +102,6 @@ export function findPR(titleQuery) {
   return _findPR(REPO_OWNER, REPO_NAME, titleQuery);
 }
 
-// ─── moveToStatus ────────────────────────────────────────────────────────────
-
-/**
- * Move um item do projeto para o status especificado.
- * @param {string} itemId
- * @param {string} optionId
- */
-export function moveToStatus(itemId, optionId) {
-  const query = `
-    mutation($projectId: ID!, $itemId: ID!, $fieldId: ID!, $optionId: String!) {
-      updateProjectV2ItemFieldValue(input: {
-        projectId: $projectId
-        itemId: $itemId
-        fieldId: $fieldId
-        value: { singleSelectOptionId: $optionId }
-      }) {
-        projectV2Item { id }
-      }
-    }
-  `;
-  return execGraphQL(query, { projectId: getProjectId(), itemId, fieldId: STATUS_FIELD_ID, optionId });
-}
-
-// ─── setDate ─────────────────────────────────────────────────────────────────
-
-/**
- * Define um campo de data num item do projeto.
- * @param {string} itemId
- * @param {string} fieldId
- * @param {string} dateStr — formato YYYY-MM-DD
- */
-export function setDate(itemId, fieldId, dateStr) {
-  const query = `
-    mutation($projectId: ID!, $itemId: ID!, $fieldId: ID!, $date: Date!) {
-      updateProjectV2ItemFieldValue(input: {
-        projectId: $projectId
-        itemId: $itemId
-        fieldId: $fieldId
-        value: { date: $date }
-      }) {
-        projectV2Item { id }
-      }
-    }
-  `;
-  return execGraphQL(query, { projectId: getProjectId(), itemId, fieldId, date: dateStr });
-}
-
-// ─── setType ─────────────────────────────────────────────────────────────────
-
-/**
- * Define o campo Type de um item do projeto.
- * @param {string} itemId
- * @param {string} optionId
- */
-export function setType(itemId, optionId) {
-  const query = `
-    mutation($projectId: ID!, $itemId: ID!, $fieldId: ID!, $optionId: String!) {
-      updateProjectV2ItemFieldValue(input: {
-        projectId: $projectId
-        itemId: $itemId
-        fieldId: $fieldId
-        value: { singleSelectOptionId: $optionId }
-      }) {
-        projectV2Item { id }
-      }
-    }
-  `;
-  return execGraphQL(query, { projectId: getProjectId(), itemId, fieldId: TYPE_FIELD_ID, optionId });
-}
-
-// ─── listProjectItems ────────────────────────────────────────────────────────
-
 /**
  * Retorna todos os itens do projeto com título, número e status.
  * @returns {Array<{ title, number, status }>}
@@ -177,8 +110,6 @@ export function listProjectItems() {
   return _listProjectItems(getProjectId());
 }
 
-// ─── findIssueWithMetadata ───────────────────────────────────────────────────
-
 /**
  * Busca metadados completos de uma issue pelo número (REST API).
  * @param {number} issueNumber
@@ -186,6 +117,40 @@ export function listProjectItems() {
  */
 export function findIssueWithMetadata(issueNumber) {
   return _findIssueWithMetadata(REPO_OWNER, REPO_NAME, issueNumber);
+}
+
+// ─── moveToStatus — delegado para mutations.mjs ──────────────────────────────
+
+/**
+ * Move um item do projeto para o status especificado.
+ * @param {string} itemId
+ * @param {string} optionId
+ */
+export function moveToStatus(itemId, optionId) {
+  return _moveToStatus(getProjectId(), itemId, STATUS_FIELD_ID, optionId);
+}
+
+// ─── setDate — delegado para mutations.mjs ───────────────────────────────────
+
+/**
+ * Define um campo de data num item do projeto.
+ * @param {string} itemId
+ * @param {string} fieldId
+ * @param {string} dateStr — formato YYYY-MM-DD
+ */
+export function setDate(itemId, fieldId, dateStr) {
+  return _setDate(getProjectId(), itemId, fieldId, dateStr);
+}
+
+// ─── setType — delegado para mutations.mjs ───────────────────────────────────
+
+/**
+ * Define o campo Type de um item do projeto.
+ * @param {string} itemId
+ * @param {string} optionId
+ */
+export function setType(itemId, optionId) {
+  return _setType(getProjectId(), itemId, TYPE_FIELD_ID, optionId);
 }
 
 // ─── resolveIssueOrDraft ─────────────────────────────────────────────────────
@@ -213,4 +178,3 @@ export function resolveIssueOrDraft(titleQuery) {
     throw new Error(`Nenhum DraftIssue ou Issue encontrado com título "${titleQuery}"`);
   }
 }
-
