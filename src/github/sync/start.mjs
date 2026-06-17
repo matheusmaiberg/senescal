@@ -12,7 +12,7 @@
  *   6. Cria branch feat/<slug>
  */
 
-import { execSync } from 'node:child_process';
+import { execSync, spawnSync } from 'node:child_process';
 import { writeFileSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -100,7 +100,15 @@ export default {
 
     let issueUrl;
     try {
-      issueUrl = runSync(`gh issue create --title "${draft.title}" --body-file "${tmpFile}"`, { cwd: repoRoot });
+      const result = spawnSync('gh', ['issue', 'create', '--title', draft.title, '--body-file', tmpFile], {
+        cwd: repoRoot,
+        encoding: 'utf-8',
+        timeout: 30000,
+      });
+      if (result.status !== 0) {
+        throw new Error(result.stderr?.trim() || 'gh issue create falhou');
+      }
+      issueUrl = result.stdout.trim();
     } finally {
       try { unlinkSync(tmpFile); } catch { /* ignorar */ }
     }
