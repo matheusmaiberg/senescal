@@ -8,8 +8,8 @@
  * Read-only — não modifica nada.
  */
 
-import { execSync } from 'node:child_process';
 import { requireToken } from '../lib/graphql.mjs';
+import { ghCli } from '../lib/sh.mjs';
 import { REPO_OWNER, REPO_NAME } from '../lib/config.mjs';
 
 export default {
@@ -37,11 +37,7 @@ export default {
 
     let allProjects;
     try {
-      const raw = execSync(`gh project list --owner ${REPO_OWNER} --format json`, {
-        encoding: 'utf-8',
-        stdio: ['pipe', 'pipe', 'pipe'],
-        timeout: 15000,
-      }).trim();
+      const raw = ghCli(['project', 'list', '--owner', REPO_OWNER, '--format', 'json']);
       allProjects = JSON.parse(raw).projects ?? [];
     } catch (err) {
       return {
@@ -70,7 +66,7 @@ export default {
         ? `Projeto #${projectInfo.number} está fechado`
         : `Projeto #${projectInfo.number || '?'} acessível`,
       details: [
-        `Título: ${projectInfo.title ?? result}`,
+        `Título: ${projectInfo.title ?? '?'}`,
         `Número: ${projectInfo.number ?? '?'}`,
         isClosed ? 'Status: FECHADO' : 'Status: aberto',
       ],
