@@ -10,8 +10,8 @@
  *   4. Move issue para "Done"
  */
 
+import { requireToken } from '../lib/auth.mjs';
 import {
-  requireToken,
   findPR,
   findIssue,
   moveToStatus,

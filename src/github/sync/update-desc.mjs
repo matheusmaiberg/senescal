@@ -11,8 +11,8 @@
  */
 
 import { readFileSync, existsSync } from 'node:fs';
+import { requireToken } from '../lib/auth.mjs';
 import {
-  requireToken,
   resolveIssueOrDraft,
   execGraphQL,
 } from '../lib/github.mjs';

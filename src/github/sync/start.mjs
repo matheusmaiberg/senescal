@@ -17,8 +17,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 
+import { requireToken } from '../lib/auth.mjs';
 import {
-  requireToken,
   findDraftIssue,
   findIssueByNumber,
   moveToStatus,
