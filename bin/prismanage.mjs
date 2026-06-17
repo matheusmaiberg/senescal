@@ -33,7 +33,7 @@ const VERSION = '1.0.0';
 const ENGINE_DIR = path.join(__dirname, '..', 'src', '_engine');
 
 // Actions que identificam roteamento domain-first (devem casar com VALID_ACTIONS em _engine/discover.mjs)
-const DOMAIN_FIRST_ACTIONS = new Set(['check', 'make', 'sync', 'run', 'list']);
+const DOMAIN_FIRST_ACTIONS = new Set(['check', 'make', 'sync', 'run', 'list', 'create']);
 
 function logError(msg) { console.log(`\x1b[31m[ERROR]\x1b[0m ${msg}`); }
 
