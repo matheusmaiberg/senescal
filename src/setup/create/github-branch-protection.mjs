@@ -74,13 +74,8 @@ export default {
     }
 
     // 2. Branch protection em master
-    const checksJson = JSON.stringify({
-      strict: true,
-      checks: REQUIRED_CHECKS.map((c) => ({ context: c })),
-    });
-
     const protectionPayload = {
-      required_status_checks: { strict: true, checks: REQUIRED_CHECKS.map((c) => ({ context: c })) },
+      required_status_checks: { strict: true, contexts: REQUIRED_CHECKS },
       enforce_admins: true,
       required_pull_request_reviews: { required_approving_review_count: 0, dismiss_stale_reviews: false },
       restrictions: null,

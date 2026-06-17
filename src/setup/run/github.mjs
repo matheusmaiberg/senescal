@@ -168,7 +168,7 @@ export default {
     // 5. Branch protection em master
     const REQUIRED_CHECKS = ['Cloudflare Pages'];
     const protection = {
-      required_status_checks: { strict: true, checks: REQUIRED_CHECKS.map((c) => ({ context: c })) },
+      required_status_checks: { strict: true, contexts: REQUIRED_CHECKS },
       enforce_admins: true,
       required_pull_request_reviews: { required_approving_review_count: 0, dismiss_stale_reviews: false },
       restrictions: null,
