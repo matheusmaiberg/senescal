@@ -24,6 +24,39 @@ import { REPO_OWNER, REPO_NAME } from '../lib/config.mjs';
 import { getCurrentBranch, ghCli } from '../lib/sh.mjs';
 import { getActiveMilestone, listMilestones } from '../lib/milestones.mjs';
 
+/**
+ * Converte o título de um milestone em slug para o caminho docs/milestones/.
+ * Ex.: "Wave 4: Consolidation" → "onda-4-consolidacao"
+ */
+function milestoneSlug(title) {
+  const wordMap = {
+    wave: 'onda',
+    consolidation: 'consolidacao',
+    foundation: 'fundacao',
+    growth: 'crescimento',
+    launch: 'lancamento',
+    cleanup: 'limpeza',
+    stabilization: 'estabilizacao',
+    optimization: 'otimizacao',
+    migration: 'migracao',
+    integration: 'integracao',
+  };
+  return title
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, '') // remove pontuação
+    .split(/\s+/)
+    .map(word => wordMap[word] ?? word)
+    .join('-');
+}
+
+/**
+ * Retorna o caminho relativo docs/milestones/<slug>.md para o milestone ativo.
+ * O arquivo pode ou não existir ainda (referência aspiracional).
+ */
+function milestoneDocPath(title) {
+  return `docs/milestones/${milestoneSlug(title)}.md`;
+}
+
 function buildAge(distDir) {
   try {
     const indexHtml = nodePath.join(distDir, 'index.html');
@@ -173,12 +206,13 @@ export default {
           const closed = m.closed_issues ?? 0;
           const total  = open + closed;
           const pct    = total > 0 ? Math.round((closed / total) * 100) : 0;
-          const progress = total > 0 ? `${pct}% (${closed}/${total})` : 'sem issues';
+          const progress = total > 0 ? `${closed}/${total} (${pct}%)` : 'sem issues';
           const stateTag = m.state !== 'open' ? ` [${m.state}]` : ' (open)';
           milestoneDetail = `Milestone: #${m.number} "${m.title}"${stateTag} — ${progress}`;
         }
       } catch { /* best-effort */ }
       details.push(milestoneDetail);
+      details.push(`  → ${milestoneDocPath(activeMilestone.title)}`);
     } else {
       details.push(`Milestone: nenhum ativo → prismanage github sync milestone <nome>`);
     }
