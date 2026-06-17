@@ -109,10 +109,16 @@ export default {
       log.warn('Modo --dry-run: nenhuma ação executada');
       const actions = [
         `Fechar milestone #${milestone.number} "${milestone.title}"`,
-        openIssues.length > 0
-          ? `${openIssues.length} issue(s) abertas serão ignoradas (--force)`
-          : 'Sem issues abertas',
       ];
+
+      if (openIssues.length > 0) {
+        actions.push(`${openIssues.length} issue(s) abertas serão ignoradas (--force):`);
+        for (const i of openIssues) {
+          actions.push(`  #${i.number} ${i.title}`);
+        }
+      } else {
+        actions.push('Sem issues abertas');
+      }
 
       const active = getActiveMilestone();
       if (active && active.number === milestone.number) {
