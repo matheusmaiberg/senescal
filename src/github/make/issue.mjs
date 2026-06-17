@@ -12,12 +12,12 @@
  *   --dry-run              Imprime o que seria criado, sem chamar gh
  */
 
-import { spawnSync } from 'node:child_process';
 import { writeFileSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { requireToken } from '../lib/graphql.mjs';
+import { sh } from '../lib/sh.mjs';
 import { issuesConfig, issueBody } from '../../lib/issues.mjs';
 
 export default {
@@ -117,27 +117,27 @@ export default {
 
       const repoRoot = paths.root;
 
-      const r = spawnSync(
-        'gh',
-        [
-          'issue', 'create',
-          '--title', title,
-          '--body-file', tmpPath,
-          ...labelArgs,
-          ...assigneeArgs,
-        ],
-        { encoding: 'utf8', cwd: repoRoot },
-      );
-
-      if (r.status !== 0) {
+      let url;
+      try {
+        url = sh(
+          'gh',
+          [
+            'issue', 'create',
+            '--title', title,
+            '--body-file', tmpPath,
+            ...labelArgs,
+            ...assigneeArgs,
+          ],
+          { cwd: repoRoot },
+        );
+      } catch (err) {
         return {
           ok: false,
-          message: `Falha ao criar issue: ${r.stderr?.trim()}`,
+          message: `Falha ao criar issue: ${err.message}`,
           fix_hint: 'Verifique auth: gh auth status',
         };
       }
 
-      const url = r.stdout.trim();
       const number = parseInt(url.split('/').pop(), 10);
 
       return {
