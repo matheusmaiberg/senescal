@@ -8,7 +8,7 @@
  * Read-only — não modifica nada.
  */
 
-import { requireToken } from '../lib/auth.mjs';
+import { requireToken } from '../lib/github.mjs';
 import { ghCli } from '../lib/sh.mjs';
 import { REPO_OWNER, REPO_NAME } from '../lib/config.mjs';
 
@@ -17,6 +17,7 @@ export default {
   description: 'Verifica se o projeto GitHub Projects está acessível',
   severity: 'warn',
   when: ['manual'],
+  supports_dry_run: false, // read-only — dry-run não se aplica
 
   async run(ctx) {
     const { log } = ctx;

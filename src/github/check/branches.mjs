@@ -13,7 +13,7 @@
  */
 
 import { git } from '../../lib/git.mjs';
-import { requireToken } from '../lib/auth.mjs';
+import { requireToken } from '../lib/github.mjs';
 
 const SKIP = new Set(['origin/master', 'origin/HEAD', 'origin/preview']);
 
@@ -22,6 +22,7 @@ export default {
   description: 'Classifica branches remotos: merged, squash-merged (stale), ativos e ambíguos',
   severity: 'warn',
   when: ['manual'],
+  supports_dry_run: false, // read-only — dry-run não se aplica
 
   async run(ctx) {
     const { log, paths } = ctx;

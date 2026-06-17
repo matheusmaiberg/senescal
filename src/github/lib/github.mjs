@@ -5,17 +5,55 @@
  * Re-exporta as funções de camada 2 com os IDs de config já preenchidos,
  * eliminando a necessidade de passar projectId/fieldId explicitamente.
  *
- * Dependências:
- *   - lib/auth.mjs      — requireToken, getProjectId
- *   - lib/queries.mjs   — find* / listProjectItems (Camada 2)
- *   - lib/mutations.mjs — moveToStatus / setDate / setType / addItemToProject /
- *                         updateDraftIssueBody / withRetry (Camada 2)
- *   - lib/transport/graphql.mjs — execGraphQL, execGraphQLSubIssues (Camada 1)
- *   - lib/config.mjs    — IDs injetados automaticamente
+ * ─────────────────────────────────────────────────────────────────────────────
+ * DIAGRAMA DE CAMADAS
+ * ─────────────────────────────────────────────────────────────────────────────
  *
- * Plugins NUNCA devem importar de graphql.mjs diretamente — usar este módulo.
+ *  Node built-ins (child_process, fs, os, path)
+ *          │
+ *          ▼
+ *  ┌─────────────────────────────────────────────────────┐
+ *  │  CAMADA 0: zero deps internas                       │
+ *  │  lib/text.mjs    lib/config.mjs    lib/git.mjs      │
+ *  └──────────────────────────┬──────────────────────────┘
+ *                             │
+ *                             ▼
+ *  ┌─────────────────────────────────────────────────────┐
+ *  │  CAMADA 1: transporte puro                          │
+ *  │  lib/sh.mjs                                         │
+ *  │  lib/transport/graphql.mjs  ◄── sh.mjs              │
+ *  └──────────────────────────┬──────────────────────────┘
+ *                             │
+ *                             ▼
+ *  ┌─────────────────────────────────────────────────────┐
+ *  │  CAMADA 2: domínio                                  │
+ *  │  lib/auth.mjs      ◄── sh.mjs                       │
+ *  │  lib/queries.mjs   ◄── transport/graphql.mjs        │
+ *  │  lib/mutations.mjs ◄── transport/graphql.mjs        │
+ *  └──────────────────────────┬──────────────────────────┘
+ *                             │
+ *                             ▼
+ *  ┌─────────────────────────────────────────────────────┐
+ *  │  CAMADA 3: facade  ◄── ESTE ARQUIVO                 │
+ *  │  lib/github.mjs  ◄── auth + queries + mutations     │
+ *  │                  ◄── config.mjs (injeta IDs)        │
+ *  └──────────┬──────────────────────────┬───────────────┘
+ *             │                          │
+ *             ▼                          ▼
+ *  ┌──────────────────┐        ┌──────────────────────┐
+ *  │  CAMADA 4        │        │  CAMADA 4             │
+ *  │  sync/*.mjs      │        │  check/*.mjs          │
+ *  │  ◄── github.mjs  │        │  ◄── github.mjs       │
+ *  │  ◄── git.mjs     │        │  ◄── git.mjs          │
+ *  │  ◄── text.mjs    │        └──────────────────────┘
+ *  └──────────────────┘
  *
- * PRD: docs/especificacoes/github-sync-refactor/prd.md (Camada 3, passo 14)
+ * REGRA: plugins (sync/*.mjs e check/*.mjs) importam SOMENTE deste arquivo.
+ * Nunca importe de lib/auth.mjs, lib/queries.mjs, lib/mutations.mjs,
+ * lib/transport/graphql.mjs ou lib/graphql.mjs diretamente nos plugins.
+ *
+ * PRD: docs/especificacoes/github-sync-refactor/prd.md (Camada 3)
+ * ─────────────────────────────────────────────────────────────────────────────
  */
 
 import {

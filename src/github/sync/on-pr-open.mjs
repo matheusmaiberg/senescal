@@ -13,8 +13,8 @@
  *   4. Encontra item da issue no projeto → move para "Review"
  */
 
-import { requireToken } from '../lib/auth.mjs';
 import {
+  requireToken,
   findIssueByNumber,
   moveToStatus,
 } from '../lib/github.mjs';
