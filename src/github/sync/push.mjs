@@ -12,8 +12,8 @@
  *   - Retorna resultado estruturado em JSON via --json
  */
 
-import { spawnSync } from 'node:child_process';
-import { getCurrentBranch, runSync } from '../lib/graphql.mjs';
+import { getCurrentBranch } from '../lib/graphql.mjs';
+import { sh } from '../lib/sh.mjs';
 import { REPO_OWNER, REPO_NAME } from '../lib/config.mjs';
 
 export default {
@@ -37,10 +37,8 @@ export default {
     }
 
     // Detectar se é primeiro push (branch não existe remotamente)
-    const remoteCheck = spawnSync('git', ['ls-remote', '--heads', 'origin', branch], {
-      encoding: 'utf-8', cwd: paths.root,
-    });
-    const isFirstPush = !remoteCheck.stdout.trim();
+    const remoteOut = sh('git', ['ls-remote', '--heads', 'origin', branch], { cwd: paths.root });
+    const isFirstPush = !remoteOut;
 
     if (dryRun) {
       return {
@@ -56,23 +54,15 @@ export default {
 
     log.info(`Push da branch: ${branch}${isFirstPush ? ' (primeiro push)' : ''}`);
 
-    const result = spawnSync('git', ['push', '-u', 'origin', branch], {
-      cwd: paths.root,
-      encoding: 'utf-8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-
-    const stderr = result.stderr?.trim() ?? '';
-    const stdout = result.stdout?.trim() ?? '';
-
-    if (result.status !== 0) {
+    try {
+      sh('git', ['push', '-u', 'origin', branch], { cwd: paths.root });
+    } catch (err) {
       return {
         ok: false,
-        message: `Push falhou: ${stderr || 'erro desconhecido'}`,
+        message: `Push falhou: ${err.message || 'erro desconhecido'}`,
         fix_hint: isFirstPush
           ? 'Verifique conectividade e permissões no repositório'
           : 'O hook de pre-push pode ter bloqueado — verifique se o PR está aberto',
-        details: [stderr, stdout].filter(Boolean),
       };
     }
 
@@ -86,8 +76,9 @@ export default {
     } else {
       // Mostrar reviews abertos após push bem-sucedido
       try {
-        const reviewsRaw = runSync(
-          `gh pr list --repo ${REPO_OWNER}/${REPO_NAME} --head "${branch}" --state open --json number`,
+        const reviewsRaw = sh(
+          'gh',
+          ['pr', 'list', '--repo', `${REPO_OWNER}/${REPO_NAME}`, '--head', branch, '--state', 'open', '--json', 'number'],
           { cwd: paths.root }
         );
         const prs = JSON.parse(reviewsRaw);
