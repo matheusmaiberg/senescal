@@ -17,19 +17,11 @@
  * Read-only — não modifica nada.
  */
 
-import { execSync } from 'node:child_process';
 import fsSync from 'node:fs';
 import nodePath from 'node:path';
 import { requireToken, getCurrentBranch, listProjectItems } from '../lib/graphql.mjs';
 import { REPO_OWNER, REPO_NAME } from '../lib/config.mjs';
-
-function gh(args, timeout = 10000) {
-  return execSync(`gh ${args}`, {
-    encoding: 'utf-8',
-    stdio: ['pipe', 'pipe', 'pipe'],
-    timeout,
-  }).trim();
-}
+import { ghCli } from '../lib/sh.mjs';
 
 function buildAge(distDir) {
   try {
@@ -74,7 +66,7 @@ export default {
     let pr = null;
     try {
       const prs = JSON.parse(
-        gh(`pr list --head "${branch}" --state open --json number,url,title,isDraft,reviewDecision`)
+        ghCli(['pr', 'list', '--head', branch, '--state', 'open', '--json', 'number,url,title,isDraft,reviewDecision'])
       );
       pr = prs[0] ?? null;
     } catch { /* best-effort */ }
@@ -101,7 +93,7 @@ export default {
     let hasChangesRequested = false;
     if (pr) {
       try {
-        const data = JSON.parse(gh(`pr view ${pr.number} --json reviews,comments`));
+        const data = JSON.parse(ghCli(['pr', 'view', String(pr.number), '--json', 'reviews,comments']));
         const reviews = (data.reviews ?? []).filter(r => STATE_ICON[r.state] != null && r.body?.trim());
         const comments = (data.comments ?? []).filter(c => c.body?.trim());
         reviewCount = reviews.length + comments.length;
@@ -118,12 +110,12 @@ export default {
     let ciErrors = [];
     try {
       const runs = JSON.parse(
-        gh(`run list --repo ${REPO_OWNER}/${REPO_NAME} --limit 30 --json databaseId,conclusion,name,headBranch,url`, 15000)
+        ghCli(['run', 'list', '--repo', `${REPO_OWNER}/${REPO_NAME}`, '--limit', '30', '--json', 'databaseId,conclusion,name,headBranch,url'], { timeout: 15000 })
       );
       const failed = runs.filter(r => r.conclusion === 'failure').slice(0, 3);
       for (const run of failed) {
         try {
-          const jobs = JSON.parse(gh(`run view ${run.databaseId} --json jobs`, 15000)).jobs ?? [];
+          const jobs = JSON.parse(ghCli(['run', 'view', String(run.databaseId), '--json', 'jobs'], { timeout: 15000 })).jobs ?? [];
           const failedJobs = jobs
             .filter(j => j.conclusion === 'failure')
             .map(j => ({

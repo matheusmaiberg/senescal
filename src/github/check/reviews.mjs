@@ -12,19 +12,11 @@
  * Read-only — não modifica nada.
  */
 
-import { execSync } from 'node:child_process';
 import { REPO_OWNER, REPO_NAME } from '../lib/config.mjs';
 import { requireToken, getCurrentBranch } from '../lib/graphql.mjs';
+import { ghCli } from '../lib/sh.mjs';
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
-
-function gh(args, timeout = 10000) {
-  return execSync(`gh ${args}`, {
-    encoding: 'utf-8',
-    stdio: ['pipe', 'pipe', 'pipe'],
-    timeout,
-  }).trim();
-}
 
 function formatAuthor(login = '') {
   return login.replace('[bot]', '').replace(/\[.+\]/, '').trim() || 'unknown';
@@ -64,7 +56,7 @@ export default {
       // Busca direta por número
       log.info(`Buscando PR #${prNumber}...`);
       try {
-        const data = JSON.parse(gh(`pr view ${prNumber} --json number,url,title,headRefName`));
+        const data = JSON.parse(ghCli(['pr', 'view', String(prNumber), '--json', 'number,url,title,headRefName']));
         pr = data;
       } catch {
         return { ok: false, message: `PR #${prNumber} não encontrado`, fix_hint: `Verifique: gh pr view ${prNumber}` };
@@ -74,7 +66,7 @@ export default {
       const branch = getCurrentBranch(paths.root);
       let prs;
       try {
-        prs = JSON.parse(gh(`pr list --head "${branch}" --state open --json number,url,title`));
+        prs = JSON.parse(ghCli(['pr', 'list', '--head', branch, '--state', 'open', '--json', 'number,url,title']));
       } catch {
         return { ok: false, message: 'Falha ao consultar PRs', fix_hint: 'Verifique: gh auth status' };
       }
@@ -89,7 +81,7 @@ export default {
     // 2. Reviews (approve / request-changes / comment com corpo)
     let reviewData;
     try {
-      reviewData = JSON.parse(gh(`pr view ${pr.number} --json reviews,comments`));
+      reviewData = JSON.parse(ghCli(['pr', 'view', String(pr.number), '--json', 'reviews,comments']));
     } catch {
       return { ok: false, message: `Falha ao buscar reviews do PR #${pr.number}` };
     }
@@ -106,7 +98,7 @@ export default {
     if (verbose) {
       try {
         inlineComments = JSON.parse(
-          gh(`api repos/${REPO_OWNER}/${REPO_NAME}/pulls/${pr.number}/comments --paginate`, 15000)
+          ghCli(['api', `repos/${REPO_OWNER}/${REPO_NAME}/pulls/${pr.number}/comments`, '--paginate'], { timeout: 15000 })
         );
       } catch { /* best-effort */ }
     }
