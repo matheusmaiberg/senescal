@@ -12,7 +12,7 @@
  *   listMilestones({ state })                       — GET REST
  *   setIssueMilestone(issueNumber, milestoneNumber) — PATCH REST
  *   resolveMilestone(titleQuery)                    — resolve número por substring
- *   getMilestoneDocPath(milestoneTitle, repoRoot)   — resolve path do doc em docs/milestones/
+ *   getMilestoneDocPath(milestoneTitle, repoRoot)   — resolve path absoluto do doc em docs/milestones/
  */
 
 import { existsSync, readFileSync, writeFileSync, unlinkSync, readdirSync } from 'node:fs';
