@@ -113,6 +113,30 @@ export default {
 
     const age = buildAge(distDir);
 
+    // ── 5. Últimos erros de CI ────────────────────────────────────────────────
+
+    let ciErrors = [];
+    try {
+      const runs = JSON.parse(
+        gh(`run list --repo ${REPO_OWNER}/${REPO_NAME} --limit 30 --json databaseId,conclusion,name,headBranch,url`, 15000)
+      );
+      const failed = runs.filter(r => r.conclusion === 'failure').slice(0, 3);
+      for (const run of failed) {
+        try {
+          const jobs = JSON.parse(gh(`run view ${run.databaseId} --json jobs`, 15000)).jobs ?? [];
+          const failedJobs = jobs
+            .filter(j => j.conclusion === 'failure')
+            .map(j => ({
+              job: j.name,
+              steps: j.steps.filter(s => s.conclusion === 'failure').map(s => s.name),
+            }));
+          ciErrors.push({ name: run.name, branch: run.headBranch, url: run.url, failedJobs });
+        } catch {
+          ciErrors.push({ name: run.name, branch: run.headBranch, url: run.url, failedJobs: [] });
+        }
+      }
+    } catch { /* best-effort */ }
+
     // ── Montar output ─────────────────────────────────────────────────────────
 
     const details = [];
@@ -159,6 +183,21 @@ export default {
       details.push(`Build: dist/ não encontrado → prismanage build run full`);
     }
 
+    // CI
+    details.push('');
+    if (ciErrors.length === 0) {
+      details.push('CI: sem erros recentes');
+    } else {
+      for (const run of ciErrors) {
+        details.push(`CI ✗ [${run.branch}] ${run.name}`);
+        for (const { job, steps } of run.failedJobs) {
+          const stepList = steps.length ? ` → ${steps.join(', ')}` : '';
+          details.push(`  • ${job}${stepList}`);
+        }
+        details.push(`  ${run.url}`);
+      }
+    }
+
     // ── Mensagem de resumo ────────────────────────────────────────────────────
 
     const prLabel = pr ? `PR #${pr.number}` : 'sem PR';
@@ -167,10 +206,11 @@ export default {
       : 'sem task';
     const reviewLabel = reviewCount ? `${reviewCount} review(s)` : 'sem reviews';
     const buildLabel = age ? `build ${age}` : 'sem build';
+    const ciLabel = ciErrors.length ? `${ciErrors.length} CI erro(s)` : 'CI ok';
 
     return {
       ok: true,
-      message: `${branch} · ${prLabel} · ${taskLabel} · ${reviewLabel} · ${buildLabel}`,
+      message: `${branch} · ${prLabel} · ${taskLabel} · ${reviewLabel} · ${buildLabel} · ${ciLabel}`,
       details,
     };
   },
