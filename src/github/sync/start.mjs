@@ -28,7 +28,7 @@ import {
 
 import { slugify, inferType } from '../lib/text.mjs';
 
-import { REPO_OWNER, PROJECT_NUMBER, STATUS_OPTIONS, START_DATE_FIELD_ID, REQUIRE_MILESTONE } from '../lib/config.mjs';
+import { REPO_OWNER, PROJECT_NUMBER, STATUS_OPTIONS, START_DATE_FIELD_ID, REQUIRE_MILESTONE, TYPE_OPTIONS } from '../lib/config.mjs';
 import { ghCli, git } from '../lib/sh.mjs';
 import { getActiveMilestone, setIssueMilestone } from '../lib/milestones.mjs';
 
@@ -155,7 +155,7 @@ export default {
     moveToStatus(issueData.itemId, STATUS_OPTIONS.in_progress);
 
     // 6. Setar Type
-    const typeOptionId = inferType(draft.title);
+    const typeOptionId = inferType(draft.title, TYPE_OPTIONS);
     if (typeOptionId) {
       log.info('Preenchendo Type...');
       setType(issueData.itemId, typeOptionId);

@@ -2,8 +2,6 @@
  * github/lib/text.mjs — Utilitários de texto (funções puras, zero deps internas)
  */
 
-import { TYPE_OPTIONS } from './config.mjs';
-
 // ─── slugify ─────────────────────────────────────────────────────────────────
 
 /**
@@ -25,9 +23,10 @@ export function slugify(text) {
 /**
  * Infere o option ID de Type a partir do prefixo do título (feat:, fix:, etc).
  * @param {string} title
+ * @param {Record<string, string>} typeOptions - mapa prefixo → option ID
  * @returns {string|null}
  */
-export function inferType(title) {
+export function inferType(title, typeOptions) {
   const prefix = title.split(':')[0]?.toLowerCase().trim();
-  return TYPE_OPTIONS[prefix] ?? null;
+  return typeOptions[prefix] ?? null;
 }
