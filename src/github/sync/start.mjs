@@ -15,7 +15,6 @@
 import { writeFileSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { setTimeout } from 'node:timers/promises';
 
 import { requireToken } from '../lib/auth.mjs';
 import {
@@ -25,6 +24,7 @@ import {
   setDate,
   setType,
 } from '../lib/github.mjs';
+import { withRetry } from '../lib/mutations.mjs';
 
 import { slugify, inferType } from '../lib/text.mjs';
 
@@ -138,14 +138,19 @@ export default {
     log.info('Adicionando ao projeto...');
     ghCli(['project', 'item-add', String(PROJECT_NUMBER), '--owner', REPO_OWNER, '--url', issueUrl], { cwd: repoRoot });
 
-    // 4. Aguardar propagação GraphQL
-    await setTimeout(2000);
-
-    // 5. Buscar item no projeto e mover para In Progress
+    // 4. Buscar item no projeto com retry (aguarda propagação GraphQL)
     log.info('Buscando item no projeto...');
     let issueData;
     try {
-      issueData = findIssueByNumber(Number(issueNumber));
+      issueData = await withRetry(
+        () => findIssueByNumber(Number(issueNumber)),
+        {
+          maxAttempts: 5,
+          initialDelayMs: 1000,
+          shouldRetry: (err) => err.message.includes('não encontrado'),
+          onRetry: (n, ms) => log.warn(`Aguardando propagação GraphQL (tentativa ${n}, ${ms}ms)...`),
+        },
+      );
     } catch (err) {
       return { ok: false, message: `Issue criada mas não encontrada no projeto: ${err.message}`, fix_hint: 'Adicione manualmente ao projeto e mova para In Progress' };
     }
