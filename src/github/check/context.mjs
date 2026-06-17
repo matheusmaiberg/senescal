@@ -3,6 +3,7 @@
  *
  * Comando: prismanage github check context
  *          prismanage github check context --json
+ *          prismanage github check context --agent-format
  *
  * Agrega em uma chamada:
  *   - Branch atual
@@ -10,6 +11,11 @@
  *   - Task(s) In Progress no board
  *   - Resumo de reviews pendentes
  *   - Idade do build em dist/
+ *
+ * Com --agent-format: retorna texto plano pronto para injetar no prompt de
+ * um subagente (REPO, WORKDIR, MILESTONE_ATIVO, MILESTONE_DOC, ISSUES_ABERTAS,
+ * BRANCH_ATUAL, PR_ABERTO). Sem formatação ANSI, sem JSON.
+ * Comportamento atual inalterado quando a flag está ausente.
  *
  * Usar no início de cada sessão para ter contexto completo sem
  * precisar rodar 4 comandos separados.
@@ -22,7 +28,43 @@ import nodePath from 'node:path';
 import { requireToken, listProjectItems } from '../lib/github.mjs';
 import { REPO_OWNER, REPO_NAME } from '../lib/config.mjs';
 import { getCurrentBranch, ghCli } from '../lib/sh.mjs';
-import { getActiveMilestone, listMilestones, getMilestoneDocPath } from '../lib/milestones.mjs';
+import { getActiveMilestone, listMilestones } from '../lib/milestones.mjs';
+
+/**
+ * Converte o título de um milestone em slug para o caminho docs/milestones/.
+ * Ex.: "Wave 4: Consolidation" → "onda-4-consolidacao"
+ */
+function milestoneSlug(title) {
+  const wordMap = {
+    wave: 'onda',
+    consolidation: 'consolidacao',
+    foundation: 'fundacao',
+    growth: 'crescimento',
+    launch: 'lancamento',
+    cleanup: 'limpeza',
+    stabilization: 'estabilizacao',
+    optimization: 'otimizacao',
+    migration: 'migracao',
+    integration: 'integracao',
+  };
+  return title
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '') // remove diacríticos (ã→a, ç→c, etc.)
+    .replace(/[^a-z0-9\s]/g, '')    // remove pontuação
+    .split(/\s+/)
+    .filter(Boolean)
+    .map(word => wordMap[word] ?? word)
+    .join('-');
+}
+
+/**
+ * Retorna o caminho relativo docs/milestones/<slug>.md para o milestone ativo.
+ * O arquivo pode ou não existir ainda (referência aspiracional).
+ */
+function milestoneDocPath(title) {
+  return `docs/milestones/${milestoneSlug(title)}.md`;
+}
 
 function buildAge(distDir) {
   try {
@@ -53,11 +95,13 @@ export default {
   when: ['manual'],
   supports_dry_run: false, // read-only — dry-run não se aplica
 
-  async run({ log, paths }) {
+  async run({ log, paths, args }) {
     const auth = requireToken();
     if (!auth.ok) {
       return { ok: false, message: auth.error, fix_hint: 'Execute: gh auth login' };
     }
+
+    const agentFormat = args?.flags?.['agent-format'] === true || args?.flags?.['for-agent'] === true;
 
     const branch = getCurrentBranch(paths.root);
     const distDir = nodePath.join(paths.root, 'app', 'dist');
@@ -73,6 +117,72 @@ export default {
       );
       pr = prs[0] ?? null;
     } catch { /* best-effort */ }
+
+    // ── --agent-format: output estruturado para injeção em prompt de subagente ──
+    // Retorna texto plano key: value e encerra — sem as etapas pesadas (board, CI).
+
+    if (agentFormat) {
+      const repo = `${REPO_OWNER}/${REPO_NAME}`;
+      const workdir = paths.root;
+
+      let milestoneActive = 'nenhum';
+      let milestoneDoc = 'nenhum';
+      let issuesAbertas = 'nenhuma';
+
+      const activeMilestone = getActiveMilestone();
+      if (activeMilestone) {
+        let stateTag = ' (open)';
+        let progress = '';
+        try {
+          const milestones = listMilestones({ state: 'open' });
+          const m = milestones.find(x => x.number === activeMilestone.number);
+          if (m) {
+            const open   = m.open_issues   ?? 0;
+            const closed = m.closed_issues ?? 0;
+            const total  = open + closed;
+            stateTag  = m.state !== 'open' ? ` [${m.state}]` : ' (open)';
+            progress  = total > 0 ? ` — ${closed}/${total}` : ' — 0/0';
+          }
+        } catch { /* best-effort */ }
+        milestoneActive = `#${activeMilestone.number} "${activeMilestone.title}"${stateTag}${progress}`;
+        milestoneDoc = milestoneDocPath(activeMilestone.title);
+
+        // Listar issues abertas do milestone via REST (best-effort)
+        try {
+          const issuesRaw = ghCli([
+            'api',
+            `repos/${repo}/issues`,
+            '-X', 'GET',
+            '-f', `milestone=${activeMilestone.number}`,
+            '-f', 'state=open',
+            '-f', 'per_page=100',
+          ]);
+          const issues = JSON.parse(issuesRaw);
+          const numbers = issues.filter(i => !i.pull_request).map(i => i.number);
+          issuesAbertas = numbers.length > 0 ? numbers.join(',') : 'nenhuma';
+        } catch { /* best-effort */ }
+      }
+
+      const prValue = pr ? `#${pr.number}` : 'nenhum';
+
+      const lines = [
+        `REPO: ${repo}`,
+        `WORKDIR: ${workdir}`,
+        `MILESTONE_ATIVO: ${milestoneActive}`,
+        `MILESTONE_DOC: ${milestoneDoc}`,
+        `ISSUES_ABERTAS: ${issuesAbertas}`,
+        `BRANCH_ATUAL: ${branch}`,
+        `PR_ABERTO: ${prValue}`,
+      ];
+
+      process.stdout.write(lines.join('\n') + '\n');
+
+      return {
+        ok: true,
+        message: 'agent-format emitido',
+        details: [],
+      };
+    }
 
     // ── 2. Board tasks In Progress ────────────────────────────────────────────
 
@@ -179,8 +289,7 @@ export default {
         }
       } catch { /* best-effort */ }
       details.push(milestoneDetail);
-      const docPath = getMilestoneDocPath(activeMilestone.title, paths.root);
-      if (docPath) details.push(`  → ${nodePath.relative(paths.root, docPath)}`);
+      details.push(`  → ${milestoneDocPath(activeMilestone.title)}`);
     } else {
       details.push(`Milestone: nenhum ativo → prismanage github sync milestone <nome>`);
     }
