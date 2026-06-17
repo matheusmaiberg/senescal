@@ -1,0 +1,86 @@
+/**
+ * github/check/milestones.mjs — Lista milestones com % de progresso
+ *
+ * Comando: prismanage github check milestones
+ *          prismanage github check milestones --all
+ *          prismanage github check milestones --json
+ *
+ * Flags:
+ *   --all   Inclui milestones fechados (default: só abertos)
+ *   --json  Output JSON bruto
+ *
+ * Destaca o milestone ativo (lido de .milestone-active.json, zero rede extra).
+ * Sem filtros em jq — tudo em JS.
+ *
+ * Read-only — não modifica nada.
+ */
+
+import { requireToken } from '../lib/graphql.mjs';
+import { listMilestones, getActiveMilestone } from '../lib/milestones.mjs';
+
+export default {
+  name: 'github-check-milestones',
+  description: 'Lista milestones com % de progresso e destaca o ativo',
+  severity: 'warn',
+  when: ['manual'],
+
+  async run({ log, args }) {
+    const { flags } = args;
+    const showAll = !!(flags.all ?? flags.a ?? false);
+
+    try {
+      requireToken();
+    } catch (err) {
+      return { ok: false, message: err.message, fix_hint: 'Execute: gh auth login' };
+    }
+
+    log.info('Consultando milestones...');
+
+    let milestones;
+    try {
+      milestones = listMilestones({ state: showAll ? 'all' : 'open' });
+    } catch (err) {
+      return {
+        ok: false,
+        message: `Falha ao consultar milestones: ${err.message}`,
+        fix_hint: 'Verifique autenticação: gh auth status',
+      };
+    }
+
+    if (milestones.length === 0) {
+      return {
+        ok: true,
+        message: showAll ? 'Nenhum milestone encontrado' : 'Nenhum milestone aberto',
+        details: ['Use: prismanage github sync milestone <nome> para criar um'],
+      };
+    }
+
+    const active = getActiveMilestone();
+
+    // Calcular progresso e montar linhas
+    const lines = milestones.map(m => {
+      const open   = m.open_issues   ?? 0;
+      const closed = m.closed_issues ?? 0;
+      const total  = open + closed;
+      const pct    = total > 0 ? Math.round((closed / total) * 100) : 0;
+      const progress = total > 0 ? `${pct}% (${closed}/${total})` : 'sem issues';
+
+      const isActive = active && active.number === m.number;
+      const activeTag = isActive ? ' [ATIVO]' : '';
+      const stateTag  = m.state === 'closed' ? ' [fechado]' : '';
+      const due       = m.due_on ? ` · due ${m.due_on.split('T')[0]}` : '';
+
+      return `#${m.number}${activeTag}${stateTag} ${m.title}${due} — ${progress}`;
+    });
+
+    const activeLabel = active
+      ? `#${active.number} "${active.title}"`
+      : 'nenhum ativo';
+
+    return {
+      ok: true,
+      message: `${milestones.length} milestone(s) · ativo: ${activeLabel}`,
+      details: lines,
+    };
+  },
+};

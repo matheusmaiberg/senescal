@@ -44,6 +44,11 @@ export const STATUS_OPTIONS = proj.statusOptions ?? {
   done:        '4afb546b',
 };
 
+// ─── Milestones ──────────────────────────────────────────────────────────────
+
+/** Se true, bloqueia sync start e check milestone sem milestone ativo. Default false. */
+export const REQUIRE_MILESTONE = proj.requireMilestone ?? false;
+
 // ─── Type option IDs ─────────────────────────────────────────────────────────
 
 export const TYPE_OPTIONS = proj.typeOptions ?? {
