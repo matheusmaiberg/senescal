@@ -12,9 +12,10 @@
  *   listMilestones({ state })                       — GET REST
  *   setIssueMilestone(issueNumber, milestoneNumber) — PATCH REST
  *   resolveMilestone(titleQuery)                    — resolve número por substring
+ *   getMilestoneDocPath(milestoneTitle, repoRoot)   — resolve path do doc em docs/milestones/
  */
 
-import { existsSync, readFileSync, writeFileSync, unlinkSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, unlinkSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { ghCli } from './sh.mjs';
@@ -130,4 +131,52 @@ export function setIssueMilestone(issueNumber, milestoneNumber) {
     '-X', 'PATCH',
     '-f', `milestone=${milestoneNumber}`,
   ]);
+}
+
+// ─── Docs ─────────────────────────────────────────────────────────────────────
+
+/**
+ * Resolve o path absoluto do arquivo de doc correspondente ao milestone título.
+ *
+ * Lê todos os .md em docs/milestones/, extrai o frontmatter `milestone:` via
+ * regex e compara com milestoneTitle. Usa apenas fs/path (sem deps extras).
+ *
+ * @param {string} milestoneTitle — título exato do milestone
+ * @param {string} repoRoot       — caminho absoluto da raiz do repo
+ * @returns {string | null}       — path absoluto do arquivo ou null se não encontrar
+ */
+export function getMilestoneDocPath(milestoneTitle, repoRoot) {
+  const docsDir = join(repoRoot, 'docs', 'milestones');
+  if (!existsSync(docsDir)) return null;
+
+  let files;
+  try {
+    files = readdirSync(docsDir).filter(f => f.endsWith('.md'));
+  } catch {
+    return null;
+  }
+
+  for (const file of files) {
+    const filePath = join(docsDir, file);
+    let content;
+    try {
+      content = readFileSync(filePath, 'utf-8');
+    } catch {
+      continue;
+    }
+
+    // Extrai frontmatter YAML entre os delimitadores ---
+    const fmMatch = content.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+    if (!fmMatch) continue;
+
+    // Extrai o campo milestone: do frontmatter via regex
+    const milestoneMatch = fmMatch[1].match(/^milestone:\s*["']?(.+?)["']?\s*$/m);
+    if (!milestoneMatch) continue;
+
+    if (milestoneMatch[1] === milestoneTitle) {
+      return filePath;
+    }
+  }
+
+  return null;
 }
