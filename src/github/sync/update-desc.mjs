@@ -11,12 +11,12 @@
  */
 
 import { readFileSync, existsSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import {
   requireToken,
   findDraftIssue,
   findIssue,
   execGraphQL,
-  runSync,
 } from '../lib/graphql.mjs';
 
 export default {
@@ -108,7 +108,11 @@ export default {
       const issue = findIssue(title);
       log.info(`Issue encontrada: #${issue.number} — "${issue.title}"`);
 
-      runSync(`gh issue edit ${issue.number} --body "${newBody.replace(/"/g, '\\"')}"`, { cwd: paths.root });
+      spawnSync('gh', ['issue', 'edit', String(issue.number), '--body', newBody], {
+        cwd: paths.root,
+        stdio: 'inherit',
+        timeout: 30000,
+      });
 
       return {
         ok: true,
