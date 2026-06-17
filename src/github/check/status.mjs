@@ -17,6 +17,7 @@ export default {
   description: 'Verifica se o projeto GitHub Projects está acessível',
   severity: 'warn',
   when: ['manual'],
+  supports_dry_run: false, // read-only — dry-run não se aplica
 
   async run(ctx) {
     const { log } = ctx;
