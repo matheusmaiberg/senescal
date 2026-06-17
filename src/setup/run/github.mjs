@@ -12,6 +12,9 @@
  */
 
 import { execSync } from 'node:child_process';
+import { writeFileSync, unlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { updateManageConfig } from '#lib/manage-config';
 
 function sh(cmd) {
@@ -108,6 +111,38 @@ export default {
     // 3. Gravar no manage.config.json
     updateManageConfig({ githubProject });
     steps.push('manage.config.json atualizado (bloco githubProject)');
+
+    // 4. Merge settings — só merge commit
+    try {
+      sh(`gh api repos/${owner}/${name} --method PATCH \
+        --field allow_squash_merge=false \
+        --field allow_rebase_merge=false \
+        --field allow_merge_commit=true`);
+      steps.push('Merge settings: só merge commit (squash e rebase desabilitados)');
+    } catch {
+      steps.push('⚠ Merge settings: falhou (sem permissão de admin?)');
+    }
+
+    // 5. Branch protection em master
+    const REQUIRED_CHECKS = ['Cloudflare Pages'];
+    const protection = {
+      required_status_checks: { strict: true, checks: REQUIRED_CHECKS.map((c) => ({ context: c })) },
+      enforce_admins: true,
+      required_pull_request_reviews: { required_approving_review_count: 0, dismiss_stale_reviews: false },
+      restrictions: null,
+      required_linear_history: false,
+      allow_force_pushes: false,
+      allow_deletions: false,
+    };
+    try {
+      const tmpFile = join(tmpdir(), `bp-prismanage.json`);
+      writeFileSync(tmpFile, JSON.stringify(protection));
+      sh(`gh api repos/${owner}/${name}/branches/master/protection --method PUT --input "${tmpFile}"`);
+      unlinkSync(tmpFile);
+      steps.push(`Branch protection em master: PR obrigatório + ${REQUIRED_CHECKS.join(', ')} + push direto bloqueado`);
+    } catch {
+      steps.push('⚠ Branch protection: falhou (sem permissão de admin?)');
+    }
 
     return {
       ok: true,

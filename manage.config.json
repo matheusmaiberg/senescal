@@ -1,71 +1,76 @@
 {
   "baseUrl": "https://www.fimdatrilha.com.br",
-  "locales": ["pt-br", "en"],
-
+  "locales": [
+    "pt-br",
+    "en"
+  ],
   "site": {
     "url": "https://www.fimdatrilha.com.br",
     "name": "Pousada Fim da Trilha",
     "description": "Pousada Fim da Trilha — hospedagem, reservas e casamentos na Ilha do Mel, litoral do Paraná."
   },
-
   "repo": {
     "owner": "groufy",
     "name": "fimdatrilha.com.br"
   },
-
   "githubProject": {
     "_note": "IDs herdados do projeto ANTIGO (matheusmaiberg/vemprailhadomel #4). Verificar/atualizar com `gh` autenticado (read:project) para groufy/fimdatrilha.",
-    "number": 4,
-    "projectId": "PVT_kwHOBxvlyc4BVHO_",
+    "number": 1,
+    "projectId": "PVT_kwDODnBBi84Ba3m_",
     "repoId": "R_kgDOSVO70g",
-    "statusFieldId": "PVTSSF_lAHOBxvlyc4BVHO_zhQlPJ0",
-    "typeFieldId": "PVTSSF_lAHOBxvlyc4BVHO_zhQlRKg",
-    "startDateFieldId": "PVTF_lAHOBxvlyc4BVHO_zhQlRKs",
+    "statusFieldId": "PVTSSF_lADODnBBi84Ba3m_zhVsGig",
     "statusOptions": {
-      "backlog": "backlog",
-      "in_progress": "150b4c4a",
-      "review": "a6fcd18c",
-      "done": "4afb546b"
+      "todo": "f75ad846",
+      "in_progress": "47fc9ee4",
+      "done": "98236657"
     },
-    "typeOptions": {
-      "feat": "79ec9007",
-      "fix": "e6342b3d",
-      "docs": "06c051b7",
-      "refactor": "d9eb403c",
-      "perf": "5d143a15",
-      "style": "9da4b900",
-      "test": "5d143a15",
-      "chore": "5d143a15",
-      "seo": "efbb42af",
-      "content": "c6a9b8af",
-      "data": "c6a9b8af"
-    }
+    "typeOptions": {}
   },
-
   "agents": {
     "worktreesDir": "worktrees",
     "integrationBranch": "master",
     "branchPrefix": "agent/"
   },
-
   "git": {
     "autoSync": true,
     "remote": "origin"
   },
-
   "specs": {
     "_note": "Convenção das specs de feature (docs/especificacoes/<feature>/). FONTE ÚNICA — antes vivia em .conventions.yml espalhados. Templates do núcleo: scripts/templates/specs/. Scaffolder: prismanage docs make spec <feature>.",
     "root": "docs/especificacoes",
     "anchor": "prd.md",
-    "required_files": ["prd.md", "ears.md", "tasks.md", "tests.md", "status.md", "decisions.md", "context.md"],
-    "optional_files": ["runbook.md"],
-    "status_enum": ["draft", "not-started", "in-progress", "blocked", "shipped", "done"],
-    "required_frontmatter": ["feature", "type", "status", "updated"],
+    "required_files": [
+      "prd.md",
+      "ears.md",
+      "tasks.md",
+      "tests.md",
+      "status.md",
+      "decisions.md",
+      "context.md"
+    ],
+    "optional_files": [
+      "runbook.md"
+    ],
+    "status_enum": [
+      "draft",
+      "not-started",
+      "in-progress",
+      "blocked",
+      "shipped",
+      "done"
+    ],
+    "required_frontmatter": [
+      "feature",
+      "type",
+      "status",
+      "updated"
+    ],
     "frontmatter_file": "status.md",
-    "skip_dirs": ["_template"],
+    "skip_dirs": [
+      "_template"
+    ],
     "stale_days": 60
   },
-
   "issues": {
     "_note": "Config para criação automática de issues GitHub a partir de violações de check plugins. labels: mapa severity→GitHub label. title_prefix: prefixo opcional nos títulos (ex: '[prismanage] ').",
     "labels": {
