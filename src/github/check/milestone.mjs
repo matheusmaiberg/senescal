@@ -24,6 +24,7 @@ export default {
   description: 'Verifica se a issue da branch atual tem milestone válido (aberto)',
   severity: 'error',
   when: ['manual', 'ci'],
+  supports_dry_run: false, // read-only — dry-run não se aplica
 
   async run({ log, paths, args }) {
     const { flags } = args;

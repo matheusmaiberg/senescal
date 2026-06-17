@@ -27,6 +27,7 @@ export default {
   description: 'Consulta o GitHub Projects board com filtro opcional',
   severity: 'warn',
   when: ['manual'],
+  supports_dry_run: false, // read-only — dry-run não se aplica
 
   async run({ log, args }) {
     const { flags } = args;

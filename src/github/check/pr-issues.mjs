@@ -113,6 +113,7 @@ export default {
   description: 'Pré-PR: mostra issues abertas que esta branch resolve ou conflita',
   severity: 'warn',
   when: ['manual', 'pre-push'],
+  supports_dry_run: false, // read-only — dry-run não se aplica
 
   async run(ctx) {
     const { log, paths } = ctx;
