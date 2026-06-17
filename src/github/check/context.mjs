@@ -22,43 +22,7 @@ import nodePath from 'node:path';
 import { requireToken, listProjectItems } from '../lib/github.mjs';
 import { REPO_OWNER, REPO_NAME } from '../lib/config.mjs';
 import { getCurrentBranch, ghCli } from '../lib/sh.mjs';
-import { getActiveMilestone, listMilestones } from '../lib/milestones.mjs';
-
-/**
- * Converte o título de um milestone em slug para o caminho docs/milestones/.
- * Ex.: "Wave 4: Consolidation" → "onda-4-consolidacao"
- */
-function milestoneSlug(title) {
-  const wordMap = {
-    wave: 'onda',
-    consolidation: 'consolidacao',
-    foundation: 'fundacao',
-    growth: 'crescimento',
-    launch: 'lancamento',
-    cleanup: 'limpeza',
-    stabilization: 'estabilizacao',
-    optimization: 'otimizacao',
-    migration: 'migracao',
-    integration: 'integracao',
-  };
-  return title
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '') // remove diacríticos (ã→a, ç→c, etc.)
-    .replace(/[^a-z0-9\s]/g, '')    // remove pontuação
-    .split(/\s+/)
-    .filter(Boolean)
-    .map(word => wordMap[word] ?? word)
-    .join('-');
-}
-
-/**
- * Retorna o caminho relativo docs/milestones/<slug>.md para o milestone ativo.
- * O arquivo pode ou não existir ainda (referência aspiracional).
- */
-function milestoneDocPath(title) {
-  return `docs/milestones/${milestoneSlug(title)}.md`;
-}
+import { getActiveMilestone, listMilestones, getMilestoneDocPath } from '../lib/milestones.mjs';
 
 function buildAge(distDir) {
   try {
@@ -215,7 +179,8 @@ export default {
         }
       } catch { /* best-effort */ }
       details.push(milestoneDetail);
-      details.push(`  → ${milestoneDocPath(activeMilestone.title)}`);
+      const docPath = getMilestoneDocPath(activeMilestone.title, paths.root);
+      if (docPath) details.push(`  → ${nodePath.relative(paths.root, docPath)}`);
     } else {
       details.push(`Milestone: nenhum ativo → prismanage github sync milestone <nome>`);
     }
