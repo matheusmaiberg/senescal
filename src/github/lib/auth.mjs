@@ -5,7 +5,7 @@
  * Nunca jogam exceção; sinalizam falha via { ok: false, error }.
  */
 
-import { execSync } from 'node:child_process';
+import { ghCli } from './sh.mjs';
 
 // ─── requireToken ─────────────────────────────────────────────────────────────
 
@@ -16,11 +16,7 @@ import { execSync } from 'node:child_process';
  */
 export function requireToken() {
   try {
-    const token = execSync('gh auth token', {
-      encoding: 'utf-8',
-      stdio: ['pipe', 'pipe', 'pipe'],
-      timeout: 5000,
-    }).trim();
+    const token = ghCli(['auth', 'token'], { timeout: 5000 });
     if (!token) {
       return {
         ok: false,
@@ -59,9 +55,7 @@ let _projectIdCache = null;
 export function getProjectId(owner, title, fallback) {
   if (_projectIdCache) return _projectIdCache;
   try {
-    const out = execSync(`gh project list --owner ${owner} --format json`, {
-      encoding: 'utf-8',
-      stdio: ['pipe', 'pipe', 'pipe'],
+    const out = ghCli(['project', 'list', '--owner', owner, '--format', 'json'], {
       timeout: 15000,
     });
     const projects = JSON.parse(out)?.projects ?? [];
