@@ -20,7 +20,8 @@
 
 import { spawnSync } from 'node:child_process';
 import { git } from '#lib/git';
-import { requireToken, getCurrentBranch } from '../lib/graphql.mjs';
+import { requireToken } from '../lib/graphql.mjs';
+import { getCurrentBranch } from '../lib/sh.mjs';
 
 const PROTECTED_BRANCHES = new Set(['master', 'main', 'deploy']);
 const MAX_CONFLICTS = 3;

@@ -12,8 +12,7 @@
  *   - Retorna resultado estruturado em JSON via --json
  */
 
-import { getCurrentBranch } from '../lib/graphql.mjs';
-import { sh } from '../lib/sh.mjs';
+import { getCurrentBranch, sh } from '../lib/sh.mjs';
 import { REPO_OWNER, REPO_NAME } from '../lib/config.mjs';
 
 export default {

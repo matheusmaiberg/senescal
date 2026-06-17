@@ -15,8 +15,9 @@ import {
   findPR,
   findIssue,
   moveToStatus,
-  runSync,
 } from '../lib/graphql.mjs';
+
+import { runSync } from '../lib/sh.mjs';
 
 import { STATUS_OPTIONS } from '../lib/config.mjs';
 import { git, gitConfig } from '../../lib/git.mjs';

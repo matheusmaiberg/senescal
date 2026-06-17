@@ -7,7 +7,7 @@
  * Camada 1 do plano de migração (PRD: docs/especificacoes/github-sync-refactor/prd.md).
  */
 
-import { spawnSync } from 'node:child_process';
+import { spawnSync, execSync } from 'node:child_process';
 
 // ─── sh ───────────────────────────────────────────────────────────────────────
 
@@ -79,4 +79,18 @@ export const ghCli = (args, opts) => sh('gh', args, opts);
  */
 export function getCurrentBranch(repoRoot) {
   return git(['branch', '--show-current'], { cwd: repoRoot });
+}
+
+// ─── runSync ──────────────────────────────────────────────────────────────────
+
+/**
+ * Executa comando shell síncrono retornando stdout sem whitespace.
+ * Aceita string de comando (para compatibilidade com chamadas legadas).
+ *
+ * @param {string} cmd
+ * @param {{ cwd?: string }} [opts]
+ * @returns {string}
+ */
+export function runSync(cmd, { cwd } = {}) {
+  return execSync(cmd, { encoding: 'utf-8', cwd, timeout: 30000 }).trim();
 }

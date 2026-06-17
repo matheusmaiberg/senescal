@@ -21,10 +21,9 @@ import {
   findIssue,
   findIssueWithMetadata,
   moveToStatus,
-  getCurrentBranch,
 } from '../lib/graphql.mjs';
 
-import { sh } from '../lib/sh.mjs';
+import { getCurrentBranch, sh } from '../lib/sh.mjs';
 
 import { REPO_OWNER, PROJECT_NUMBER, STATUS_OPTIONS } from '../lib/config.mjs';
 

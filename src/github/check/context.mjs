@@ -19,9 +19,9 @@
 
 import fsSync from 'node:fs';
 import nodePath from 'node:path';
-import { requireToken, getCurrentBranch, listProjectItems } from '../lib/graphql.mjs';
+import { requireToken, listProjectItems } from '../lib/graphql.mjs';
 import { REPO_OWNER, REPO_NAME } from '../lib/config.mjs';
-import { ghCli } from '../lib/sh.mjs';
+import { getCurrentBranch, ghCli } from '../lib/sh.mjs';
 
 function buildAge(distDir) {
   try {
