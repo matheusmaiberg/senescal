@@ -23,6 +23,7 @@ export default {
   description: 'Lista itens do GitHub Projects (default: In Progress)',
   severity: 'warn',
   when: ['manual'],
+  supports_dry_run: false, // read-only — dry-run não se aplica
 
   async run(ctx) {
     const { log, args } = ctx;

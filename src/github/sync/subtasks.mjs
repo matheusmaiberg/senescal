@@ -13,8 +13,8 @@
  * Nota: usa GraphQL-Features: sub_issues (API experimental do GitHub)
  */
 
-import { requireToken } from '../lib/auth.mjs';
 import {
+  requireToken,
   findIssue,
   findIssueByNumber,
   execGraphQLSubIssues,

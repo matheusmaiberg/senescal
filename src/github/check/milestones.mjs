@@ -23,6 +23,7 @@ export default {
   description: 'Lista milestones com % de progresso e destaca o ativo',
   severity: 'warn',
   when: ['manual'],
+  supports_dry_run: false, // read-only — dry-run não se aplica
 
   async run({ log, args }) {
     const { flags } = args;

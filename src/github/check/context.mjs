@@ -51,6 +51,7 @@ export default {
   description: 'Contexto da sessão: branch, PR, board task, reviews pendentes, build age',
   severity: 'warn',
   when: ['manual'],
+  supports_dry_run: false, // read-only — dry-run não se aplica
 
   async run({ log, paths }) {
     const auth = requireToken();

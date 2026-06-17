@@ -37,6 +37,7 @@ export default {
   description: 'Mostra reviews e comentários do PR aberto na branch atual',
   severity: 'warn',
   when: ['manual'],
+  supports_dry_run: false, // read-only — dry-run não se aplica
 
   async run(ctx) {
     const { log, paths, args } = ctx;
