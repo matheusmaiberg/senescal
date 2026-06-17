@@ -113,10 +113,6 @@ export function execGraphQLSubIssues(query, variables = {}) {
   }
 }
 
-// ─── slugify / inferType ─────────────────────────────────────────────────────
-
-export { slugify, inferType } from './text.mjs';
-
 // ─── findDraftIssue ──────────────────────────────────────────────────────────
 
 /**

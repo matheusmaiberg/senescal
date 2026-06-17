@@ -24,9 +24,9 @@ import {
   moveToStatus,
   setDate,
   setType,
-  inferType,
-  slugify,
 } from '../lib/graphql.mjs';
+
+import { slugify, inferType } from '../lib/text.mjs';
 
 import { REPO_OWNER, PROJECT_NUMBER, STATUS_OPTIONS, START_DATE_FIELD_ID, REQUIRE_MILESTONE } from '../lib/config.mjs';
 import { ghCli, git } from '../lib/sh.mjs';
