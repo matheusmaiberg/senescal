@@ -7,7 +7,7 @@
  * Camada 1 do plano de migração (PRD: docs/especificacoes/github-sync-refactor/prd.md).
  */
 
-import { spawnSync, execSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 
 // ─── sh ───────────────────────────────────────────────────────────────────────
 
@@ -17,16 +17,17 @@ import { spawnSync, execSync } from 'node:child_process';
  *
  * @param {string}   program            — executável (ex.: 'git', 'gh', 'curl')
  * @param {string[]} args               — argumentos como array; nunca interpolação
- * @param {{ cwd?: string, timeout?: number }} [opts]
+ * @param {{ cwd?: string, timeout?: number, input?: string }} [opts]
  * @returns {string}                    — stdout trimado
  * @throws {Error}                      — se o processo retornar status != 0
  */
 export function sh(program, args, opts = {}) {
-  const { cwd, timeout = 30000 } = opts;
+  const { cwd, timeout = 30000, input } = opts;
   const result = spawnSync(program, args, {
     encoding: 'utf-8',
     cwd,
     timeout,
+    input,
     stdio: ['pipe', 'pipe', 'pipe'],
   });
 
@@ -81,16 +82,3 @@ export function getCurrentBranch(repoRoot) {
   return git(['branch', '--show-current'], { cwd: repoRoot });
 }
 
-// ─── runSync ──────────────────────────────────────────────────────────────────
-
-/**
- * Executa comando shell síncrono retornando stdout sem whitespace.
- * Aceita string de comando (para compatibilidade com chamadas legadas).
- *
- * @param {string} cmd
- * @param {{ cwd?: string }} [opts]
- * @returns {string}
- */
-export function runSync(cmd, { cwd } = {}) {
-  return execSync(cmd, { encoding: 'utf-8', cwd, timeout: 30000 }).trim();
-}
