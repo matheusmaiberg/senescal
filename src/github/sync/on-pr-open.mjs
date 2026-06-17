@@ -13,17 +13,13 @@
  *   4. Encontra item da issue no projeto → move para "Review"
  */
 
-import { execSync } from 'node:child_process';
 import {
   requireToken,
   findIssueByNumber,
   moveToStatus,
 } from '../lib/graphql.mjs';
 import { REPO_OWNER, PROJECT_NUMBER, STATUS_OPTIONS } from '../lib/config.mjs';
-
-function sh(cmd) {
-  return execSync(cmd, { encoding: 'utf-8', stdio: ['pipe', 'pipe', 'pipe'], timeout: 20000 }).trim();
-}
+import { ghCli } from '../lib/sh.mjs';
 
 function extractLinkedIssue(body = '') {
   const m = body.match(/(?:closes|fixes|resolves)\s+#(\d+)/i);
@@ -57,7 +53,7 @@ export default {
     log.info(`Buscando PR #${prNumber}...`);
     let pr;
     try {
-      pr = JSON.parse(sh(`gh pr view ${prNumber} --json number,url,body,title`));
+      pr = JSON.parse(ghCli(['pr', 'view', String(prNumber), '--json', 'number,url,body,title']));
     } catch (err) {
       return { ok: false, message: `PR #${prNumber} não encontrado: ${err.message}` };
     }
@@ -81,7 +77,7 @@ export default {
 
     // 2. Adicionar PR ao projeto
     try {
-      sh(`gh project item-add ${PROJECT_NUMBER} --owner "${REPO_OWNER}" --url "${pr.url}"`);
+      ghCli(['project', 'item-add', String(PROJECT_NUMBER), '--owner', REPO_OWNER, '--url', pr.url]);
       steps.push(`PR #${prNumber} adicionado ao projeto`);
     } catch (err) {
       log.warn(`Não foi possível adicionar PR ao projeto: ${err.message}`);
