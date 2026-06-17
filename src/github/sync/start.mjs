@@ -15,6 +15,7 @@
 import { writeFileSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout } from 'node:timers/promises';
 
 import {
   requireToken,
@@ -115,7 +116,7 @@ export default {
     ghCli(['project', 'item-add', String(PROJECT_NUMBER), '--owner', REPO_OWNER, '--url', issueUrl], { cwd: repoRoot });
 
     // 4. Aguardar propagação GraphQL
-    await new Promise((resolve) => setTimeout(resolve, 2000));
+    await setTimeout(2000);
 
     // 5. Buscar item no projeto e mover para In Progress
     log.info('Buscando item no projeto...');
