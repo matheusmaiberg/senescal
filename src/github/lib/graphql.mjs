@@ -6,12 +6,12 @@
  *
  * Usa `gh api graphql` (autenticação via gh CLI).
  * Para sub-issues usa curl direto com o header GraphQL-Features.
+ *
+ * As funções de transporte (execGraphQL, execGraphQLSubIssues) estão em
+ * ./transport/graphql.mjs — este módulo re-exporta para manter compatibilidade.
  */
 
-import { execSync } from 'node:child_process';
-import { writeFileSync, unlinkSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { ghCli } from './sh.mjs';
 
 import {
   PROJECT_ID,
@@ -22,6 +22,9 @@ import {
   TYPE_FIELD_ID,
   TYPE_OPTIONS,
 } from './config.mjs';
+
+import { execGraphQL, execGraphQLSubIssues } from './transport/graphql.mjs';
+export { execGraphQL, execGraphQLSubIssues };
 
 // ─── getProjectId ────────────────────────────────────────────────────────────
 
@@ -38,11 +41,7 @@ let _projectIdCache = null;
 export function getProjectId() {
   if (_projectIdCache) return _projectIdCache;
   try {
-    const out = execSync(`gh project list --owner ${REPO_OWNER} --format json`, {
-      encoding: 'utf-8',
-      stdio: ['pipe', 'pipe', 'pipe'],
-      timeout: 15000,
-    });
+    const out = ghCli(['project', 'list', '--owner', REPO_OWNER, '--format', 'json'], { timeout: 15000 });
     const projects = JSON.parse(out)?.projects ?? [];
     const match = projects.find((p) => p.title === REPO_NAME);
     if (match?.id) {
@@ -54,63 +53,6 @@ export function getProjectId() {
   }
   _projectIdCache = PROJECT_ID;
   return _projectIdCache;
-}
-
-// ─── execGraphQL ─────────────────────────────────────────────────────────────
-
-/**
- * Executa uma query/mutation GraphQL via `gh api graphql`.
- *
- * @param {string} query
- * @param {object} variables
- * @returns {object} — resposta JSON completa (data + errors)
- * @throws {Error} se o comando falhar
- */
-export function execGraphQL(query, variables = {}) {
-  const payload = JSON.stringify({ query, variables });
-  try {
-    const result = execSync('gh api graphql --input -', {
-      input: payload,
-      encoding: 'utf-8',
-      stdio: ['pipe', 'pipe', 'pipe'],
-      timeout: 30000,
-    });
-    return JSON.parse(result);
-  } catch (err) {
-    const stderr = err.stderr?.toString() ?? '';
-    throw new Error(`GraphQL error: ${stderr || err.message}`);
-  }
-}
-
-// ─── execGraphQLSubIssues ────────────────────────────────────────────────────
-
-/**
- * Executa query/mutation com o header `GraphQL-Features: sub_issues`.
- * Usa curl porque `gh api` não suporta esse header experimental.
- *
- * @param {string} query
- * @param {object} variables
- * @returns {object}
- */
-export function execGraphQLSubIssues(query, variables = {}) {
-  const token = execSync('gh auth token', { encoding: 'utf-8' }).trim();
-  const payload = JSON.stringify({ query, variables });
-  const tmpFile = join(tmpdir(), `vml-graphql-${Date.now()}.json`);
-  writeFileSync(tmpFile, payload, 'utf-8');
-
-  try {
-    const cmd = [
-      'curl -s -X POST https://api.github.com/graphql',
-      `-H "Authorization: Bearer ${token}"`,
-      '-H "Content-Type: application/json"',
-      '-H "GraphQL-Features: sub_issues"',
-      `-d "@${tmpFile}"`,
-    ].join(' ');
-    const result = execSync(cmd, { encoding: 'utf-8', timeout: 30000 });
-    return JSON.parse(result);
-  } finally {
-    try { unlinkSync(tmpFile); } catch { /* ignorar */ }
-  }
 }
 
 // ─── fetchAllProjectItems ────────────────────────────────────────────────────
@@ -369,11 +311,7 @@ export function listProjectItems() {
  */
 export function findIssueWithMetadata(issueNumber) {
   const data = JSON.parse(
-    execSync(`gh api repos/${REPO_OWNER}/${REPO_NAME}/issues/${issueNumber}`, {
-      encoding: 'utf-8',
-      stdio: ['pipe', 'pipe', 'pipe'],
-      timeout: 15000,
-    }).trim()
+    ghCli(['api', `repos/${REPO_OWNER}/${REPO_NAME}/issues/${issueNumber}`], { timeout: 15000 })
   );
   return {
     body: data.body ?? '',
@@ -416,7 +354,7 @@ export function resolveIssueOrDraft(titleQuery) {
  */
 export function requireToken() {
   try {
-    const token = execSync('gh auth token', { encoding: 'utf-8', stdio: ['pipe', 'pipe', 'pipe'], timeout: 5000 }).trim();
+    const token = ghCli(['auth', 'token'], { timeout: 5000 });
     if (!token) throw new Error('Token vazio');
     return token;
   } catch {
