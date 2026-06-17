@@ -52,12 +52,11 @@ export default {
     }
 
     // Verifica autenticação antes de qualquer operação
-    try {
-      requireToken();
-    } catch (err) {
+    const auth = requireToken();
+    if (!auth.ok) {
       return {
         ok: false,
-        message: err.message,
+        message: auth.error,
         fix_hint: 'Execute: gh auth login',
       };
     }

@@ -22,7 +22,9 @@ export {
   // ── Auth / bootstrap ──────────────────────────────────────────────────────
   requireToken,
   getProjectId,
+} from './auth.mjs';
 
+export {
   // ── Transporte GraphQL ────────────────────────────────────────────────────
   execGraphQL,
   execGraphQLSubIssues,

@@ -53,8 +53,9 @@ export default {
   when: ['manual'],
 
   async run({ log, paths }) {
-    try { requireToken(); } catch (err) {
-      return { ok: false, message: err.message, fix_hint: 'Execute: gh auth login' };
+    const auth = requireToken();
+    if (!auth.ok) {
+      return { ok: false, message: auth.error, fix_hint: 'Execute: gh auth login' };
     }
 
     const branch = getCurrentBranch(paths.root);

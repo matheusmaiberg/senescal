@@ -35,10 +35,9 @@ export default {
     const statusFilter = flags.status ?? flags.s ?? 'In Progress';
     const showAll    = !!(flags.all ?? flags.a);
 
-    try {
-      requireToken();
-    } catch (err) {
-      return { ok: false, message: err.message, fix_hint: 'Execute: gh auth login' };
+    const auth = requireToken();
+    if (!auth.ok) {
+      return { ok: false, message: auth.error, fix_hint: 'Execute: gh auth login' };
     }
 
     log.info('Consultando board...');

@@ -79,10 +79,9 @@ export default {
         );
 
     // ─── Auth ──────────────────────────────────────────────────────────────────
-    try {
-      requireToken();
-    } catch (err) {
-      return { ok: false, message: err.message, fix_hint: 'Verifique auth: gh auth status' };
+    const auth = requireToken();
+    if (!auth.ok) {
+      return { ok: false, message: auth.error, fix_hint: 'Verifique auth: gh auth status' };
     }
 
     // ─── Montar args do gh ─────────────────────────────────────────────────────

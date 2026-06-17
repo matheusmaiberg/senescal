@@ -28,10 +28,9 @@ export default {
   async run({ log, paths, args }) {
     const { flags } = args;
 
-    try {
-      requireToken();
-    } catch (err) {
-      return { ok: false, message: err.message, fix_hint: 'Execute: gh auth login' };
+    const auth = requireToken();
+    if (!auth.ok) {
+      return { ok: false, message: auth.error, fix_hint: 'Execute: gh auth login' };
     }
 
     // Determinar número da issue

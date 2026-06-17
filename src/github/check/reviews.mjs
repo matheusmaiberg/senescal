@@ -42,8 +42,9 @@ export default {
     const { log, paths, args } = ctx;
     const verbose = !!(args.flags.verbose ?? args.flags.v);
 
-    try { requireToken(); } catch (err) {
-      return { ok: false, message: err.message, fix_hint: 'Execute: gh auth login' };
+    const auth = requireToken();
+    if (!auth.ok) {
+      return { ok: false, message: auth.error, fix_hint: 'Execute: gh auth login' };
     }
 
     // --pr=N pula a busca por branch e vai direto ao número

@@ -12,6 +12,8 @@
  *
  * As funções find* e listProjectItems são re-exportadas de lib/queries.mjs
  * (Camada 2) com IDs injetados do config — compatibilidade temporária.
+ *
+ * Auth helpers (requireToken, getProjectId) foram movidos para lib/auth.mjs.
  */
 
 import { ghCli } from './sh.mjs';
@@ -38,33 +40,16 @@ import {
   listProjectItems as _listProjectItems,
 } from './queries.mjs';
 
-// ─── getProjectId ────────────────────────────────────────────────────────────
+import { getProjectId as _getProjectId } from './auth.mjs';
 
-let _projectIdCache = null;
+// ─── getProjectId (delegado para auth.mjs) ───────────────────────────────────
 
 /**
- * Resolve o node-id do GitHub Project pelo TÍTULO (= REPO_NAME), via
- * `gh project list`. Cai no PROJECT_ID configurado se o lookup falhar
- * (ex.: token sem scope read:project → `gh auth refresh -s read:project`).
- * Cacheado por processo.
- *
+ * Resolve o node-id do GitHub Project (delegado para auth.mjs).
  * @returns {string} node-id do ProjectV2
  */
 export function getProjectId() {
-  if (_projectIdCache) return _projectIdCache;
-  try {
-    const out = ghCli(['project', 'list', '--owner', REPO_OWNER, '--format', 'json'], { timeout: 15000 });
-    const projects = JSON.parse(out)?.projects ?? [];
-    const match = projects.find((p) => p.title === REPO_NAME);
-    if (match?.id) {
-      _projectIdCache = match.id;
-      return _projectIdCache;
-    }
-  } catch {
-    // token sem read:project ou projeto inacessível → usa o fallback do config
-  }
-  _projectIdCache = PROJECT_ID;
-  return _projectIdCache;
+  return _getProjectId(REPO_OWNER, REPO_NAME, PROJECT_ID);
 }
 
 // ─── find* e listProjectItems — re-exportados de lib/queries.mjs ─────────────
@@ -229,21 +214,3 @@ export function resolveIssueOrDraft(titleQuery) {
   }
 }
 
-// ─── requireToken ────────────────────────────────────────────────────────────
-
-/**
- * Verifica se o token GitHub está disponível.
- * Lança erro amigável se não estiver.
- */
-export function requireToken() {
-  try {
-    const token = ghCli(['auth', 'token'], { timeout: 5000 });
-    if (!token) throw new Error('Token vazio');
-    return token;
-  } catch {
-    throw new Error(
-      'Token GitHub não disponível. Execute: gh auth login\n' +
-      'Ou defina GITHUB_TOKEN no ambiente.'
-    );
-  }
-}

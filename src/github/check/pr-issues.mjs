@@ -119,10 +119,9 @@ export default {
 
     // ── 1. Autenticação ───────────────────────────────────────────────────────
 
-    try {
-      requireToken();
-    } catch (err) {
-      return { ok: false, message: err.message, fix_hint: 'gh auth status' };
+    const auth = requireToken();
+    if (!auth.ok) {
+      return { ok: false, message: auth.error, fix_hint: 'gh auth status' };
     }
 
     // ── 2. Branch atual ───────────────────────────────────────────────────────

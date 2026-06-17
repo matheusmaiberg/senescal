@@ -8,7 +8,7 @@
  * Read-only — não modifica nada.
  */
 
-import { requireToken } from '../lib/github.mjs';
+import { requireToken } from '../lib/auth.mjs';
 import { ghCli } from '../lib/sh.mjs';
 import { REPO_OWNER, REPO_NAME } from '../lib/config.mjs';
 
@@ -22,12 +22,11 @@ export default {
     const { log } = ctx;
 
     // Verificar autenticação
-    try {
-      requireToken();
-    } catch (err) {
+    const auth = requireToken();
+    if (!auth.ok) {
       return {
         ok: false,
-        message: err.message,
+        message: auth.error,
         fix_hint: 'Execute: gh auth login',
         details: ['gh auth token falhou — CLI não autenticada'],
       };
