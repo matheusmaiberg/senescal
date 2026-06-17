@@ -13,7 +13,7 @@
  */
 
 import { git } from '../../lib/git.mjs';
-import { requireToken } from '../lib/auth.mjs';
+import { requireToken } from '../lib/github.mjs';
 
 const SKIP = new Set(['origin/master', 'origin/HEAD', 'origin/preview']);
 
