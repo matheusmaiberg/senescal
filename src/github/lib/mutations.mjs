@@ -4,12 +4,12 @@
  * Todas as funções retornam `{ ok, data?, error? }` — nunca jogam exceção.
  * Recebem IDs como parâmetros — NÃO importam config.mjs.
  *
- * Depende de: lib/graphql.mjs (Camada 1)
+ * Depende de: lib/transport/graphql.mjs (Camada 1)
  *
  * PRD: docs/especificacoes/github-sync-refactor/prd.md — Wave 3, issue #229
  */
 
-import { execGraphQL } from './graphql.mjs';
+import { execGraphQL } from './transport/graphql.mjs';
 
 // ─── withRetry ────────────────────────────────────────────────────────────────
 
