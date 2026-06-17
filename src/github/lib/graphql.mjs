@@ -463,6 +463,28 @@ export function listProjectItems() {
   return items;
 }
 
+// ─── findIssueWithMetadata ───────────────────────────────────────────────────
+
+/**
+ * Busca metadados completos de uma issue pelo número (REST API).
+ * @param {number} issueNumber
+ * @returns {{ body: string, labels: string[], assignees: string[] }}
+ */
+export function findIssueWithMetadata(issueNumber) {
+  const data = JSON.parse(
+    execSync(`gh api repos/${REPO_OWNER}/${REPO_NAME}/issues/${issueNumber}`, {
+      encoding: 'utf-8',
+      stdio: ['pipe', 'pipe', 'pipe'],
+      timeout: 15000,
+    }).trim()
+  );
+  return {
+    body: data.body ?? '',
+    labels: (data.labels ?? []).map((l) => l.name),
+    assignees: (data.assignees ?? []).map((a) => a.login),
+  };
+}
+
 // ─── requireToken ────────────────────────────────────────────────────────────
 
 /**
