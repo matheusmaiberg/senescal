@@ -12,7 +12,6 @@
  *   6. Move issue para "Review"
  */
 
-import { spawnSync } from 'node:child_process';
 import { writeFileSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -23,8 +22,9 @@ import {
   findIssueWithMetadata,
   moveToStatus,
   getCurrentBranch,
-  runSync,
 } from '../lib/graphql.mjs';
+
+import { sh } from '../lib/sh.mjs';
 
 import { REPO_OWNER, PROJECT_NUMBER, STATUS_OPTIONS } from '../lib/config.mjs';
 
@@ -108,7 +108,7 @@ export default {
 
     // Push
     log.info(`Push da branch: ${branch}`);
-    runSync(`git push -u origin ${branch}`, { cwd: repoRoot });
+    sh('git', ['push', '-u', 'origin', branch], { cwd: repoRoot });
 
     // Criar PR com body via arquivo temporário (evita injection)
     log.info('Criando pull request...');
@@ -122,16 +122,7 @@ export default {
 
     let prUrl;
     try {
-      const result = spawnSync('gh', prArgs, {
-        cwd: repoRoot,
-        encoding: 'utf-8',
-        stdio: ['pipe', 'pipe', 'pipe'],
-        timeout: 30000,
-      });
-      if (result.status !== 0) {
-        throw new Error(result.stderr?.trim() || 'gh pr create falhou');
-      }
-      prUrl = result.stdout.trim();
+      prUrl = sh('gh', prArgs, { cwd: repoRoot, timeout: 30000 });
     } finally {
       try { unlinkSync(bodyFile); } catch { /* ignorar */ }
     }
@@ -141,7 +132,7 @@ export default {
     // Vincular PR ao projeto
     log.info('Vinculando PR ao projeto...');
     try {
-      runSync(`gh project item-add ${PROJECT_NUMBER} --owner "${REPO_OWNER}" --url ${prUrl}`, { cwd: repoRoot });
+      sh('gh', ['project', 'item-add', String(PROJECT_NUMBER), '--owner', REPO_OWNER, '--url', prUrl], { cwd: repoRoot });
     } catch (err) {
       log.warn(`Não foi possível vincular PR ao projeto: ${err.message}`);
     }
