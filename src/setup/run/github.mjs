@@ -11,11 +11,38 @@
  * Requer `gh` autenticado com scope `project` (read+write). --dry-run não muta.
  */
 
-import { execSync } from 'node:child_process';
+import { execSync, spawnSync } from 'node:child_process';
 import { writeFileSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { updateManageConfig } from '#lib/manage-config';
+
+// Views a criar manualmente (API não suporta criação de views em Projects v2)
+const PROJECT_VIEWS = [
+  {
+    name: 'Board',
+    layout: 'Board',
+    group_by: 'Status',
+    fields: 'Title, Assignees, Labels',
+    description: 'Visão diária — o que está rolando agora?',
+  },
+  {
+    name: 'Backlog',
+    layout: 'Table',
+    filter: 'Status = Todo',
+    sort: 'Created ↑',
+    fields: 'Title, Labels, Assignees, Linked pull requests',
+    description: 'O que ainda precisa ser feito?',
+  },
+  {
+    name: 'Em andamento & entregue',
+    layout: 'Table',
+    filter: 'Status = In Progress OR Done',
+    sort: 'Updated ↓',
+    fields: 'Title, Status, Linked pull requests, Reviewers, Closed',
+    description: 'O que foi entregue recentemente e o que está em review?',
+  },
+];
 
 function sh(cmd) {
   return execSync(cmd, { encoding: 'utf-8', stdio: ['pipe', 'pipe', 'pipe'], timeout: 20000 }).trim();
@@ -76,6 +103,21 @@ export default {
     }
 
     if (dryRun) {
+      const projectUrl = `https://github.com/orgs/${owner}/projects/1`;
+      const viewInstructions = PROJECT_VIEWS.map((v, i) => {
+        const lines = [`  View ${i + 1} — ${v.name} (${v.description})`];
+        lines.push(`    Layout : ${v.layout}`);
+        if (v.group_by) lines.push(`    Agrupar : ${v.group_by}`);
+        if (v.filter)   lines.push(`    Filtro  : ${v.filter}`);
+        if (v.sort)     lines.push(`    Ordenar : ${v.sort}`);
+        lines.push(`    Campos  : ${v.fields}`);
+        return lines.join('\n');
+      });
+      steps.push(
+        `📋 Configure as ${PROJECT_VIEWS.length} views manualmente em:\n` +
+        `   ${projectUrl}\n\n` +
+        viewInstructions.join('\n\n')
+      );
       log.warn('[dry-run] nada gravado. Rode sem --dry-run para aplicar.');
       return { ok: true, dry_run: true, message: `Plano pronto para ${owner}/${name}`, details: steps, steps };
     }
@@ -144,6 +186,32 @@ export default {
       steps.push('⚠ Branch protection: falhou (sem permissão de admin?)');
     }
 
+    // 6. Views — API não suporta criação; guiar o usuário e abrir no browser
+    const projectUrl = `https://github.com/orgs/${owner}/projects/${project.number}`;
+    const viewInstructions = PROJECT_VIEWS.map((v, i) => {
+      const lines = [`  View ${i + 1} — ${v.name} (${v.description})`];
+      lines.push(`    Layout : ${v.layout}`);
+      if (v.group_by) lines.push(`    Agrupar : ${v.group_by}`);
+      if (v.filter)   lines.push(`    Filtro  : ${v.filter}`);
+      if (v.sort)     lines.push(`    Ordenar : ${v.sort}`);
+      lines.push(`    Campos  : ${v.fields}`);
+      return lines.join('\n');
+    });
+
+    steps.push(
+      `📋 Configure as ${PROJECT_VIEWS.length} views manualmente em:\n` +
+      `   ${projectUrl}\n\n` +
+      viewInstructions.join('\n\n')
+    );
+
+    // Tenta abrir o browser (falha silenciosa se não tiver display)
+    try {
+      spawnSync('gh', ['project', 'view', String(project.number), '--owner', owner, '--web'], {
+        stdio: 'ignore',
+        timeout: 5000,
+      });
+    } catch { /* sem display ou gh sem web — ignora */ }
+
     return {
       ok: true,
       dry_run: false,
@@ -153,7 +221,9 @@ export default {
         `projectId: ${projectId}`,
         `repoId: ${repoId}`,
         `fields: status=${statusField?.id ?? '?'} type=${typeField?.id ?? '?'} startDate=${startField?.id ?? '?'}`,
-        '⚠ confira as chaves de statusOptions/typeOptions (derivadas do nome da option)',
+      ],
+      open_questions: [
+        `Criou as 3 views em ${projectUrl}?`,
       ],
       steps,
     };
