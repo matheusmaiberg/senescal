@@ -11,6 +11,7 @@
 
 import { requireToken } from '../lib/graphql.mjs';
 import {
+  getActiveMilestone,
   resolveMilestone,
   setActiveMilestone,
 } from '../lib/milestones.mjs';
@@ -69,9 +70,23 @@ export default {
       };
     }
 
+    // Registrar milestone previamente ativo (se houver)
+    const previous = getActiveMilestone();
+
     // Setar milestone ativo
     setActiveMilestone(milestone.number, milestone.title);
     log.info(`Milestone ativo: #${milestone.number} "${milestone.title}"`);
+
+    const details = [
+      `Milestone: #${milestone.number} — "${milestone.title}"`,
+      `Estado: ${milestone.state}`,
+      `Issues abertas: ${milestone.open_issues} | fechadas: ${milestone.closed_issues}`,
+      `.milestone-active.json atualizado`,
+    ];
+
+    if (previous && previous.number !== milestone.number) {
+      details.push(`Substituiu: #${previous.number} "${previous.title}"`);
+    }
 
     return {
       ok: true,
@@ -83,12 +98,8 @@ export default {
         open_issues: milestone.open_issues,
         closed_issues: milestone.closed_issues,
       },
-      details: [
-        `Milestone: #${milestone.number} — "${milestone.title}"`,
-        `Estado: ${milestone.state}`,
-        `Issues abertas: ${milestone.open_issues} | fechadas: ${milestone.closed_issues}`,
-        `.milestone-active.json atualizado`,
-      ],
+      previous_milestone: previous,
+      details,
     };
   },
 };
