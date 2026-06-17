@@ -113,15 +113,19 @@ export function execGraphQLSubIssues(query, variables = {}) {
   }
 }
 
-// ─── findDraftIssue ──────────────────────────────────────────────────────────
+// ─── fetchAllProjectItems ────────────────────────────────────────────────────
 
 /**
- * Busca um DraftIssue no projeto pelo substring do título.
- * @param {string} titleQuery
- * @returns {{ itemId, draftId, title }}
- * @throws se nenhum ou múltiplos encontrados
+ * Helper interno: percorre TODAS as páginas do ProjectV2.items e retorna o
+ * array achatado de nós crus.
+ *
+ * @param {string} contentFragment — fragmento(s) inline para o campo `content`
+ *   ex.: `... on DraftIssue { id title body }`
+ * @param {string} [extraItemFields] — campos adicionais no nó de item além de
+ *   `id` e `content`, ex.: `fieldValues(first: 20) { nodes { ... } }`
+ * @returns {Array<object>} nós crus (cada nó tem ao menos `id` e `content`)
  */
-export function findDraftIssue(titleQuery) {
+function fetchAllProjectItems(contentFragment, extraItemFields = '') {
   const query = `
     query($projectId: ID!, $after: String) {
       node(id: $projectId) {
@@ -130,9 +134,8 @@ export function findDraftIssue(titleQuery) {
             pageInfo { hasNextPage endCursor }
             nodes {
               id
-              content {
-                ... on DraftIssue { id title body }
-              }
+              content { ${contentFragment} }
+              ${extraItemFields}
             }
           }
         }
@@ -140,21 +143,37 @@ export function findDraftIssue(titleQuery) {
     }
   `;
 
-  const matches = [];
+  const allItems = [];
   let after = null;
   do {
     const data = execGraphQL(query, { projectId: getProjectId(), after });
-    const items = data?.data?.node?.items?.nodes ?? [];
+    const nodes = data?.data?.node?.items?.nodes ?? [];
     const pageInfo = data?.data?.node?.items?.pageInfo ?? {};
-
-    for (const item of items) {
-      const draft = item.content;
-      if (draft?.title?.toLowerCase().includes(titleQuery.toLowerCase())) {
-        matches.push({ itemId: item.id, draftId: draft.id, title: draft.title, body: draft.body });
-      }
-    }
+    allItems.push(...nodes);
     after = pageInfo.hasNextPage ? pageInfo.endCursor : null;
   } while (after);
+
+  return allItems;
+}
+
+// ─── findDraftIssue ──────────────────────────────────────────────────────────
+
+/**
+ * Busca um DraftIssue no projeto pelo substring do título.
+ * @param {string} titleQuery
+ * @returns {{ itemId, draftId, title, body }}
+ * @throws se nenhum ou múltiplos encontrados
+ */
+export function findDraftIssue(titleQuery) {
+  const items = fetchAllProjectItems('... on DraftIssue { id title body }');
+
+  const matches = [];
+  for (const item of items) {
+    const draft = item.content;
+    if (draft?.title?.toLowerCase().includes(titleQuery.toLowerCase())) {
+      matches.push({ itemId: item.id, draftId: draft.id, title: draft.title, body: draft.body });
+    }
+  }
 
   if (matches.length === 0) throw new Error(`Draft issue "${titleQuery}" não encontrado`);
   if (matches.length > 1) throw new Error(`Ambíguo: ${matches.length} drafts encontrados com "${titleQuery}"`);
@@ -170,39 +189,15 @@ export function findDraftIssue(titleQuery) {
  * @throws se nenhum ou múltiplos encontrados
  */
 export function findIssue(titleQuery) {
-  const query = `
-    query($projectId: ID!, $after: String) {
-      node(id: $projectId) {
-        ... on ProjectV2 {
-          items(first: 100, after: $after) {
-            pageInfo { hasNextPage endCursor }
-            nodes {
-              id
-              content {
-                ... on Issue { id number title url }
-              }
-            }
-          }
-        }
-      }
-    }
-  `;
+  const items = fetchAllProjectItems('... on Issue { id number title url }');
 
   const matches = [];
-  let after = null;
-  do {
-    const data = execGraphQL(query, { projectId: getProjectId(), after });
-    const items = data?.data?.node?.items?.nodes ?? [];
-    const pageInfo = data?.data?.node?.items?.pageInfo ?? {};
-
-    for (const item of items) {
-      const issue = item.content;
-      if (issue?.title?.toLowerCase().includes(titleQuery.toLowerCase())) {
-        matches.push({ itemId: item.id, issueId: issue.id, number: issue.number, title: issue.title, url: issue.url });
-      }
+  for (const item of items) {
+    const issue = item.content;
+    if (issue?.title?.toLowerCase().includes(titleQuery.toLowerCase())) {
+      matches.push({ itemId: item.id, issueId: issue.id, number: issue.number, title: issue.title, url: issue.url });
     }
-    after = pageInfo.hasNextPage ? pageInfo.endCursor : null;
-  } while (after);
+  }
 
   if (matches.length === 0) throw new Error(`Issue "${titleQuery}" não encontrado`);
   if (matches.length > 1) throw new Error(`Ambíguo: ${matches.length} issues encontrados com "${titleQuery}"`);
@@ -218,38 +213,14 @@ export function findIssue(titleQuery) {
  * @throws se não encontrado
  */
 export function findIssueByNumber(issueNumber) {
-  const query = `
-    query($projectId: ID!, $after: String) {
-      node(id: $projectId) {
-        ... on ProjectV2 {
-          items(first: 100, after: $after) {
-            pageInfo { hasNextPage endCursor }
-            nodes {
-              id
-              content {
-                ... on Issue { id number title url }
-              }
-            }
-          }
-        }
-      }
-    }
-  `;
+  const items = fetchAllProjectItems('... on Issue { id number title url }');
 
-  let after = null;
-  do {
-    const data = execGraphQL(query, { projectId: getProjectId(), after });
-    const items = data?.data?.node?.items?.nodes ?? [];
-    const pageInfo = data?.data?.node?.items?.pageInfo ?? {};
-
-    for (const item of items) {
-      const issue = item.content;
-      if (issue?.number === issueNumber) {
-        return { itemId: item.id, issueId: issue.id, number: issue.number, title: issue.title, url: issue.url };
-      }
+  for (const item of items) {
+    const issue = item.content;
+    if (issue?.number === issueNumber) {
+      return { itemId: item.id, issueId: issue.id, number: issue.number, title: issue.title, url: issue.url };
     }
-    after = pageInfo.hasNextPage ? pageInfo.endCursor : null;
-  } while (after);
+  }
 
   throw new Error(`Issue #${issueNumber} não encontrado no projeto`);
 }
@@ -359,55 +330,32 @@ export function setType(itemId, optionId) {
  * @returns {Array<{ title, number, status }>}
  */
 export function listProjectItems() {
-  const query = `
-    query($projectId: ID!, $after: String) {
-      node(id: $projectId) {
-        ... on ProjectV2 {
-          items(first: 100, after: $after) {
-            pageInfo { hasNextPage endCursor }
-            nodes {
-              id
-              content {
-                ... on DraftIssue { title }
-                ... on Issue { title number }
-              }
-              fieldValues(first: 20) {
-                nodes {
-                  ... on ProjectV2ItemFieldSingleSelectValue {
-                    field { ... on ProjectV2FieldCommon { name } }
-                    name
-                  }
-                }
-              }
-            }
-          }
+  const rawItems = fetchAllProjectItems(
+    '... on DraftIssue { title } ... on Issue { title number }',
+    `fieldValues(first: 20) {
+      nodes {
+        ... on ProjectV2ItemFieldSingleSelectValue {
+          field { ... on ProjectV2FieldCommon { name } }
+          name
         }
       }
-    }
-  `;
+    }`,
+  );
 
   const items = [];
-  let after = null;
-  do {
-    const data = execGraphQL(query, { projectId: getProjectId(), after });
-    const pageItems = data?.data?.node?.items?.nodes ?? [];
-    const pageInfo  = data?.data?.node?.items?.pageInfo ?? {};
+  for (const item of rawItems) {
+    const content = item.content;
+    if (!content?.title) continue;
 
-    for (const item of pageItems) {
-      const content = item.content;
-      if (!content?.title) continue;
+    const statusNode = item.fieldValues?.nodes?.find(fv => fv?.field?.name === 'Status');
+    const status = statusNode?.name ?? 'Sem status';
 
-      const statusNode = item.fieldValues?.nodes?.find(fv => fv?.field?.name === 'Status');
-      const status = statusNode?.name ?? 'Sem status';
-
-      items.push({
-        title: content.title,
-        number: content.number ? `#${content.number}` : '(draft)',
-        status,
-      });
-    }
-    after = pageInfo.hasNextPage ? pageInfo.endCursor : null;
-  } while (after);
+    items.push({
+      title: content.title,
+      number: content.number ? `#${content.number}` : '(draft)',
+      status,
+    });
+  }
 
   return items;
 }
