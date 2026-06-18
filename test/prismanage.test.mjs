@@ -10,7 +10,7 @@ import { discoverAll, discoverPlugin } from '../src/_engine/discover.mjs';
 import { parseArgs } from '../src/_engine/context.mjs';
 import { loadManageConfig } from '../src/lib/manage-config.mjs';
 
-const VALID_ACTIONS = new Set(['check', 'make', 'run', 'sync', 'list']);
+const VALID_ACTIONS = new Set(['check', 'make', 'run', 'sync', 'list', 'create']);
 const VALID_SEVERITY = new Set(['error', 'warn']);
 
 test('discoverAll: acha plugins e nenhum com erro de import', async () => {
@@ -52,4 +52,60 @@ test('loadManageConfig: fonte única traz o bloco repo (groufy/fimdatrilha)', ()
   const cfg = loadManageConfig();
   assert.equal(cfg.repo?.owner, 'groufy');
   assert.equal(cfg.repo?.name, 'fimdatrilha.com.br');
+});
+
+test('github/check/context: plugin expõe metadados e run() corretos', async () => {
+  const ctx = await discoverPlugin('github', 'check', 'context');
+  assert.ok(ctx, 'plugin deve ser carregado');
+  assert.equal(ctx.name, 'github-check-context');
+  assert.equal(ctx.severity, 'warn');
+  assert.equal(ctx.supports_dry_run, false);
+  assert.equal(typeof ctx.run, 'function');
+});
+
+test('github/check/context: formatMilestone destaca ativo e formata progresso', async () => {
+  const { formatMilestone } = await import('../src/github/check/context.mjs');
+
+  const open = {
+    number: 9,
+    title: 'Admin Panel',
+    state: 'open',
+    open_issues: 8,
+    closed_issues: 2,
+    due_on: null,
+  };
+  assert.equal(
+    formatMilestone(open, true),
+    '→ #9 "Admin Panel" (open) — 2/10 (20%)',
+  );
+  assert.equal(
+    formatMilestone(open, false),
+    '  #9 "Admin Panel" (open) — 2/10 (20%)',
+  );
+
+  const closed = {
+    number: 6,
+    title: 'Contexto de Agente',
+    state: 'closed',
+    open_issues: 0,
+    closed_issues: 15,
+    due_on: '2026-06-17T23:59:59Z',
+  };
+  assert.equal(
+    formatMilestone(closed, false),
+    '  #6 "Contexto de Agente" [closed] — 15/15 (100%) — vence em 2026-06-17',
+  );
+
+  const empty = {
+    number: 1,
+    title: 'Empty',
+    state: 'open',
+    open_issues: 0,
+    closed_issues: 0,
+    due_on: null,
+  };
+  assert.equal(
+    formatMilestone(empty, false),
+    '  #1 "Empty" (open) — sem issues',
+  );
 });

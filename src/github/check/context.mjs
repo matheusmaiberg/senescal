@@ -2,7 +2,6 @@
  * github/check/context.mjs — Contexto da sessão de trabalho
  *
  * Comando: prismanage github check context
- *          prismanage github check context --json
  *          prismanage github check context --agent-format
  *
  * Agrega em uma chamada:
@@ -11,11 +10,11 @@
  *   - Task(s) In Progress no board
  *   - Resumo de reviews pendentes
  *   - Idade do build em dist/
+ *   - Todos os milestones do repositório (ativo destacado)
  *
  * Com --agent-format: retorna texto plano pronto para injetar no prompt de
- * um subagente (REPO, WORKDIR, MILESTONE_ATIVO, MILESTONE_DOC, ISSUES_ABERTAS,
- * BRANCH_ATUAL, PR_ABERTO). Sem formatação ANSI, sem JSON.
- * Comportamento atual inalterado quando a flag está ausente.
+ * um subagente (REPO, WORKDIR, MILESTONE_ATIVO, MILESTONES, MILESTONE_DOC,
+ * ISSUES_ABERTAS, BRANCH_ATUAL, PR_ABERTO). Sem formatação ANSI, sem JSON.
  *
  * Usar no início de cada sessão para ter contexto completo sem
  * precisar rodar 4 comandos separados.
@@ -87,6 +86,39 @@ const STATE_ICON = {
   DISMISSED: null,
   PENDING: null,
 };
+
+/**
+ * Formata um milestone para exibição no contexto.
+ * @param {{ number: number, title: string, state: string, open_issues: number, closed_issues: number, due_on: string|null }} m
+ * @param {boolean} isActive
+ * @returns {string}
+ */
+export function formatMilestone(m, isActive) {
+  const open = m.open_issues ?? 0;
+  const closed = m.closed_issues ?? 0;
+  const total = open + closed;
+  const pct = total > 0 ? Math.round((closed / total) * 100) : 0;
+  const progress = total > 0 ? `${closed}/${total} (${pct}%)` : 'sem issues';
+  const stateTag = m.state !== 'open' ? ` [${m.state}]` : ' (open)';
+  const due = m.due_on ? ` — vence em ${m.due_on.slice(0, 10)}` : '';
+  const marker = isActive ? '→ ' : '  ';
+  return `${marker}#${m.number} "${m.title}"${stateTag} — ${progress}${due}`;
+}
+
+/**
+ * Retorna um resumo da lista de milestones (total, abertos, fechados).
+ * @returns {string}
+ */
+function milestonesSummary() {
+  try {
+    const all = listMilestones({ state: 'all' });
+    const open = all.filter(m => m.state === 'open').length;
+    const closed = all.filter(m => m.state === 'closed').length;
+    return `${all.length} total (${open} open, ${closed} closed)`;
+  } catch {
+    return 'indisponível';
+  }
+}
 
 export default {
   name: 'github-check-context',
@@ -169,6 +201,7 @@ export default {
         `REPO: ${repo}`,
         `WORKDIR: ${workdir}`,
         `MILESTONE_ATIVO: ${milestoneActive}`,
+        `MILESTONES: ${milestonesSummary()}`,
         `MILESTONE_DOC: ${milestoneDoc}`,
         `ISSUES_ABERTAS: ${issuesAbertas}`,
         `BRANCH_ATUAL: ${branch}`,
@@ -269,29 +302,36 @@ export default {
       details.push(`Board: nenhuma task In Progress`);
     }
 
-    // Milestone (leitura local — zero rede extra)
+    // Milestones — todos, com o ativo destacado
     details.push('');
     const activeMilestone = getActiveMilestone();
-    if (activeMilestone) {
-      // Tentar enriquecer com progresso via REST (best-effort)
-      let milestoneDetail = `Milestone: #${activeMilestone.number} "${activeMilestone.title}"`;
-      try {
-        const milestones = listMilestones({ state: 'open' });
-        const m = milestones.find(x => x.number === activeMilestone.number);
-        if (m) {
-          const open   = m.open_issues   ?? 0;
-          const closed = m.closed_issues ?? 0;
-          const total  = open + closed;
-          const pct    = total > 0 ? Math.round((closed / total) * 100) : 0;
-          const progress = total > 0 ? `${closed}/${total} (${pct}%)` : 'sem issues';
-          const stateTag = m.state !== 'open' ? ` [${m.state}]` : ' (open)';
-          milestoneDetail = `Milestone: #${m.number} "${m.title}"${stateTag} — ${progress}`;
+    try {
+      const allMilestones = listMilestones({ state: 'all' });
+      if (allMilestones.length === 0) {
+        details.push('Milestones: nenhum → prismanage github sync milestone <nome>');
+      } else {
+        details.push(`Milestones: ${allMilestones.length} encontrado(s)`);
+        const sorted = allMilestones.sort((a, b) => b.number - a.number);
+        const limit = 15;
+        for (const m of sorted.slice(0, limit)) {
+          const isActive = activeMilestone?.number === m.number;
+          details.push(formatMilestone(m, isActive));
+          if (isActive) {
+            details.push(`    → ${milestoneDocPath(m.title)}`);
+          }
         }
-      } catch { /* best-effort */ }
-      details.push(milestoneDetail);
-      details.push(`  → ${milestoneDocPath(activeMilestone.title)}`);
-    } else {
-      details.push(`Milestone: nenhum ativo → prismanage github sync milestone <nome>`);
+        if (sorted.length > limit) {
+          details.push(`  ... e mais ${sorted.length - limit} milestone(s) anterior(es)`);
+        }
+      }
+    } catch {
+      // Fallback: exibe apenas o ativo, se houver
+      if (activeMilestone) {
+        details.push(`Milestone: #${activeMilestone.number} "${activeMilestone.title}"`);
+        details.push(`  → ${milestoneDocPath(activeMilestone.title)}`);
+      } else {
+        details.push('Milestones: nenhum ativo → prismanage github sync milestone <nome>');
+      }
     }
 
     // Reviews
