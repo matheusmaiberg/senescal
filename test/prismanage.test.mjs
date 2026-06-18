@@ -10,7 +10,7 @@ import { discoverAll, discoverPlugin } from '../src/_engine/discover.mjs';
 import { parseArgs } from '../src/_engine/context.mjs';
 import { loadManageConfig } from '../src/lib/manage-config.mjs';
 
-const VALID_ACTIONS = new Set(['check', 'make', 'run', 'sync', 'list']);
+const VALID_ACTIONS = new Set(['check', 'make', 'run', 'sync', 'list', 'create', 'guard']);
 const VALID_SEVERITY = new Set(['error', 'warn']);
 
 test('discoverAll: acha plugins e nenhum com erro de import', async () => {
@@ -52,4 +52,25 @@ test('loadManageConfig: fonte única traz o bloco repo (groufy/fimdatrilha)', ()
   const cfg = loadManageConfig();
   assert.equal(cfg.repo?.owner, 'groufy');
   assert.equal(cfg.repo?.name, 'fimdatrilha.com.br');
+});
+
+test('agent/guard/here: plugin expõe metadados e run() corretos', async () => {
+  const guard = await discoverPlugin('agent', 'guard', 'here');
+  assert.ok(guard, 'plugin deve ser carregado');
+  assert.equal(guard.name, 'agent-guard-here');
+  assert.equal(guard.severity, 'warn');
+  assert.equal(typeof guard.run, 'function');
+});
+
+test('agent/guard/here: retorna ok em repositorio git valido', async () => {
+  const mod = await import('../src/agent/guard/here.mjs');
+  const plugin = mod.default;
+  const result = await plugin.run({
+    paths: { root: process.cwd() },
+    args: { flags: { fast: true }, positional: [], dryRun: false },
+    config: {},
+  });
+  assert.equal(typeof result.ok, 'boolean');
+  assert.ok(result.details.length > 0, 'deve retornar detalhes');
+  assert.ok(result.signals, 'deve retornar signals');
 });

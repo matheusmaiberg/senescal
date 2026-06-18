@@ -33,7 +33,7 @@ const VERSION = '1.0.0';
 const ENGINE_DIR = path.join(__dirname, '..', 'src', '_engine');
 
 // Actions que identificam roteamento domain-first (devem casar com VALID_ACTIONS em _engine/discover.mjs)
-const DOMAIN_FIRST_ACTIONS = new Set(['check', 'make', 'sync', 'run', 'list', 'create']);
+const DOMAIN_FIRST_ACTIONS = new Set(['check', 'make', 'sync', 'run', 'list', 'create', 'guard']);
 
 function logError(msg) { console.log(`\x1b[31m[ERROR]\x1b[0m ${msg}`); }
 
@@ -75,11 +75,11 @@ function createGlobalHelp() {
     '  prismanage <domain> <action> <subcommand> [opções]',
     '',
     'O arquivo scripts/src/<domain>/<action>/<subcommand>.mjs existir É o registro.',
-    'Actions válidas: check, make, sync, run, list.',
+    'Actions válidas: check, make, sync, run, list, guard.',
     '',
     'Descoberta de comandos:',
     '  prismanage list [domain]          Lista os plugins disponíveis (alias: --list)',
-    '  prismanage list [domain] --json   Output machine-readable',
+    '  prismanage list [domain] --json   Output machine-readable (onde necessario)',
     '',
     'Comandos meta:',
     '  prismanage status [--json]        Estado do git + contagem de plugins',
@@ -95,6 +95,7 @@ function createGlobalHelp() {
     '  prismanage list github --json',
     '  prismanage github sync start "feat: algo"',
     '  prismanage content check frontmatter',
+    '  prismanage agent guard here',
     '  prismanage build run full',
     '',
   ];

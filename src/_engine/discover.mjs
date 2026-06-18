@@ -32,7 +32,7 @@ const IGNORED_DIRS = new Set([
 ]);
 
 // Actions válidas (o nome da pasta intermediária define o contrato)
-const VALID_ACTIONS = new Set(['check', 'make', 'sync', 'run', 'list', 'create']);
+const VALID_ACTIONS = new Set(['check', 'make', 'sync', 'run', 'list', 'create', 'guard']);
 
 // ─── discoverPlugin ──────────────────────────────────────────────────────────
 
