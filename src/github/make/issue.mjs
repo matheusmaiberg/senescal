@@ -21,6 +21,7 @@ import { join } from 'node:path';
 import { requireToken } from '../lib/github.mjs';
 import { sh } from '../lib/sh.mjs';
 import { issuesConfig, issueBody } from '../../lib/issues.mjs';
+import { assertNonEmpty } from '../../lib/validation.mjs';
 
 export default {
   name: 'github-make-issue',
@@ -35,10 +36,11 @@ export default {
 
     // ─── Título ────────────────────────────────────────────────────────────────
     const rawTitle = flags.title;
-    if (!rawTitle) {
+    const titleCheck = assertNonEmpty(rawTitle, 'title');
+    if (!titleCheck.ok) {
       return {
         ok: false,
-        message: 'Flag obrigatória: --title',
+        message: titleCheck.message,
         fix_hint: 'Uso: prismanage github make issue --title "Título da issue"',
       };
     }
@@ -65,7 +67,7 @@ export default {
     const title = prefix ? `${prefix}${rawTitle}` : rawTitle;
 
     // ─── Corpo ─────────────────────────────────────────────────────────────────
-    const body = flags.body
+    let body = flags.body
       ? String(flags.body)
       : issueBody(
           {
@@ -77,6 +79,15 @@ export default {
           },
           { plugin: null, repo },
         );
+
+    const bodyCheck = assertNonEmpty(body, 'body');
+    if (!bodyCheck.ok) {
+      return {
+        ok: false,
+        message: bodyCheck.message,
+        fix_hint: 'Forneça --body ou use --severity para gerar body padrão',
+      };
+    }
 
     // ─── Auth ──────────────────────────────────────────────────────────────────
     const auth = requireToken();

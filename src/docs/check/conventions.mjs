@@ -18,6 +18,7 @@ import { glob, readText, exists } from '#lib/fs';
 import { readYaml } from '#lib/yaml';
 import { pickForContext } from '#lib/elicitation';
 import { specsConfig, findFeatureDirs } from '#lib/specs';
+import { isEmptyOrPlaceholder } from '#lib/validation';
 
 // Arquivos e diretórios a ignorar globalmente
 const GLOBAL_IGNORE = [
@@ -97,6 +98,32 @@ function checkFrontmatter(content, requiredFields) {
     return val === undefined || val === null || val === '' || val === 'null';
   });
   return { ok: missing.length === 0, missing };
+}
+
+/**
+ * Verifica se campos adicionais de spec estão preenchidos com valores válidos
+ * (não vazios nem placeholders).
+ */
+function checkFrontmatterValues(content) {
+  const fm = extractFrontmatter(content);
+  const invalid = [];
+  const fields = ['owner', 'branch', 'prefix', 'scope'];
+
+  for (const field of fields) {
+    const val = fm[field];
+    if (val === undefined) continue; // campo não existe, ignora
+    if (isEmptyOrPlaceholder(val)) {
+      invalid.push(`${field}=${JSON.stringify(val)}`);
+    }
+  }
+
+  // branch de feature não deve ser master
+  const branch = fm.branch;
+  if (branch && String(branch).trim().toLowerCase() === 'master') {
+    invalid.push('branch=master (deve ser a branch da feature)');
+  }
+
+  return { ok: invalid.length === 0, invalid };
 }
 
 /**
@@ -250,6 +277,9 @@ export default {
           try { content = await readText(nodePath.join(dir, cfg.frontmatter_file)); } catch { /* vazio */ }
           const { ok: fmOk, missing: miss } = checkFrontmatter(content, cfg.required_frontmatter);
           if (!fmOk) errors.push(`${rel}/${cfg.frontmatter_file}: frontmatter faltando ${miss.join(', ')}`);
+
+          const { ok: valuesOk, invalid } = checkFrontmatterValues(content);
+          if (!valuesOk) errors.push(`${rel}/${cfg.frontmatter_file}: frontmatter com valores inválidos: ${invalid.join(', ')}`);
         }
       }
     }
