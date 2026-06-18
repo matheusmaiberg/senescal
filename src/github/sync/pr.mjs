@@ -135,9 +135,13 @@ export default {
       log.warn(`Não foi possível vincular PR ao projeto: ${err.message}`);
     }
 
-    // Mover para Review
-    log.info('Movendo para "Review"...');
-    moveToStatus(issue.itemId, STATUS_OPTIONS.review);
+    // Mover para Review (se o projeto tiver essa coluna configurada)
+    if (STATUS_OPTIONS.review) {
+      log.info('Movendo para "Review"...');
+      moveToStatus(issue.itemId, STATUS_OPTIONS.review);
+    } else {
+      log.warn('Coluna "Review" nao configurada no GitHub Project — issue nao foi movida');
+    }
 
     return {
       ok: true,
@@ -146,7 +150,7 @@ export default {
         `PR: ${prUrl}`,
         `Labels: ${meta.labels.join(', ') || '(nenhum)'}`,
         `Assignees: ${meta.assignees.join(', ') || '(nenhum)'}`,
-        `Status: Review`,
+        `Status: ${STATUS_OPTIONS.review ? 'Review' : 'In Progress (Review nao configurado)'}`,
         `Próximo: Aguarde aprovação, depois rode: prismanage github sync done <titulo>`,
       ],
     };

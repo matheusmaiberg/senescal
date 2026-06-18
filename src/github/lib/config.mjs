@@ -38,10 +38,9 @@ export const START_DATE_FIELD_ID = proj.startDateFieldId ?? 'PVTF_lAHOBxvlyc4BVH
 // ─── Status option IDs ───────────────────────────────────────────────────────
 
 export const STATUS_OPTIONS = proj.statusOptions ?? {
-  backlog:     'backlog',
-  in_progress: '150b4c4a',
-  review:      'a6fcd18c',
-  done:        '4afb546b',
+  todo:        'todo',
+  in_progress: 'in_progress',
+  done:        'done',
 };
 
 // ─── Milestones ──────────────────────────────────────────────────────────────
@@ -51,16 +50,4 @@ export const REQUIRE_MILESTONE = proj.requireMilestone ?? false;
 
 // ─── Type option IDs ─────────────────────────────────────────────────────────
 
-export const TYPE_OPTIONS = proj.typeOptions ?? {
-  feat:     '79ec9007',  // Feature
-  fix:      'e6342b3d',  // Bug
-  docs:     '06c051b7',  // Docs
-  refactor: 'd9eb403c',  // Refactor
-  perf:     '5d143a15',  // DevOps
-  style:    '9da4b900',  // Design
-  test:     '5d143a15',  // DevOps
-  chore:    '5d143a15',  // DevOps
-  seo:      'efbb42af',  // SEO
-  content:  'c6a9b8af',  // Content
-  data:     'c6a9b8af',  // Content
-};
+export const TYPE_OPTIONS = proj.typeOptions ?? {};

@@ -130,3 +130,10 @@ test('github/check/context: formatMilestone destaca ativo e formata progresso', 
     '  #1 "Empty" (open) — sem issues',
   );
 });
+
+test('github/lib/config: STATUS_OPTIONS e TYPE_OPTIONS refletem o projeto real', async () => {
+  const { STATUS_OPTIONS, TYPE_OPTIONS } = await import('../src/github/lib/config.mjs');
+  assert.deepEqual(Object.keys(STATUS_OPTIONS).sort(), ['done', 'in_progress', 'todo']);
+  assert.equal(STATUS_OPTIONS.review, undefined, 'projeto nao possui coluna Review');
+  assert.deepEqual(TYPE_OPTIONS, {}, 'projeto nao possui campo Type');
+});

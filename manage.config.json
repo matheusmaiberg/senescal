@@ -23,7 +23,8 @@
       "in_progress": "47fc9ee4",
       "done": "98236657"
     },
-    "typeOptions": {}
+    "typeOptions": {},
+    "_note": "statusOptions/typeOptions devem bater com os campos reais do GitHub Project. Rode: prismanage setup check github"
   },
   "agents": {
     "worktreesDir": "worktrees",
