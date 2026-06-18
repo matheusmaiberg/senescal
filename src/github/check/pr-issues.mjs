@@ -45,13 +45,13 @@ function fetchOpenIssues() {
 
 /**
  * Extrai números de issue referenciados no nome da branch.
- * Regex: [/-](\d{2,}) — qualquer número de 2+ dígitos precedido de / ou -
+ * Regex: [/-](\d+) — qualquer número de 1+ dígitos precedido de / ou -
  * @param {string} branch
  * @returns {Set<number>}
  */
 function numbersFromBranch(branch) {
   const nums = new Set();
-  const re = /[/\-](\d{2,})/g;
+  const re = /[/\-](\d+)/g;
   let m;
   while ((m = re.exec(branch)) !== null) {
     nums.add(Number(m[1]));
@@ -84,13 +84,14 @@ function numbersFromCommits(repoRoot) {
 
 /**
  * Extrai "palavras significativas" do slug da branch (comprimento >= 5).
- * Remove prefixo de tipo (feat/, fix/, chore/, etc.) e números.
+ * Remove prefixo de tipo (feat/, fix/, chore/, etc.), 'issue' e números.
  * @param {string} branch
  * @returns {string[]}
  */
 function slugWords(branch) {
   return branch
     .replace(/^[a-z]+\//, '')         // remove prefixo tipo: feat/, fix/
+    .replace(/\bissue\b/gi, '')       // remove palavra 'issue'
     .split(/[/\-_]+/)
     .filter(w => w.length >= 5 && !/^\d+$/.test(w))
     .map(w => w.toLowerCase());

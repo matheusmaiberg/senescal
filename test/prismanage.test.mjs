@@ -130,3 +130,13 @@ test('github/check/context: formatMilestone destaca ativo e formata progresso', 
     '  #1 "Empty" (open) — sem issues',
   );
 });
+
+test('github/lib/text: inferBranchPrefix extrai prefixo valido e defaulta para feat', async () => {
+  const { inferBranchPrefix } = await import('../src/github/lib/text.mjs');
+  assert.equal(inferBranchPrefix('feat(agent): algo'), 'feat');
+  assert.equal(inferBranchPrefix('fix(payments): bug'), 'fix');
+  assert.equal(inferBranchPrefix('refactor(github): cleanup'), 'refactor');
+  assert.equal(inferBranchPrefix('docs(readme): update'), 'docs');
+  assert.equal(inferBranchPrefix('chore: tarefa'), 'chore');
+  assert.equal(inferBranchPrefix('Algo sem prefixo'), 'feat');
+});

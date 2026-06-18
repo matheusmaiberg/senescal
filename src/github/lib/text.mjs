@@ -30,3 +30,18 @@ export function inferType(title, typeOptions) {
   const prefix = title.split(':')[0]?.toLowerCase().trim();
   return typeOptions[prefix] ?? null;
 }
+
+// ─── inferBranchPrefix ───────────────────────────────────────────────────────
+
+/**
+ * Infere o prefixo de branch a partir do prefixo do título (feat:, fix:, etc).
+ * Segue as convenções do projeto: feat, fix, refactor, docs, chore, perf, style, test.
+ * @param {string} title
+ * @returns {string}
+ */
+export function inferBranchPrefix(title) {
+  const VALID_PREFIXES = new Set(['feat', 'fix', 'refactor', 'docs', 'chore', 'perf', 'style', 'test']);
+  const beforeColon = title.split(':')[0]?.toLowerCase().trim() ?? '';
+  const prefix = beforeColon.split('(')[0].trim();
+  return VALID_PREFIXES.has(prefix) ? prefix : 'feat';
+}

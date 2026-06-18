@@ -166,7 +166,7 @@ export function findPR(repoOwner, repoName, titleQuery) {
  * @param {string} repoOwner   — dono do repositório
  * @param {string} repoName    — nome do repositório
  * @param {number} issueNumber — número da issue
- * @returns {{ body: string, labels: string[], assignees: string[] }}
+ * @returns {{ body: string, labels: string[], assignees: string[], milestone: number|null }}
  */
 export function findIssueWithMetadata(repoOwner, repoName, issueNumber) {
   const data = JSON.parse(
@@ -176,6 +176,7 @@ export function findIssueWithMetadata(repoOwner, repoName, issueNumber) {
     body: data.body ?? '',
     labels: (data.labels ?? []).map((l) => l.name),
     assignees: (data.assignees ?? []).map((a) => a.login),
+    milestone: data.milestone?.number ?? null,
   };
 }
 

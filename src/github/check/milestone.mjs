@@ -40,7 +40,7 @@ export default {
     if (!issueNumber) {
       // Detectar pelo nome da branch
       const branch = getCurrentBranch(paths.root);
-      const match = branch.match(/[/-](\d{2,})/);
+      const match = branch.match(/[/-](\d+)/);
       if (match) {
         issueNumber = Number(match[1]);
       }

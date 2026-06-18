@@ -9,7 +9,7 @@
  *   3. Adiciona issue ao projeto
  *   4. Move para "In Progress"
  *   5. Seta Type e Start Date
- *   6. Cria branch feat/<slug>
+ *   6. Cria branch <type>/issue-<N>
  */
 
 import { writeFileSync, unlinkSync } from 'node:fs';
@@ -26,7 +26,7 @@ import {
 } from '../lib/github.mjs';
 import { withRetry } from '../lib/mutations.mjs';
 
-import { slugify, inferType } from '../lib/text.mjs';
+import { inferType, inferBranchPrefix } from '../lib/text.mjs';
 
 import { REPO_OWNER, PROJECT_NUMBER, STATUS_OPTIONS, START_DATE_FIELD_ID, REQUIRE_MILESTONE, TYPE_OPTIONS } from '../lib/config.mjs';
 import { ghCli, git } from '../lib/sh.mjs';
@@ -85,7 +85,6 @@ export default {
     }
     log.info(`Encontrado: "${draft.title}"`);
 
-    const branchName = `feat/${slugify(draft.title)}`;
     const today = new Date().toISOString().split('T')[0];
 
     // Modo dry-run: descreve as ações sem executar
@@ -99,7 +98,7 @@ export default {
           `Criar issue real: "${draft.title}"`,
           `Adicionar ao projeto #${PROJECT_NUMBER}`,
           `Mover para "In Progress", setar Type e Start Date (${today})`,
-          `Criar branch: ${branchName}`,
+          `Criar branch: <type>/issue-<N> (apos criar issue)`,
         ],
       };
     }
@@ -122,6 +121,9 @@ export default {
       return { ok: false, message: `Falha ao criar issue. URL retornada: ${issueUrl}` };
     }
     log.info(`Issue #${issueNumber} criada: ${issueUrl}`);
+
+    const branchPrefix = inferBranchPrefix(draft.title);
+    const branchName = `${branchPrefix}/issue-${issueNumber}`;
 
     // 2b. Atribuir milestone ativo se existir
     const activeMilestone = getActiveMilestone();
@@ -168,7 +170,7 @@ export default {
     // 7. Setar Start Date
     setDate(issueData.itemId, START_DATE_FIELD_ID, today);
 
-    // 8. Criar ou fazer checkout da branch
+    // 8. Criar ou fazer checkout da branch <type>/issue-<N>
     log.info(`Criando branch: ${branchName}`);
     try {
       git(['checkout', '-b', branchName], { cwd: repoRoot });
