@@ -178,3 +178,34 @@ test('github/sync/subtasks: plugin expõe metadados e run() corretos', async () 
   assert.equal(subtasks.supports_dry_run, true);
   assert.equal(typeof subtasks.run, 'function');
 });
+
+
+test('lib/specs: resolveFeatureDir encontra feature pelo nome', () => {
+  const root = join(tmpdir(), `prismanage-spec-name-${Date.now()}`);
+  const specsRoot = join(root, 'docs', 'especificacoes');
+  const featureDir = join(specsRoot, 'admin-dashboard');
+  mkdirSync(featureDir, { recursive: true });
+
+  writeFileSync(join(featureDir, 'prd.md'), '# PRD\n', 'utf8');
+  writeFileSync(
+    join(featureDir, 'status.md'),
+    '---\nfeature: admin-dashboard\nstatus: not-started\n---\n',
+    'utf8',
+  );
+
+  try {
+    const ctx = { paths: { root }, config: {} };
+    assert.equal(resolveFeatureDir(ctx, { featureName: 'admin-dashboard' }), featureDir);
+    assert.equal(resolveFeatureDir(ctx, { featureName: 'nao-existe' }), null);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('github/make/issues-from-spec: plugin expõe metadados e run() corretos', async () => {
+  const plugin = await discoverPlugin('github', 'make', 'issues-from-spec');
+  assert.ok(plugin, 'plugin deve ser carregado');
+  assert.equal(plugin.name, 'github-make-issues-from-spec');
+  assert.equal(plugin.supports_dry_run, true);
+  assert.equal(typeof plugin.run, 'function');
+});
