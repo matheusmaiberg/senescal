@@ -17,10 +17,13 @@ import {
   requireToken,
   findIssue,
   findIssueByNumber,
+  findIssueWithMetadata,
+  addItemToProject,
   execGraphQLSubIssues,
 } from '../lib/github.mjs';
 
 import { REPO_ID } from '../lib/config.mjs';
+import { sh } from '../lib/sh.mjs';
 
 export default {
   name: 'github-sync-subtasks',
@@ -70,11 +73,19 @@ export default {
         };
       }
 
+      // Buscar metadados do pai para herdar
+      let parentMeta = { labels: [], assignees: [], milestone: null };
+      try {
+        parentMeta = findIssueWithMetadata(issue.number);
+      } catch {
+        log.warn('Não foi possível buscar metadados do pai — sub-issue será criada sem herança');
+      }
+
       log.info(`Criando sub-issue: "${createTitle}"`);
       const mutation = `
         mutation($input: CreateIssueInput!) {
           createIssue(input: $input) {
-            issue { number title url }
+            issue { id number title url }
           }
         }
       `;
@@ -87,10 +98,55 @@ export default {
       }
 
       const sub = result.data.createIssue.issue;
+      const repoRoot = ctx.paths.root;
+
+      // Herdar labels
+      if (parentMeta.labels.length) {
+        log.info(`Herdando labels: ${parentMeta.labels.join(', ')}`);
+        try {
+          sh('gh', ['issue', 'edit', String(sub.number), '--add-label', parentMeta.labels.join(',')], { cwd: repoRoot });
+        } catch (err) {
+          log.warn(`Não foi possível aplicar labels: ${err.message}`);
+        }
+      }
+
+      // Herdar assignees
+      if (parentMeta.assignees.length) {
+        log.info(`Herdando assignees: ${parentMeta.assignees.join(', ')}`);
+        try {
+          sh('gh', ['issue', 'edit', String(sub.number), '--add-assignee', parentMeta.assignees.join(',')], { cwd: repoRoot });
+        } catch (err) {
+          log.warn(`Não foi possível aplicar assignees: ${err.message}`);
+        }
+      }
+
+      // Herdar milestone (gh issue edit --milestone espera título)
+      if (parentMeta.milestone) {
+        log.info(`Herdando milestone: #${parentMeta.milestone.number} "${parentMeta.milestone.title}"`);
+        try {
+          sh('gh', ['issue', 'edit', String(sub.number), '--milestone', parentMeta.milestone.title], { cwd: repoRoot });
+        } catch (err) {
+          log.warn(`Não foi possível aplicar milestone: ${err.message}`);
+        }
+      }
+
+      // Adicionar ao projeto
+      log.info('Adicionando sub-issue ao projeto...');
+      try {
+        addItemToProject(sub.id);
+      } catch (err) {
+        log.warn(`Não foi possível adicionar sub-issue ao projeto: ${err.message}`);
+      }
+
       return {
         ok: true,
         message: `Sub-issue criada: #${sub.number} — "${sub.title}"`,
-        details: [`URL: ${sub.url}`],
+        details: [
+          `URL: ${sub.url}`,
+          parentMeta.labels.length ? `Labels: ${parentMeta.labels.join(', ')}` : null,
+          parentMeta.assignees.length ? `Assignees: ${parentMeta.assignees.join(', ')}` : null,
+          parentMeta.milestone ? `Milestone: #${parentMeta.milestone.number} "${parentMeta.milestone.title}"` : null,
+        ].filter(Boolean),
       };
     }
 
