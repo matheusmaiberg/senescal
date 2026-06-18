@@ -159,3 +159,76 @@ test('lib/validation: assertNonEmpty retorna ok ou mensagem', () => {
   assert.equal(fail.ok, false);
   assert.match(fail.message, /title/);
 });
+
+
+import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { resolveMilestoneDocPath } from '../src/github/lib/milestones.mjs';
+import { updateFrontmatterField } from '../src/github/sync/milestone-doc-sync.mjs';
+
+test('lib/milestones: resolveMilestoneDocPath encontra doc por milestone/title/slug', () => {
+  const root = join(tmpdir(), `prismanage-test-${Date.now()}`);
+  const docsDir = join(root, 'docs', 'milestones');
+  mkdirSync(docsDir, { recursive: true });
+
+  writeFileSync(
+    join(docsDir, 'onda-1-corretude.md'),
+    '---\nmilestone: "Wave 1: Correctness"\nstatus: Concluído\n---\n',
+    'utf8',
+  );
+  writeFileSync(
+    join(docsDir, 'painel-admin.md'),
+    '---\ntitle: "Painel Admin"\ngithub_milestone: 9\nstatus: planejado\n---\n',
+    'utf8',
+  );
+  writeFileSync(
+    join(docsDir, 'resiliencia-pagamentos.md'),
+    '---\ntitle: "Resiliência operacional dos pagamentos"\n---\n',
+    'utf8',
+  );
+
+  try {
+    assert.equal(
+      resolveMilestoneDocPath('Wave 1: Correctness', root),
+      join(docsDir, 'onda-1-corretude.md'),
+    );
+    assert.equal(
+      resolveMilestoneDocPath({ number: 9, title: 'Qualquer' }, root),
+      join(docsDir, 'painel-admin.md'),
+    );
+    assert.equal(
+      resolveMilestoneDocPath('Painel Admin', root),
+      join(docsDir, 'painel-admin.md'),
+    );
+    assert.equal(
+      resolveMilestoneDocPath('Resiliência operacional dos pagamentos', root),
+      join(docsDir, 'resiliencia-pagamentos.md'),
+    );
+    assert.equal(resolveMilestoneDocPath('Não existe', root), null);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('github/sync/milestone-doc-sync: updateFrontmatterField atualiza sem corromper', () => {
+  const content = '---\nissues_abertas: 1\nissues_fechadas: 0\nstatus: em-andamento\n---\n\n# Doc\n';
+
+  const updated = updateFrontmatterField(content, 'issues_abertas', 5);
+  assert.match(updated, /issues_abertas: 5/);
+  assert.match(updated, /issues_fechadas: 0/);
+  assert.match(updated, /status: em-andamento/);
+  assert.match(updated, /^---\n/);
+
+  const appended = updateFrontmatterField(content, 'novo_campo', 'valor');
+  assert.match(appended, /novo_campo: valor/);
+});
+
+test('github/check/plan: plugin expõe metadados e run() corretos', async () => {
+  const plan = await discoverPlugin('github', 'check', 'plan');
+  assert.ok(plan, 'plugin deve ser carregado');
+  assert.equal(plan.name, 'github-check-plan');
+  assert.equal(plan.severity, 'warn');
+  assert.equal(typeof plan.run, 'function');
+});

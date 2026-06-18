@@ -27,42 +27,16 @@ import nodePath from 'node:path';
 import { requireToken, listProjectItems } from '../lib/github.mjs';
 import { REPO_OWNER, REPO_NAME } from '../lib/config.mjs';
 import { getCurrentBranch, ghCli } from '../lib/sh.mjs';
-import { getActiveMilestone, listMilestones } from '../lib/milestones.mjs';
+import { getActiveMilestone, listMilestones, resolveMilestoneDocPath } from '../lib/milestones.mjs';
 
 /**
- * Converte o título de um milestone em slug para o caminho docs/milestones/.
- * Ex.: "Wave 4: Consolidation" → "onda-4-consolidacao"
+ * Retorna o caminho relativo docs/milestones/<arquivo>.md para o milestone ativo.
+ * Resolve via regras unificadas em lib/milestones.mjs.
  */
-function milestoneSlug(title) {
-  const wordMap = {
-    wave: 'onda',
-    consolidation: 'consolidacao',
-    foundation: 'fundacao',
-    growth: 'crescimento',
-    launch: 'lancamento',
-    cleanup: 'limpeza',
-    stabilization: 'estabilizacao',
-    optimization: 'otimizacao',
-    migration: 'migracao',
-    integration: 'integracao',
-  };
-  return title
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '') // remove diacríticos (ã→a, ç→c, etc.)
-    .replace(/[^a-z0-9\s]/g, '')    // remove pontuação
-    .split(/\s+/)
-    .filter(Boolean)
-    .map(word => wordMap[word] ?? word)
-    .join('-');
-}
-
-/**
- * Retorna o caminho relativo docs/milestones/<slug>.md para o milestone ativo.
- * O arquivo pode ou não existir ainda (referência aspiracional).
- */
-function milestoneDocPath(title) {
-  return `docs/milestones/${milestoneSlug(title)}.md`;
+function milestoneDocPath(title, repoRoot) {
+  const abs = resolveMilestoneDocPath(title, repoRoot);
+  if (!abs) return `docs/milestones/${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.md`;
+  return nodePath.relative(repoRoot, abs).replace(/\\/g, '/');
 }
 
 function buildAge(distDir) {
@@ -177,7 +151,7 @@ export default {
           }
         } catch { /* best-effort */ }
         milestoneActive = `#${activeMilestone.number} "${activeMilestone.title}"${stateTag}${progress}`;
-        milestoneDoc = milestoneDocPath(activeMilestone.title);
+        milestoneDoc = milestoneDocPath(activeMilestone.title, paths.root);
 
         // Listar issues abertas do milestone via REST (best-effort)
         try {
@@ -328,7 +302,7 @@ export default {
       // Fallback: exibe apenas o ativo, se houver
       if (activeMilestone) {
         details.push(`Milestone: #${activeMilestone.number} "${activeMilestone.title}"`);
-        details.push(`  → ${milestoneDocPath(activeMilestone.title)}`);
+        details.push(`  → ${milestoneDocPath(activeMilestone.title, paths.root)}`);
       } else {
         details.push('Milestones: nenhum ativo → prismanage github sync milestone <nome>');
       }
