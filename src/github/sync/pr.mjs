@@ -12,7 +12,7 @@
  *   6. Move issue para "Review"
  */
 
-import { writeFileSync, unlinkSync } from 'node:fs';
+import { writeFileSync, unlinkSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -27,12 +27,32 @@ import { getCurrentBranch, sh } from '../lib/sh.mjs';
 
 import { REPO_OWNER, PROJECT_NUMBER, STATUS_OPTIONS } from '../lib/config.mjs';
 import { assertNonEmpty } from '../../lib/validation.mjs';
+import { resolveFeatureDir } from '#lib/specs';
 
-function buildPRBody(issue, meta) {
+/**
+ * Extrai linhas de tarefas (checkboxes) de um tasks.md.
+ * Retorna null se não houver tarefas.
+ */
+function parseTasksForPR(tasksContent) {
+  const lines = tasksContent.split(/\r?\n/);
+  const taskLines = lines.filter((l) => /^\s*[-*]\s+\[[ xX~!]\]/.test(l));
+  if (taskLines.length === 0) return null;
+  return taskLines.map((l) => l.trim()).join('\n');
+}
+
+function buildPRBody(issue, meta, tasksContent) {
   const lines = [`Closes #${issue.number}`];
   if (meta.body?.trim()) {
     lines.push('', '## Contexto', '', meta.body.trim());
   }
+
+  if (tasksContent) {
+    const tasks = parseTasksForPR(tasksContent);
+    if (tasks) {
+      lines.push('', '## Tarefas', '', tasks);
+    }
+  }
+
   lines.push('', '## Checklist', '', '- [ ] Testes passando (CI)', '- [ ] Revisão de código feita');
   return lines.join('\n');
 }
@@ -87,11 +107,24 @@ export default {
     }
 
     // Buscar metadados da issue
-    let meta = { body: '', labels: [], assignees: [] };
+    let meta = { body: '', labels: [], assignees: [], milestone: null };
     try {
       meta = findIssueWithMetadata(issue.number);
     } catch {
-      log.warn('Não foi possível buscar metadados da issue (body/labels/assignees serão omitidos)');
+      log.warn('Não foi possível buscar metadados da issue (body/labels/assignees/milestone serão omitidos)');
+    }
+
+    // Resolver feature a partir da branch para ler tasks.md
+    let tasksContent = '';
+    try {
+      const featureDir = resolveFeatureDir(ctx, { branch, issueNumber: issue.number });
+      if (featureDir) {
+        const tasksPath = join(featureDir, 'tasks.md');
+        tasksContent = readFileSync(tasksPath, 'utf8');
+        log.info(`tasks.md encontrado: ${tasksPath}`);
+      }
+    } catch {
+      /* best-effort: sem tasks.md continua com body padrão */
     }
 
     if (dryRun) {
@@ -114,7 +147,7 @@ export default {
 
     // Criar PR com body via arquivo temporário (evita injection)
     log.info('Criando pull request...');
-    const prBody = buildPRBody(issue, meta);
+    const prBody = buildPRBody(issue, meta, tasksContent);
     const bodyFile = join(tmpdir(), `pr-body-${process.pid}.md`);
     writeFileSync(bodyFile, prBody, 'utf-8');
 
@@ -130,7 +163,18 @@ export default {
       try { unlinkSync(bodyFile); } catch { /* ignorar */ }
     }
 
+    const prNumber = prUrl.split('/').pop();
     log.info(`PR criado: ${prUrl}`);
+
+    // Aplicar milestone no PR (gh pr create não suporta --milestone; --milestone espera título)
+    if (meta.milestone) {
+      log.info(`Aplicando milestone "${meta.milestone.title}" no PR...`);
+      try {
+        sh('gh', ['pr', 'edit', String(prNumber), '--milestone', meta.milestone.title], { cwd: repoRoot });
+      } catch (err) {
+        log.warn(`Não foi possível aplicar milestone no PR: ${err.message}`);
+      }
+    }
 
     // Vincular PR ao projeto
     log.info('Vinculando PR ao projeto...');

@@ -13,6 +13,20 @@
 import fsSync from 'node:fs';
 import nodePath from 'node:path';
 
+function parseFrontmatter(text) {
+  const m = text.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+  if (!m) return {};
+  const fm = {};
+  for (const line of m[1].split(/\r?\n/)) {
+    const mm = line.match(/^([A-Za-z_][\w-]*):\s*(.*)$/);
+    if (!mm) continue;
+    let v = mm[2].trim().replace(/\s+#.*$/, '').trim();
+    v = v.replace(/^["']|["']$/g, '');
+    fm[mm[1]] = v;
+  }
+  return fm;
+}
+
 /** Defaults seguros — espelham scripts/templates/specs/ + o painel docs check prds. */
 export const SPECS_DEFAULTS = {
   root: 'docs/especificacoes',
@@ -59,4 +73,48 @@ export function findFeatureDirs(rootAbs, anchor = 'prd.md', skipDirs = []) {
   };
   walk(rootAbs);
   return out;
+}
+
+
+/**
+ * Resolve o diretório de feature (docs/especificacoes/<feature>/) a partir da
+ * branch atual e/ou número da issue.
+ *
+ * Estratégia:
+ *   1. frontmatter `branch:` do status.md bate com a branch atual
+ *   2. frontmatter `issue:` do status.md bate com o issueNumber
+ *   3. último segmento do nome da branch bate com o basename do diretório
+ *
+ * @param {object} ctx
+ * @param {{ branch: string, issueNumber?: number }} opts
+ * @returns {string | null} — caminho absoluto do diretório da feature
+ */
+export function resolveFeatureDir(ctx, { branch, issueNumber }) {
+  const cfg = specsConfig(ctx);
+  const root = nodePath.join(ctx.paths.root, cfg.root);
+  if (!fsSync.existsSync(root)) return null;
+
+  const dirs = findFeatureDirs(root, cfg.anchor, cfg.skip_dirs);
+  const branchSlug = branch.split('/').pop();
+
+  for (const dir of dirs) {
+    const statusPath = nodePath.join(dir, cfg.frontmatter_file);
+    if (!fsSync.existsSync(statusPath)) continue;
+
+    const fm = parseFrontmatter(fsSync.readFileSync(statusPath, 'utf8'));
+    if (fm.branch && String(fm.branch).trim() === branch) {
+      return dir;
+    }
+    if (issueNumber != null && fm.issue && String(fm.issue) === String(issueNumber)) {
+      return dir;
+    }
+  }
+
+  for (const dir of dirs) {
+    if (nodePath.basename(dir) === branchSlug) {
+      return dir;
+    }
+  }
+
+  return null;
 }

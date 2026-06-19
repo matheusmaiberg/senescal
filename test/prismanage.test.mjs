@@ -176,13 +176,13 @@ test('lib/validation: assertNonEmpty retorna ok ou mensagem', () => {
   assert.match(fail.message, /title/);
 });
 
-
 import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { resolveMilestoneDocPath } from '../src/github/lib/milestones.mjs';
 import { updateFrontmatterField } from '../src/github/sync/milestone-doc-sync.mjs';
+import { resolveFeatureDir } from '../src/lib/specs.mjs';
 
 test('lib/milestones: resolveMilestoneDocPath encontra doc por milestone/title/slug', () => {
   const root = join(tmpdir(), `prismanage-test-${Date.now()}`);
@@ -247,4 +247,45 @@ test('github/check/plan: plugin expõe metadados e run() corretos', async () => 
   assert.equal(plan.name, 'github-check-plan');
   assert.equal(plan.severity, 'warn');
   assert.equal(typeof plan.run, 'function');
+});
+
+test('lib/specs: resolveFeatureDir encontra feature pela branch declarada', () => {
+  const root = join(tmpdir(), `prismanage-spec-test-${Date.now()}`);
+  const specsRoot = join(root, 'docs', 'especificacoes');
+  const featureDir = join(specsRoot, 'payments-production');
+  mkdirSync(featureDir, { recursive: true });
+
+  writeFileSync(join(featureDir, 'prd.md'), '# PRD\n', 'utf8');
+  writeFileSync(
+    join(featureDir, 'status.md'),
+    '---\nfeature: payments-production\nstatus: in-progress\nbranch: feat/issue-353/dedup-webhook-kv\n---\n',
+    'utf8',
+  );
+
+  try {
+    const ctx = { paths: { root }, config: {} };
+    assert.equal(
+      resolveFeatureDir(ctx, { branch: 'feat/issue-353/dedup-webhook-kv' }),
+      featureDir,
+    );
+    assert.equal(resolveFeatureDir(ctx, { branch: 'outra-branch' }), null);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('github/sync/pr: plugin expõe metadados e run() corretos', async () => {
+  const pr = await discoverPlugin('github', 'sync', 'pr');
+  assert.ok(pr, 'plugin deve ser carregado');
+  assert.equal(pr.name, 'github-sync-pr');
+  assert.equal(pr.supports_dry_run, true);
+  assert.equal(typeof pr.run, 'function');
+});
+
+test('github/sync/subtasks: plugin expõe metadados e run() corretos', async () => {
+  const subtasks = await discoverPlugin('github', 'sync', 'subtasks');
+  assert.ok(subtasks, 'plugin deve ser carregado');
+  assert.equal(subtasks.name, 'github-sync-subtasks');
+  assert.equal(subtasks.supports_dry_run, true);
+  assert.equal(typeof subtasks.run, 'function');
 });
