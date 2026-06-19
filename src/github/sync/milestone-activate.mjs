@@ -14,11 +14,12 @@ import {
   getActiveMilestone,
   resolveMilestone,
   setActiveMilestone,
+  listMilestones,
 } from '../lib/milestones.mjs';
 
 export default {
   name: 'github-sync-milestone-activate',
-  description: 'Ativa um milestone existente do GitHub em .milestone-active.json sem criar um novo',
+  description: 'Ativa um milestone existente do GitHub em .milestone-active.json (sem query, usa o único milestone aberto)',
   when: ['manual'],
   supports_dry_run: true,
 
@@ -27,30 +28,57 @@ export default {
     const { dryRun } = args;
 
     const query = args.positional[0];
-    if (!query) {
-      return {
-        ok: false,
-        message: 'Argumento obrigatório: substring do título do milestone',
-        fix_hint: 'Uso: prismanage github sync milestone-activate <query>',
-      };
-    }
+    const allStates = args.flags?.all === true;
 
     const auth = requireToken();
     if (!auth.ok) {
       return { ok: false, message: auth.error, fix_hint: 'Execute: gh auth login' };
     }
 
-    // Resolver milestone pelo título
-    log.info(`Resolvendo milestone: "${query}"`);
     let milestone;
-    try {
-      milestone = resolveMilestone(query);
-    } catch (err) {
-      return {
-        ok: false,
-        message: err.message,
-        fix_hint: 'Verifique os milestones disponíveis: prismanage github check milestones',
-      };
+
+    if (query) {
+      // Resolver milestone pelo título (aberto por padrão)
+      log.info(`Resolvendo milestone aberto: "${query}"`);
+      try {
+        const state = allStates ? 'all' : 'open';
+        const milestones = listMilestones({ state });
+        const q = query.toLowerCase();
+        const found = milestones.filter(m => m.title.toLowerCase().includes(q));
+        if (found.length === 0) {
+          throw new Error(`Nenhum milestone ${state === 'open' ? 'aberto' : ''} encontrado para "${query}"`);
+        }
+        if (found.length > 1) {
+          const titles = found.map(m => `#${m.number} ${m.title}`).join(', ');
+          throw new Error(`Múltiplos milestones para "${query}": ${titles}`);
+        }
+        milestone = found[0];
+      } catch (err) {
+        return {
+          ok: false,
+          message: err.message,
+          fix_hint: 'Verifique os milestones disponíveis: prismanage github check milestones',
+        };
+      }
+    } else {
+      // Sem query: usar o único milestone aberto
+      log.info('Buscando milestone aberto no GitHub...');
+      const open = listMilestones({ state: 'open' });
+      if (open.length === 0) {
+        return {
+          ok: false,
+          message: 'Nenhum milestone aberto no GitHub',
+          fix_hint: 'Crie um milestone: prismanage github sync milestone <nome>',
+        };
+      }
+      if (open.length > 1) {
+        return {
+          ok: false,
+          message: `Múltiplos milestones abertos: ${open.map(m => `#${m.number} ${m.title}`).join(', ')}`,
+          fix_hint: 'Especifique qual ativar: prismanage github sync milestone-activate <substring>',
+        };
+      }
+      milestone = open[0];
     }
 
     log.info(`Milestone encontrado: #${milestone.number} "${milestone.title}" (${milestone.state})`);

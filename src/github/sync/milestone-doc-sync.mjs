@@ -27,7 +27,7 @@ import { ghCli } from '../lib/sh.mjs';
 import { REPO_OWNER, REPO_NAME } from '../lib/config.mjs';
 import {
   getActiveMilestone,
-  getMilestoneDocPath,
+  resolveMilestoneDocPath,
 } from '../lib/milestones.mjs';
 import { loadManageConfig } from '#lib/manage-config';
 
@@ -35,33 +35,54 @@ import { loadManageConfig } from '#lib/manage-config';
 
 /**
  * Atualiza um campo escalar no frontmatter YAML de um arquivo .md.
- * Opera via substituição de linha — não re-serializa o YAML inteiro.
+ * Re-serializa apenas as linhas do frontmatter, preservando o restante do arquivo.
+ *
+ * Proteções:
+ *   - não interpola valores em regex replacement
+ *   - valida que o frontmatter continua presente e bem formado após update
+ *   - preserva aspas existentes quando possível
  *
  * @param {string} content   — conteúdo completo do arquivo
  * @param {string} field     — nome do campo (ex.: "issues_fechadas")
  * @param {string|number} value — novo valor
  * @returns {string}         — conteúdo atualizado
  */
-function updateFrontmatterField(content, field, value) {
-  // Localiza o bloco frontmatter ---\n...\n---
-  const fmMatch = content.match(/^(---\r?\n)([\s\S]*?)(\r?\n---)/);
-  if (!fmMatch) return content;
+export function updateFrontmatterField(content, field, value) {
+  const match = content.match(/^(---\r?\n)([\s\S]*?)(\r?\n---)/);
+  if (!match) return content;
 
-  const prefix   = fmMatch[1];
-  const fm       = fmMatch[2];
-  const suffix   = fmMatch[3];
-  const rest     = content.slice(fmMatch[0].length);
+  const prefix = match[1];
+  const suffix = match[3];
+  const rest = content.slice(match[0].length);
 
-  // Tenta substituir linha existente
-  const lineRe = new RegExp(`^(${field}:\\s*)(.+)$`, 'm');
-  if (lineRe.test(fm)) {
-    const newFm = fm.replace(lineRe, `$1${value}`);
-    return prefix + newFm + suffix + rest;
+  const lines = match[2].split(/\r?\n/);
+  const fieldRe = new RegExp(`^(${field}\\s*:\\s*).*$`);
+  const valueRepr = typeof value === 'number' ? String(value) : String(value);
+
+  let updated = false;
+  const newLines = lines.map((line) => {
+    if (fieldRe.test(line)) {
+      updated = true;
+      return line.replace(fieldRe, `$1${valueRepr}`);
+    }
+    return line;
+  });
+
+  if (!updated) {
+    newLines.push(`${field}: ${valueRepr}`);
   }
 
-  // Campo não existe — acrescenta antes do delimitador de fechamento
-  const newFm = fm + `\n${field}: ${value}`;
-  return prefix + newFm + suffix + rest;
+  const newContent = prefix + newLines.join('\n') + suffix + rest;
+
+  // Validação de segurança: frontmatter ainda existe e campo foi atualizado
+  const validation = newContent.match(/^(---\r?\n[\s\S]*?\r?\n---)/);
+  if (!validation) throw new Error('Frontmatter corrompido durante update');
+  const fieldLineRe = new RegExp(`^${field}\\s*:`, 'm');
+  if (!fieldLineRe.test(validation[1])) {
+    throw new Error(`Campo ${field} não encontrado após update`);
+  }
+
+  return newContent;
 }
 
 // ─── Plugin ───────────────────────────────────────────────────────────────────

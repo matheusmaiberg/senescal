@@ -136,16 +136,61 @@ export function setIssueMilestone(issueNumber, milestoneNumber) {
 // ─── Docs ─────────────────────────────────────────────────────────────────────
 
 /**
- * Resolve o path absoluto do arquivo de doc correspondente ao milestone título.
+ * Extrai frontmatter YAML básico de um arquivo .md.
+ * Suporta campos escalares simples (string, number, null).
  *
- * Lê todos os .md em docs/milestones/, extrai o frontmatter `milestone:` via
- * regex e compara com milestoneTitle. Usa apenas fs/path (sem deps extras).
- *
- * @param {string} milestoneTitle — título exato do milestone
- * @param {string} repoRoot       — caminho absoluto da raiz do repo
- * @returns {string | null}       — path absoluto do arquivo ou null se não encontrar
+ * @param {string} content
+ * @returns {Record<string, string|number|null>}
  */
-export function getMilestoneDocPath(milestoneTitle, repoRoot) {
+function parseFrontmatter(content) {
+  const fm = {};
+  const match = content.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+  if (!match) return fm;
+  for (const line of match[1].split(/\r?\n/)) {
+    const kv = line.match(/^([A-Za-z_][\w-]*):\s*(.*)$/);
+    if (!kv) continue;
+    let v = kv[2].trim().replace(/\s+#.*$/, '').trim();
+    v = v.replace(/^["']|["']$/g, '');
+    if (v === '' || v.toLowerCase() === 'null') {
+      fm[kv[1]] = null;
+    } else if (/^-?\d+$/.test(v)) {
+      fm[kv[1]] = Number(v);
+    } else {
+      fm[kv[1]] = v;
+    }
+  }
+  return fm;
+}
+
+/**
+ * Converte título de milestone em slug de nome de arquivo.
+ * Ex.: "Wave 4: Consolidation" → "wave-4-consolidation".
+ */
+function milestoneSlug(title) {
+  return String(title)
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+/**
+ * Resolve o path absoluto do arquivo de doc correspondente ao milestone.
+ *
+ * Estratégia (ordem de prioridade):
+ *   1. frontmatter `milestone:` exato
+ *   2. frontmatter `github_milestone:` igual ao número do milestone
+ *   3. frontmatter `title:` exato
+ *   4. slug do título combina com nome do arquivo (sem extensão)
+ *
+ * @param {{ number: number, title: string } | string} milestone — objeto milestone ou título
+ * @param {string} repoRoot — caminho absoluto da raiz do repo
+ * @returns {string | null} — path absoluto do arquivo ou null se não encontrar
+ */
+export function resolveMilestoneDocPath(milestone, repoRoot) {
+  const milestoneNumber = typeof milestone === 'object' ? milestone.number : null;
+  const milestoneTitle = typeof milestone === 'object' ? milestone.title : milestone;
   const docsDir = join(repoRoot, 'docs', 'milestones');
   if (!existsSync(docsDir)) return null;
 
@@ -156,6 +201,7 @@ export function getMilestoneDocPath(milestoneTitle, repoRoot) {
     return null;
   }
 
+  const candidates = [];
   for (const file of files) {
     const filePath = join(docsDir, file);
     let content;
@@ -164,19 +210,36 @@ export function getMilestoneDocPath(milestoneTitle, repoRoot) {
     } catch {
       continue;
     }
+    const fm = parseFrontmatter(content);
+    const baseName = file.slice(0, -3);
 
-    // Extrai frontmatter YAML entre os delimitadores ---
-    const fmMatch = content.match(/^---\r?\n([\s\S]*?)\r?\n---/);
-    if (!fmMatch) continue;
-
-    // Extrai o campo milestone: do frontmatter via regex
-    const milestoneMatch = fmMatch[1].match(/^milestone:\s*["']?(.+?)["']?\s*$/m);
-    if (!milestoneMatch) continue;
-
-    if (milestoneMatch[1] === milestoneTitle) {
+    // 1. campo milestone exato
+    if (fm.milestone && String(fm.milestone) === String(milestoneTitle)) {
       return filePath;
+    }
+
+    // 2. campo github_milestone igual ao número
+    if (milestoneNumber != null && fm.github_milestone === milestoneNumber) {
+      return filePath;
+    }
+
+    // 3. campo title exato
+    if (fm.title && String(fm.title) === String(milestoneTitle)) {
+      return filePath;
+    }
+
+    // 4. fallback por slug (guarda para depois)
+    if (baseName === milestoneSlug(milestoneTitle)) {
+      candidates.push(filePath);
     }
   }
 
-  return null;
+  return candidates[0] ?? null;
+}
+
+/**
+ * @deprecated Use resolveMilestoneDocPath() para resolver docs de milestone.
+ */
+export function getMilestoneDocPath(milestoneTitle, repoRoot) {
+  return resolveMilestoneDocPath(milestoneTitle, repoRoot);
 }
