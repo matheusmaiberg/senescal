@@ -12,6 +12,8 @@
 
 import { execSync } from 'node:child_process';
 
+import { STATUS_OPTIONS, TYPE_OPTIONS, PROJECT_NUMBER } from '../../github/lib/config.mjs';
+
 function sh(cmd, cwd) {
   return execSync(cmd, {
     encoding: 'utf-8',
@@ -56,7 +58,8 @@ export default {
     // 2. scopes necessários
     if (authed) {
       for (const need of ['repo', 'read:project', 'workflow']) {
-        if (scopes.includes(need)) ok(`scope '${need}'`);
+        const hasScope = scopes.includes(need) || (need === 'read:project' && scopes.includes('project'));
+        if (hasScope) ok(`scope '${need}'`);
         else bad(`falta scope '${need}'`, `gh auth refresh -s ${need}`);
       }
     }
@@ -78,18 +81,75 @@ export default {
     }
 
     // 4. GitHub Project existe com título == nome do repo (precisa read:project)
-    if (authed && scopes.includes('read:project')) {
+    let projectNumber = null;
+    const hasProjectRead = scopes.includes('read:project') || scopes.includes('project');
+
+    if (authed && hasProjectRead) {
       try {
         const out = sh(`gh project list --owner ${owner} --format json`);
         const projects = JSON.parse(out)?.projects ?? [];
         const match = projects.find((p) => p.title === name);
-        if (match) ok(`GitHub Project "${name}" existe (#${match.number})`);
-        else bad(`GitHub Project "${name}" não encontrado`, 'prismanage setup run github');
+        if (match) {
+          ok(`GitHub Project "${name}" existe (#${match.number})`);
+          projectNumber = match.number;
+        } else {
+          bad(`GitHub Project "${name}" não encontrado`, 'prismanage setup run github');
+        }
       } catch {
         bad('falha ao listar GitHub Projects', 'verifique o gh / scope read:project');
       }
     } else {
-      skip('GitHub Project: pulado (sem scope read:project)');
+      skip('GitHub Project: pulado (sem scope read:project/project)');
+    }
+
+    // 5. Validar IDs de Status e Type contra o projeto real
+    if (authed && hasProjectRead && projectNumber) {
+      try {
+        const fieldsOut = sh(`gh project field-list ${projectNumber} --owner ${owner} --format json`);
+        const fields = JSON.parse(fieldsOut)?.fields ?? [];
+
+        // Status
+        const statusField = fields.find((f) => f.name === 'Status' && f.type === 'ProjectV2SingleSelectField');
+        if (statusField) {
+          const actualIds = Object.fromEntries(statusField.options.map((o) => [o.name.toLowerCase().replace(/\s+/g, '_'), o.id]));
+          for (const [key, configuredId] of Object.entries(STATUS_OPTIONS)) {
+            const actualId = actualIds[key];
+            if (!actualId) {
+              bad(`Status '${key}' configurado mas não existe no GitHub Project`, `remova ou renomeie em manage.config.json`);
+            } else if (actualId !== configuredId) {
+              bad(`Status '${key}': ID configurado (${configuredId}) != ID real (${actualId})`, `atualize manage.config.json`);
+            } else {
+              ok(`Status '${key}' validado`);
+            }
+          }
+        } else {
+          bad('Campo Status não encontrado no GitHub Project');
+        }
+
+        // Type
+        const typeField = fields.find((f) => f.name === 'Type' && f.type === 'ProjectV2SingleSelectField');
+        if (typeField) {
+          const actualIds = Object.fromEntries(typeField.options.map((o) => [o.name.toLowerCase().replace(/\s+/g, '_'), o.id]));
+          for (const [key, configuredId] of Object.entries(TYPE_OPTIONS)) {
+            const actualId = actualIds[key];
+            if (!actualId) {
+              bad(`Type '${key}' configurado mas não existe no GitHub Project`, `remova ou renomeie em manage.config.json`);
+            } else if (actualId !== configuredId) {
+              bad(`Type '${key}': ID configurado (${configuredId}) != ID real (${actualId})`, `atualize manage.config.json`);
+            } else {
+              ok(`Type '${key}' validado`);
+            }
+          }
+        } else if (Object.keys(TYPE_OPTIONS).length > 0) {
+          bad('Campo Type não encontrado no GitHub Project, mas typeOptions está configurado', `remova typeOptions de manage.config.json`);
+        } else {
+          ok('Campo Type não configurado (typeOptions vazio)');
+        }
+      } catch (err) {
+        bad(`falha ao validar campos do GitHub Project: ${err.message}`, 'verifique o gh / scope read:project');
+      }
+    } else {
+      skip('Validação de campos do projeto: pulada (sem scope read:project/project)');
     }
 
     return {

@@ -160,11 +160,15 @@ export default {
     log.info('Movendo para "In Progress"...');
     moveToStatus(issueData.itemId, STATUS_OPTIONS.in_progress);
 
-    // 6. Setar Type
-    const typeOptionId = inferType(draft.title, TYPE_OPTIONS);
-    if (typeOptionId) {
-      log.info('Preenchendo Type...');
-      setType(issueData.itemId, typeOptionId);
+    // 6. Setar Type (se o projeto tiver o campo configurado)
+    if (Object.keys(TYPE_OPTIONS).length > 0) {
+      const typeOptionId = inferType(draft.title, TYPE_OPTIONS);
+      if (typeOptionId) {
+        log.info('Preenchendo Type...');
+        setType(issueData.itemId, typeOptionId);
+      }
+    } else {
+      log.info('Campo Type não configurado no GitHub Project — pulado');
     }
 
     // 7. Setar Start Date
