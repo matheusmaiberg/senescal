@@ -130,3 +130,12 @@ test('github/check/context: formatMilestone destaca ativo e formata progresso', 
     '  #1 "Empty" (open) — sem issues',
   );
 });
+
+
+test('github/sync/done: plugin expõe metadados e run() corretos', async () => {
+  const done = await discoverPlugin('github', 'sync', 'done');
+  assert.ok(done, 'plugin deve ser carregado');
+  assert.equal(done.name, 'github-sync-done');
+  assert.equal(done.supports_dry_run, true);
+  assert.equal(typeof done.run, 'function');
+});
