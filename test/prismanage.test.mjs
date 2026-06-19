@@ -320,3 +320,11 @@ test('github/make/issues-from-spec: plugin expõe metadados e run() corretos', a
   assert.equal(plugin.supports_dry_run, true);
   assert.equal(typeof plugin.run, 'function');
 });
+
+test('github/sync/done: plugin expõe metadados e run() corretos', async () => {
+  const done = await discoverPlugin('github', 'sync', 'done');
+  assert.ok(done, 'plugin deve ser carregado');
+  assert.equal(done.name, 'github-sync-done');
+  assert.equal(done.supports_dry_run, true);
+  assert.equal(typeof done.run, 'function');
+});

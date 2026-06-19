@@ -4,10 +4,13 @@
  * Comando: prismanage github sync done <substring-do-titulo>
  *
  * Fluxo:
- *   1. Encontra PR aberto pelo título
- *   2. Faz merge (squash, delete branch)
- *   3. Checkout master + pull
- *   4. Move issue para "Done"
+ *   1. Encontra PR aberto pelo título (ou pela branch atual como fallback)
+ *   2. Valida: PR aberto, mergeable, CI verde, sem CHANGES_REQUESTED
+ *   3. Faz merge normal (--merge, delete branch) — squash não é permitido
+ *   4. Sincroniza master (fetch + ff-only se seguro)
+ *   5. Move issue vinculada para "Done"
+ *
+ * Política do repo: squash merge não permitido; usar --merge --delete-branch.
  */
 
 import {
@@ -17,14 +20,49 @@ import {
   moveToStatus,
 } from '../lib/github.mjs';
 
-import { ghCli } from '../lib/sh.mjs';
+import { ghCli, getCurrentBranch } from '../lib/sh.mjs';
 
 import { STATUS_OPTIONS } from '../lib/config.mjs';
 import { git, gitConfig } from '../../lib/git.mjs';
 
+function getPRStatus(prNumber) {
+  const raw = ghCli([
+    'pr', 'view', String(prNumber),
+    '--json', 'number,title,state,mergeStateStatus,mergeable,reviewDecision,statusCheckRollup,headRefName',
+  ]);
+  return JSON.parse(raw);
+}
+
+function validatePR(pr, status) {
+  if (status.state !== 'OPEN') {
+    return { ok: false, message: `PR #${pr.number} não está aberto (state=${status.state})` };
+  }
+  if (status.mergeable === 'CONFLICTING') {
+    return { ok: false, message: `PR #${pr.number} tem conflitos de merge` };
+  }
+  if (status.reviewDecision === 'CHANGES_REQUESTED') {
+    return { ok: false, message: `PR #${pr.number} tem review com CHANGES REQUESTED` };
+  }
+
+  const checks = status.statusCheckRollup ?? [];
+  const failed = checks.filter((c) => c.state === 'FAILURE' || c.conclusion === 'FAILURE');
+  if (failed.length > 0) {
+    const names = failed.map((c) => c.name || c.context || 'check').join(', ');
+    return { ok: false, message: `PR #${pr.number} tem checks falhando: ${names}` };
+  }
+
+  const pending = checks.filter((c) => c.state === 'PENDING' || c.conclusion === 'PENDING');
+  if (pending.length > 0) {
+    const names = pending.map((c) => c.name || c.context || 'check').join(', ');
+    return { ok: false, message: `PR #${pr.number} aguardando checks: ${names}` };
+  }
+
+  return { ok: true };
+}
+
 export default {
   name: 'github-sync-done',
-  description: 'Merge do PR (squash), checkout master e move issue para Done',
+  description: 'Merge do PR (--merge, delete branch), sincroniza master e move issue para Done',
   when: ['manual'],
   supports_dry_run: true,
 
@@ -33,53 +71,80 @@ export default {
     const { dryRun } = args;
 
     const titleQuery = args.positional[0];
-    if (!titleQuery) {
-      return {
-        ok: false,
-        message: 'Argumento obrigatório: substring do título do PR',
-        fix_hint: 'Uso: prismanage github sync done <substring-do-titulo>',
-      };
-    }
+    const repoRoot = paths.root;
 
     const auth = requireToken();
     if (!auth.ok) {
       return { ok: false, message: auth.error, fix_hint: 'Execute: gh auth login' };
     }
 
-    const repoRoot = paths.root;
-
     // Encontrar PR
-    log.info(`Buscando PR: "${titleQuery}"`);
-    let pr;
-    try {
-      pr = findPR(titleQuery);
-    } catch (err) {
-      return { ok: false, message: err.message, fix_hint: 'Verifique se o PR está aberto no GitHub' };
+    let pr = null;
+    let searchHint = '';
+    if (titleQuery) {
+      log.info(`Buscando PR: "${titleQuery}"`);
+      try {
+        pr = findPR(titleQuery);
+      } catch (err) {
+        searchHint = err.message;
+      }
     }
+
+    // Fallback: PR aberto da branch atual
+    if (!pr) {
+      const branch = getCurrentBranch(repoRoot);
+      log.info(`Buscando PR aberto para branch: ${branch}`);
+      try {
+        const prs = JSON.parse(
+          ghCli(['pr', 'list', '--head', branch, '--state', 'open', '--json', 'number,title,headRefName']),
+        );
+        pr = prs[0] ?? null;
+      } catch (err) {
+        if (!titleQuery) return { ok: false, message: err.message };
+      }
+    }
+
+    if (!pr) {
+      return {
+        ok: false,
+        message: titleQuery ? `PR não encontrado: ${searchHint}` : 'Nenhum PR aberto para a branch atual',
+        fix_hint: 'Uso: prismanage github sync done <substring-do-titulo>',
+      };
+    }
+
     log.info(`Encontrado: PR #${pr.number} — "${pr.title}"`);
+
+    const status = getPRStatus(pr.number);
+    const validation = validatePR(pr, status);
+    if (!validation.ok) {
+      return {
+        ok: false,
+        message: validation.message,
+        fix_hint: 'Resolva reviews/checks antes de mergear',
+      };
+    }
 
     if (dryRun) {
       log.warn('Modo --dry-run: nenhuma ação executada');
       return {
         ok: true,
         dry_run: true,
-        message: `3 ações seriam executadas para PR #${pr.number}`,
+        message: `[dry-run] Mergearia PR #${pr.number} "${pr.title}"`,
         details: [
-          `Merge PR #${pr.number} (squash, delete branch)`,
-          `git fetch origin master (sem mexer na working tree; ff so se em master e limpo)`,
-          `Mover issue para "Done" no projeto`,
+          `PR #${pr.number}: ${pr.title}`,
+          'Ação: gh pr merge --merge --delete-branch',
+          'Sincroniza master (fetch + ff-only se seguro)',
+          'Move issue vinculada para Done',
         ],
       };
     }
 
     // Merge
     log.info('Fazendo merge...');
-    ghCli(['pr', 'merge', String(pr.number), '--squash', '--delete-branch'], { cwd: repoRoot });
+    ghCli(['pr', 'merge', String(pr.number), '--merge', '--delete-branch'], { cwd: repoRoot });
     log.info('Merge concluído, branch deletada');
 
-    // Sincroniza com o remoto SEM mexer na working tree (seguro num working dir
-    // compartilhado/sujo entre agentes). Antes: `git checkout master && git pull`,
-    // que troca de branch e faz merge na arvore — perigoso quando outra aba edita.
+    // Sincroniza master
     const remote = gitConfig(ctx).remote;
     const fetched = git(['fetch', remote, 'master'], { cwd: repoRoot, allowFail: true });
     if (!fetched.ok) {
@@ -99,7 +164,7 @@ export default {
     // Mover issue para Done
     log.info('Movendo para "Done"...');
     try {
-      const issue = findIssue(titleQuery);
+      const issue = findIssue(pr.title);
       moveToStatus(issue.itemId, STATUS_OPTIONS.done);
     } catch (err) {
       log.warn(`Não foi possível mover para Done: ${err.message}`);
@@ -109,9 +174,9 @@ export default {
       ok: true,
       message: `PR #${pr.number} merged — task finalizada`,
       details: [
-        `PR #${pr.number}: merged (squash)`,
+        `PR #${pr.number}: merged (--merge, delete-branch)`,
+        `Branch: ${status.headRefName}`,
         `Status: Done`,
-        `Próximo: próxima task!`,
       ],
     };
   },
