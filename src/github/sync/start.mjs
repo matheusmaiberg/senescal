@@ -31,6 +31,7 @@ import { inferType, inferBranchPrefix } from '../lib/text.mjs';
 import { REPO_OWNER, PROJECT_NUMBER, STATUS_OPTIONS, START_DATE_FIELD_ID, REQUIRE_MILESTONE, TYPE_OPTIONS } from '../lib/config.mjs';
 import { ghCli, git } from '../lib/sh.mjs';
 import { getActiveMilestone, setIssueMilestone } from '../lib/milestones.mjs';
+import { assertNonEmpty } from '../../lib/validation.mjs';
 
 export default {
   name: 'github-sync-start',
@@ -84,6 +85,18 @@ export default {
       return { ok: false, message: err.message, fix_hint: 'Verifique o título no GitHub Projects' };
     }
     log.info(`Encontrado: "${draft.title}"`);
+
+    const titleCheck = assertNonEmpty(draft.title, 'draft title');
+    if (!titleCheck.ok) return { ok: false, message: titleCheck.message };
+
+    const bodyCheck = assertNonEmpty(draft.body, 'draft body');
+    if (!bodyCheck.ok) {
+      return {
+        ok: false,
+        message: bodyCheck.message,
+        fix_hint: 'Preencha a descrição do draft issue no GitHub Projects antes de iniciar',
+      };
+    }
 
     const today = new Date().toISOString().split('T')[0];
 

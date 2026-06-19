@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { discoverAll, discoverPlugin } from '../src/_engine/discover.mjs';
 import { parseArgs } from '../src/_engine/context.mjs';
 import { loadManageConfig } from '../src/lib/manage-config.mjs';
+import { isEmptyOrPlaceholder, assertNonEmpty } from '../src/lib/validation.mjs';
 
 const VALID_ACTIONS = new Set(['check', 'make', 'run', 'sync', 'list', 'create', 'guard']);
 const VALID_SEVERITY = new Set(['error', 'warn']);
@@ -146,4 +147,31 @@ test('github/lib/config: STATUS_OPTIONS e TYPE_OPTIONS refletem o projeto real',
   assert.deepEqual(Object.keys(STATUS_OPTIONS).sort(), ['done', 'in_progress', 'todo']);
   assert.equal(STATUS_OPTIONS.review, undefined, 'projeto nao possui coluna Review');
   assert.deepEqual(TYPE_OPTIONS, {}, 'projeto nao possui campo Type');
+});
+
+test('lib/validation: detecta valores vazios e placeholders', () => {
+  assert.equal(isEmptyOrPlaceholder(undefined), true);
+  assert.equal(isEmptyOrPlaceholder(null), true);
+  assert.equal(isEmptyOrPlaceholder(''), true);
+  assert.equal(isEmptyOrPlaceholder('   '), true);
+  assert.equal(isEmptyOrPlaceholder('TODO'), true);
+  assert.equal(isEmptyOrPlaceholder('FIXME'), true);
+  assert.equal(isEmptyOrPlaceholder('N/A'), true);
+  assert.equal(isEmptyOrPlaceholder('na'), true);
+  assert.equal(isEmptyOrPlaceholder('null'), true);
+  assert.equal(isEmptyOrPlaceholder('  null  '), true);
+  assert.equal(isEmptyOrPlaceholder('valor real'), false);
+  assert.equal(isEmptyOrPlaceholder([]), true);
+  assert.equal(isEmptyOrPlaceholder(['x']), false);
+  assert.equal(isEmptyOrPlaceholder(0), false);
+});
+
+test('lib/validation: assertNonEmpty retorna ok ou mensagem', () => {
+  const ok = assertNonEmpty('título', 'title');
+  assert.equal(ok.ok, true);
+  assert.equal(ok.value, 'título');
+
+  const fail = assertNonEmpty('   ', 'title');
+  assert.equal(fail.ok, false);
+  assert.match(fail.message, /title/);
 });

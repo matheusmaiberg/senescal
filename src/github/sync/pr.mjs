@@ -26,6 +26,7 @@ import {
 import { getCurrentBranch, sh } from '../lib/sh.mjs';
 
 import { REPO_OWNER, PROJECT_NUMBER, STATUS_OPTIONS } from '../lib/config.mjs';
+import { assertNonEmpty } from '../../lib/validation.mjs';
 
 function buildPRBody(issue, meta) {
   const lines = [`Closes #${issue.number}`];
@@ -71,6 +72,9 @@ export default {
       return { ok: false, message: err.message, fix_hint: 'Verifique o título no GitHub Projects' };
     }
     log.info(`Encontrada: #${issue.number} — "${issue.title}"`);
+
+    const titleCheck = assertNonEmpty(issue.title, 'issue title');
+    if (!titleCheck.ok) return { ok: false, message: titleCheck.message };
 
     // Verificar branch
     const branch = getCurrentBranch(repoRoot);
