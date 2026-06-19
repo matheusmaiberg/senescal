@@ -78,40 +78,49 @@ export function findFeatureDirs(rootAbs, anchor = 'prd.md', skipDirs = []) {
 
 /**
  * Resolve o diretório de feature (docs/especificacoes/<feature>/) a partir da
- * branch atual e/ou número da issue.
+ * branch atual, número da issue ou nome da feature.
  *
  * Estratégia:
  *   1. frontmatter `branch:` do status.md bate com a branch atual
  *   2. frontmatter `issue:` do status.md bate com o issueNumber
- *   3. último segmento do nome da branch bate com o basename do diretório
+ *   3. frontmatter `feature:` do status.md bate com featureName
+ *   4. basename do diretório bate com featureName ou com último segmento da branch
  *
  * @param {object} ctx
- * @param {{ branch: string, issueNumber?: number }} opts
+ * @param {{ branch?: string, issueNumber?: number, featureName?: string }} opts
  * @returns {string | null} — caminho absoluto do diretório da feature
  */
-export function resolveFeatureDir(ctx, { branch, issueNumber }) {
+export function resolveFeatureDir(ctx, { branch, issueNumber, featureName }) {
   const cfg = specsConfig(ctx);
   const root = nodePath.join(ctx.paths.root, cfg.root);
   if (!fsSync.existsSync(root)) return null;
 
   const dirs = findFeatureDirs(root, cfg.anchor, cfg.skip_dirs);
-  const branchSlug = branch.split('/').pop();
+  const branchSlug = branch ? branch.split('/').pop() : null;
+  const normalizedFeature = featureName ? String(featureName).trim() : null;
 
   for (const dir of dirs) {
     const statusPath = nodePath.join(dir, cfg.frontmatter_file);
     if (!fsSync.existsSync(statusPath)) continue;
 
     const fm = parseFrontmatter(fsSync.readFileSync(statusPath, 'utf8'));
-    if (fm.branch && String(fm.branch).trim() === branch) {
+    if (branch && fm.branch && String(fm.branch).trim() === branch) {
       return dir;
     }
     if (issueNumber != null && fm.issue && String(fm.issue) === String(issueNumber)) {
       return dir;
     }
+    if (normalizedFeature && fm.feature && String(fm.feature).trim() === normalizedFeature) {
+      return dir;
+    }
   }
 
   for (const dir of dirs) {
-    if (nodePath.basename(dir) === branchSlug) {
+    const base = nodePath.basename(dir);
+    if (normalizedFeature && base === normalizedFeature) {
+      return dir;
+    }
+    if (branchSlug && base === branchSlug) {
       return dir;
     }
   }
