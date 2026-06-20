@@ -85,7 +85,7 @@ async function main() {
   }
 
   console.log(`\n📊 ${items.length} registros · ${deleted} apagados${DRY_RUN ? ' (dry-run)' : ''}`)
-  console.log(DRY_RUN ? '\n✓ Dry-run. Pra aplicar: npx tsx scripts/cleanup-room-types.ts\n' : '\n✅ Obsoletos removidos. Agora rode: npx tsx scripts/seed-room-types.ts\n')
+  console.log(DRY_RUN ? '\n✓ Dry-run. Pra aplicar: npx tsx scripts/cleanup-room-types.ts\n' : '\n✅ Obsoletos removidos. Agora rode: npx tsx scripts/seed-room-types.mts\n')
 }
 
 main().catch((e) => { console.error('❌', e instanceof Error ? e.message : e); process.exit(1) })
