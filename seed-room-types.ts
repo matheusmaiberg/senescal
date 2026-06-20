@@ -23,27 +23,10 @@ import { readFile } from 'fs/promises';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { ROOM_TYPES, roomTypeToPayload } from '../app/src/data/room-types';
+import { decideSeedAction } from './lib/seed-room-types-decision.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.join(__dirname, '..');
-
-/**
- * Decisão (pura, testável) do que o seed faz com um tipo, dada a existência no PB
- * e o flag `--force`. Espelha o merge não-destrutivo da vitrine:
- *  - `create`   → não existe ainda; grava os defaults do código.
- *  - `preserve` → já existe e SEM `--force`; NÃO sobrescreve (preserva preço/capacidade
- *                 e tudo mais que o dono editou no painel — Risco R1 / R-B2.1).
- *  - `reset`    → já existe e COM `--force`; reseta tudo pros defaults do código,
- *                 inclusive preço e capacidade (R-B2.2).
- *
- * Extraída pra um módulo testável (mesma filosofia de scripts/rooms-seed-merge.ts).
- */
-export type SeedAction = 'create' | 'preserve' | 'reset';
-
-export function decideSeedAction(exists: boolean, force: boolean): SeedAction {
-  if (!exists) return 'create';
-  return force ? 'reset' : 'preserve';
-}
 
 async function loadEnv(): Promise<Record<string, string>> {
   try {

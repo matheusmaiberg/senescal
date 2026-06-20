@@ -16,7 +16,7 @@
  *   — precisa de SUPERUSER (cria schema, não só records).
  *
  * Depois deste script, rode o seed da vitrine:
- *   npx tsx scripts/seed-room-types.ts
+ *   npx tsx scripts/seed-room-types.mts
  */
 
 import { readFile } from 'fs/promises';
@@ -201,7 +201,7 @@ async function main() {
     return;
   }
   console.log(`\n📊 Resumo: ${created} criadas · ${updated} atualizadas`);
-  console.log('✅ Collections do painel prontas. Próximo: npx tsx scripts/seed-room-types.ts\n');
+  console.log('✅ Collections do painel prontas. Próximo: npx tsx scripts/seed-room-types.mts\n');
   console.log('   Depois, crie o usuário do Gui no Admin UI (collection users, role=owner).\n');
 }
 
