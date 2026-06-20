@@ -31,7 +31,7 @@ scripts/src/
 └── factories/    # lógica pura (dados → conteúdo, sem I/O)
 ```
 
-Actions válidas: `check`, `make`, `run`, `sync`, `list`.
+Actions válidas: `check`, `make`, `run`, `sync`, `list`, `create`, `guard`.
 
 ## Uso
 

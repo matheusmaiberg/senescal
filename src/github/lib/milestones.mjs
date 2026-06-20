@@ -166,7 +166,7 @@ function parseFrontmatter(content) {
  * Converte título de milestone em slug de nome de arquivo.
  * Ex.: "Wave 4: Consolidation" → "wave-4-consolidation".
  */
-function milestoneSlug(title) {
+export function milestoneSlug(title) {
   return String(title)
     .toLowerCase()
     .normalize('NFD')

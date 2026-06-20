@@ -7,7 +7,6 @@
  * Nenhum registro manual. O arquivo existir é o registro.
  */
 
-import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import fsPromises from 'node:fs/promises';
 import nodePath from 'node:path';
@@ -32,6 +31,7 @@ const IGNORED_DIRS = new Set([
 ]);
 
 // Actions válidas (o nome da pasta intermediária define o contrato)
+// Deve casar com DOMAIN_FIRST_ACTIONS em bin/prismanage.mjs
 const VALID_ACTIONS = new Set(['check', 'make', 'sync', 'run', 'list', 'create', 'guard']);
 
 // ─── discoverPlugin ──────────────────────────────────────────────────────────

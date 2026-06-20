@@ -213,7 +213,13 @@ async function run(argv) {
                    : '\x1b[31m✗\x1b[0m';
         console.log(`  ${icon} ${r.message}`);
         if (r.details && r.details.length && verbose) {
-          for (const d of r.details) console.log(`    \x1b[90m• ${d}\x1b[0m`);
+          for (const d of r.details) {
+            if (d === '') {
+              console.log('');
+              continue;
+            }
+            console.log(`    \x1b[90m• ${d}\x1b[0m`);
+          }
         }
         if (r.fix_hint) console.log(`    \x1b[33mDica: ${r.fix_hint}\x1b[0m`);
       }
@@ -262,6 +268,10 @@ async function run(argv) {
 
         if (r.details && r.details.length > 0) {
           for (const d of r.details) {
+            if (d === '') {
+              console.log('');
+              continue;
+            }
             console.log(`  \x1b[90m• ${d}\x1b[0m`);
           }
         }

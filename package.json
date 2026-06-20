@@ -2,6 +2,7 @@
   "name": "@fimdatrilha/prismanage",
   "version": "1.0.0",
   "description": "CLI de gerenciamento do projeto fimdatrilha.com.br",
+  "type": "module",
   "bin": {
     "prismanage": "./bin/prismanage.mjs"
   },

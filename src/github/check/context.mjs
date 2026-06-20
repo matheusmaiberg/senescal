@@ -27,7 +27,7 @@ import nodePath from 'node:path';
 import { requireToken, listProjectItems } from '../lib/github.mjs';
 import { REPO_OWNER, REPO_NAME } from '../lib/config.mjs';
 import { getCurrentBranch, ghCli } from '../lib/sh.mjs';
-import { getActiveMilestone, listMilestones, resolveMilestoneDocPath } from '../lib/milestones.mjs';
+import { getActiveMilestone, listMilestones, resolveMilestoneDocPath, milestoneSlug } from '../lib/milestones.mjs';
 
 /**
  * Retorna o caminho relativo docs/milestones/<arquivo>.md para o milestone ativo.
@@ -35,7 +35,7 @@ import { getActiveMilestone, listMilestones, resolveMilestoneDocPath } from '../
  */
 function milestoneDocPath(title, repoRoot) {
   const abs = resolveMilestoneDocPath(title, repoRoot);
-  if (!abs) return `docs/milestones/${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.md`;
+  if (!abs) return `docs/milestones/${milestoneSlug(title)}.md`;
   return nodePath.relative(repoRoot, abs).replace(/\\/g, '/');
 }
 
@@ -291,7 +291,7 @@ export default {
           const isActive = activeMilestone?.number === m.number;
           details.push(formatMilestone(m, isActive));
           if (isActive) {
-            details.push(`    → ${milestoneDocPath(m.title)}`);
+            details.push(`    → ${milestoneDocPath(m.title, paths.root)}`);
           }
         }
         if (sorted.length > limit) {
