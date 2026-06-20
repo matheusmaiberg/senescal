@@ -154,7 +154,7 @@ export default {
     const prArgs = ['pr', 'create', '--title', issue.title, '--body-file', bodyFile, '--base', 'master'];
     for (const label of meta.labels) prArgs.push('--label', label);
     for (const assignee of meta.assignees) prArgs.push('--assignee', assignee);
-    if (meta.milestone) prArgs.push('--milestone', String(meta.milestone));
+    // Milestone é aplicado após a criação (gh pr create não aceita --milestone de forma confiável)
 
     let prUrl;
     try {
