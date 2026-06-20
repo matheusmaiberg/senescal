@@ -134,6 +134,8 @@ const SPECS: CollectionSpec[] = [
       // pagamento
       text('payment_method'),
       text('external_payment_id'),
+      text('gateway_slug'),
+      json('gateway_response'),
       text('pix_qrcode'),
       text('pix_payload'),
       date('paid_at'),
@@ -167,6 +169,7 @@ const SPECS: CollectionSpec[] = [
       "CREATE UNIQUE INDEX `idx_bookings_cancellation_token` ON `bookings` (`cancellation_token`) WHERE `cancellation_token` != ''",
       "CREATE UNIQUE INDEX `idx_bookings_view_token_hash` ON `bookings` (`view_token_hash`) WHERE `view_token_hash` != ''",
       'CREATE INDEX `idx_bookings_status` ON `bookings` (`status`)',
+      'CREATE INDEX `idx_bookings_gateway_slug` ON `bookings` (`gateway_slug`)',
     ],
   },
   {
