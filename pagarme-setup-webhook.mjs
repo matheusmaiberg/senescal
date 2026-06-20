@@ -17,7 +17,7 @@
  *   PAGARME_WEBHOOK_PASSWORD   — senha do Basic Auth (só exibida no log, não enviada à Pagar.me)
  */
 
-import { readFileSync, existsSync } from 'node:fs'
+import { readFileSync, existsSync, writeFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -29,6 +29,7 @@ const DEFAULT_EVENTS = [
   'order.payment_failed',
   'order.canceled',
   'charge.refunded',
+  'charge.chargedback',
 ]
 
 const DEFAULT_USER = 'fimdatrilha-webhook'
@@ -51,12 +52,34 @@ function log(message, color = 'reset') {
   console.log(`${colors[color] ?? colors.reset}${message}${colors.reset}`)
 }
 
+function showHelp() {
+  console.log(`Uso: node scripts/pagarme-setup-webhook.mjs [flags]
+
+Flags:
+  --url <url>                  URL pública do endpoint /webhook/payment/pagarme
+  --env sandbox|production     Ambiente (padrão: detectado pela PAGARME_API_KEY)
+  --events a,b,c               Eventos separados por vírgula
+  --dry-run                    Exibe o payload sem chamar a API
+  --pagarme-api-key <key>      Secret key (também via env PAGARME_API_KEY)
+  --basic-auth-user <user>     Usuário do Basic Auth (padrão: ${DEFAULT_USER})
+  --basic-auth-password <pass> Senha do Basic Auth (também via env PAGARME_WEBHOOK_PASSWORD)
+  -h, --help                   Exibe esta ajuda
+
+Env (CLI tem precedência; depois process.env; depois scripts/.env):
+  PAGARME_API_KEY          Secret key
+  PAGARME_WEBHOOK_URL      URL do endpoint
+  PAGARME_WEBHOOK_USER     Usuário do Basic Auth
+  PAGARME_WEBHOOK_PASSWORD Senha do Basic Auth (não enviada à Pagar.me)`)
+}
+
 function parseArgs(argv) {
   const positional = []
   const flags = {}
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
-    if (arg.startsWith('--')) {
+    if (arg === '--help' || arg === '-h') {
+      flags.help = true
+    } else if (arg.startsWith('--')) {
       const eq = arg.indexOf('=')
       if (eq !== -1) {
         flags[arg.slice(2, eq)] = arg.slice(eq + 1)
@@ -98,6 +121,21 @@ function detectEnvFromKey(key) {
   if (key.startsWith('sk_live_')) return 'production'
   if (key.startsWith('sk_test_')) return 'sandbox'
   return 'sandbox'
+}
+
+function normalizeUrl(input) {
+  try {
+    const u = new URL(input)
+    if (u.protocol !== 'https:') throw new Error('A URL do webhook deve usar HTTPS')
+    u.pathname = u.pathname.replace(/\/+$/, '')
+    const expected = '/webhook/payment/pagarme'
+    if (!u.pathname.endsWith(expected)) {
+      log(`⚠️  A URL não termina em ${expected}. Verifique se o endpoint está correto.`, 'yellow')
+    }
+    return u.toString()
+  } catch {
+    throw new Error(`URL do webhook inválida: "${input}"`)
+  }
 }
 
 async function pagarmeRequest(baseUrl, apiKey, endpoint, { method = 'GET', body } = {}) {
@@ -144,9 +182,15 @@ async function updateWebhook(baseUrl, apiKey, id, payload) {
 // ─── main ────────────────────────────────────────────────────────────────────
 
 async function main() {
+  const { flags } = parseArgs(process.argv.slice(2))
+
+  if (flags.help) {
+    showHelp()
+    process.exit(0)
+  }
+
   loadDotenv()
 
-  const { flags } = parseArgs(process.argv.slice(2))
   const dryRun = flags['dry-run'] === true || flags.dryRun === true
 
   const apiKey = flags['pagarme-api-key'] || process.env.PAGARME_API_KEY || ''
@@ -158,17 +202,14 @@ async function main() {
   const env = flags.env || detectEnvFromKey(apiKey)
   const baseUrl = ENV_BASE_URL[env] || ENV_BASE_URL.sandbox
 
-  const webhookUrl = flags.url || process.env.PAGARME_WEBHOOK_URL || ''
-  if (!webhookUrl) {
+  const rawWebhookUrl = flags.url || process.env.PAGARME_WEBHOOK_URL || ''
+  if (!rawWebhookUrl) {
     log('❌ URL do webhook é obrigatória (env PAGARME_WEBHOOK_URL ou --url)', 'red')
     log('   Exemplo: --url=https://www.fimdatrilha.com.br/webhook/payment/pagarme', 'yellow')
     process.exit(1)
   }
 
-  if (!webhookUrl.startsWith('https://')) {
-    log('❌ A URL do webhook deve usar HTTPS', 'red')
-    process.exit(1)
-  }
+  const webhookUrl = normalizeUrl(rawWebhookUrl)
 
   const events = flags.events
     ? String(flags.events).split(',').map((e) => e.trim()).filter(Boolean)
@@ -203,7 +244,13 @@ async function main() {
 
   log('\n📡 Buscando webhooks existentes...', 'blue')
   const existing = await listWebhooks(baseUrl, apiKey)
-  const matched = existing.find((w) => w.url === webhookUrl)
+  const matched = existing.find((w) => {
+    try {
+      return normalizeUrl(w.url || '') === webhookUrl
+    } catch {
+      return false
+    }
+  })
 
   let result
   if (matched) {
@@ -227,7 +274,29 @@ async function main() {
     log(`   Senha:   <valor de PAGARME_WEBHOOK_PASSWORD>`, 'yellow')
   }
 
+  persistWebhookId(result.id)
+
   log('\n🧪 Próximo passo: faça um pagamento de teste e confira se o endpoint responde 200.', 'blue')
+}
+
+function persistWebhookId(id) {
+  const envPath = resolve(__dirname, '.env')
+  let content = ''
+  if (existsSync(envPath)) {
+    content = readFileSync(envPath, 'utf-8')
+    const regex = /^PAGARME_WEBHOOK_ID=/m
+    if (regex.test(content)) {
+      const newContent = content.replace(regex, `PAGARME_WEBHOOK_ID=${id}`)
+      if (newContent !== content) {
+        writeFileSync(envPath, newContent)
+        log(`   PAGARME_WEBHOOK_ID atualizado em ${envPath}`, 'green')
+      }
+      return
+    }
+  }
+  const prefix = content.length > 0 && !content.endsWith('\n') ? '\n' : ''
+  writeFileSync(envPath, `${content}${prefix}PAGARME_WEBHOOK_ID=${id}\n`)
+  log(`   PAGARME_WEBHOOK_ID salvo em ${envPath}`, 'green')
 }
 
 main().catch((err) => {
