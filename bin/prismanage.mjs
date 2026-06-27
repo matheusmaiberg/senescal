@@ -174,6 +174,14 @@ async function run(argv) {
       console.log(`\x1b[34mbranch\x1b[0m  ${g.branch}  ${g.ahead ? `↑${g.ahead}` : ''}${g.behind ? `↓${g.behind}` : ''}`);
       console.log(`\x1b[34mgit\x1b[0m     ${clean}`);
       console.log(`\x1b[34mcommit\x1b[0m  ${g.last_commit}`);
+      if (result.wrangler) {
+        console.log('');
+        console.log(`\x1b[34mwrangler\x1b[0m  project: ${result.wrangler.project || '—'} · env ativo: ${result.wrangler.active_environment || '—'}`);
+        for (const e of result.wrangler.environments || []) {
+          const marker = e.active ? '→' : ' ';
+          console.log(`  ${marker} ${e.name.padEnd(10)} ${e.url}`);
+        }
+      }
       console.log('');
       for (const [domain, counts] of Object.entries(result.plugins)) {
         const parts = Object.entries(counts).filter(([,n]) => n > 0).map(([a,n]) => `${a}:${n}`).join(' ');

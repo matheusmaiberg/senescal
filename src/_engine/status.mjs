@@ -6,11 +6,15 @@
  * Retorna em <200ms:
  *   - branch atual + status git (staged/modified/untracked)
  *   - domínios disponíveis com contagem de checks
+ *   - ambientes wrangler detectados no wrangler.toml
  *   - open_questions acumuladas de checks recentes (se --check)
  *   - próxima ação sugerida
  */
 
 import { execSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import nodePath from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { discoverAll } from './discover.mjs';
 
 function git(cmd) {
@@ -49,6 +53,9 @@ export async function getStatus() {
     byDomain[p.domain][p.action] = (byDomain[p.domain][p.action] || 0) + 1;
   }
 
+  // ── wrangler environments (lightweight, sem chamar CLI) ─────────────────────
+  const wrangler = await detectWranglerEnvironments(process.cwd(), branch);
+
   // ── próxima ação sugerida ─────────────────────────────────────────────────
   let next_action = null;
   if (gitStats.staged > 0) {
@@ -75,6 +82,35 @@ export async function getStatus() {
       clean:     gitStats.total === 0,
     },
     plugins: byDomain,
+    wrangler,
     next_action,
   };
+}
+
+// ─── wrangler status helper ──────────────────────────────────────────────────
+
+async function detectWranglerEnvironments(cwd, branch) {
+  const tomlPath = nodePath.join(cwd, 'app', 'wrangler.toml');
+  if (!existsSync(tomlPath)) return null;
+
+  try {
+    const { parseWranglerToml, listEnvironments, deriveUrls, activeEnvFromBranch } =
+      await import(pathToFileURL(nodePath.join(cwd, 'scripts', 'src', 'wrangler', 'lib', 'env.mjs')).href);
+
+    const config = parseWranglerToml(tomlPath);
+    const envs = listEnvironments(config);
+    const urls = deriveUrls(config, branch);
+    const active = activeEnvFromBranch(branch);
+
+    return {
+      project: config.name || 'fimdatrilha',
+      active_environment: active,
+      environments: [
+        ...envs.map((e) => ({ name: e.name, url: urls[e.name] || '', active: e.name === active })),
+        { name: 'dev', url: urls.dev, active: active === 'dev' },
+      ],
+    };
+  } catch {
+    return { project: null, error: 'wrangler.toml presente mas não foi possível parseá-lo' };
+  }
 }
