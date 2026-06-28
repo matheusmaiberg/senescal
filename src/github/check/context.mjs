@@ -27,7 +27,7 @@ import nodePath from 'node:path';
 import { requireToken, listProjectItemsAsync } from '../lib/github.mjs';
 import { REPO_OWNER, REPO_NAME } from '../lib/config.mjs';
 import { getCurrentBranch, ghCliAsync } from '../lib/sh.mjs';
-import { getActiveMilestone, listMilestones, resolveMilestoneDocPath, milestoneSlug } from '../lib/milestones.mjs';
+import { getActiveMilestone, getActiveMilestoneDocPath, listMilestones, resolveMilestoneDocPath, milestoneSlug } from '../lib/milestones.mjs';
 
 /**
  * Retorna o caminho relativo docs/milestones/<arquivo>.md para o milestone ativo.
@@ -152,6 +152,7 @@ export default {
       let issuesAbertas = 'nenhuma';
 
       const activeMilestone = getActiveMilestone();
+      const activeMilestoneDoc = getActiveMilestoneDocPath(paths.root);
       if (activeMilestone) {
         const m = allMilestones.find(x => x.number === activeMilestone.number);
         let stateTag = ' (open)';
@@ -164,7 +165,7 @@ export default {
           progress  = total > 0 ? ` — ${closed}/${total}` : ' — 0/0';
         }
         milestoneActive = `#${activeMilestone.number} "${activeMilestone.title}"${stateTag}${progress}`;
-        milestoneDoc = milestoneDocPath(activeMilestone.title, paths.root);
+        milestoneDoc = activeMilestoneDoc?.docPath ?? 'nenhum';
 
         // Listar issues abertas do milestone via REST (best-effort)
         try {

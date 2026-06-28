@@ -182,6 +182,13 @@ async function run(argv) {
           console.log(`  ${marker} ${e.name.padEnd(10)} ${e.url}`);
         }
       }
+      if (result.milestone) {
+        console.log('');
+        console.log(`\x1b[34mmilestone\x1b[0m #${result.milestone.number} ${result.milestone.title} \x1b[90m(${result.milestone.state})\x1b[0m`);
+        if (result.milestone.docPath) {
+          console.log(`  \x1b[90mdoc: ${result.milestone.docPath}\x1b[0m`);
+        }
+      }
       console.log('');
       for (const [domain, counts] of Object.entries(result.plugins)) {
         const parts = Object.entries(counts).filter(([,n]) => n > 0).map(([a,n]) => `${a}:${n}`).join(' ');
@@ -230,6 +237,13 @@ async function run(argv) {
           }
         }
         if (r.fix_hint) console.log(`    \x1b[33mDica: ${r.fix_hint}\x1b[0m`);
+      }
+      if (result.milestone) {
+        console.log('');
+        console.log(`\x1b[34mmilestone\x1b[0m #${result.milestone.number} ${result.milestone.title} \x1b[90m(${result.milestone.state})\x1b[0m`);
+        if (result.milestone.docPath) {
+          console.log(`  \x1b[90mdoc: ${result.milestone.docPath}\x1b[0m`);
+        }
       }
     }
     process.exitCode = result.status === 'error' ? 1 : 0;

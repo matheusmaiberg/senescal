@@ -16,6 +16,7 @@ import { existsSync } from 'node:fs';
 import nodePath from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { discoverAll } from './discover.mjs';
+import { getActiveMilestoneDocPath } from '../github/lib/milestones.mjs';
 
 function git(args) {
   try {
@@ -56,6 +57,9 @@ export async function getStatus() {
   // ── wrangler environments (lightweight, sem chamar CLI) ─────────────────────
   const wrangler = await detectWranglerEnvironments(process.cwd(), branch);
 
+  // ── milestone ativo ─────────────────────────────────────────────────────────
+  const activeMilestone = getActiveMilestoneDocPath(process.cwd());
+
   // ── próxima ação sugerida ─────────────────────────────────────────────────
   let next_action = null;
   if (gitStats.staged > 0) {
@@ -83,6 +87,7 @@ export async function getStatus() {
     },
     plugins: byDomain,
     wrangler,
+    milestone: activeMilestone,
     next_action,
   };
 }

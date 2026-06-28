@@ -180,7 +180,7 @@ import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { resolveMilestoneDocPath } from '../src/github/lib/milestones.mjs';
+import { resolveMilestoneDocPath, getActiveMilestoneDocPath } from '../src/github/lib/milestones.mjs';
 import { updateFrontmatterField } from '../src/github/sync/milestone-doc-sync.mjs';
 import { resolveFeatureDir } from '../src/lib/specs.mjs';
 
@@ -224,6 +224,19 @@ test('lib/milestones: resolveMilestoneDocPath encontra doc por milestone/title/s
     );
     assert.equal(resolveMilestoneDocPath('Não existe', root), null);
   } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('lib/milestones: getActiveMilestoneDocPath retorna null quando não há milestone ativo', () => {
+  const originalCwd = process.cwd();
+  const root = join(tmpdir(), `prismanage-test-active-${Date.now()}`);
+  mkdirSync(root, { recursive: true });
+  try {
+    process.chdir(root);
+    assert.equal(getActiveMilestoneDocPath(root), null);
+  } finally {
+    process.chdir(originalCwd);
     rmSync(root, { recursive: true, force: true });
   }
 });

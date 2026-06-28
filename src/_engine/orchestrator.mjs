@@ -9,6 +9,7 @@
 
 import { discoverAll } from './discover.mjs';
 import { runPlugin } from './runner.mjs';
+import { getActiveMilestoneDocPath } from '../github/lib/milestones.mjs';
 
 /**
  * Roda todos os checks de um domain.
@@ -27,6 +28,8 @@ export async function runChecksForDomain(domain, opts = {}) {
     p => p.domain === domain && p.action === 'check'
   );
 
+  const milestone = getActiveMilestoneDocPath(process.cwd());
+
   if (checks.length === 0) {
     return {
       schema_version: 1,
@@ -36,6 +39,7 @@ export async function runChecksForDomain(domain, opts = {}) {
       duration_ms: Date.now() - startMs,
       message: `Nenhum check encontrado para domain "${domain}"`,
       results: [],
+      milestone,
     };
   }
 
@@ -88,5 +92,6 @@ export async function runChecksForDomain(domain, opts = {}) {
     duration_ms: Date.now() - startMs,
     message: `${checks.length} check(s) executado(s): ${results.filter(r => r.status === 'ok').length} ok, ${results.filter(r => r.status === 'warn').length} warn, ${results.filter(r => r.status === 'error').length} error`,
     results,
+    milestone,
   };
 }

@@ -16,9 +16,10 @@
  */
 
 import { existsSync, readFileSync, writeFileSync, unlinkSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 
 import { ghCli } from './sh.mjs';
+import { memoizeSync } from '#lib/cache';
 import { REPO_OWNER, REPO_NAME } from './config.mjs';
 import { loadManageConfig } from '#lib/manage-config';
 import { memoizeSync } from '#lib/cache';
@@ -61,6 +62,38 @@ export function clearActiveMilestone() {
   const filePath = activeFilePath();
   if (existsSync(filePath)) unlinkSync(filePath);
 }
+
+/**
+ * Resolve o caminho do doc do milestone ativo, combinando estado local,
+ * listagem de milestones e resolução de arquivo em docs/milestones/.
+ *
+ * @param {string} repoRoot — caminho absoluto da raiz do repo
+ * @returns {{ number: number, title: string, state: string, open_issues: number, closed_issues: number, docPath: string|null }|null}
+ */
+const getActiveMilestoneDocPathImpl = memoizeSync(function getActiveMilestoneDocPath(repoRoot) {
+  const active = getActiveMilestone();
+  if (!active) return null;
+
+  try {
+    const all = listMilestones({ state: 'all' });
+    const m = all.find(x => x.number === active.number);
+    if (!m) return null;
+    const absDocPath = resolveMilestoneDocPath(m, repoRoot);
+    const docPath = absDocPath ? relative(repoRoot, absDocPath).replace(/\\/g, '/') : null;
+    return {
+      number: m.number,
+      title: m.title,
+      state: m.state,
+      open_issues: m.open_issues ?? 0,
+      closed_issues: m.closed_issues ?? 0,
+      docPath,
+    };
+  } catch {
+    return null;
+  }
+}, { ttlMs: 5000 });
+
+export { getActiveMilestoneDocPathImpl as getActiveMilestoneDocPath };
 
 // ─── REST — leitura ───────────────────────────────────────────────────────────
 
