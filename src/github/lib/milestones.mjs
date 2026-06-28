@@ -22,7 +22,6 @@ import { ghCli } from './sh.mjs';
 import { memoizeSync } from '#lib/cache';
 import { REPO_OWNER, REPO_NAME } from './config.mjs';
 import { loadManageConfig } from '#lib/manage-config';
-import { memoizeSync } from '#lib/cache';
 
 // ─── Estado local ─────────────────────────────────────────────────────────────
 
@@ -75,9 +74,12 @@ const getActiveMilestoneDocPathImpl = memoizeSync(function getActiveMilestoneDoc
   if (!active) return null;
 
   try {
-    const all = listMilestones({ state: 'all' });
-    const m = all.find(x => x.number === active.number);
-    if (!m) return null;
+    const raw = ghCli([
+      'api',
+      `repos/${REPO_OWNER}/${REPO_NAME}/milestones/${active.number}`,
+      '-X', 'GET',
+    ]);
+    const m = JSON.parse(raw);
     const absDocPath = resolveMilestoneDocPath(m, repoRoot);
     const docPath = absDocPath ? relative(repoRoot, absDocPath).replace(/\\/g, '/') : null;
     return {
