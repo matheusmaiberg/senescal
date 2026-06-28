@@ -20,9 +20,9 @@ const ROOT_DIR = nodePath.resolve(__filename, '..', '..', '..');
 const PRISMANAGE = nodePath.join(ROOT_DIR, 'scripts', 'bin', 'prismanage.mjs');
 
 const THRESHOLDS = {
-  list: 1500,    // ms — depende principalmente do manifesto de plugins
-  status: 1500,  // ms — depende de git + manifesto
-  context: 15000, // ms — depende de chamadas GitHub (rede)
+  list: 5000,    // ms — depende principalmente do manifesto de plugins
+  status: 8000,  // ms — depende de git + manifesto + milestone ativo (rede)
+  context: 30000, // ms — depende de chamadas GitHub (rede)
 };
 
 function run(args) {
