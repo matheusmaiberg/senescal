@@ -76,7 +76,7 @@ async function main() {
   const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${TOKEN}` };
 
   const fields: PBField[] = [
-    text('room', true), // slug da UNIDADE física (ex.: quarto-05-hidro)
+    text('room', true), // slug da UNIDADE física (ex.: apto-3)
     text('date', true), // YYYY-MM-DD (uma noite)
     text('booking'), // id/externalReference da reserva dona desta linha
     select('status', ['held', 'confirmed', 'blocked']), // held=PIX pendente · confirmed=pago · blocked=bloqueio do dono
