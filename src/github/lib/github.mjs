@@ -62,6 +62,7 @@ import {
   REPO_NAME,
   STATUS_FIELD_ID,
   TYPE_FIELD_ID,
+  CUSTOM_FIELDS,
 } from './config.mjs';
 
 import { memoizeSync, memoizeAsync } from '#lib/cache';
@@ -73,6 +74,8 @@ import {
   findIssue as _findIssue,
   findIssueByNumber as _findIssueByNumber,
   findPR as _findPR,
+  findProjectItemForPR as _findProjectItemForPR,
+  findProjectItemForIssue as _findProjectItemForIssue,
   findIssueWithMetadata as _findIssueWithMetadata,
   listProjectItems as _listProjectItems,
   listProjectItemsAsync as _listProjectItemsAsync,
@@ -83,6 +86,9 @@ import {
   setDate as _setDate,
   setType as _setType,
   addItemToProject as _addItemToProject,
+  setSingleSelectField as _setSingleSelectField,
+  setTextField as _setTextField,
+  setNumberField as _setNumberField,
 } from './mutations.mjs';
 
 export { execGraphQL, execGraphQLSubIssues } from './transport/graphql.mjs';
@@ -144,12 +150,32 @@ export function findPR(titleQuery) {
 }
 
 /**
- * Busca metadados completos de uma issue pelo número (REST API).
- * @param {number} issueNumber — número da issue
- * @returns {{ body: string, labels: string[], assignees: string[] }}
+ * Busca o item de um PR no projeto pelo numero.
+ * @param {number} prNumber
+ * @returns {{ itemId, prId, number, title, url }}
  */
-export function findIssueWithMetadata(issueNumber) {
-  return _findIssueWithMetadata(REPO_OWNER, REPO_NAME, issueNumber);
+export function findProjectItemForPR(prNumber) {
+  return _findProjectItemForPR(getProjectId(), prNumber);
+}
+
+/**
+ * Busca o item de uma Issue no projeto pelo numero.
+ * @param {number} issueNumber
+ * @returns {{ itemId, issueId, number, title, url }}
+ */
+export function findProjectItemForIssue(issueNumber) {
+  return _findProjectItemForIssue(getProjectId(), issueNumber);
+}
+
+/**
+ * Busca metadados completos de uma issue pelo número (REST API + project item).
+ * @param {number} issueNumber — número da issue
+ * @param {{ includeProjectItem?: boolean }} [opts]
+ * @returns {{ body: string, labels: string[], assignees: string[], milestone: object|null, itemId?: string|null }}
+ */
+export function findIssueWithMetadata(issueNumber, opts = {}) {
+  const projectId = opts.includeProjectItem ? getProjectId() : undefined;
+  return _findIssueWithMetadata(REPO_OWNER, REPO_NAME, issueNumber, projectId);
 }
 
 /**
@@ -234,4 +260,27 @@ export function setType(itemId, optionId) {
  */
 export function addItemToProject(contentId) {
   return _addItemToProject(getProjectId(), contentId);
+}
+
+/**
+ * Define um campo customizado do projeto em um item.
+ *
+ * @param {string} fieldName — nome configurado em manage.config.json githubProject.customFields
+ * @param {string} itemId
+ * @param {string|number} value — optionId para single-select, texto/numero para outros
+ * @returns {{ ok: boolean, data?: object, error?: string }}
+ */
+export function setProjectField(fieldName, itemId, value) {
+  const field = CUSTOM_FIELDS[fieldName];
+  if (!field?.fieldId) {
+    return { ok: false, error: `Campo "${fieldName}" nao configurado em githubProject.customFields` };
+  }
+  if (field.options && Object.keys(field.options).length > 0) {
+    const optionId = field.options[value] ?? value;
+    return _setSingleSelectField(getProjectId(), itemId, field.fieldId, optionId);
+  }
+  if (typeof value === 'number') {
+    return _setNumberField(getProjectId(), itemId, field.fieldId, value);
+  }
+  return _setTextField(getProjectId(), itemId, field.fieldId, String(value));
 }

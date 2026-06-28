@@ -1,8 +1,8 @@
 /**
  * github/lib/queries.mjs — Queries de leitura (Camada 2)
  *
- * Todas as funções recebem IDs como parâmetros — não importam config.mjs.
- * Isso permite testá-las com IDs arbitrários sem depender do manage.config.json.
+ * Todas as funcoes recebem IDs como parametros — nao importam config.mjs.
+ * Isso permite testa-las com IDs arbitrarios sem depender do manage.config.json.
  *
  * Dep: lib/transport/graphql.mjs (Camada 1), lib/sh.mjs (ghCli)
  */
@@ -13,13 +13,13 @@ import { ghCli } from './sh.mjs';
 // ─── fetchAllProjectItems ────────────────────────────────────────────────────
 
 /**
- * Percorre TODAS as páginas do ProjectV2.items e retorna o array achatado de
- * nós crus.
+ * Percorre TODAS as paginas do ProjectV2.items e retorna o array achatado de
+ * nos crus.
  *
  * @param {string} projectId       — node-id do ProjectV2
  * @param {string} contentFragment — fragmento(s) inline para o campo `content`
- * @param {string} [extraItemFields] — campos adicionais no nó além de `id` e `content`
- * @returns {Array<object>} nós crus (cada nó tem ao menos `id` e `content`)
+ * @param {string} [extraItemFields] — campos adicionais no no além de `id` e `content`
+ * @returns {Array<object>} nos crus (cada no tem ao menos `id` e `content`)
  */
 function fetchAllProjectItems(projectId, contentFragment, extraItemFields = '') {
   const query = `
@@ -55,12 +55,12 @@ function fetchAllProjectItems(projectId, contentFragment, extraItemFields = '') 
 // ─── findDraftIssue ──────────────────────────────────────────────────────────
 
 /**
- * Busca um DraftIssue no projeto pelo substring do título.
+ * Busca um DraftIssue no projeto pelo substring do titulo.
  *
  * @param {string} projectId   — node-id do ProjectV2
- * @param {string} titleQuery  — substring do título (case-insensitive)
+ * @param {string} titleQuery  — substring do titulo (case-insensitive)
  * @returns {{ itemId, draftId, title, body }}
- * @throws se nenhum ou múltiplos encontrados
+ * @throws se nenhum ou multiplos encontrados
  */
 export function findDraftIssue(projectId, titleQuery) {
   const items = fetchAllProjectItems(projectId, '... on DraftIssue { id title body }');
@@ -73,20 +73,20 @@ export function findDraftIssue(projectId, titleQuery) {
     }
   }
 
-  if (matches.length === 0) throw new Error(`Draft issue "${titleQuery}" não encontrado`);
-  if (matches.length > 1) throw new Error(`Ambíguo: ${matches.length} drafts encontrados com "${titleQuery}"`);
+  if (matches.length === 0) throw new Error(`Draft issue "${titleQuery}" nao encontrado`);
+  if (matches.length > 1) throw new Error(`Ambiguo: ${matches.length} drafts encontrados com "${titleQuery}"`);
   return matches[0];
 }
 
 // ─── findIssue ───────────────────────────────────────────────────────────────
 
 /**
- * Busca um Issue no projeto pelo substring do título.
+ * Busca um Issue no projeto pelo substring do titulo.
  *
  * @param {string} projectId   — node-id do ProjectV2
- * @param {string} titleQuery  — substring do título (case-insensitive)
+ * @param {string} titleQuery  — substring do titulo (case-insensitive)
  * @returns {{ itemId, issueId, number, title, url }}
- * @throws se nenhum ou múltiplos encontrados
+ * @throws se nenhum ou multiplos encontrados
  */
 export function findIssue(projectId, titleQuery) {
   const items = fetchAllProjectItems(projectId, '... on Issue { id number title url }');
@@ -99,20 +99,20 @@ export function findIssue(projectId, titleQuery) {
     }
   }
 
-  if (matches.length === 0) throw new Error(`Issue "${titleQuery}" não encontrado`);
-  if (matches.length > 1) throw new Error(`Ambíguo: ${matches.length} issues encontrados com "${titleQuery}"`);
+  if (matches.length === 0) throw new Error(`Issue "${titleQuery}" nao encontrado`);
+  if (matches.length > 1) throw new Error(`Ambiguo: ${matches.length} issues encontrados com "${titleQuery}"`);
   return matches[0];
 }
 
 // ─── findIssueByNumber ───────────────────────────────────────────────────────
 
 /**
- * Busca um Issue no projeto pelo número exato.
+ * Busca um Issue no projeto pelo numero exato.
  *
  * @param {string} projectId    — node-id do ProjectV2
- * @param {number} issueNumber  — número da issue
+ * @param {number} issueNumber  — numero da issue
  * @returns {{ itemId, issueId, number, title, url }}
- * @throws se não encontrado
+ * @throws se nao encontrado
  */
 export function findIssueByNumber(projectId, issueNumber) {
   const items = fetchAllProjectItems(projectId, '... on Issue { id number title url }');
@@ -124,19 +124,19 @@ export function findIssueByNumber(projectId, issueNumber) {
     }
   }
 
-  throw new Error(`Issue #${issueNumber} não encontrado no projeto`);
+  throw new Error(`Issue #${issueNumber} nao encontrada no projeto`);
 }
 
 // ─── findPR ──────────────────────────────────────────────────────────────────
 
 /**
- * Busca um PR aberto pelo substring do título.
+ * Busca um PR aberto pelo substring do titulo.
  *
- * @param {string} repoOwner  — dono do repositório
- * @param {string} repoName   — nome do repositório
- * @param {string} titleQuery — substring do título (case-insensitive)
+ * @param {string} repoOwner  — dono do repositorio
+ * @param {string} repoName   — nome do repositorio
+ * @param {string} titleQuery — substring do titulo (case-insensitive)
  * @returns {{ id, number, title, headRefName }}
- * @throws se nenhum ou múltiplos encontrados
+ * @throws se nenhum ou multiplos encontrados
  */
 export function findPR(repoOwner, repoName, titleQuery) {
   const query = `
@@ -153,25 +153,86 @@ export function findPR(repoOwner, repoName, titleQuery) {
   const prs = data?.data?.repository?.pullRequests?.nodes ?? [];
   const matches = prs.filter(p => p.title.toLowerCase().includes(titleQuery.toLowerCase()));
 
-  if (matches.length === 0) throw new Error(`PR aberto "${titleQuery}" não encontrado`);
-  if (matches.length > 1) throw new Error(`Ambíguo: ${matches.length} PRs encontrados com "${titleQuery}"`);
+  if (matches.length === 0) throw new Error(`PR aberto "${titleQuery}" nao encontrado`);
+  if (matches.length > 1) throw new Error(`Ambiguo: ${matches.length} PRs encontrados com "${titleQuery}"`);
   return matches[0];
+}
+
+// ─── findProjectItemForPR ────────────────────────────────────────────────────
+
+/**
+ * Busca o item de um PullRequest no projeto pelo numero.
+ *
+ * @param {string} projectId — node-id do ProjectV2
+ * @param {number} prNumber — numero do PR
+ * @returns {{ itemId, prId, number, title, url }}
+ * @throws se nao encontrado
+ */
+export function findProjectItemForPR(projectId, prNumber) {
+  const items = fetchAllProjectItems(projectId, '... on PullRequest { id number title url }');
+
+  for (const item of items) {
+    const pr = item.content;
+    if (pr?.number === prNumber) {
+      return { itemId: item.id, prId: pr.id, number: pr.number, title: pr.title, url: pr.url };
+    }
+  }
+
+  throw new Error(`PR #${prNumber} nao encontrado no projeto`);
+}
+
+// ─── findProjectItemForIssue ─────────────────────────────────────────────────
+
+/**
+ * Busca o item de uma Issue no projeto pelo numero.
+ *
+ * @param {string} projectId — node-id do ProjectV2
+ * @param {number} issueNumber — numero da issue
+ * @returns {{ itemId, issueId, number, title, url }}
+ * @throws se nao encontrado
+ */
+export function findProjectItemForIssue(projectId, issueNumber) {
+  const items = fetchAllProjectItems(projectId, '... on Issue { id number title url }');
+
+  for (const item of items) {
+    const issue = item.content;
+    if (issue?.number === issueNumber) {
+      return { itemId: item.id, issueId: issue.id, number: issue.number, title: issue.title, url: issue.url };
+    }
+  }
+
+  throw new Error(`Issue #${issueNumber} nao encontrada no projeto`);
 }
 
 // ─── findIssueWithMetadata ───────────────────────────────────────────────────
 
 /**
- * Busca metadados completos de uma issue pelo número (REST API).
+ * Busca metadados completos de uma issue pelo numero (REST API) e,
+ * opcionalmente, o item do projeto (GraphQL).
  *
- * @param {string} repoOwner   — dono do repositório
- * @param {string} repoName    — nome do repositório
- * @param {number} issueNumber — número da issue
- * @returns {{ body: string, labels: string[], assignees: string[], milestone: { number: number, title: string }|null }}
+ * @param {string} repoOwner   — dono do repositorio
+ * @param {string} repoName    — nome do repositorio
+ * @param {number} issueNumber — numero da issue
+ * @param {string} [projectId] — node-id do ProjectV2 para resolver itemId
+ * @returns {{ body: string, labels: string[], assignees: string[], milestone: { number: number, title: string }|null, itemId?: string|null, status?: string|null }}
  */
-export function findIssueWithMetadata(repoOwner, repoName, issueNumber) {
+export function findIssueWithMetadata(repoOwner, repoName, issueNumber, projectId) {
   const data = JSON.parse(
     ghCli(['api', `repos/${repoOwner}/${repoName}/issues/${issueNumber}`], { timeout: 15000 })
   );
+
+  let itemId = null;
+  let status = null;
+  if (projectId) {
+    try {
+      const item = findProjectItemForIssue(projectId, issueNumber);
+      itemId = item.itemId;
+      // status nao e retornado por findProjectItemForIssue; caller pode buscar se necessario
+    } catch {
+      itemId = null;
+    }
+  }
+
   return {
     body: data.body ?? '',
     labels: (data.labels ?? []).map((l) => l.name),
@@ -179,13 +240,14 @@ export function findIssueWithMetadata(repoOwner, repoName, issueNumber) {
     milestone: data.milestone
       ? { number: data.milestone.number, title: data.milestone.title }
       : null,
+    itemId,
   };
 }
 
 // ─── listProjectItems ────────────────────────────────────────────────────────
 
 /**
- * Retorna todos os itens do projeto com título, número e status.
+ * Retorna todos os itens do projeto com titulo, numero e status.
  *
  * @param {string} projectId — node-id do ProjectV2
  * @returns {Array<{ title, number, status }>}
@@ -225,7 +287,7 @@ export function listProjectItems(projectId) {
 // ─── async variants ───────────────────────────────────────────────────────────
 
 /**
- * Percorre todas as páginas do ProjectV2.items de forma assíncrona.
+ * Percorre todas as paginas do ProjectV2.items de forma assincrona.
  * @param {string} projectId
  * @param {string} contentFragment
  * @param {string} [extraItemFields]
@@ -263,7 +325,7 @@ async function fetchAllProjectItemsAsync(projectId, contentFragment, extraItemFi
 }
 
 /**
- * Retorna todos os itens do projeto com título, número e status (assíncrono).
+ * Retorna todos os itens do projeto com titulo, numero e status (assincrono).
  * @param {string} projectId
  * @returns {Promise<Array<{ title, number, status }>>}
  */

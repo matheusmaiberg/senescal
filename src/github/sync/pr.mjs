@@ -21,11 +21,12 @@ import {
   findIssue,
   findIssueWithMetadata,
   moveToStatus,
+  addItemToProject,
 } from '../lib/github.mjs';
 
 import { getCurrentBranch, sh } from '../lib/sh.mjs';
 
-import { REPO_OWNER, PROJECT_NUMBER, STATUS_OPTIONS } from '../lib/config.mjs';
+import { STATUS_OPTIONS } from '../lib/config.mjs';
 import { assertNonEmpty } from '../../lib/validation.mjs';
 import { resolveFeatureDir } from '#lib/specs';
 import { getActiveMilestone } from '../lib/milestones.mjs';
@@ -107,10 +108,10 @@ export default {
       };
     }
 
-    // Buscar metadados da issue
-    let meta = { body: '', labels: [], assignees: [], milestone: null };
+    // Buscar metadados da issue (incluindo itemId do projeto)
+    let meta = { body: '', labels: [], assignees: [], milestone: null, itemId: issue.itemId };
     try {
-      meta = findIssueWithMetadata(issue.number);
+      meta = findIssueWithMetadata(issue.number, { includeProjectItem: true });
     } catch {
       log.warn('Não foi possível buscar metadados da issue (body/labels/assignees/milestone serão omitidos)');
     }
@@ -183,17 +184,20 @@ export default {
     // Vincular PR ao projeto
     log.info('Vinculando PR ao projeto...');
     try {
-      sh('gh', ['project', 'item-add', String(PROJECT_NUMBER), '--owner', REPO_OWNER, '--url', prUrl], { cwd: repoRoot });
+      const prNodeId = JSON.parse(sh('gh', ['pr', 'view', String(prNumber), '--json', 'id'], { cwd: repoRoot })).id;
+      await addItemToProject(prNodeId);
     } catch (err) {
       log.warn(`Não foi possível vincular PR ao projeto: ${err.message}`);
     }
 
     // Mover para Review (se o projeto tiver essa coluna configurada)
-    if (STATUS_OPTIONS.review) {
+    const reviewOptionId = STATUS_OPTIONS.review ?? STATUS_OPTIONS.in_progress;
+    const itemId = meta.itemId ?? issue.itemId;
+    if (reviewOptionId && itemId) {
       log.info('Movendo para "Review"...');
-      moveToStatus(issue.itemId, STATUS_OPTIONS.review);
+      await moveToStatus(itemId, reviewOptionId);
     } else {
-      log.warn('Coluna "Review" nao configurada no GitHub Project — issue nao foi movida');
+      log.warn('Coluna "Review" ou "In Progress" nao configurada, ou itemId nao encontrado — issue nao foi movida');
     }
 
     return {

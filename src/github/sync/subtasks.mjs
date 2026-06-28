@@ -19,10 +19,11 @@ import {
   findIssueByNumber,
   findIssueWithMetadata,
   addItemToProject,
+  moveToStatus,
   execGraphQLSubIssues,
 } from '../lib/github.mjs';
 
-import { REPO_ID } from '../lib/config.mjs';
+import { REPO_ID, STATUS_OPTIONS } from '../lib/config.mjs';
 import { sh } from '../lib/sh.mjs';
 
 export default {
@@ -132,10 +133,21 @@ export default {
 
       // Adicionar ao projeto
       log.info('Adicionando sub-issue ao projeto...');
+      let subProjectItemId;
       try {
-        addItemToProject(sub.id);
+        const addResult = await addItemToProject(sub.id);
+        subProjectItemId = addResult.data?.itemId ?? null;
       } catch (err) {
         log.warn(`Não foi possível adicionar sub-issue ao projeto: ${err.message}`);
+      }
+
+      if (subProjectItemId && STATUS_OPTIONS.todo) {
+        log.info('Movendo sub-issue para "Todo"...');
+        try {
+          await moveToStatus(subProjectItemId, STATUS_OPTIONS.todo);
+        } catch (err) {
+          log.warn(`Não foi possível mover sub-issue para Todo: ${err.message}`);
+        }
       }
 
       return {

@@ -193,6 +193,111 @@ export async function addItemToProject(projectId, contentId) {
   }
 }
 
+// ─── setSingleSelectField ────────────────────────────────────────────────────
+
+/**
+ * Define um campo single-select generico num item do projeto.
+ *
+ * @param {string} projectId
+ * @param {string} itemId
+ * @param {string} fieldId
+ * @param {string} optionId
+ * @returns {{ ok: boolean, data?: object, error?: string }}
+ */
+export async function setSingleSelectField(projectId, itemId, fieldId, optionId) {
+  const query = `
+    mutation($projectId: ID!, $itemId: ID!, $fieldId: ID!, $optionId: String!) {
+      updateProjectV2ItemFieldValue(input: {
+        projectId: $projectId
+        itemId: $itemId
+        fieldId: $fieldId
+        value: { singleSelectOptionId: $optionId }
+      }) {
+        projectV2Item { id }
+      }
+    }
+  `;
+  try {
+    const result = execGraphQL(query, { projectId, itemId, fieldId, optionId });
+    if (result?.errors?.length) {
+      return { ok: false, error: result.errors.map((e) => e.message).join('; ') };
+    }
+    return { ok: true, data: result?.data?.updateProjectV2ItemFieldValue };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+}
+
+// ─── setTextField ─────────────────────────────────────────────────────────────
+
+/**
+ * Define um campo de texto generico num item do projeto.
+ *
+ * @param {string} projectId
+ * @param {string} itemId
+ * @param {string} fieldId
+ * @param {string} text
+ * @returns {{ ok: boolean, data?: object, error?: string }}
+ */
+export async function setTextField(projectId, itemId, fieldId, text) {
+  const query = `
+    mutation($projectId: ID!, $itemId: ID!, $fieldId: ID!, $text: String!) {
+      updateProjectV2ItemFieldValue(input: {
+        projectId: $projectId
+        itemId: $itemId
+        fieldId: $fieldId
+        value: { text: $text }
+      }) {
+        projectV2Item { id }
+      }
+    }
+  `;
+  try {
+    const result = execGraphQL(query, { projectId, itemId, fieldId, text });
+    if (result?.errors?.length) {
+      return { ok: false, error: result.errors.map((e) => e.message).join('; ') };
+    }
+    return { ok: true, data: result?.data?.updateProjectV2ItemFieldValue };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+}
+
+// ─── setNumberField ───────────────────────────────────────────────────────────
+
+/**
+ * Define um campo numerico generico num item do projeto.
+ *
+ * @param {string} projectId
+ * @param {string} itemId
+ * @param {string} fieldId
+ * @param {number} number
+ * @returns {{ ok: boolean, data?: object, error?: string }}
+ */
+export async function setNumberField(projectId, itemId, fieldId, number) {
+  const query = `
+    mutation($projectId: ID!, $itemId: ID!, $fieldId: ID!, $number: Float!) {
+      updateProjectV2ItemFieldValue(input: {
+        projectId: $projectId
+        itemId: $itemId
+        fieldId: $fieldId
+        value: { number: $number }
+      }) {
+        projectV2Item { id }
+      }
+    }
+  `;
+  try {
+    const result = execGraphQL(query, { projectId, itemId, fieldId, number });
+    if (result?.errors?.length) {
+      return { ok: false, error: result.errors.map((e) => e.message).join('; ') };
+    }
+    return { ok: true, data: result?.data?.updateProjectV2ItemFieldValue };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+}
+
 // ─── updateDraftIssueBody ─────────────────────────────────────────────────────
 
 /**

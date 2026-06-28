@@ -23,11 +23,12 @@ import { join } from 'node:path';
 import {
   requireToken,
   addItemToProject,
+  moveToStatus,
   execGraphQLSubIssues,
   findIssueByNumber,
 } from '../lib/github.mjs';
 import { ghCli, sh } from '../lib/sh.mjs';
-import { REPO_ID, REPO_OWNER, REPO_NAME, PROJECT_NUMBER } from '../lib/config.mjs';
+import { REPO_ID, STATUS_OPTIONS } from '../lib/config.mjs';
 import { resolveFeatureDir } from '#lib/specs';
 import { getActiveMilestone } from '../lib/milestones.mjs';
 import { issuesConfig } from '../../lib/issues.mjs';
@@ -239,10 +240,21 @@ export default {
       log.info(`Issue pai criada: #${parent.number}`);
 
       log.info('Adicionando issue pai ao projeto...');
+      let parentProjectItemId;
       try {
-        addItemToProject(parent.id);
+        const addResult = await addItemToProject(parent.id);
+        parentProjectItemId = addResult.data?.itemId ?? null;
       } catch (err) {
         log.warn(`Não foi possível adicionar issue ao projeto: ${err.message}`);
+      }
+
+      if (parentProjectItemId && STATUS_OPTIONS.todo) {
+        log.info('Movendo issue pai para "Todo"...');
+        try {
+          await moveToStatus(parentProjectItemId, STATUS_OPTIONS.todo);
+        } catch (err) {
+          log.warn(`Não foi possível mover issue para Todo: ${err.message}`);
+        }
       }
     }
 
@@ -289,7 +301,14 @@ export default {
       try {
         const sub = createSubIssue({ title: subTitle, body: subBody, parentIssueId: parent.id });
         applyIssueEdits(sub.number, { labels, assignee, milestoneTitle }, paths.root);
-        try { addItemToProject(sub.id); } catch { /* best-effort */ }
+        let subProjectItemId;
+        try {
+          const addResult = await addItemToProject(sub.id);
+          subProjectItemId = addResult.data?.itemId ?? null;
+        } catch { /* best-effort */ }
+        if (subProjectItemId && STATUS_OPTIONS.todo) {
+          try { await moveToStatus(subProjectItemId, STATUS_OPTIONS.todo); } catch { /* best-effort */ }
+        }
         subIssues.push(`#${sub.number}: ${subTitle}`);
       } catch (err) {
         log.warn(`Falha ao criar sub-issue "${subTitle}": ${err.message}`);

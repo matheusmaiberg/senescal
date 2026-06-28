@@ -23,12 +23,13 @@ import {
   moveToStatus,
   setDate,
   setType,
+  addItemToProject,
 } from '../lib/github.mjs';
 import { withRetry } from '../lib/mutations.mjs';
 
 import { inferType, inferBranchPrefix } from '../lib/text.mjs';
 
-import { REPO_OWNER, PROJECT_NUMBER, STATUS_OPTIONS, START_DATE_FIELD_ID, REQUIRE_MILESTONE, TYPE_OPTIONS } from '../lib/config.mjs';
+import { STATUS_OPTIONS, START_DATE_FIELD_ID, REQUIRE_MILESTONE, TYPE_OPTIONS } from '../lib/config.mjs';
 import { ghCli, git } from '../lib/sh.mjs';
 import { getActiveMilestone, setIssueMilestone } from '../lib/milestones.mjs';
 import { assertNonEmpty } from '../../lib/validation.mjs';
@@ -149,11 +150,28 @@ export default {
       }
     }
 
-    // 3. Adicionar ao projeto
-    log.info('Adicionando ao projeto...');
-    ghCli(['project', 'item-add', String(PROJECT_NUMBER), '--owner', REPO_OWNER, '--url', issueUrl], { cwd: repoRoot });
+    // 3. Buscar node-id da issue para adicionar ao projeto via GraphQL
+    log.info('Obtendo node-id da issue...');
+    let issueNodeId;
+    try {
+      issueNodeId = JSON.parse(ghCli(['issue', 'view', String(issueNumber), '--json', 'id'], { cwd: repoRoot })).id;
+    } catch (err) {
+      log.warn(`Não foi possível obter node-id da issue: ${err.message}`);
+    }
 
-    // 4. Buscar item no projeto com retry (aguarda propagação GraphQL)
+    // 4. Adicionar ao projeto
+    log.info('Adicionando ao projeto...');
+    let projectItemId;
+    if (issueNodeId) {
+      try {
+        const addResult = await addItemToProject(issueNodeId);
+        projectItemId = addResult.data?.itemId ?? null;
+      } catch (err) {
+        log.warn(`Não foi possível adicionar issue ao projeto: ${err.message}`);
+      }
+    }
+
+    // 5. Buscar item no projeto com retry (aguarda propagação GraphQL)
     log.info('Buscando item no projeto...');
     let issueData;
     try {
@@ -170,22 +188,24 @@ export default {
       return { ok: false, message: `Issue criada mas não encontrada no projeto: ${err.message}`, fix_hint: 'Adicione manualmente ao projeto e mova para In Progress' };
     }
 
+    const itemId = projectItemId ?? issueData.itemId;
+
     log.info('Movendo para "In Progress"...');
-    moveToStatus(issueData.itemId, STATUS_OPTIONS.in_progress);
+    await moveToStatus(itemId, STATUS_OPTIONS.in_progress);
 
     // 6. Setar Type (se o projeto tiver o campo configurado)
     if (Object.keys(TYPE_OPTIONS).length > 0) {
       const typeOptionId = inferType(draft.title, TYPE_OPTIONS);
       if (typeOptionId) {
         log.info('Preenchendo Type...');
-        setType(issueData.itemId, typeOptionId);
+        await setType(itemId, typeOptionId);
       }
     } else {
       log.info('Campo Type não configurado no GitHub Project — pulado');
     }
 
     // 7. Setar Start Date
-    setDate(issueData.itemId, START_DATE_FIELD_ID, today);
+    await setDate(itemId, START_DATE_FIELD_ID, today);
 
     // 8. Criar ou fazer checkout da branch <type>/issue-<N>
     log.info(`Criando branch: ${branchName}`);

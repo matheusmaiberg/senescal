@@ -144,8 +144,8 @@ test('github/lib/text: inferBranchPrefix extrai prefixo valido e defaulta para f
 
 test('github/lib/config: STATUS_OPTIONS e TYPE_OPTIONS refletem o projeto real', async () => {
   const { STATUS_OPTIONS, TYPE_OPTIONS } = await import('../src/github/lib/config.mjs');
-  assert.deepEqual(Object.keys(STATUS_OPTIONS).sort(), ['done', 'in_progress', 'todo']);
-  assert.equal(STATUS_OPTIONS.review, undefined, 'projeto nao possui coluna Review');
+  assert.deepEqual(Object.keys(STATUS_OPTIONS).sort(), ['done', 'in_progress', 'review', 'todo']);
+  assert.equal(STATUS_OPTIONS.review, STATUS_OPTIONS.in_progress, 'review faz fallback para in_progress quando nao configurado');
   assert.deepEqual(TYPE_OPTIONS, {}, 'projeto nao possui campo Type');
 });
 

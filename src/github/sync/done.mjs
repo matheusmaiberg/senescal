@@ -17,10 +17,12 @@ import {
   requireToken,
   findPR,
   findIssue,
+  findProjectItemForPR,
   moveToStatus,
+  execGraphQLSubIssues,
 } from '../lib/github.mjs';
 
-import { ghCli, getCurrentBranch } from '../lib/sh.mjs';
+import { ghCli, getCurrentBranch, sh } from '../lib/sh.mjs';
 
 import { STATUS_OPTIONS } from '../lib/config.mjs';
 import { git, gitConfig } from '../../lib/git.mjs';
@@ -161,13 +163,57 @@ export default {
       }
     }
 
-    // Mover issue para Done
-    log.info('Movendo para "Done"...');
+    // Mover issue vinculada para Done
+    log.info('Movendo issue para "Done"...');
+    let issueNumber;
     try {
       const issue = findIssue(pr.title);
-      moveToStatus(issue.itemId, STATUS_OPTIONS.done);
+      issueNumber = issue.number;
+      await moveToStatus(issue.itemId, STATUS_OPTIONS.done);
     } catch (err) {
-      log.warn(`Não foi possível mover para Done: ${err.message}`);
+      log.warn(`Não foi possível mover issue para Done: ${err.message}`);
+    }
+
+    // Mover PR para Done no projeto
+    log.info('Movendo PR para "Done" no projeto...');
+    try {
+      const prItem = findProjectItemForPR(pr.number);
+      await moveToStatus(prItem.itemId, STATUS_OPTIONS.done);
+    } catch (err) {
+      log.warn(`Não foi possível mover PR para Done: ${err.message}`);
+    }
+
+    // Fechar sub-issues abertas da issue pai
+    if (issueNumber) {
+      log.info('Fechando sub-issues abertas...');
+      try {
+        const query = `
+          query($id: ID!) {
+            node(id: $id) {
+              ... on Issue {
+                subIssues(first: 100) {
+                  nodes { number state }
+                }
+              }
+            }
+          }
+        `;
+        const issueNodeId = JSON.parse(ghCli(['issue', 'view', String(issueNumber), '--json', 'id'], { cwd: repoRoot })).id;
+        const result = execGraphQLSubIssues(query, { id: issueNodeId });
+        const subIssues = result?.data?.node?.subIssues?.nodes ?? [];
+        for (const sub of subIssues) {
+          if (sub.state === 'OPEN') {
+            try {
+              sh('gh', ['issue', 'edit', String(sub.number), '--state', 'closed'], { cwd: repoRoot });
+              log.info(`Sub-issue #${sub.number} fechada`);
+            } catch (err) {
+              log.warn(`Não foi possível fechar sub-issue #${sub.number}: ${err.message}`);
+            }
+          }
+        }
+      } catch (err) {
+        log.warn(`Não foi possível listar/fechar sub-issues: ${err.message}`);
+      }
     }
 
     return {

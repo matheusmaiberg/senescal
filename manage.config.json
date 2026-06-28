@@ -21,10 +21,15 @@
     "statusOptions": {
       "todo": "f75ad846",
       "in_progress": "47fc9ee4",
-      "done": "98236657"
+      "done": "98236657",
+      "review": ""
     },
     "typeOptions": {},
-    "_note": "statusOptions/typeOptions devem bater com os campos reais do GitHub Project. Rode: prismanage setup check github"
+    "customFields": {
+      "priority": { "fieldId": "", "options": {} },
+      "size": { "fieldId": "", "options": {} }
+    },
+    "_note": "statusOptions/typeOptions devem bater com os campos reais do GitHub Project. Se review ficar vazio, o fluxo usa In Progress como fallback. customFields e opcional. Rode: prismanage setup check github"
   },
   "agents": {
     "worktreesDir": "worktrees",

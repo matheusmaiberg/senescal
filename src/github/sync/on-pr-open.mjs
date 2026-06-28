@@ -100,16 +100,17 @@ export default {
       return { ok: true, message: `PR #${prNumber} processado (issue não movida)`, details: steps };
     }
 
-    if (STATUS_OPTIONS.review) {
+    const reviewOptionId = STATUS_OPTIONS.review ?? STATUS_OPTIONS.in_progress;
+    if (reviewOptionId) {
       try {
-        moveToStatus(issueData.itemId, STATUS_OPTIONS.review);
+        await moveToStatus(issueData.itemId, reviewOptionId);
         steps.push(`Issue #${issueNumber} → Review`);
       } catch (err) {
         log.warn(`Não foi possível mover issue: ${err.message}`);
         steps.push(`⚠ Issue #${issueNumber} não movida`);
       }
     } else {
-      steps.push(`⚠ Coluna "Review" não configurada no GitHub Project — issue #${issueNumber} não movida`);
+      steps.push(`⚠ Coluna "Review" ou "In Progress" não configurada no GitHub Project — issue #${issueNumber} não movida`);
     }
 
     return {
