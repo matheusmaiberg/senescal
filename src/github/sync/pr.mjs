@@ -28,6 +28,7 @@ import { getCurrentBranch, sh } from '../lib/sh.mjs';
 import { REPO_OWNER, PROJECT_NUMBER, STATUS_OPTIONS } from '../lib/config.mjs';
 import { assertNonEmpty } from '../../lib/validation.mjs';
 import { resolveFeatureDir } from '#lib/specs';
+import { getActiveMilestone } from '../lib/milestones.mjs';
 
 /**
  * Extrai linhas de tarefas (checkboxes) de um tasks.md.
@@ -166,11 +167,14 @@ export default {
     const prNumber = prUrl.split('/').pop();
     log.info(`PR criado: ${prUrl}`);
 
-    // Aplicar milestone no PR (gh pr create não suporta --milestone; --milestone espera título)
-    if (meta.milestone) {
-      log.info(`Aplicando milestone "${meta.milestone.title}" no PR...`);
+    // Aplicar milestone no PR: prioridade para o milestone ativo local,
+    // fallback para o milestone já atribuído à issue.
+    const activeMilestone = getActiveMilestone();
+    const milestoneToApply = activeMilestone ?? meta.milestone;
+    if (milestoneToApply) {
+      log.info(`Aplicando milestone "${milestoneToApply.title}" no PR...`);
       try {
-        sh('gh', ['pr', 'edit', String(prNumber), '--milestone', meta.milestone.title], { cwd: repoRoot });
+        sh('gh', ['pr', 'edit', String(prNumber), '--milestone', milestoneToApply.title], { cwd: repoRoot });
       } catch (err) {
         log.warn(`Não foi possível aplicar milestone no PR: ${err.message}`);
       }
