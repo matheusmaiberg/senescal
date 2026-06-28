@@ -68,10 +68,16 @@ export default {
       return finalize();
     }
 
-    // Pages project existe?
+    // Pages project existe? (compara nome exato, não substring)
     try {
       const list = sh(`${wrangler} pages project list`, paths.app);
-      if (expectedName && list.includes(expectedName)) ok(`Pages project "${expectedName}" existe`);
+      const lines = list.split('\n');
+      const hasProject = expectedName && lines.some((line) => {
+        // Tabela wrangler usa '│' como delimitador de colunas.
+        const cols = line.split('│').map((c) => c.trim());
+        return cols[1] === expectedName;
+      });
+      if (hasProject) ok(`Pages project "${expectedName}" existe`);
       else bad(`Pages project "${expectedName ?? '?'}" não encontrado`, 'prismanage setup run cloudflare');
     } catch {
       skip('Pages project: não foi possível listar (permissão/API)');
