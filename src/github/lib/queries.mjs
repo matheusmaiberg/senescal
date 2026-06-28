@@ -7,7 +7,7 @@
  * Dep: lib/transport/graphql.mjs (Camada 1), lib/sh.mjs (ghCli)
  */
 
-import { execGraphQL } from './transport/graphql.mjs';
+import { execGraphQL, execGraphQLAsync } from './transport/graphql.mjs';
 import { ghCli } from './sh.mjs';
 
 // ─── fetchAllProjectItems ────────────────────────────────────────────────────
@@ -192,6 +192,83 @@ export function findIssueWithMetadata(repoOwner, repoName, issueNumber) {
  */
 export function listProjectItems(projectId) {
   const rawItems = fetchAllProjectItems(
+    projectId,
+    '... on DraftIssue { title } ... on Issue { title number }',
+    `fieldValues(first: 20) {
+      nodes {
+        ... on ProjectV2ItemFieldSingleSelectValue {
+          field { ... on ProjectV2FieldCommon { name } }
+          name
+        }
+      }
+    }`,
+  );
+
+  const items = [];
+  for (const item of rawItems) {
+    const content = item.content;
+    if (!content?.title) continue;
+
+    const statusNode = item.fieldValues?.nodes?.find(fv => fv?.field?.name === 'Status');
+    const status = statusNode?.name ?? 'Sem status';
+
+    items.push({
+      title: content.title,
+      number: content.number ? `#${content.number}` : '(draft)',
+      status,
+    });
+  }
+
+  return items;
+}
+
+// ─── async variants ───────────────────────────────────────────────────────────
+
+/**
+ * Percorre todas as páginas do ProjectV2.items de forma assíncrona.
+ * @param {string} projectId
+ * @param {string} contentFragment
+ * @param {string} [extraItemFields]
+ * @returns {Promise<Array<object>>}
+ */
+async function fetchAllProjectItemsAsync(projectId, contentFragment, extraItemFields = '') {
+  const query = `
+    query($projectId: ID!, $after: String) {
+      node(id: $projectId) {
+        ... on ProjectV2 {
+          items(first: 100, after: $after) {
+            pageInfo { hasNextPage endCursor }
+            nodes {
+              id
+              content { ${contentFragment} }
+              ${extraItemFields}
+            }
+          }
+        }
+      }
+    }
+  `;
+
+  const allItems = [];
+  let after = null;
+  do {
+    const data = await execGraphQLAsync(query, { projectId, after });
+    const nodes = data?.data?.node?.items?.nodes ?? [];
+    const pageInfo = data?.data?.node?.items?.pageInfo ?? {};
+    allItems.push(...nodes);
+    after = pageInfo.hasNextPage ? pageInfo.endCursor : null;
+  } while (after);
+
+  return allItems;
+}
+
+/**
+ * Retorna todos os itens do projeto com título, número e status (assíncrono).
+ * @param {string} projectId
+ * @returns {Promise<Array<{ title, number, status }>>}
+ */
+export async function listProjectItemsAsync(projectId) {
+  const rawItems = await fetchAllProjectItemsAsync(
     projectId,
     '... on DraftIssue { title } ... on Issue { title number }',
     `fieldValues(first: 20) {

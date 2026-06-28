@@ -3,6 +3,8 @@
  */
 
 import { execSync, spawn } from 'node:child_process';
+import { promisify } from 'node:util';
+import { exec } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import nodePath from 'node:path';
@@ -157,6 +159,49 @@ export function buildDeployCommand(cmd, { dir, projectName, branch, env }) {
   const parts = [cmd, 'pages', 'deploy', dir, '--project-name', projectName, '--branch', branch];
   if (env) parts.push('--env', env);
   return parts.join(' ');
+}
+
+const execAsync = promisify(exec);
+
+/**
+ * Encontra o comando wrangler disponível (assíncrono).
+ * @param {string} cwd
+ * @returns {Promise<{ cmd: string, version: string }|null>}
+ */
+export async function findWranglerAsync(cwd) {
+  for (const cmd of CANDIDATES) {
+    try {
+      const { stdout } = await execAsync(`${cmd} --version`, {
+        cwd,
+        timeout: 15000,
+      });
+      return { cmd, version: stdout.trim() };
+    } catch {
+      // tenta próximo
+    }
+  }
+  return null;
+}
+
+/**
+ * Retorna informações de autenticação do wrangler (assíncrono).
+ * @param {string} cmd
+ * @param {string} cwd
+ * @returns {Promise<{ ok: boolean, account?: string, email?: string, raw: string }>}
+ */
+export async function whoamiAsync(cmd, cwd) {
+  try {
+    const { stdout } = await execAsync(`${cmd} whoami`, {
+      cwd,
+      timeout: 15000,
+    });
+    const raw = stdout.trim();
+    const account = raw.match(/([a-f0-9]{32})/i)?.[1];
+    const email = raw.match(/([\w.+-]+@[\w.-]+\.\w+)/)?.[1];
+    return { ok: true, account, email, raw };
+  } catch (err) {
+    return { ok: false, raw: err.stderr || err.message };
+  }
 }
 
 /**

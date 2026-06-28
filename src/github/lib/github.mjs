@@ -64,6 +64,8 @@ import {
   TYPE_FIELD_ID,
 } from './config.mjs';
 
+import { memoizeSync, memoizeAsync } from '#lib/cache';
+
 import { getProjectId as _getProjectId } from './auth.mjs';
 
 import {
@@ -73,6 +75,7 @@ import {
   findPR as _findPR,
   findIssueWithMetadata as _findIssueWithMetadata,
   listProjectItems as _listProjectItems,
+  listProjectItemsAsync as _listProjectItemsAsync,
 } from './queries.mjs';
 
 import {
@@ -94,9 +97,9 @@ export { withRetry, updateDraftIssueBody } from './mutations.mjs';
  * Resolve o node-id do GitHub Project (delegado para auth.mjs com config injetado).
  * @returns {string} node-id do ProjectV2
  */
-export function getProjectId() {
+export const getProjectId = memoizeSync(function getProjectId() {
   return _getProjectId(REPO_OWNER, REPO_NAME, PROJECT_ID);
-}
+}, { ttlMs: 300000 });
 
 // ─── Queries de leitura — com projectId/repo injetados de config.mjs ──────────
 
@@ -153,9 +156,17 @@ export function findIssueWithMetadata(issueNumber) {
  * Retorna todos os itens do projeto com título, número e status.
  * @returns {Array<{ title, number, status }>}
  */
-export function listProjectItems() {
+export const listProjectItems = memoizeSync(function listProjectItems() {
   return _listProjectItems(getProjectId());
-}
+}, { ttlMs: 60000 });
+
+/**
+ * Retorna todos os itens do projeto com título, número e status (assíncrono).
+ * @returns {Promise<Array<{ title, number, status }>>}
+ */
+export const listProjectItemsAsync = memoizeAsync(function listProjectItemsAsync() {
+  return _listProjectItemsAsync(getProjectId());
+}, { ttlMs: 60000 });
 
 // ─── resolveIssueOrDraft ──────────────────────────────────────────────────────
 

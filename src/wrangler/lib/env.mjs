@@ -5,8 +5,9 @@
  * Não é um parser TOML completo: cobre o subconjunto usado pelo projeto.
  */
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import nodePath from 'node:path';
+import { memoizeSync } from '#lib/cache';
 
 /**
  * @typedef {object} Binding
@@ -65,7 +66,7 @@ function parseValue(line) {
  * @param {string} tomlPath
  * @returns {WranglerConfig}
  */
-export function parseWranglerToml(tomlPath) {
+function parseWranglerTomlRaw(tomlPath) {
   const raw = readFileSync(tomlPath, 'utf-8');
   const lines = raw.split(/\r?\n/);
 
@@ -185,6 +186,28 @@ export function parseWranglerToml(tomlPath) {
 
   return config;
 }
+
+/**
+ * Parser cacheado do wrangler.toml. A chave de cache inclui o mtime do arquivo,
+ * invalidando automaticamente quando o TOML é alterado.
+ * @param {string} tomlPath
+ * @returns {WranglerConfig}
+ */
+export const parseWranglerToml = memoizeSync(
+  function parseWranglerToml(tomlPath) {
+    return parseWranglerTomlRaw(tomlPath);
+  },
+  {
+    ttlMs: 300000,
+    keyFn: (tomlPath) => {
+      try {
+        return `${tomlPath}::${statSync(tomlPath).mtimeMs}`;
+      } catch {
+        return tomlPath;
+      }
+    },
+  }
+);
 
 function ensurePreview(config) {
   if (!config.preview) {

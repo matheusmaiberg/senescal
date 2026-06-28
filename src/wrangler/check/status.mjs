@@ -12,7 +12,7 @@
  */
 
 import { parseWranglerToml, wranglerTomlPath, listEnvironments, deriveUrls, classifyVars, activeEnvFromBranch } from '../lib/env.mjs';
-import { findWrangler, whoami, detectLocalSession } from '../lib/wrangler.mjs';
+import { findWranglerAsync, whoamiAsync, detectLocalSession } from '../lib/wrangler.mjs';
 import { currentBranch } from '../lib/git.mjs';
 
 export default {
@@ -44,8 +44,12 @@ export default {
       };
     }
 
-    // 2. wrangler CLI
-    const wr = findWrangler(appDir);
+    // 2. wrangler CLI (paralelo: descoberta e sessão local; whoami depende do cmd)
+    const [wr, session] = await Promise.all([
+      findWranglerAsync(appDir),
+      (async () => detectLocalSession())(),
+    ]);
+
     if (!wr) {
       return {
         ok: false,
@@ -57,14 +61,13 @@ export default {
     }
     details.push(`✓ wrangler ${wr.version}`);
 
-    const auth = whoami(wr.cmd, appDir);
-    const session = detectLocalSession();
+    const authReal = await whoamiAsync(wr.cmd, appDir);
 
-    if (auth.ok) {
-      const accountOk = config.account_id && auth.account === config.account_id;
-      details.push(`✓ autenticado${auth.email ? ` (${auth.email})` : ''}${auth.account ? ` · account ${auth.account}` : ''}`);
+    if (authReal.ok) {
+      const accountOk = config.account_id && authReal.account === config.account_id;
+      details.push(`✓ autenticado${authReal.email ? ` (${authReal.email})` : ''}${authReal.account ? ` · account ${authReal.account}` : ''}`);
       if (config.account_id) {
-        details.push(accountOk ? `✓ account bate com wrangler.toml` : `✗ account autenticada (${auth.account}) ≠ wrangler.toml (${config.account_id})`);
+        details.push(accountOk ? `✓ account bate com wrangler.toml` : `✗ account autenticada (${authReal.account}) ≠ wrangler.toml (${config.account_id})`);
       }
     } else {
       details.push('✗ wrangler não autenticado');
@@ -118,7 +121,7 @@ export default {
     }
     details.push(`\nBranch atual: ${branch} · ambiente ativo: ${activeEnv}`);
 
-    const allOk = auth.ok && (!config.account_id || auth.account === config.account_id);
+    const allOk = authReal.ok && (!config.account_id || authReal.account === config.account_id);
 
     return {
       ok: allOk,
@@ -130,8 +133,8 @@ export default {
       open_questions: openQuestions,
       meta: {
         wrangler_version: wr.version,
-        authenticated: auth.ok,
-        account_id: auth.account || null,
+        authenticated: authReal.ok,
+        account_id: authReal.account || null,
         session: { has_session: session.hasSession, path: session.path },
         branch,
         active_environment: activeEnv,

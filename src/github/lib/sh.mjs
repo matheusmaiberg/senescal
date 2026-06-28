@@ -7,7 +7,8 @@
  * Camada 1 do plano de migração (PRD: docs/especificacoes/github-sync-refactor/prd.md).
  */
 
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { memoizeSync } from '#lib/cache';
 
 // ─── sh ───────────────────────────────────────────────────────────────────────
 
@@ -74,11 +75,75 @@ export const ghCli = (args, opts) => sh('gh', args, opts);
 
 /**
  * Retorna o nome da branch atual usando spawnSync (sem interpolação).
+ * Cacheado por cwd para reduzir chamadas repetidas na mesma invocação.
  *
  * @param {string} repoRoot — caminho absoluto da raiz do repo
  * @returns {string}
  */
-export function getCurrentBranch(repoRoot) {
+export const getCurrentBranch = memoizeSync(function getCurrentBranch(repoRoot) {
   return git(['branch', '--show-current'], { cwd: repoRoot });
+}, { ttlMs: 5000 });
+
+// ─── async variants ───────────────────────────────────────────────────────────
+
+/**
+ * Executa um processo externo de forma assíncrona e retorna o stdout trimado.
+ * Permite paralelismo real de I/O quando combinado com Promise.all.
+ *
+ * @param {string}   program
+ * @param {string[]} args
+ * @param {{ cwd?: string, timeout?: number, input?: string }} [opts]
+ * @returns {Promise<string>}
+ */
+export function shAsync(program, args, opts = {}) {
+  const { cwd, timeout = 30000, input } = opts;
+  return new Promise((resolve, reject) => {
+    const child = spawn(program, args, {
+      cwd,
+      timeout,
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+
+    let stdout = '';
+    let stderr = '';
+    child.stdout?.setEncoding('utf-8');
+    child.stderr?.setEncoding('utf-8');
+    child.stdout?.on('data', (d) => { stdout += d; });
+    child.stderr?.on('data', (d) => { stderr += d; });
+
+    if (input !== undefined) {
+      child.stdin?.write(input);
+      child.stdin?.end();
+    }
+
+    child.on('error', (err) => reject(new Error(`shAsync(${program}): ${err.message}`)));
+    child.on('close', (code) => {
+      if (code !== 0) {
+        reject(new Error(
+          `shAsync(${program} ${args.join(' ')}) saiu com status ${code}` +
+          (stderr ? `\nstderr: ${stderr.trim()}` : '') +
+          (stdout ? `\nstdout: ${stdout.trim()}` : '')
+        ));
+      } else {
+        resolve(stdout.trim());
+      }
+    });
+  });
 }
+
+/**
+ * Wrapper assíncrono para git.
+ * @param {string[]} args
+ * @param {{ cwd?: string, timeout?: number }} [opts]
+ * @returns {Promise<string>}
+ */
+export const gitAsync = (args, opts) => shAsync('git', args, opts);
+
+/**
+ * Wrapper assíncrono para gh (GitHub CLI).
+ * @param {string[]} args
+ * @param {{ cwd?: string, timeout?: number, input?: string }} [opts]
+ * @returns {Promise<string>}
+ */
+export const ghCliAsync = (args, opts) => shAsync('gh', args, opts);
 

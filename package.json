@@ -8,7 +8,8 @@
   },
   "scripts": {
     "lint": "eslint .",
-    "test": "node --test"
+    "test": "node --test",
+    "postinstall": "node scripts/generate-plugin-manifest.mjs"
   },
   "engines": {
     "node": ">=20"

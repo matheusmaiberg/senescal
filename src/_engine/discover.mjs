@@ -9,6 +9,7 @@
 
 import { pathToFileURL } from 'node:url';
 import fsPromises from 'node:fs/promises';
+import fsSync from 'node:fs';
 import nodePath from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -17,6 +18,8 @@ const __dirname = nodePath.dirname(__filename);
 
 // Raiz de scripts/src/
 const SRC_DIR = nodePath.resolve(__dirname, '..'); // scripts/src/
+const SCRIPTS_DIR = nodePath.resolve(__dirname, '..', '..'); // scripts/
+const MANIFEST_PATH = nodePath.join(SCRIPTS_DIR, '.plugin-manifest.json');
 
 // Diretórios ignorados no discovery (não são domains)
 const IGNORED_DIRS = new Set([
@@ -33,6 +36,48 @@ const IGNORED_DIRS = new Set([
 // Actions válidas (o nome da pasta intermediária define o contrato)
 // Deve casar com DOMAIN_FIRST_ACTIONS em bin/prismanage.mjs
 const VALID_ACTIONS = new Set(['check', 'make', 'sync', 'run', 'list', 'create', 'guard']);
+
+// ─── manifest helpers ─────────────────────────────────────────────────────────
+
+/**
+ * Tenta carregar metadados de um manifesto gerado previamente.
+ * Só usa o manifesto se ele for mais recente que todos os plugins listados.
+ * @returns {Promise<Array<object>|null>}
+ */
+async function loadManifest() {
+  if (!fsSync.existsSync(MANIFEST_PATH)) return null;
+
+  let manifest;
+  try {
+    const raw = await fsPromises.readFile(MANIFEST_PATH, 'utf-8');
+    manifest = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+
+  if (!manifest || !Array.isArray(manifest.plugins)) return null;
+
+  const manifestStat = await fsPromises.stat(MANIFEST_PATH).catch(() => null);
+  if (!manifestStat) return null;
+
+  // Valida se o manifesto ainda reflete os arquivos atuais.
+  for (const entry of manifest.plugins) {
+    const absPath = nodePath.resolve(SCRIPTS_DIR, entry.pluginPath);
+    try {
+      const stat = await fsPromises.stat(absPath);
+      if (stat.mtimeMs > manifestStat.mtimeMs) {
+        return null; // plugin modificado depois do manifesto
+      }
+    } catch {
+      return null; // plugin removido
+    }
+  }
+
+  return manifest.plugins.map((entry) => ({
+    ...entry,
+    pluginPath: nodePath.resolve(SCRIPTS_DIR, entry.pluginPath),
+  }));
+}
 
 // ─── discoverPlugin ──────────────────────────────────────────────────────────
 
@@ -75,6 +120,16 @@ export async function discoverPlugin(domain, action, subcommand) {
  * }>>}
  */
 export async function discoverAll() {
+  // Usa manifesto gerado se estiver atualizado — evita importar 110+ módulos.
+  const fromManifest = await loadManifest();
+  if (fromManifest) {
+    return fromManifest.sort((a, b) => {
+      const da = `${a.domain}/${a.action}/${a.subcommand}`;
+      const db = `${b.domain}/${b.action}/${b.subcommand}`;
+      return da.localeCompare(db);
+    });
+  }
+
   const results = [];
 
   let domainDirs;

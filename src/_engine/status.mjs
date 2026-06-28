@@ -11,15 +11,15 @@
  *   - próxima ação sugerida
  */
 
-import { execSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import nodePath from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { discoverAll } from './discover.mjs';
 
-function git(cmd) {
+function git(args) {
   try {
-    return execSync(cmd, { encoding: 'utf-8', stdio: ['pipe', 'pipe', 'pipe'] }).trim();
+    return spawnSync('git', args, { encoding: 'utf-8', stdio: ['pipe', 'pipe', 'pipe'] }).stdout.trim();
   } catch { return ''; }
 }
 
@@ -38,11 +38,11 @@ export async function getStatus() {
   const startMs = Date.now();
 
   // ── git ───────────────────────────────────────────────────────────────────
-  const branch     = git('git branch --show-current') || '(detached)';
-  const statusRaw  = git('git status --short');
+  const branch     = git(['branch', '--show-current']) || '(detached)';
+  const statusRaw  = git(['status', '--short']);
   const gitStats   = parseGitStatus(statusRaw);
-  const lastCommit = git('git log -1 --format=%s');
-  const aheadBehind = git('git rev-list --count --left-right @{upstream}...HEAD 2>/dev/null') || '0\t0';
+  const lastCommit = git(['log', '-1', '--format=%s']);
+  const aheadBehind = git(['rev-list', '--count', '--left-right', '@{upstream}...HEAD']) || '0\t0';
   const [behind, ahead] = aheadBehind.split('\t').map(Number);
 
   // ── plugins por domínio ───────────────────────────────────────────────────

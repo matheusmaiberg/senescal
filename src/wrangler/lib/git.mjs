@@ -3,13 +3,15 @@
  */
 
 import { execSync } from 'node:child_process';
+import { memoizeSync } from '#lib/cache';
 
 /**
  * Retorna o nome da branch atual, ou 'detached' em HEAD detached.
+ * Cacheado por cwd para reduzir chamadas repetidas na mesma invocação.
  * @param {string} cwd
  * @returns {string}
  */
-export function currentBranch(cwd) {
+export const currentBranch = memoizeSync(function currentBranch(cwd) {
   try {
     const branch = execSync('git branch --show-current', { encoding: 'utf-8', cwd, stdio: 'pipe' }).trim();
     if (branch) return branch;
@@ -23,4 +25,4 @@ export function currentBranch(cwd) {
   } catch {
     return 'detached';
   }
-}
+}, { ttlMs: 5000 });

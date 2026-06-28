@@ -9,7 +9,7 @@
  *   execGraphQLSubIssues(query, vars) — curl com header GraphQL-Features: sub_issues
  */
 
-import { ghCli, sh } from '../sh.mjs';
+import { ghCli, ghCliAsync, sh } from '../sh.mjs';
 
 // ─── execGraphQL ─────────────────────────────────────────────────────────────
 
@@ -32,6 +32,23 @@ export function execGraphQL(query, variables = {}) {
 }
 
 // ─── execGraphQLSubIssues ────────────────────────────────────────────────────
+
+/**
+ * Executa uma query/mutation GraphQL via `gh api graphql` de forma assíncrona.
+ *
+ * @param {string} query
+ * @param {object} variables
+ * @returns {Promise<object>}
+ */
+export async function execGraphQLAsync(query, variables = {}) {
+  const payload = JSON.stringify({ query, variables });
+  try {
+    const result = await ghCliAsync(['api', 'graphql', '--input', '-'], { input: payload, timeout: 30000 });
+    return JSON.parse(result);
+  } catch (err) {
+    throw new Error(`GraphQL error: ${err.message}`);
+  }
+}
 
 /**
  * Executa query/mutation com o header `GraphQL-Features: sub_issues`.

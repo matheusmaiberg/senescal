@@ -24,9 +24,9 @@
 
 import fsSync from 'node:fs';
 import nodePath from 'node:path';
-import { requireToken, listProjectItems } from '../lib/github.mjs';
+import { requireToken, listProjectItemsAsync } from '../lib/github.mjs';
 import { REPO_OWNER, REPO_NAME } from '../lib/config.mjs';
-import { getCurrentBranch, ghCli } from '../lib/sh.mjs';
+import { getCurrentBranch, ghCliAsync } from '../lib/sh.mjs';
 import { getActiveMilestone, listMilestones, resolveMilestoneDocPath, milestoneSlug } from '../lib/milestones.mjs';
 
 /**
@@ -81,14 +81,15 @@ export function formatMilestone(m, isActive) {
 
 /**
  * Retorna um resumo da lista de milestones (total, abertos, fechados).
+ * @param {Array<{ state: string }>} [all]
  * @returns {string}
  */
-function milestonesSummary() {
+function milestonesSummary(all) {
   try {
-    const all = listMilestones({ state: 'all' });
-    const open = all.filter(m => m.state === 'open').length;
-    const closed = all.filter(m => m.state === 'closed').length;
-    return `${all.length} total (${open} open, ${closed} closed)`;
+    const milestones = all && all.length > 0 ? all : listMilestones({ state: 'all' });
+    const open = milestones.filter(m => m.state === 'open').length;
+    const closed = milestones.filter(m => m.state === 'closed').length;
+    return `${milestones.length} total (${open} open, ${closed} closed)`;
   } catch {
     return 'indisponível';
   }
@@ -114,21 +115,36 @@ export default {
 
     log.info('Carregando contexto...');
 
-    // ── 1. PR aberto ──────────────────────────────────────────────────────────
+    // ── 1. PR aberto, board, milestones e CI (paralelo) ───────────────────────
 
-    let pr = null;
-    try {
-      const prs = JSON.parse(
-        ghCli(['pr', 'list', '--head', branch, '--state', 'open', '--json', 'number,url,title,isDraft,reviewDecision'])
-      );
-      pr = prs[0] ?? null;
-    } catch { /* best-effort */ }
+    const repo = `${REPO_OWNER}/${REPO_NAME}`;
+
+    const [prResult, boardResult, milestonesResult, ciRunsResult] = await Promise.allSettled([
+      (async () => {
+        const prs = JSON.parse(
+          await ghCliAsync(['pr', 'list', '--head', branch, '--state', 'open', '--json', 'number,url,title,isDraft,reviewDecision'])
+        );
+        return prs[0] ?? null;
+      })(),
+      (async () => listProjectItemsAsync())(),
+      (async () => listMilestones({ state: 'all' }))(),
+      (async () => {
+        const runs = JSON.parse(
+          await ghCliAsync(['run', 'list', '--repo', repo, '--limit', '30', '--json', 'databaseId,conclusion,name,headBranch,url'], { timeout: 15000 })
+        );
+        return runs.filter(r => r.conclusion === 'failure').slice(0, 3);
+      })(),
+    ]);
+
+    const pr = prResult.status === 'fulfilled' ? prResult.value : null;
+    const allBoardItems = boardResult.status === 'fulfilled' ? boardResult.value : [];
+    const allMilestones = milestonesResult.status === 'fulfilled' ? milestonesResult.value : [];
+    const failedRuns = ciRunsResult.status === 'fulfilled' ? ciRunsResult.value : [];
 
     // ── --agent-format: output estruturado para injeção em prompt de subagente ──
     // Retorna texto plano key: value e encerra — sem as etapas pesadas (board, CI).
 
     if (agentFormat) {
-      const repo = `${REPO_OWNER}/${REPO_NAME}`;
       const workdir = paths.root;
 
       let milestoneActive = 'nenhum';
@@ -137,25 +153,22 @@ export default {
 
       const activeMilestone = getActiveMilestone();
       if (activeMilestone) {
+        const m = allMilestones.find(x => x.number === activeMilestone.number);
         let stateTag = ' (open)';
         let progress = '';
-        try {
-          const milestones = listMilestones({ state: 'open' });
-          const m = milestones.find(x => x.number === activeMilestone.number);
-          if (m) {
-            const open   = m.open_issues   ?? 0;
-            const closed = m.closed_issues ?? 0;
-            const total  = open + closed;
-            stateTag  = m.state !== 'open' ? ` [${m.state}]` : ' (open)';
-            progress  = total > 0 ? ` — ${closed}/${total}` : ' — 0/0';
-          }
-        } catch { /* best-effort */ }
+        if (m) {
+          const open   = m.open_issues   ?? 0;
+          const closed = m.closed_issues ?? 0;
+          const total  = open + closed;
+          stateTag  = m.state !== 'open' ? ` [${m.state}]` : ' (open)';
+          progress  = total > 0 ? ` — ${closed}/${total}` : ' — 0/0';
+        }
         milestoneActive = `#${activeMilestone.number} "${activeMilestone.title}"${stateTag}${progress}`;
         milestoneDoc = milestoneDocPath(activeMilestone.title, paths.root);
 
         // Listar issues abertas do milestone via REST (best-effort)
         try {
-          const issuesRaw = ghCli([
+          const issuesRaw = await ghCliAsync([
             'api',
             `repos/${repo}/issues`,
             '-X', 'GET',
@@ -175,7 +188,7 @@ export default {
         `REPO: ${repo}`,
         `WORKDIR: ${workdir}`,
         `MILESTONE_ATIVO: ${milestoneActive}`,
-        `MILESTONES: ${milestonesSummary()}`,
+        `MILESTONES: ${milestonesSummary(allMilestones)}`,
         `MILESTONE_DOC: ${milestoneDoc}`,
         `ISSUES_ABERTAS: ${issuesAbertas}`,
         `BRANCH_ATUAL: ${branch}`,
@@ -195,8 +208,7 @@ export default {
 
     let inProgress = [];
     try {
-      const all = listProjectItems();
-      inProgress = all.filter(i => i.status === 'In Progress');
+      inProgress = allBoardItems.filter(i => i.status === 'In Progress');
 
       // Tenta associar task à branch pelo número da issue no nome da branch
       const branchNumMatch = branch.match(/[/-](\d{2,})/);
@@ -207,47 +219,52 @@ export default {
       }
     } catch { /* best-effort */ }
 
-    // ── 3. Reviews ────────────────────────────────────────────────────────────
+    // ── 3. Reviews + 5. Jobs de CI em paralelo ────────────────────────────────
 
     let reviewCount = 0;
     let hasChangesRequested = false;
-    if (pr) {
-      try {
-        const data = JSON.parse(ghCli(['pr', 'view', String(pr.number), '--json', 'reviews,comments']));
-        const reviews = (data.reviews ?? []).filter(r => STATE_ICON[r.state] != null && r.body?.trim());
-        const comments = (data.comments ?? []).filter(c => c.body?.trim());
-        reviewCount = reviews.length + comments.length;
-        hasChangesRequested = reviews.some(r => r.state === 'CHANGES_REQUESTED');
-      } catch { /* best-effort */ }
-    }
+    let ciErrors = [];
+
+    await Promise.all([
+      // Reviews (só se houver PR)
+      (async () => {
+        if (!pr) return;
+        try {
+          const data = JSON.parse(await ghCliAsync(['pr', 'view', String(pr.number), '--json', 'reviews,comments']));
+          const reviews = (data.reviews ?? []).filter(r => STATE_ICON[r.state] != null && r.body?.trim());
+          const comments = (data.comments ?? []).filter(c => c.body?.trim());
+          reviewCount = reviews.length + comments.length;
+          hasChangesRequested = reviews.some(r => r.state === 'CHANGES_REQUESTED');
+        } catch { /* best-effort */ }
+      })(),
+      // Detalhes dos runs falhos em paralelo
+      (async () => {
+        if (failedRuns.length === 0) return;
+        const jobResults = await Promise.allSettled(
+          failedRuns.map(async (run) => {
+            try {
+              const jobs = JSON.parse(await ghCliAsync(['run', 'view', String(run.databaseId), '--json', 'jobs'], { timeout: 15000 })).jobs ?? [];
+              const failedJobs = jobs
+                .filter(j => j.conclusion === 'failure')
+                .map(j => ({
+                  job: j.name,
+                  steps: j.steps.filter(s => s.conclusion === 'failure').map(s => s.name),
+                }));
+              return { name: run.name, branch: run.headBranch, url: run.url, failedJobs };
+            } catch {
+              return { name: run.name, branch: run.headBranch, url: run.url, failedJobs: [] };
+            }
+          })
+        );
+        ciErrors = jobResults
+          .filter(r => r.status === 'fulfilled')
+          .map(r => r.value);
+      })(),
+    ]);
 
     // ── 4. Build age ──────────────────────────────────────────────────────────
 
     const age = buildAge(distDir);
-
-    // ── 5. Últimos erros de CI ────────────────────────────────────────────────
-
-    let ciErrors = [];
-    try {
-      const runs = JSON.parse(
-        ghCli(['run', 'list', '--repo', `${REPO_OWNER}/${REPO_NAME}`, '--limit', '30', '--json', 'databaseId,conclusion,name,headBranch,url'], { timeout: 15000 })
-      );
-      const failed = runs.filter(r => r.conclusion === 'failure').slice(0, 3);
-      for (const run of failed) {
-        try {
-          const jobs = JSON.parse(ghCli(['run', 'view', String(run.databaseId), '--json', 'jobs'], { timeout: 15000 })).jobs ?? [];
-          const failedJobs = jobs
-            .filter(j => j.conclusion === 'failure')
-            .map(j => ({
-              job: j.name,
-              steps: j.steps.filter(s => s.conclusion === 'failure').map(s => s.name),
-            }));
-          ciErrors.push({ name: run.name, branch: run.headBranch, url: run.url, failedJobs });
-        } catch {
-          ciErrors.push({ name: run.name, branch: run.headBranch, url: run.url, failedJobs: [] });
-        }
-      }
-    } catch { /* best-effort */ }
 
     // ── Montar output ─────────────────────────────────────────────────────────
 
@@ -280,7 +297,6 @@ export default {
     details.push('');
     const activeMilestone = getActiveMilestone();
     try {
-      const allMilestones = listMilestones({ state: 'all' });
       if (allMilestones.length === 0) {
         details.push('Milestones: nenhum → prismanage github sync milestone <nome>');
       } else {

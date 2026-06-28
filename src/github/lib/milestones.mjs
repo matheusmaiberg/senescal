@@ -21,6 +21,7 @@ import { join } from 'node:path';
 import { ghCli } from './sh.mjs';
 import { REPO_OWNER, REPO_NAME } from './config.mjs';
 import { loadManageConfig } from '#lib/manage-config';
+import { memoizeSync } from '#lib/cache';
 
 // ─── Estado local ─────────────────────────────────────────────────────────────
 
@@ -34,7 +35,7 @@ function activeFilePath() {
  * Lê o milestone ativo do arquivo local (zero rede).
  * @returns {{ number: number, title: string } | null}
  */
-export function getActiveMilestone() {
+export const getActiveMilestone = memoizeSync(function getActiveMilestone() {
   const filePath = activeFilePath();
   if (!existsSync(filePath)) return null;
   try {
@@ -42,7 +43,7 @@ export function getActiveMilestone() {
   } catch {
     return null;
   }
-}
+}, { ttlMs: 5000 });
 
 /**
  * Persiste o milestone ativo localmente.
@@ -68,7 +69,7 @@ export function clearActiveMilestone() {
  * @param {{ state?: 'open'|'closed'|'all' }} [opts]
  * @returns {Array<{ number: number, title: string, state: string, open_issues: number, closed_issues: number, due_on: string|null }>}
  */
-export function listMilestones({ state = 'open' } = {}) {
+export const listMilestones = memoizeSync(function listMilestones({ state = 'open' } = {}) {
   const raw = ghCli([
     'api',
     `repos/${REPO_OWNER}/${REPO_NAME}/milestones`,
@@ -77,7 +78,7 @@ export function listMilestones({ state = 'open' } = {}) {
     '-f', 'per_page=100',
   ]);
   return JSON.parse(raw);
-}
+}, { ttlMs: 60000 });
 
 /**
  * Resolve o número de um milestone por substring do título.
