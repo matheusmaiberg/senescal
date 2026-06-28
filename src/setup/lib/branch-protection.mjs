@@ -6,17 +6,13 @@
  *   - setup/create/github-branch-protection.mjs  (comando standalone)
  */
 
-import { execSync } from 'node:child_process';
 import { writeFileSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ghCli } from '../../github/lib/sh.mjs';
 
 export const REQUIRED_CHECKS = ['Cloudflare Pages'];
 export const PROTECTED_BRANCH = 'master';
-
-function sh(cmd) {
-  return execSync(cmd, { encoding: 'utf-8', stdio: ['pipe', 'pipe', 'pipe'], timeout: 20000 }).trim();
-}
 
 /**
  * Desabilita squash e rebase merge — só merge commit permitido.
@@ -27,10 +23,13 @@ export function applyMergeSettings(owner, name, { dryRun = false } = {}) {
     return { ok: true, message: `[dry-run] PATCH repos/${owner}/${name}: só merge commit` };
   }
   try {
-    sh(`gh api repos/${owner}/${name} --method PATCH \
-      --field allow_squash_merge=false \
-      --field allow_rebase_merge=false \
-      --field allow_merge_commit=true`);
+    ghCli([
+      'api', `repos/${owner}/${name}`,
+      '--method', 'PATCH',
+      '--field', 'allow_squash_merge=false',
+      '--field', 'allow_rebase_merge=false',
+      '--field', 'allow_merge_commit=true',
+    ], { timeout: 20000 });
     return { ok: true, message: 'Merge settings: só merge commit (squash e rebase desabilitados)' };
   } catch {
     return { ok: false, message: '⚠ Merge settings: falhou (sem permissão de admin?)' };
@@ -61,7 +60,11 @@ export function applyBranchProtection(owner, name, branch = PROTECTED_BRANCH, { 
   const tmpFile = join(tmpdir(), 'prismanage-bp.json');
   try {
     writeFileSync(tmpFile, JSON.stringify(payload));
-    sh(`gh api repos/${owner}/${name}/branches/${branch}/protection --method PUT --input "${tmpFile}"`);
+    ghCli([
+      'api', `repos/${owner}/${name}/branches/${branch}/protection`,
+      '--method', 'PUT',
+      '--input', tmpFile,
+    ], { timeout: 20000 });
     return { ok: true, message: `Branch protection em '${branch}': PR + ${REQUIRED_CHECKS.join(', ')} + push direto bloqueado` };
   } catch {
     return { ok: false, message: '⚠ Branch protection: falhou (GitHub Free em repo privado requer upgrade)' };

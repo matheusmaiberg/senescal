@@ -47,65 +47,13 @@ function makeLogger(jsonMode = false) {
   };
 }
 
-// ─── readConfig ──────────────────────────────────────────────────────────────
+import { parseArgs } from '../lib/args.mjs';
+import { loadManageConfig } from '../lib/manage-config.mjs';
 
-let _configCache = null;
+// ─── readConfig ─────────────────────────────────────────────────────────────-
 
 function readConfig() {
-  if (_configCache !== null) return _configCache;
-
-  const configPath = nodePath.join(SCRIPTS_DIR, 'manage.config.json');
-  try {
-    const raw = fsSync.readFileSync(configPath, 'utf8');
-    _configCache = JSON.parse(raw);
-  } catch {
-    _configCache = {};
-  }
-
-  return _configCache;
-}
-
-// ─── parseArgs ───────────────────────────────────────────────────────────────
-
-/**
- * Parseia argv em positional, flags e dryRun.
- * @param {string[]} argv
- * @returns {{ positional: string[], flags: Record<string,any>, dryRun: boolean }}
- */
-export function parseArgs(argv) {
-  const positional = [];
-  const flags = {};
-
-  for (let i = 0; i < argv.length; i++) {
-    const arg = argv[i];
-
-    if (arg === '--dry-run') {
-      flags['dry-run'] = true;
-    } else if (arg === '--json') {
-      flags.json = true;
-    } else if (arg === '--help' || arg === '-h') {
-      flags.help = true;
-    } else if (arg.startsWith('--')) {
-      const eq = arg.indexOf('=');
-      if (eq !== -1) {
-        flags[arg.slice(2, eq)] = arg.slice(eq + 1);
-      } else if (i + 1 < argv.length && !argv[i + 1].startsWith('-')) {
-        flags[arg.slice(2)] = argv[++i];
-      } else {
-        flags[arg.slice(2)] = true;
-      }
-    } else if (arg.startsWith('-') && arg.length === 2) {
-      flags[arg.slice(1)] = true;
-    } else {
-      positional.push(arg);
-    }
-  }
-
-  return {
-    positional,
-    flags,
-    dryRun: flags['dry-run'] === true,
-  };
+  return loadManageConfig();
 }
 
 // ─── buildContext ─────────────────────────────────────────────────────────────

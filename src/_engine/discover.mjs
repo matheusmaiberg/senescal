@@ -37,7 +37,37 @@ const IGNORED_DIRS = new Set([
 // Deve casar com DOMAIN_FIRST_ACTIONS em bin/prismanage.mjs
 const VALID_ACTIONS = new Set(['check', 'make', 'sync', 'run', 'list', 'create', 'guard']);
 
+// ─── path safety ─────────────────────────────────────────────────────────────
+
+function assertSafePath(...parts) {
+  const abs = nodePath.resolve(...parts);
+  if (!abs.startsWith(SRC_DIR + nodePath.sep) && abs !== SRC_DIR) {
+    throw new Error(`Caminho fora de scripts/src: ${abs}`);
+  }
+  return abs;
+}
+
+function isSafeName(name) {
+  return typeof name === 'string'
+    && name.length > 0
+    && !name.includes('..')
+    && !nodePath.isAbsolute(name)
+    && /^[A-Za-z0-9_.-]+$/.test(name);
+}
+
 // ─── manifest helpers ─────────────────────────────────────────────────────────
+
+function makeCacheBusterUrl(absPath) {
+  const stat = fsSync.statSync(absPath, { throwIfNoEntry: false });
+  const mtime = stat ? Math.floor(stat.mtimeMs) : Date.now();
+  return `${pathToFileURL(absPath).href}?v=${mtime}`;
+}
+
+async function makeCacheBusterUrlAsync(absPath) {
+  const stat = await fsPromises.stat(absPath).catch(() => null);
+  const mtime = stat ? Math.floor(stat.mtimeMs) : Date.now();
+  return `${pathToFileURL(absPath).href}?v=${mtime}`;
+}
 
 /**
  * Tenta carregar metadados de um manifesto gerado previamente.
@@ -60,14 +90,17 @@ async function loadManifest() {
   const manifestStat = await fsPromises.stat(MANIFEST_PATH).catch(() => null);
   if (!manifestStat) return null;
 
-  // Valida se o manifesto ainda reflete os arquivos atuais.
+  // Valida se o manifesto ainda reflete os arquivos atuais (mtime + size).
   for (const entry of manifest.plugins) {
+    if (!entry.pluginPath || typeof entry.pluginPath !== 'string') return null;
+
     const absPath = nodePath.resolve(SCRIPTS_DIR, entry.pluginPath);
+    if (!absPath.startsWith(SCRIPTS_DIR + nodePath.sep)) return null;
+
     try {
       const stat = await fsPromises.stat(absPath);
-      if (stat.mtimeMs > manifestStat.mtimeMs) {
-        return null; // plugin modificado depois do manifesto
-      }
+      if (stat.mtimeMs > manifestStat.mtimeMs) return null;
+      if (entry.size !== undefined && stat.size !== entry.size) return null;
     } catch {
       return null; // plugin removido
     }
@@ -90,7 +123,15 @@ async function loadManifest() {
  * @returns {Promise<object|null>} — default export do módulo, ou null
  */
 export async function discoverPlugin(domain, action, subcommand) {
-  const pluginPath = nodePath.join(SRC_DIR, domain, action, `${subcommand}.mjs`);
+  if (![domain, action, subcommand].every(isSafeName)) {
+    throw new Error(`Nome de plugin inválido: ${domain}/${action}/${subcommand}`);
+  }
+
+  if (!VALID_ACTIONS.has(action)) {
+    return null;
+  }
+
+  const pluginPath = assertSafePath(SRC_DIR, domain, action, `${subcommand}.mjs`);
 
   try {
     await fsPromises.access(pluginPath);
@@ -98,7 +139,8 @@ export async function discoverPlugin(domain, action, subcommand) {
     return null;
   }
 
-  const mod = await import(pathToFileURL(pluginPath).href);
+  const url = await makeCacheBusterUrlAsync(pluginPath);
+  const mod = await import(url);
   return mod.default ?? null;
 }
 
@@ -147,6 +189,7 @@ export async function discoverAll() {
     if (IGNORED_DIRS.has(domain)) continue;
     // Ignora diretórios que começam com _ ou .
     if (domain.startsWith('_') || domain.startsWith('.')) continue;
+    if (!isSafeName(domain)) continue;
 
     const domainDir = nodePath.join(SRC_DIR, domain);
     let actionDirs;
@@ -162,6 +205,7 @@ export async function discoverAll() {
 
       // Só aceita actions válidas
       if (!VALID_ACTIONS.has(action)) continue;
+      if (!isSafeName(action)) continue;
 
       const actionDir = nodePath.join(domainDir, action);
       let subFiles;
@@ -174,6 +218,7 @@ export async function discoverAll() {
       for (const subEntry of subFiles) {
         if (!subEntry.isFile()) continue;
         if (!subEntry.name.endsWith('.mjs')) continue;
+        if (!isSafeName(subEntry.name)) continue;
 
         const subcommand = subEntry.name.slice(0, -4); // remove .mjs
         const pluginPath = nodePath.join(actionDir, subEntry.name);
@@ -188,7 +233,8 @@ export async function discoverAll() {
         };
 
         try {
-          const mod = await import(pathToFileURL(pluginPath).href);
+          const url = await makeCacheBusterUrlAsync(pluginPath);
+          const mod = await import(url);
           const plugin = mod.default;
 
           if (plugin && typeof plugin === 'object') {
@@ -221,4 +267,15 @@ export async function discoverAll() {
   });
 
   return results;
+}
+
+/**
+ * Invalida o manifesto em disco, forçando rediscovery completo na próxima execução.
+ */
+export async function invalidateManifest() {
+  try {
+    await fsPromises.unlink(MANIFEST_PATH);
+  } catch {
+    // ignora se não existe
+  }
 }

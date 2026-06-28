@@ -1,6 +1,6 @@
-import { execSync } from 'node:child_process';
 import fsPromises from 'node:fs/promises';
 import nodePath from 'node:path';
+import { run } from './run.mjs';
 
 const FRAMEWORKS = { vite: 'vite', next: 'next' };
 
@@ -21,31 +21,38 @@ export async function detectFramework(appDir) {
 }
 
 /**
- * Retorna o comando de build para o framework.
- * @param {'vite'|'next'} framework
- * @returns {string}
- */
-export function frameworkBuildCmd(framework) {
-  if (framework === 'vite') return 'tsc -b && vite build';
-  if (framework === 'next') return 'next build';
-  throw new Error(`Framework desconhecido: ${framework}`);
-}
-
-/**
  * Detecta o framework e executa o build com cwd=appDir.
  * @param {string} appDir
  * @param {{ dryRun?: boolean, log: object }} opts
- * @returns {Promise<{ ok: true, framework: string, cmd: string }|{ ok: true, dry_run: true }>}
+ * @returns {Promise<{ ok: true, framework: string }|{ ok: true, dry_run: true }|{ ok: false, message: string }>}
  */
 export async function runFrameworkBuild(appDir, { dryRun = false, log }) {
   const framework = await detectFramework(appDir);
-  const cmd = frameworkBuildCmd(framework);
 
   if (dryRun) {
-    log.info(`[dry-run] ${cmd}`);
+    log.info(`[dry-run] build ${framework}`);
     return { ok: true, dry_run: true };
   }
 
-  execSync(cmd, { cwd: appDir, stdio: 'inherit' });
-  return { ok: true, framework, cmd };
+  if (framework === 'vite') {
+    const tsc = run('npx', ['--no-install', 'tsc', '-b'], { cwd: appDir, stdio: 'inherit' });
+    if (!tsc.ok) {
+      return { ok: false, message: `tsc falhou: ${tsc.stderr || tsc.stdout || 'erro desconhecido'}` };
+    }
+    const vite = run('npx', ['--no-install', 'vite', 'build'], { cwd: appDir, stdio: 'inherit' });
+    if (!vite.ok) {
+      return { ok: false, message: `vite build falhou: ${vite.stderr || vite.stdout || 'erro desconhecido'}` };
+    }
+    return { ok: true, framework };
+  }
+
+  if (framework === 'next') {
+    const next = run('npx', ['--no-install', 'next', 'build'], { cwd: appDir, stdio: 'inherit' });
+    if (!next.ok) {
+      return { ok: false, message: `next build falhou: ${next.stderr || next.stdout || 'erro desconhecido'}` };
+    }
+    return { ok: true, framework };
+  }
+
+  throw new Error(`Framework desconhecido: ${framework}`);
 }

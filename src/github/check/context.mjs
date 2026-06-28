@@ -211,8 +211,9 @@ export default {
     try {
       inProgress = allBoardItems.filter(i => i.status === 'In Progress');
 
-      // Tenta associar task à branch pelo número da issue no nome da branch
-      const branchNumMatch = branch.match(/[/-](\d{2,})/);
+      // Tenta associar task à branch pelo número da issue no nome da branch.
+      // Padrao do projeto: <prefix>/issue-<numero>[-descricao]
+      const branchNumMatch = branch.match(/[/-]issue-(\d+)(?:[-_]|$)/i);
       if (branchNumMatch) {
         const n = branchNumMatch[1];
         const linked = inProgress.filter(i => String(i.number) === n);

@@ -46,7 +46,7 @@ export async function runPlugin(domain, action, subcommand, args = [], opts = {}
   } catch (err) {
     return makeErrorResponse({
       domain, action, subcommand, retryCommand,
-      startMs, unexpected: true,
+      startMs, dryRun: ctx.args.dryRun, unexpected: true,
       message: `Falha ao carregar plugin: ${err.message}`,
       rawError: err.message,
     });
@@ -55,7 +55,7 @@ export async function runPlugin(domain, action, subcommand, args = [], opts = {}
   if (!plugin) {
     return makeErrorResponse({
       domain, action, subcommand, retryCommand,
-      startMs, unexpected: false,
+      startMs, dryRun: ctx.args.dryRun, unexpected: false,
       message: `Plugin não encontrado: prismanage ${domain} ${action} ${subcommand}`,
       rawError: null,
     });
@@ -64,7 +64,7 @@ export async function runPlugin(domain, action, subcommand, args = [], opts = {}
   if (typeof plugin.run !== 'function') {
     return makeErrorResponse({
       domain, action, subcommand, retryCommand,
-      startMs, unexpected: false,
+      startMs, dryRun: ctx.args.dryRun, unexpected: false,
       message: `Plugin inválido: falta export "run(ctx)"`,
       rawError: null,
     });
@@ -77,17 +77,26 @@ export async function runPlugin(domain, action, subcommand, args = [], opts = {}
   } catch (err) {
     return makeErrorResponse({
       domain, action, subcommand, retryCommand,
-      startMs, unexpected: true,
+      startMs, dryRun: ctx.args.dryRun, unexpected: true,
       message: 'Erro não mapeado no plugin',
       rawError: err.message,
     });
   }
 
   // Normaliza resultado do plugin
-  const result = normalizePluginResult(pluginResult, plugin);
+  const severity = plugin.severity ?? 'error';
+  const results = normalizeResults(pluginResult, plugin);
+  const status = computeStatus(results, severity);
   const durationMs = Date.now() - startMs;
 
-  const status = computeStatus(result, plugin);
+  // Se o status global for error, garante que todos os resultados marquem ok=false
+  if (status === 'error') {
+    for (const r of results) {
+      r.ok = false;
+    }
+  }
+
+  const openQuestions = results.flatMap(r => r.open_questions ?? []);
 
   return {
     schema_version: 1,
@@ -97,44 +106,58 @@ export async function runPlugin(domain, action, subcommand, args = [], opts = {}
     status,
     duration_ms: durationMs,
     dry_run: ctx.args.dryRun,
-    results: [result],
+    results,
     retry_command: retryCommand,
     unexpected: false,
-    open_questions: result.open_questions ?? [],
+    open_questions: openQuestions,
   };
 }
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
 
-function normalizePluginResult(raw, plugin) {
+function normalizeResults(raw, plugin) {
   if (!raw || typeof raw !== 'object') {
     raw = { ok: Boolean(raw) };
   }
 
-  return {
-    name:           plugin.name ?? 'unknown',
-    ok:             raw.ok ?? false,
-    message:        raw.message ?? null,
-    fix_hint:       raw.fix_hint ?? null,
-    details:        raw.details ?? [],
-    open_questions: raw.open_questions ?? [],
-    // campos extras passados pelo plugin são preservados
-    ...Object.fromEntries(
-      Object.entries(raw).filter(([k]) =>
-        !['ok', 'message', 'fix_hint', 'details', 'open_questions'].includes(k)
-      )
-    ),
-  };
+  // Plugins podem retornar um array de resultados ou { ok, results: [...] }
+  const source = Array.isArray(raw) ? raw : (raw.results ?? [raw]);
+
+  const pluginName = plugin.name ?? 'unknown';
+
+  return source.map(item => {
+    if (!item || typeof item !== 'object') {
+      item = { ok: Boolean(item) };
+    }
+    const ok = item.ok ?? false;
+    return {
+      name:           item.name ?? pluginName,
+      ok,
+      message:        item.message ?? null,
+      fix_hint:       item.fix_hint ?? null,
+      details:        item.details ?? [],
+      open_questions: item.open_questions ?? [],
+      // campos extras passados pelo plugin são preservados
+      ...Object.fromEntries(
+        Object.entries(item).filter(([k]) =>
+          !['name', 'ok', 'message', 'fix_hint', 'details', 'open_questions'].includes(k)
+        )
+      ),
+    };
+  });
 }
 
-function computeStatus(result, plugin) {
-  if (result.ok) return 'ok';
+function computeStatus(results, severity) {
+  const hasError = results.some(r => !r.ok && (r.severity ?? severity) === 'error');
+  if (hasError) return 'error';
 
-  const severity = plugin.severity ?? 'error';
-  return severity === 'warn' ? 'warn' : 'error';
+  const hasWarn = results.some(r => !r.ok && (r.severity ?? severity) === 'warn');
+  if (hasWarn) return 'warn';
+
+  return 'ok';
 }
 
-function makeErrorResponse({ domain, action, subcommand, retryCommand, startMs, unexpected, message, rawError }) {
+function makeErrorResponse({ domain, action, subcommand, retryCommand, startMs, dryRun, unexpected, message, rawError }) {
   return {
     schema_version: 1,
     domain,
@@ -142,7 +165,7 @@ function makeErrorResponse({ domain, action, subcommand, retryCommand, startMs, 
     subcommand,
     status: 'error',
     duration_ms: Date.now() - startMs,
-    dry_run: false,
+    dry_run: dryRun ?? false,
     results: [
       {
         name:           `${domain}-${action}-${subcommand}`,

@@ -10,18 +10,9 @@
  * severity: 'error' — pendência aqui bloqueia o fluxo de github do prismanage.
  */
 
-import { execSync } from 'node:child_process';
-
-import { STATUS_OPTIONS, TYPE_OPTIONS, PROJECT_NUMBER } from '../../github/lib/config.mjs';
-
-function sh(cmd, cwd) {
-  return execSync(cmd, {
-    encoding: 'utf-8',
-    cwd,
-    stdio: ['pipe', 'pipe', 'pipe'],
-    timeout: 15000,
-  }).trim();
-}
+import { STATUS_OPTIONS, TYPE_OPTIONS } from '../../github/lib/config.mjs';
+import { ghCli } from '../../github/lib/sh.mjs';
+import { git } from '../../lib/git.mjs';
 
 export default {
   name: 'setup-check-github',
@@ -46,7 +37,7 @@ export default {
     let scopes = [];
     let authed = false;
     try {
-      const status = sh('gh auth status');
+      const status = ghCli(['auth', 'status'], { timeout: 15000 });
       authed = true;
       const m = status.match(/Token scopes:\s*(.+)/i);
       if (m) scopes = m[1].split(',').map((s) => s.trim().replace(/['"]/g, ''));
@@ -66,7 +57,9 @@ export default {
 
     // 3. git remote origin bate com config.repo
     try {
-      const url = sh('git remote get-url origin', paths.root);
+      const res = git(['remote', 'get-url', 'origin'], { cwd: paths.root, allowFail: true });
+      if (!res.ok) throw new Error(res.stderr);
+      const url = res.stdout;
       const m = url.match(/[/:]([^/]+)\/([^/]+?)(?:\.git)?$/);
       const gotOwner = m?.[1];
       const gotName = m?.[2];
@@ -86,7 +79,7 @@ export default {
 
     if (authed && hasProjectRead) {
       try {
-        const out = sh(`gh project list --owner ${owner} --format json`);
+        const out = ghCli(['project', 'list', '--owner', owner, '--format', 'json'], { timeout: 15000 });
         const projects = JSON.parse(out)?.projects ?? [];
         const match = projects.find((p) => p.title === name);
         if (match) {
@@ -105,14 +98,16 @@ export default {
     // 5. Validar IDs de Status e Type contra o projeto real
     if (authed && hasProjectRead && projectNumber) {
       try {
-        const fieldsOut = sh(`gh project field-list ${projectNumber} --owner ${owner} --format json`);
+        const fieldsOut = ghCli(['project', 'field-list', String(projectNumber), '--owner', owner, '--format', 'json'], { timeout: 15000 });
         const fields = JSON.parse(fieldsOut)?.fields ?? [];
 
         // Status
         const statusField = fields.find((f) => f.name === 'Status' && f.type === 'ProjectV2SingleSelectField');
         if (statusField) {
           const actualIds = Object.fromEntries(statusField.options.map((o) => [o.name.toLowerCase().replace(/\s+/g, '_'), o.id]));
+          const aliases = { review: 'in_progress' }; // aliases logicos usados pelo fluxo prismanage
           for (const [key, configuredId] of Object.entries(STATUS_OPTIONS)) {
+            if (aliases[key]) continue; // alias nao e uma option real do projeto
             const actualId = actualIds[key];
             if (!actualId) {
               bad(`Status '${key}' configurado mas não existe no GitHub Project`, `remova ou renomeie em manage.config.json`);

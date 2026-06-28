@@ -9,7 +9,7 @@
  * --dry-run repassa --dry-run pro runner (lista pendências, não altera).
  */
 
-import { execSync } from 'node:child_process';
+import { run } from '../../lib/run.mjs';
 
 export default {
   name: 'setup-run-pocketbase',
@@ -35,18 +35,17 @@ export default {
       };
     }
 
-    const cmd = `npx tsx migrations/_runner.ts${dryRun ? ' --dry-run' : ''}`;
-    log.info(`> ${cmd}`);
+    const args_ = ['migrations/_runner.ts'];
+    if (dryRun) args_.push('--dry-run');
+    log.info(`> npx tsx ${args_.join(' ')}`);
 
-    let out = '';
-    try {
-      out = execSync(cmd, { cwd: paths.root, encoding: 'utf-8', stdio: ['pipe', 'pipe', 'pipe'], timeout: 120000 });
-    } catch (err) {
+    const res = run('npx', ['--no-install', 'tsx', ...args_], { cwd: paths.root, timeout: 120_000 });
+    if (!res.ok) {
       return {
         ok: false,
         message: 'Runner de migrations falhou',
         fix_hint: 'rode `npx tsx migrations/_runner.ts` na raiz pra ver o erro completo',
-        details: [(err.stdout || '') + (err.stderr || err.message || '')].filter(Boolean).slice(0, 1),
+        details: [(res.stdout || '') + (res.stderr || '')].filter(Boolean).slice(0, 1),
         steps: [],
       };
     }
@@ -55,8 +54,8 @@ export default {
       ok: true,
       dry_run: dryRun,
       message: dryRun ? 'Migrations (dry-run) listadas' : 'Schema do PocketBase aplicado',
-      details: out.trim().split('\n').slice(-12),
-      steps: [cmd],
+      details: res.stdout.split('\n').slice(-12),
+      steps: [`npx tsx ${args_.join(' ')}`],
     };
   },
 };

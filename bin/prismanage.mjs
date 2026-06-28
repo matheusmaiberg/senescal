@@ -24,6 +24,7 @@
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from '../src/lib/args.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -36,36 +37,6 @@ const ENGINE_DIR = path.join(__dirname, '..', 'src', '_engine');
 const DOMAIN_FIRST_ACTIONS = new Set(['check', 'make', 'sync', 'run', 'list', 'create', 'guard']);
 
 function logError(msg) { console.log(`\x1b[31m[ERROR]\x1b[0m ${msg}`); }
-
-function parseArgs(argv) {
-  const positional = [];
-  const flags = {};
-
-  for (let i = 0; i < argv.length; i++) {
-    const arg = argv[i];
-
-    if (arg === '--help' || arg === '-h') {
-      flags.help = true;
-    } else if (arg === '--version' || arg === '-v') {
-      flags.version = true;
-    } else if (arg.startsWith('--')) {
-      const eq = arg.indexOf('=');
-      if (eq !== -1) {
-        flags[arg.slice(2, eq)] = arg.slice(eq + 1);
-      } else if (i + 1 < argv.length && !argv[i + 1].startsWith('-')) {
-        flags[arg.slice(2)] = argv[++i];
-      } else {
-        flags[arg.slice(2)] = true;
-      }
-    } else if (arg.startsWith('-') && arg.length === 2) {
-      flags[arg.slice(1)] = true;
-    } else {
-      positional.push(arg);
-    }
-  }
-
-  return { positional, flags, raw: argv };
-}
 
 function createGlobalHelp() {
   const lines = [
@@ -115,7 +86,7 @@ async function run(argv) {
   }
 
   // ── --version ──────────────────────────────────────────────────────────
-  if (arg0 === '--version' || arg0 === '-v') {
+  if (arg0 === '--version') {
     console.log(`${CLI_NAME} v${VERSION}`);
     return;
   }
@@ -209,13 +180,13 @@ async function run(argv) {
     const { runChecksForDomain } = await import(
       pathToFileURL(path.join(ENGINE_DIR, 'orchestrator.mjs')).href
     );
-    const flags    = argv.slice(2); // tudo após "check <domain>" — flags em qualquer posição
-    const jsonMode = flags.includes('--json');
-    const verbose  = flags.includes('--verbose') || flags.includes('-v');
+    const checkFlags = parseArgs(argv.slice(2));
+    const jsonMode = checkFlags.flags.json === true;
+    const verbose  = checkFlags.flags.verbose === true || checkFlags.flags.v === true;
     const result = await runChecksForDomain(domain, { jsonMode, verbose });
 
     if (jsonMode) {
-      const pretty = flags.includes('--pretty');
+      const pretty = argv.includes('--pretty');
       console.log(JSON.stringify(result, null, pretty ? 2 : undefined));
     } else {
       const statusIcon = result.status === 'ok' ? '\x1b[32m✓\x1b[0m'
@@ -332,4 +303,10 @@ async function run(argv) {
   process.exitCode = 1;
 }
 
-run(process.argv.slice(2));
+run(process.argv.slice(2)).catch((err) => {
+  logError(err.message);
+  if (process.env.PRISMANAGE_DEBUG) {
+    console.error(err.stack);
+  }
+  process.exitCode = 1;
+});

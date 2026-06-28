@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { discoverAll, discoverPlugin } from '../src/_engine/discover.mjs';
-import { parseArgs } from '../src/_engine/context.mjs';
+import { parseArgs } from '../src/lib/args.mjs';
 import { loadManageConfig } from '../src/lib/manage-config.mjs';
 import { isEmptyOrPlaceholder, assertNonEmpty } from '../src/lib/validation.mjs';
 

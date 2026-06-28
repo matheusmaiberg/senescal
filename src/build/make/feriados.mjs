@@ -1,6 +1,6 @@
-import { execSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import nodePath from 'node:path';
+import { run } from '../../lib/run.mjs';
 
 export default {
   name: 'build-make-feriados',
@@ -23,7 +23,15 @@ export default {
       return { ok: true, result: 'skipped', message: 'Feriados pulado (fetch-feriados.mjs não implementado)' };
     }
 
-    execSync(`node "${script}"`, { cwd: paths.root, stdio: 'inherit' });
+    const res = run('node', [script], { cwd: paths.root, stdio: 'inherit' });
+    if (!res.ok) {
+      return {
+        ok: false,
+        result: 'failed',
+        message: 'Falha ao baixar feriados',
+        details: [res.stderr || res.stdout || 'erro desconhecido'],
+      };
+    }
 
     return {
       ok: true,

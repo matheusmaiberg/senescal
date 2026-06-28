@@ -1,12 +1,12 @@
-import { execSync } from 'node:child_process';
 import nodePath from 'node:path';
+import { run } from '../../lib/run.mjs';
 
 // Defere ao build CANÔNICO do app (cwd=app/): usa os scripts que existem em
 // app/scripts/ e leem o domínio do config (generate-sitemap.cjs). RSS saiu
 // daqui — virou o plugin `build make rss` (self-contained, domínio do config).
 const SCRIPTS = [
-  { label: 'prerender', cmd: 'node scripts/prerender.mjs' },
-  { label: 'sitemap',   cmd: 'node scripts/generate-sitemap.cjs' },
+  { label: 'prerender', program: 'node', args: ['scripts/prerender.mjs'] },
+  { label: 'sitemap',   program: 'node', args: ['scripts/generate-sitemap.cjs'] },
 ];
 
 export default {
@@ -21,21 +21,21 @@ export default {
     const cwd = nodePath.join(paths.root, 'app');
     const steps = [];
 
-    for (const { label, cmd } of SCRIPTS) {
+    for (const { label, program, args: scriptArgs } of SCRIPTS) {
       if (dryRun) {
-        log.warn(`[dry-run] ${cmd}`);
+        log.warn(`[dry-run] ${program} ${scriptArgs.join(' ')}`);
         steps.push({ script: label, ok: true, skipped: true });
         continue;
       }
 
-      try {
-        log.info(`Executando: ${cmd}`);
-        execSync(cmd, { cwd, stdio: 'inherit' });
+      log.info(`Executando: ${program} ${scriptArgs.join(' ')}`);
+      const res = run(program, scriptArgs, { cwd, stdio: 'inherit' });
+      if (res.ok) {
         steps.push({ script: label, ok: true });
         log.success(`${label} concluído`);
-      } catch (err) {
-        log.error(`Falha em ${label}: ${err.message}`);
-        steps.push({ script: label, ok: false, error: err.message });
+      } else {
+        log.error(`Falha em ${label}: ${res.stderr || res.stdout || 'erro desconhecido'}`);
+        steps.push({ script: label, ok: false, error: res.stderr || res.stdout || 'erro desconhecido' });
         return {
           ok: false,
           dry_run: dryRun,

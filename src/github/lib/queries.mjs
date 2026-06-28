@@ -140,18 +140,29 @@ export function findIssueByNumber(projectId, issueNumber) {
  */
 export function findPR(repoOwner, repoName, titleQuery) {
   const query = `
-    query($owner: String!, $name: String!) {
+    query($owner: String!, $name: String!, $after: String) {
       repository(owner: $owner, name: $name) {
-        pullRequests(first: 100, states: OPEN, orderBy: {field: UPDATED_AT, direction: DESC}) {
+        pullRequests(first: 100, after: $after, states: OPEN, orderBy: {field: UPDATED_AT, direction: DESC}) {
           nodes { id number title headRefName }
+          pageInfo { hasNextPage endCursor }
         }
       }
     }
   `;
 
-  const data = execGraphQL(query, { owner: repoOwner, name: repoName });
-  const prs = data?.data?.repository?.pullRequests?.nodes ?? [];
-  const matches = prs.filter(p => p.title.toLowerCase().includes(titleQuery.toLowerCase()));
+  const matches = [];
+  let after = null;
+  do {
+    const data = execGraphQL(query, { owner: repoOwner, name: repoName, after });
+    const page = data?.data?.repository?.pullRequests;
+    const prs = page?.nodes ?? [];
+    for (const p of prs) {
+      if (p.title.toLowerCase().includes(titleQuery.toLowerCase())) {
+        matches.push(p);
+      }
+    }
+    after = page?.pageInfo?.hasNextPage ? page.pageInfo.endCursor : null;
+  } while (after && matches.length <= 1); // continua ate achar 2+ ou acabar
 
   if (matches.length === 0) throw new Error(`PR aberto "${titleQuery}" nao encontrado`);
   if (matches.length > 1) throw new Error(`Ambiguo: ${matches.length} PRs encontrados com "${titleQuery}"`);

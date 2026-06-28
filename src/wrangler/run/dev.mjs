@@ -9,8 +9,9 @@
  *   - compatível entre VSCode terminal, wrangler puro e prismanage
  */
 
+import nodePath from 'node:path';
 import { parseWranglerToml, wranglerTomlPath, activeEnvFromBranch } from '../lib/env.mjs';
-import { findWrangler, buildDevCommand, spawnWrangler } from '../lib/wrangler.mjs';
+import { findWrangler, buildDevArgs, spawnWrangler } from '../lib/wrangler.mjs';
 import { currentBranch } from '../lib/git.mjs';
 
 export default {
@@ -48,9 +49,9 @@ export default {
 
     // 4. Garante dist/
     const distDir = config.pages_build_output_dir || 'dist';
-    const fullDistDir = `${appDir}/${distDir}`.replace(/\\/g, '/');
+    const fullDistDir = nodePath.join(appDir, distDir);
 
-    const command = buildDevCommand(wr.cmd, {
+    const devArgs = buildDevArgs(wr, {
       dir: fullDistDir,
       env,
       port,
@@ -68,16 +69,16 @@ export default {
           `env:     ${env || '(top-level / production)'}`,
           `port:    ${port || '(wrangler default 8788)'}`,
           `local:   ${local ? 'sim' : 'não'}`,
-          `command: ${command}`,
+          `command: ${wr.program} ${devArgs.join(' ')}`,
         ],
       };
     }
 
     log.info(`Iniciando wrangler pages dev (${env || 'production'})…`);
-    log.info(`Comando: ${command}`);
+    log.info(`Comando: ${wr.program} ${devArgs.join(' ')}`);
 
     // 5. Executa interativamente (herda stdio)
-    const child = spawnWrangler(wr.cmd, ['pages', 'dev', fullDistDir, ...(env ? ['--env', env] : []), ...(port ? ['--port', String(port)] : []), ...(local ? ['--local'] : [])], appDir);
+    const child = spawnWrangler(wr, devArgs.slice(wr.hasPrefix ? 3 : 0), appDir);
 
     return new Promise((resolve) => {
       child.on('close', (code) => {

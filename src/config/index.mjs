@@ -1,10 +1,10 @@
 /**
- * Configurações derivadas do projeto.
+ * Configuracoes derivadas do projeto.
  *
- * FONTE ÚNICA = scripts/manage.config.json (lido via lib/manage-config.mjs).
- * Aqui só DERIVAMOS os objetos no shape que os consumidores esperam — não
+ * FONTE UNICA = scripts/manage.config.json (lido via lib/manage-config.mjs).
+ * Aqui so DERIVAMOS os objetos no shape que os consumidores esperam — nao
  * hardcode owner/repo/url aqui (foi o que causou o drift vemprailhadomel).
- * Secrets vêm de process.env.
+ * Secrets vem de process.env.
  */
 
 import { loadManageConfig } from '#lib/manage-config';
@@ -15,20 +15,20 @@ const repo = cfg.repo ?? {};
 const project = cfg.githubProject ?? {};
 
 export const PROJECT = {
-  name: repo.name ?? 'fimdatrilha.com.br',
-  number: project.number ?? 4,
-  owner: repo.owner ?? 'groufy',
-  repo: repo.name ?? 'fimdatrilha.com.br',
+  name: repo.name,
+  number: project.number,
+  owner: repo.owner,
+  repo: repo.name,
 };
 
 export const SITE = {
-  url: site.url ?? cfg.baseUrl ?? 'https://www.fimdatrilha.com.br',
-  name: site.name ?? 'Pousada Fim da Trilha',
+  url: site.url ?? cfg.baseUrl,
+  name: site.name,
   description: site.description ?? '',
 };
 
-// LEGADO: o Payload CMS foi descontinuado — os dados vêm do PocketBase (PB_URL,
-// ver wrangler.toml / .env). Mantido só como override por env p/ scripts antigos.
+// LEGADO: o Payload CMS foi descontinuado — os dados vem do PocketBase (PB_URL,
+// ver wrangler.toml / .env). Mantido so como override por env p/ scripts antigos.
 export const CMS = {
   url: process.env.CMS_URL || '',
 };

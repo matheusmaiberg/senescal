@@ -16,5 +16,8 @@
   },
   "imports": {
     "#lib/*": "./src/lib/*.mjs"
+  },
+  "dependencies": {
+    "smol-toml": "^1.7.0"
   }
 }

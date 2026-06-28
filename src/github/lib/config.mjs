@@ -15,7 +15,7 @@ const repo = cfg.repo ?? {};
 const proj = cfg.githubProject ?? {};
 
 function requireConfig(key, value) {
-  if (!value) {
+  if (value === undefined || value === null || value === '') {
     throw new Error(
       `Configuracao GitHub ausente em manage.config.json: githubProject.${key}. ` +
       `Rode: prismanage setup check github`
@@ -24,12 +24,22 @@ function requireConfig(key, value) {
   return value;
 }
 
+function requireRepo(key, value) {
+  if (value === undefined || value === null || value === '') {
+    throw new Error(
+      `Configuracao GitHub ausente em manage.config.json: repo.${key}. ` +
+      `Rode: prismanage setup check github`
+    );
+  }
+  return value;
+}
+
 // ─── Repo / Projeto ──────────────────────────────────────────────────────────
 
-export const REPO_OWNER     = process.env.GITHUB_REPO_OWNER    ?? repo.owner ?? 'groufy';
-export const REPO_NAME      = process.env.GITHUB_REPO_NAME     ?? repo.name  ?? 'fimdatrilha.com.br';
+export const REPO_OWNER     = process.env.GITHUB_REPO_OWNER    ?? requireRepo('owner', repo.owner);
+export const REPO_NAME      = process.env.GITHUB_REPO_NAME     ?? requireRepo('name',  repo.name);
 
-export const PROJECT_NUMBER = Number(process.env.GITHUB_PROJECT_NUMBER ?? proj.number ?? 0);
+export const PROJECT_NUMBER = Number(process.env.GITHUB_PROJECT_NUMBER ?? requireConfig('number', proj.number));
 export const PROJECT_ID     = process.env.GITHUB_PROJECT_ID    ?? requireConfig('projectId', proj.projectId);
 export const REPO_ID        = process.env.GITHUB_REPO_ID       ?? requireConfig('repoId', proj.repoId);
 
@@ -46,11 +56,7 @@ export const START_DATE_FIELD_ID = process.env.GITHUB_START_DATE_FIELD_ID ?? pro
 
 // ─── Status option IDs ───────────────────────────────────────────────────────
 
-export const STATUS_OPTIONS = proj.statusOptions ?? {
-  todo:        'todo',
-  in_progress: 'in_progress',
-  done:        'done',
-};
+export const STATUS_OPTIONS = proj.statusOptions ?? {};
 
 // Review nao existe no projeto? Usa In Progress como fallback para nao quebrar o fluxo.
 if (!STATUS_OPTIONS.review && STATUS_OPTIONS.in_progress) {

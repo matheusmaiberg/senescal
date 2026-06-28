@@ -11,9 +11,10 @@
  * Requer `gh` autenticado com scope `project` (read+write). --dry-run não muta.
  */
 
-import { execSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { updateManageConfig } from '#lib/manage-config';
-import { applyMergeSettings, applyBranchProtection, PROTECTED_BRANCH, REQUIRED_CHECKS } from '../lib/branch-protection.mjs';
+import { ghCli } from '../../github/lib/sh.mjs';
+import { applyMergeSettings, applyBranchProtection, PROTECTED_BRANCH } from '../lib/branch-protection.mjs';
 
 // Views a criar manualmente (API não suporta criação de views em Projects v2)
 const PROJECT_VIEWS = [
@@ -42,13 +43,6 @@ const PROJECT_VIEWS = [
   },
 ];
 
-function sh(cmd) {
-  return execSync(cmd, { encoding: 'utf-8', stdio: ['pipe', 'pipe', 'pipe'], timeout: 20000 }).trim();
-}
-function shJson(cmd) {
-  return JSON.parse(sh(cmd) || 'null');
-}
-
 /** Normaliza o nome de uma option em chave (ex.: "In progress" → "in_progress"). */
 function optKey(name) {
   return String(name).toLowerCase().trim().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '');
@@ -71,7 +65,7 @@ export default {
     // 0. Pré-requisito: scope `project` (read+write)
     let scopes = [];
     try {
-      const status = sh('gh auth status');
+      const status = ghCli(['auth', 'status'], { timeout: 15000 });
       const m = status.match(/Token scopes:\s*(.+)/i);
       if (m) scopes = m[1].split(',').map((s) => s.trim().replace(/['"]/g, ''));
     } catch {
@@ -88,15 +82,20 @@ export default {
     }
 
     // 1. Resolver o Project pelo título (= nome do repo)
-    let project = (shJson(`gh project list --owner ${owner} --format json`)?.projects ?? [])
-      .find((p) => p.title === name) ?? null;
+    let project = null;
+    try {
+      const list = JSON.parse(ghCli(['project', 'list', '--owner', owner, '--format', 'json'], { timeout: 15000 }) || 'null');
+      project = (list?.projects ?? []).find((p) => p.title === name) ?? null;
+    } catch {
+      project = null;
+    }
 
     if (project) {
       steps.push(`Project "${name}" encontrado (#${project.number})`);
     } else if (dryRun) {
       steps.push(`[dry-run] criaria o Project "${name}" em ${owner}`);
     } else {
-      project = shJson(`gh project create --owner ${owner} --title "${name}" --format json`);
+      project = JSON.parse(ghCli(['project', 'create', '--owner', owner, '--title', name, '--format', 'json'], { timeout: 15000 }) || 'null');
       steps.push(`Project "${name}" criado (#${project.number})`);
     }
 
@@ -128,8 +127,8 @@ export default {
 
     // 2. Descobrir IDs: project node-id, repo node-id, fields + options
     const projectId = project.id;
-    const repoId = sh(`gh api repos/${owner}/${name} --jq .node_id`);
-    const fields = shJson(`gh project field-list ${project.number} --owner ${owner} --format json`)?.fields ?? [];
+    const repoId = ghCli(['api', `repos/${owner}/${name}`, '--jq', '.node_id'], { timeout: 15000 });
+    const fields = JSON.parse(ghCli(['project', 'field-list', String(project.number), '--owner', owner, '--format', 'json'], { timeout: 15000 }) || 'null')?.fields ?? [];
 
     const byName = (n) => fields.find((f) => String(f.name).toLowerCase() === n);
     const statusField = byName('status');
@@ -181,6 +180,7 @@ export default {
       spawnSync('gh', ['project', 'view', String(project.number), '--owner', owner, '--web'], {
         stdio: 'ignore',
         timeout: 5000,
+        env: { ...process.env, LC_ALL: 'C', LANG: 'C' },
       });
     } catch { /* sem display ou gh sem web — ignora */ }
 

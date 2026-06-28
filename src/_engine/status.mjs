@@ -11,17 +11,16 @@
  *   - próxima ação sugerida
  */
 
-import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import nodePath from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { discoverAll } from './discover.mjs';
 import { getActiveMilestoneDocPath } from '../github/lib/milestones.mjs';
+import { git as runGit } from '../lib/git.mjs';
 
 function git(args) {
-  try {
-    return spawnSync('git', args, { encoding: 'utf-8', stdio: ['pipe', 'pipe', 'pipe'] }).stdout.trim();
-  } catch { return ''; }
+  const res = runGit(args, { allowFail: true });
+  return res.ok ? res.stdout : '';
 }
 
 function parseGitStatus(raw) {

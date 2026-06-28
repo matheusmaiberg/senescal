@@ -2,54 +2,47 @@
  * wrangler/lib/wrangler.mjs — Helpers para detectar e invocar a CLI do wrangler.
  */
 
-import { execSync, spawn } from 'node:child_process';
-import { promisify } from 'node:util';
-import { exec } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import nodePath from 'node:path';
+import { run, runAsync } from '../../lib/run.mjs';
 
-const CANDIDATES = ['wrangler', 'npx --no-install wrangler'];
-const IS_WIN = process.platform === 'win32';
+const CANDIDATES = [
+  { program: 'wrangler', hasPrefix: false },
+  { program: 'npx', hasPrefix: true },
+];
+const WRANGLER_TIMEOUT_MS = 60_000;
+
+function wranglerArgs(base, hasPrefix) {
+  return hasPrefix ? ['--no-install', 'wrangler', ...base] : base;
+}
 
 /**
  * Encontra o comando wrangler disponível.
  * @param {string} cwd
- * @returns {{ cmd: string, version: string }|null}
+ * @returns {{ program: string, hasPrefix: boolean, version: string }|null}
  */
 export function findWrangler(cwd) {
-  for (const cmd of CANDIDATES) {
+  for (const { program, hasPrefix } of CANDIDATES) {
     try {
-      const version = execSync(`${cmd} --version`, {
-        encoding: 'utf-8',
-        cwd,
-        stdio: ['pipe', 'pipe', 'pipe'],
-        timeout: 60000,
-        shell: IS_WIN, // npx/wrangler são .cmd no Windows
-      }).trim();
-      return { cmd, version };
-    } catch {
-      // tenta próximo
-    }
+      const args = wranglerArgs(['--version'], hasPrefix);
+      const res = run(program, args, { cwd, timeout: WRANGLER_TIMEOUT_MS });
+      if (res.ok) return { program, hasPrefix, version: res.stdout };
+    } catch { /* tenta próximo */ }
   }
   return null;
 }
 
 /**
  * Retorna informações de autenticação do wrangler (whoami).
- * @param {string} cmd
+ * @param {{ program: string, hasPrefix: boolean }} wrangler
  * @param {string} cwd
  * @returns {{ ok: boolean, account?: string, email?: string, raw: string }}
  */
-export function whoami(cmd, cwd) {
+export function whoami(wrangler, cwd) {
   try {
-    const raw = execSync(`${cmd} whoami`, {
-      encoding: 'utf-8',
-      cwd,
-      stdio: ['pipe', 'pipe', 'pipe'],
-      timeout: 60000,
-      shell: IS_WIN,
-    }).trim();
+    const raw = run(wrangler.program, wranglerArgs(['whoami'], wrangler.hasPrefix), { cwd, timeout: WRANGLER_TIMEOUT_MS }).stdout;
     const account = raw.match(/([a-f0-9]{32})/i)?.[1];
     const email = raw.match(/([\w.+-]+@[\w.-]+\.\w+)/)?.[1];
     return { ok: true, account, email, raw };
@@ -60,20 +53,18 @@ export function whoami(cmd, cwd) {
 
 /**
  * Lista deployments de preview do Pages (best-effort).
- * @param {string} cmd
+ * @param {{ program: string, hasPrefix: boolean }} wrangler
  * @param {string} cwd
  * @param {string} projectName
  * @returns {{ ok: boolean, deployments?: Array<{ url: string, branch: string, environment: string }>, raw: string }}
  */
-export function listDeployments(cmd, cwd, projectName) {
+export function listDeployments(wrangler, cwd, projectName) {
   try {
-    const raw = execSync(`${cmd} pages deployment list --project-name ${projectName} --json`, {
-      encoding: 'utf-8',
-      cwd,
-      stdio: ['pipe', 'pipe', 'pipe'],
-      timeout: 60000,
-      shell: IS_WIN,
-    }).trim();
+    const raw = run(
+      wrangler.program,
+      wranglerArgs(['pages', 'deployment', 'list', '--project-name', projectName, '--json'], wrangler.hasPrefix),
+      { cwd, timeout: WRANGLER_TIMEOUT_MS }
+    ).stdout;
     const deployments = JSON.parse(raw);
     return {
       ok: true,
@@ -128,74 +119,65 @@ export function detectLocalSession() {
 }
 
 /**
- * Monta o comando wrangler pages dev.
- * @param {string} cmd
+ * Monta os argumentos do wrangler pages dev.
+ * @param {{ program: string, hasPrefix: boolean }} wrangler
  * @param {object} opts
  * @param {string} opts.dir
  * @param {string} [opts.env]
  * @param {number|string} [opts.port]
  * @param {boolean} [opts.local]
- * @returns {string}
+ * @returns {string[]}
  */
-export function buildDevCommand(cmd, { dir, env, port, local }) {
-  const parts = [cmd, 'pages', 'dev', dir];
-  if (env) parts.push('--env', env);
-  if (port) parts.push('--port', String(port));
-  if (local) parts.push('--local');
-  return parts.join(' ');
+export function buildDevArgs(wrangler, { dir, env, port, local }) {
+  const base = ['pages', 'dev', dir];
+  if (env) base.push('--env', env);
+  if (port) base.push('--port', String(port));
+  if (local) base.push('--local');
+  return wranglerArgs(base, wrangler.hasPrefix);
 }
 
 /**
- * Monta o comando wrangler pages deploy.
- * @param {string} cmd
+ * Monta os argumentos do wrangler pages deploy.
+ * @param {{ program: string, hasPrefix: boolean }} wrangler
  * @param {object} opts
  * @param {string} opts.dir
  * @param {string} opts.projectName
  * @param {string} opts.branch
  * @param {string} [opts.env]
- * @returns {string}
+ * @returns {string[]}
  */
-export function buildDeployCommand(cmd, { dir, projectName, branch, env }) {
-  const parts = [cmd, 'pages', 'deploy', dir, '--project-name', projectName, '--branch', branch];
-  if (env) parts.push('--env', env);
-  return parts.join(' ');
+export function buildDeployArgs(wrangler, { dir, projectName, branch, env }) {
+  const base = ['pages', 'deploy', dir, '--project-name', projectName, '--branch', branch];
+  if (env) base.push('--env', env);
+  return wranglerArgs(base, wrangler.hasPrefix);
 }
-
-const execAsync = promisify(exec);
 
 /**
  * Encontra o comando wrangler disponível (assíncrono).
  * @param {string} cwd
- * @returns {Promise<{ cmd: string, version: string }|null>}
+ * @returns {Promise<{ program: string, hasPrefix: boolean, version: string }|null>}
  */
 export async function findWranglerAsync(cwd) {
-  for (const cmd of CANDIDATES) {
+  for (const { program, hasPrefix } of CANDIDATES) {
     try {
-      const { stdout } = await execAsync(`${cmd} --version`, {
-        cwd,
-        timeout: 15000,
-      });
-      return { cmd, version: stdout.trim() };
-    } catch {
-      // tenta próximo
-    }
+      const res = await runAsync(program, wranglerArgs(['--version'], hasPrefix), { cwd, timeout: 15000 });
+      if (res.ok) return { program, hasPrefix, version: res.stdout };
+    } catch { /* tenta próximo */ }
   }
   return null;
 }
 
 /**
  * Retorna informações de autenticação do wrangler (assíncrono).
- * @param {string} cmd
+ * @param {{ program: string, hasPrefix: boolean }} wrangler
  * @param {string} cwd
  * @returns {Promise<{ ok: boolean, account?: string, email?: string, raw: string }>}
  */
-export async function whoamiAsync(cmd, cwd) {
+export async function whoamiAsync(wrangler, cwd) {
   try {
-    const { stdout } = await execAsync(`${cmd} whoami`, {
-      cwd,
-      timeout: 15000,
-    });
-    const raw = stdout.trim();
+    const res = await runAsync(wrangler.program, wranglerArgs(['whoami'], wrangler.hasPrefix), { cwd, timeout: 15000 });
+    if (!res.ok) throw new Error(res.stderr);
+    const raw = res.stdout;
     const account = raw.match(/([a-f0-9]{32})/i)?.[1];
     const email = raw.match(/([\w.+-]+@[\w.-]+\.\w+)/)?.[1];
     return { ok: true, account, email, raw };
@@ -207,16 +189,15 @@ export async function whoamiAsync(cmd, cwd) {
 /**
  * Executa um comando wrangler como processo filho (herdando stdio).
  * Útil para `wrangler pages dev` que precisa ficar interativo.
- * @param {string} cmd
+ * @param {{ program: string, hasPrefix: boolean }} wrangler
  * @param {string[]} args
  * @param {string} cwd
  * @returns {import('node:child_process').ChildProcess}
  */
-export function spawnWrangler(cmd, args, cwd) {
-  const [bin, ...prefix] = cmd.split(' ');
-  return spawn(bin, [...prefix, ...args], {
+export function spawnWrangler(wrangler, args, cwd) {
+  return spawn(wrangler.program, wranglerArgs(args, wrangler.hasPrefix), {
     cwd,
     stdio: 'inherit',
-    shell: process.platform === 'win32',
+    env: { ...process.env, LC_ALL: 'C', LANG: 'C' },
   });
 }

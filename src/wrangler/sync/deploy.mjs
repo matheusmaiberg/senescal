@@ -10,9 +10,9 @@
  */
 
 import { existsSync } from 'node:fs';
-import { execSync } from 'node:child_process';
+import nodePath from 'node:path';
 import { parseWranglerToml, wranglerTomlPath, activeEnvFromBranch } from '../lib/env.mjs';
-import { findWrangler, buildDeployCommand } from '../lib/wrangler.mjs';
+import { findWrangler, buildDeployArgs, spawnWrangler } from '../lib/wrangler.mjs';
 import { currentBranch } from '../lib/git.mjs';
 
 export default {
@@ -60,7 +60,7 @@ export default {
 
     // 4. Valida dist/
     const distDir = config.pages_build_output_dir || 'dist';
-    const fullDistDir = `${appDir}/${distDir}`.replace(/\\/g, '/');
+    const fullDistDir = nodePath.join(appDir, distDir);
     if (!existsSync(fullDistDir)) {
       return {
         ok: false,
@@ -69,7 +69,7 @@ export default {
       };
     }
 
-    const command = buildDeployCommand(wr.cmd, {
+    const deployArgs = buildDeployArgs(wr, {
       dir: fullDistDir,
       projectName: config.name,
       branch,
@@ -86,7 +86,7 @@ export default {
           `branch:  ${branch}`,
           `env:     ${env}`,
           `dist:    ${fullDistDir}`,
-          `command: ${command}`,
+          `command: ${wr.program} ${deployArgs.join(' ')}`,
         ],
       };
     }
@@ -99,24 +99,24 @@ export default {
     }
 
     log.info(`Executando deploy (${env})…`);
-    log.info(command);
+    log.info(`${wr.program} ${deployArgs.join(' ')}`);
 
-    try {
-      execSync(command, {
-        cwd: appDir,
-        stdio: 'inherit',
-        timeout: 300000,
+    const child = spawnWrangler(wr, deployArgs.slice(wr.hasPrefix ? 3 : 0), appDir);
+    return new Promise((resolve) => {
+      child.once('error', (err) => {
+        resolve({ ok: false, message: `Deploy ${env} falhou: ${err.message}` });
       });
-      return {
-        ok: true,
-        message: `Deploy ${env} concluído para ${config.name}`,
-        details: [`branch: ${branch}`, `env: ${env}`, `dist: ${fullDistDir}`],
-      };
-    } catch (err) {
-      return {
-        ok: false,
-        message: `Deploy ${env} falhou: ${err.message}`,
-      };
-    }
+      child.once('close', (code) => {
+        if (code === 0) {
+          resolve({
+            ok: true,
+            message: `Deploy ${env} concluído para ${config.name}`,
+            details: [`branch: ${branch}`, `env: ${env}`, `dist: ${fullDistDir}`],
+          });
+        } else {
+          resolve({ ok: false, message: `Deploy ${env} falhou (status ${code})` });
+        }
+      });
+    });
   },
 };

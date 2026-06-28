@@ -1,5 +1,5 @@
 /**
- * lib/git.mjs — Helpers de git compartilhados entre domínios do `prismanage`.
+ * lib/git.mjs — Helpers de git compartilhados entre dominios do `prismanage`.
  *
  * Regra de ouro da sincronizacao automatica (multi-agente):
  *   AUTO-FETCH sim, AUTO-PULL/CHECKOUT no working dir principal JAMAIS.
@@ -13,10 +13,21 @@
 import { spawnSync } from 'node:child_process';
 
 const GIT_DEFAULTS = { autoSync: true, remote: 'origin' };
+const DEFAULT_TIMEOUT_MS = 30_000;
 
 /** Le o bloco `git` de manage.config.json com defaults seguros. */
 export function gitConfig(ctx) {
   return { ...GIT_DEFAULTS, ...(ctx?.config?.git ?? {}) };
+}
+
+function cleanOutput(str) {
+  // Normaliza CRLF -> LF e remove APENAS quebras de linha no final.
+  // Preserva espacos no inicio (essencial para git status --porcelain).
+  return (str ?? '').replace(/\r\n/g, '\n').replace(/[\r\n]+$/, '');
+}
+
+function trimOutput(str) {
+  return (str ?? '').replace(/\r\n/g, '\n').trim();
 }
 
 /**
@@ -25,12 +36,34 @@ export function gitConfig(ctx) {
  * Fonte unica do wrapper de git do projeto.
  * @returns {{ ok: boolean, stdout: string, stderr: string, status: number }}
  */
-export function git(args, { cwd, allowFail = false } = {}) {
-  const res = spawnSync('git', args, { cwd, encoding: 'utf-8' });
-  const stdout = (res.stdout ?? '').replace(/\r\n/g, '\n').trim();
-  const stderr = (res.stderr ?? '').replace(/\r\n/g, '\n').trim();
+export function git(args, { cwd, allowFail = false, timeout = DEFAULT_TIMEOUT_MS } = {}) {
+  const res = spawnSync('git', args, {
+    cwd,
+    encoding: 'utf-8',
+    timeout,
+    env: { ...process.env, LC_ALL: 'C', LANG: 'C', LANGUAGE: 'C' },
+  });
+
+  if (res.error) {
+    if (allowFail) {
+      return { ok: false, stdout: '', stderr: res.error.message, status: 1 };
+    }
+    throw new Error(`git ${args.join(' ')} falhou: ${res.error.message}`);
+  }
+
+  if (res.signal) {
+    const msg = `git ${args.join(' ')} terminado por sinal ${res.signal} (timeout ${timeout}ms?)`;
+    if (allowFail) {
+      return { ok: false, stdout: cleanOutput(res.stdout), stderr: msg, status: 1 };
+    }
+    throw new Error(msg);
+  }
+
+  const stdout = cleanOutput(res.stdout ?? '');
+  const stderr = trimOutput(res.stderr ?? '');
+
   if (res.status !== 0 && !allowFail) {
-    throw new Error(`git ${args.join(' ')} falhou: ${stderr || stdout || 'erro desconhecido'}`);
+    throw new Error(`git ${args.join(' ')} falhou: ${stderr || stdout.trim() || 'erro desconhecido'}`);
   }
   return { ok: res.status === 0, stdout, stderr, status: res.status ?? 1 };
 }
@@ -75,30 +108,23 @@ export function ensureFresh(ctx, ref, { cwd, force = false } = {}) {
 }
 
 /**
- * Sujeira local da working tree em `cwd`, via `git status --porcelain`.
- * Pure-local e rapido (sem rede). Convencao das colunas do porcelain v1
- * (campo de status XY de 2 chars, depois ' ' + caminho):
+ * Parser deterministico de `git status --porcelain=1`.
+ * Convensao das colunas do porcelain v1 (campo de status XY de 2 chars,
+ * depois ' ' + caminho):
  *   - `??`                 -> arquivo nao-rastreado (untracked)
  *   - 1a coluna (X) != ' ' -> mudanca staged (index)
  *   - 2a coluna (Y) != ' ' -> mudanca nao-staged (working tree)
- *
- * Cuidado: o wrapper `git()` faz .trim() na saida, o que remove o espaco
- * inicial da PRIMEIRA linha quando ela e do tipo " M arquivo" (so working
- * tree). Por isso reconstruimos o campo XY com tolerancia a esse trim.
  *
  * @param {string} cwd  diretorio do repo
  * @returns {{ dirty: boolean, count: number, staged: number, modified: number, untracked: number }}
  */
 export function isDirty(cwd) {
-  const lines = git(['status', '--porcelain'], { cwd, allowFail: true }).stdout
-    .split('\n')
-    .filter(Boolean);
+  const raw = git(['status', '--porcelain'], { cwd, allowFail: true }).stdout;
+  const lines = raw === '' ? [] : raw.split('\n');
   let staged = 0, modified = 0, untracked = 0;
   for (const l of lines) {
-    // XY canonico: se o char no indice 2 e o separador (' '), XY = l[0..1];
-    // senao o .trim() comeu o espaco inicial -> XY real = ' ' + l[0].
-    const xy = l[2] === ' ' ? l.slice(0, 2) : ' ' + l[0];
-    const x = xy[0], y = xy[1];
+    if (l.length < 2) continue;
+    const x = l[0], y = l[1];
     if (x === '?' && y === '?') { untracked++; continue; }
     if (x !== ' ') staged++;
     if (y !== ' ') modified++;
@@ -147,4 +173,14 @@ export function freshBaseRef(ctx, ref, { cwd, force = false, log } = {}) {
   }
   log?.warn?.(`git: fetch indisponivel (${fresh.error ?? 'autoSync off'}) — usando ${ref} local`);
   return ref;
+}
+
+/**
+ * Detecta a raiz do repositorio git a partir de um diretorio.
+ * @param {string} [cwd]
+ * @returns {string|null}
+ */
+export function findRepoRoot(cwd) {
+  const res = git(['rev-parse', '--show-toplevel'], { cwd, allowFail: true });
+  return res.ok ? res.stdout : null;
 }

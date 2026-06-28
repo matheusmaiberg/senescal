@@ -11,12 +11,26 @@
  * no toml — por isso fica como passo manual sinalizado.
  */
 
-import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import nodePath from 'node:path';
+import * as TOML from 'smol-toml';
+import { run, runOut } from '../../lib/run.mjs';
 
-function sh(cmd, cwd) {
-  return execSync(cmd, { encoding: 'utf-8', cwd, stdio: ['pipe', 'pipe', 'pipe'], timeout: 60000 }).trim();
+const WRANGLER_TIMEOUT = 60_000;
+
+function findWrangler(cwd) {
+  for (const program of ['wrangler', 'npx']) {
+    try {
+      const args = program === 'npx' ? ['--no-install', 'wrangler', '--version'] : ['--version'];
+      const res = run(program, args, { cwd, timeout: WRANGLER_TIMEOUT });
+      if (res.ok) return { program, hasPrefix: program === 'npx' };
+    } catch { /* próximo */ }
+  }
+  return null;
+}
+
+function wranglerArgs(base, hasPrefix) {
+  return hasPrefix ? ['--no-install', 'wrangler', ...base] : base;
 }
 
 export default {
@@ -30,39 +44,50 @@ export default {
     const { dryRun } = args;
     const steps = [];
 
-    let toml = '';
+    let config = null;
     try {
-      toml = readFileSync(nodePath.join(paths.app, 'wrangler.toml'), 'utf-8');
+      const raw = readFileSync(nodePath.join(paths.app, 'wrangler.toml'), 'utf-8');
+      config = TOML.parse(raw);
     } catch {
       return { ok: false, message: 'app/wrangler.toml não encontrado', steps };
     }
-    const name = toml.match(/^\s*name\s*=\s*"([^"]+)"/m)?.[1];
-    const bucket = toml.match(/bucket_name\s*=\s*"([^"]+)"/)?.[1];
+    const name = config?.name;
+    const bucket = config?.r2_buckets?.[0]?.bucket_name;
     if (!name) return { ok: false, message: 'name não encontrado no wrangler.toml', steps };
 
-    let wr = null;
-    for (const c of ['wrangler', 'npx --no-install wrangler']) {
-      try { sh(`${c} --version`, paths.app); wr = c; break; } catch { /* próximo */ }
-    }
+    const wr = findWrangler(paths.app);
     if (!wr) return { ok: false, message: 'wrangler não encontrado', fix_hint: 'npm i -g wrangler', steps };
-    try { sh(`${wr} whoami`, paths.app); } catch {
+    try { runOut(wr.program, wranglerArgs(['whoami'], wr.hasPrefix), { cwd: paths.app, timeout: WRANGLER_TIMEOUT }); }
+    catch {
       return { ok: false, message: 'wrangler não autenticado', fix_hint: 'wrangler login', steps };
     }
 
     // Pages project
     let hasProject = false;
-    try { hasProject = sh(`${wr} pages project list`, paths.app).includes(name); } catch { /* segue */ }
+    try {
+      const list = runOut(wr.program, wranglerArgs(['pages', 'project', 'list'], wr.hasPrefix), { cwd: paths.app, timeout: WRANGLER_TIMEOUT });
+      hasProject = list.includes(name);
+    } catch { /* segue */ }
     if (hasProject) steps.push(`Pages project "${name}" já existe`);
     else if (dryRun) steps.push(`[dry-run] criaria Pages project "${name}"`);
-    else { sh(`${wr} pages project create ${name} --production-branch master`, paths.app); steps.push(`Pages project "${name}" criado`); }
+    else {
+      runOut(wr.program, wranglerArgs(['pages', 'project', 'create', name, '--production-branch', 'master'], wr.hasPrefix), { cwd: paths.app, timeout: WRANGLER_TIMEOUT });
+      steps.push(`Pages project "${name}" criado`);
+    }
 
     // R2 bucket
     if (bucket) {
       let hasBucket = false;
-      try { hasBucket = sh(`${wr} r2 bucket list`, paths.app).includes(bucket); } catch { /* segue */ }
+      try {
+        const list = runOut(wr.program, wranglerArgs(['r2', 'bucket', 'list'], wr.hasPrefix), { cwd: paths.app, timeout: WRANGLER_TIMEOUT });
+        hasBucket = list.includes(bucket);
+      } catch { /* segue */ }
       if (hasBucket) steps.push(`R2 bucket "${bucket}" já existe`);
       else if (dryRun) steps.push(`[dry-run] criaria R2 bucket "${bucket}"`);
-      else { sh(`${wr} r2 bucket create ${bucket}`, paths.app); steps.push(`R2 bucket "${bucket}" criado`); }
+      else {
+        runOut(wr.program, wranglerArgs(['r2', 'bucket', 'create', bucket], wr.hasPrefix), { cwd: paths.app, timeout: WRANGLER_TIMEOUT });
+        steps.push(`R2 bucket "${bucket}" criado`);
+      }
     }
 
     steps.push('⚠ KV (ORDERS_KV), vars e secrets: aplicados no deploy via wrangler.toml/dashboard — criar namespace KV gera id novo p/ colar no toml');

@@ -61,7 +61,7 @@ export default {
     }
     details.push(`✓ wrangler ${wr.version}`);
 
-    const authReal = await whoamiAsync(wr.cmd, appDir);
+    const authReal = await whoamiAsync(wr, appDir);
 
     if (authReal.ok) {
       const accountOk = config.account_id && authReal.account === config.account_id;

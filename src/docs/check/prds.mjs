@@ -27,8 +27,9 @@
 
 import fsSync from 'node:fs';
 import nodePath from 'node:path';
-import { execSync, spawnSync } from 'node:child_process';
 import { specsConfig, findFeatureDirs } from '#lib/specs';
+import { git } from '../../lib/git.mjs';
+import { ghCli } from '../../github/lib/sh.mjs';
 
 // Convenção (root, âncora, núcleo, enum de status, staleness) vem do bloco `specs`
 // do manage.config.json — FONTE ÚNICA, compartilhada com docs check conventions.
@@ -69,10 +70,9 @@ function daysSince(dateStr) {
 
 // ─── fs / git / gh helpers ──────────────────────────────────────────────────────
 
-function gitSafe(cmd, cwd) {
-  try {
-    return execSync(cmd, { cwd, encoding: 'utf-8', timeout: 5000, stdio: ['pipe', 'pipe', 'pipe'] }).trim();
-  } catch { return ''; }
+function gitSafe(args, cwd) {
+  const res = git(args, { cwd, allowFail: true, timeout: 5000 });
+  return res.ok ? res.stdout : '';
 }
 
 function branchExists(branch, root, allBranches) {
@@ -83,10 +83,11 @@ function branchExists(branch, root, allBranches) {
 
 function getOpenPR(branch) {
   if (!branch) return null;
-  const res = spawnSync('gh', ['pr', 'list', '--head', branch, '--state', 'open', '--json', 'number'],
-    { encoding: 'utf-8', timeout: 8000, stdio: ['pipe', 'pipe', 'pipe'] });
-  if (res.status !== 0 || !res.stdout?.trim()) return null;
-  try { const prs = JSON.parse(res.stdout.trim()); return prs[0] ?? null; } catch { return null; }
+  try {
+    const out = ghCli(['pr', 'list', '--head', branch, '--state', 'open', '--json', 'number'], { timeout: 8000 });
+    const prs = JSON.parse(out || '[]');
+    return prs[0] ?? null;
+  } catch { return null; }
 }
 
 // ─── plugin ───────────────────────────────────────────────────────────────────
@@ -117,7 +118,7 @@ export default {
     }
 
     const featureNames = new Set(dirs.map((d) => nodePath.basename(d)));
-    const allBranches = gitSafe('git branch -a', paths.root).split('\n');
+    const allBranches = gitSafe(['branch', '-a'], paths.root).split('\n');
 
     log.info(`Auditando ${dirs.length} PRD(s) em ${specsRel}...`);
 

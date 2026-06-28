@@ -6,12 +6,8 @@
  * Requer `gh` autenticado com scope `repo`.
  */
 
-import { execSync } from 'node:child_process';
+import { ghCli } from '../../github/lib/sh.mjs';
 import { applyMergeSettings, applyBranchProtection, PROTECTED_BRANCH, REQUIRED_CHECKS } from '../lib/branch-protection.mjs';
-
-function sh(cmd) {
-  return execSync(cmd, { encoding: 'utf-8', stdio: ['pipe', 'pipe', 'pipe'], timeout: 20000 }).trim();
-}
 
 export default {
   name: 'setup-create-github-branch-protection',
@@ -30,7 +26,7 @@ export default {
     // Verificar scope `repo`
     let scopes = [];
     try {
-      const status = sh('gh auth status');
+      const status = ghCli(['auth', 'status'], { timeout: 15000 });
       const m = status.match(/Token scopes:\s*(.+)/i);
       if (m) scopes = m[1].split(',').map((s) => s.trim().replace(/['"]/g, ''));
     } catch {
