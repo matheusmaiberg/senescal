@@ -223,6 +223,11 @@ export default {
     return {
       ok: true,
       message: `Task iniciada: #${issueNumber} — branch ${branchName}`,
+      // Campos estruturados (preservados pelo runner) — consumidores não devem
+      // parsear `message`/`details` por regex. Ver workflow prismanage-task.mjs.
+      issue_number: Number(issueNumber),
+      issue_url: issueUrl,
+      branch: branchName,
       details: [
         `Issue: #${issueNumber} — ${issueUrl}`,
         `Branch: ${branchName}`,
