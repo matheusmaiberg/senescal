@@ -91,16 +91,19 @@ export default {
     if (behind > 0) reasons.push(`${behind} commit(s) atras de ${cfg.integrationBranch}`);
 
     // fix_hint contextual (modelo master-fixo):
-    //  - sujo            → o trabalho não commitado deve ir p/ uma worktree isolada;
-    //  - master attached → detache o dir principal p/ liberar o ref aos merges;
-    //  - detached+atrás  → master avançou (merges); refresh re-detachando.
+    //  - sujo               → o trabalho não commitado deve ir p/ uma worktree isolada;
+    //  - master attached    → detache o dir principal p/ liberar o ref aos merges;
+    //  - detached + atrás   → master avançou (merges); refresh re-detachando;
+    //  - feature attached    → não é o lugar de trabalhar no modelo: vá p/ worktree.
     let fixHint;
     if (dirt.dirty) {
       fixHint = 'Trabalhe numa worktree isolada: prismanage agent sync start <nome> (1 sessao por working dir).';
     } else if (onProtected) {
       fixHint = `Modelo master-fixo: detache o dir principal p/ liberar ${branch} aos merges de agente: prismanage agent sync detach.`;
-    } else {
+    } else if (detached) {
       fixHint = `${cfg.integrationBranch} avançou — atualize a árvore principal: prismanage agent sync detach.`;
+    } else {
+      fixHint = `O dir principal está numa feature branch atrás de ${cfg.integrationBranch} — mova o trabalho p/ uma worktree isolada: prismanage agent sync start <nome>.`;
     }
 
     return {
