@@ -60,6 +60,7 @@ export default {
     // SessionStart (sem --fast) faz fetch; PreToolUse (--fast) usa o ref local.
     const behind = behindCount(cfg.integrationBranch, { cwd: root, remote, fetch: !fast });
     const onProtected = PROTECTED.includes(branch);
+    const detached = branch === 'HEAD';
 
     // Integracao com checkout em OUTRA worktree (ex.: master numa aba paralela)?
     const integrationElsewhere = isBranchCheckedOut(ctx, cfg.integrationBranch, root);
@@ -78,7 +79,7 @@ export default {
           `sujo: ${dirt.dirty ? `sim (${dirt.staged}s/${dirt.modified}m/${dirt.untracked}u)` : 'nao'}`,
           `atras de ${cfg.integrationBranch}: ${behind}`,
         ],
-        signals: { isMain, dirty: dirt.dirty, behind, onProtected, branch },
+        signals: { isMain, dirty: dirt.dirty, behind, onProtected, detached, branch },
         fix_hint: null,
         open_questions: [],
       };
@@ -89,19 +90,31 @@ export default {
     if (dirt.dirty) reasons.push(`arvore suja (${dirt.count} arquivo(s))`);
     if (behind > 0) reasons.push(`${behind} commit(s) atras de ${cfg.integrationBranch}`);
 
+    // fix_hint contextual (modelo master-fixo):
+    //  - sujo            → o trabalho não commitado deve ir p/ uma worktree isolada;
+    //  - master attached → detache o dir principal p/ liberar o ref aos merges;
+    //  - detached+atrás  → master avançou (merges); refresh re-detachando.
+    let fixHint;
+    if (dirt.dirty) {
+      fixHint = 'Trabalhe numa worktree isolada: prismanage agent sync start <nome> (1 sessao por working dir).';
+    } else if (onProtected) {
+      fixHint = `Modelo master-fixo: detache o dir principal p/ liberar ${branch} aos merges de agente: prismanage agent sync detach.`;
+    } else {
+      fixHint = `${cfg.integrationBranch} avançou — atualize a árvore principal: prismanage agent sync detach.`;
+    }
+
     return {
       ok: false,
       message: `Risco de colisao multi-sessao no working dir principal: ${reasons.join(', ')}`,
       details: [
         `working dir principal: ${root}`,
-        `branch: ${branch}${onProtected ? ' (protegida)' : ''}`,
+        `branch: ${branch}${onProtected ? ' (protegida)' : detached ? ' (detached)' : ''}`,
         `sujo: ${dirt.dirty ? `sim (${dirt.staged}s/${dirt.modified}m/${dirt.untracked}u)` : 'nao'}`,
         `atras de ${cfg.integrationBranch}: ${behind}${fast ? ' (sem fetch)' : ''}`,
         `${cfg.integrationBranch} em checkout em outra worktree: ${integrationElsewhere ? 'sim' : 'nao'}`,
       ],
-      signals: { isMain, dirty: dirt.dirty, behind, onProtected, branch },
-      fix_hint:
-        'Trabalhe numa worktree isolada: prismanage agent sync start <nome> (1 sessao por working dir).',
+      signals: { isMain, dirty: dirt.dirty, behind, onProtected, detached, branch },
+      fix_hint: fixHint,
       open_questions: [],
     };
   },
