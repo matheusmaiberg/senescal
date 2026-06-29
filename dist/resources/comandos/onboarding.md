@@ -12,10 +12,10 @@ Sistema de desenvolvimento orientado a especificações para features complexas.
 
 ```bash
 # Verificar estrutura
-ls -la .prisma/
+ls -la .prismanage/
 
 # Esperado:
-.prisma/
+.prismanage/
 ├── agentes/                    # Agentes especializados
 ├── checkpoints/                # Checkpoints de execução
 ├── comandos/                   # Comandos slash disponíveis
@@ -32,8 +32,8 @@ ls -la .prisma/
 ├── templates/                  # Templates de documentos
 └── workflows/                  # Workflows do sistema
 
-# MUDANÇA IMPORTANTE: Especificações movidas para .prisma/projeto/especificacoes/
-.prisma/
+# MUDANÇA IMPORTANTE: Especificações movidas para .prismanage/projeto/especificacoes/
+.prismanage/
 ├── agentes/           # Agentes especializados
 ├── comandos/          # Comandos slash disponíveis
 ├── configuracoes/     # Arquivos de configuração
@@ -44,10 +44,10 @@ ls -la .prisma/
 
 **Checklist:**
 
-- [ ] Pasta `.prisma/` existe
+- [ ] Pasta `.prismanage/` existe
 - [ ] Arquivo `.claude/CLAUDE.md` menciona Prisma
-- [ ] `.prisma/agentes/` contém agentes especializados
-- [ ] `.prisma/prompts/prisma-prompt.md` existe
+- [ ] `.prismanage/agentes/` contém agentes especializados
+- [ ] `.prismanage/prompts/prisma-prompt.md` existe
 
 ### Passo 2: Invocar o Prisma 🔧
 
@@ -60,7 +60,7 @@ Assistente: [invoca agente carregador] → [carrega prompt principal]
 
 **O que acontece:**
 
-- Carrega `.prisma/prompts/prisma-prompt.md`
+- Carrega `.prismanage/prompts/prisma-prompt.md`
 - Mostra workflow completo
 - Lista agentes disponíveis
 - Inicia processo de especificação
@@ -163,12 +163,12 @@ git commit -m "feat: implementa [feature] via Prisma workflow"
 ### "Não sei qual agente usar"
 
 **Causa**: Falta contexto de ativação
-**Fix**: Consultar `.prisma/agentes/[agente].md` seção "Quando Usar"
+**Fix**: Consultar `.prismanage/agentes/[agente].md` seção "Quando Usar"
 
 ### "Requisitos muito vagos"
 
 **Causa**: Formato estruturado não aplicado
-**Fix**: Revisar template em `.prisma/templates/requisitos.md`
+**Fix**: Revisar template em `.prismanage/templates/requisitos.md`
 
 ### "Design muito complexo"
 
@@ -186,19 +186,19 @@ git commit -m "feat: implementa [feature] via Prisma workflow"
 
 **Leitura Obrigatória** (antes da primeira spec):
 
-- `.prisma/prompts/prisma-prompt.md` - Workflow completo
-- `.prisma/onboarding.md` - Este documento
-- `.prisma/configuracoes/prisma.yaml` - Configurações do sistema
+- `.prismanage/prompts/prisma-prompt.md` - Workflow completo
+- `.prismanage/onboarding.md` - Este documento
+- `.prismanage/configuracoes/prisma.yaml` - Configurações do sistema
 
 **Referência** (durante specs):
 
-- `.prisma/templates/` - Templates de documentos
-- `.prisma/agentes/` - Documentação de cada agente
-- `.prisma/comandos/` - Comandos disponíveis
+- `.prismanage/templates/` - Templates de documentos
+- `.prismanage/agentes/` - Documentação de cada agente
+- `.prismanage/comandos/` - Comandos disponíveis
 
 **Avançado** (após 3+ specs):
 
-- `.prisma/projeto/arquitetura/` - Padrões arquiteturais
+- `.prismanage/projeto/arquitetura/` - Padrões arquiteturais
 - Agente meta - Melhorias no processo
 - Agente auditor - Health checks profundos
 
@@ -247,7 +247,7 @@ Você está onboarded quando:
 tree .prisma -L 2
 
 # Estrutura esperada:
-.prisma/
+.prismanage/
 ├── agentes/
 ├── comandos/
 ├── configuracoes/
@@ -265,7 +265,7 @@ tree .prisma -L 2
 
 ```bash
 # Listar agentes
-ls .prisma/agentes/
+ls .prismanage/agentes/
 
 # Principais agentes:
 # - analista (requisitos)
@@ -293,7 +293,7 @@ ls .prisma/agentes/
 
 ```bash
 # Verificar configuração principal
-cat .prisma/configuracoes/prisma.yaml | head -20
+cat .prismanage/configuracoes/prisma.yaml | head -20
 
 # Deve conter:
 # - version

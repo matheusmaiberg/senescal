@@ -1,4 +1,4 @@
-# Configuração de Integrações - Prisma for Claude Code
+# Configuração de Integrações - Prismanage
 
 claude:
   # Modo de invocação: 'cli' (Claude CLI) ou 'extension' (API futura)

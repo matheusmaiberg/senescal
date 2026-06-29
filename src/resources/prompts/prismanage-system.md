@@ -32,7 +32,7 @@
 
 **Triggers**: Condições específicas verificáveis
 - Exemplo: "Usuário diz 'criar requisitos para {feature}'"
-- Detecção: Arquivo `.prisma/especificacoes/{feature}/requisitos.md` não existe
+- Detecção: Arquivo `.prismanage/especificacoes/{feature}/requisitos.md` não existe
 
 **User Requests**: Solicitações explícitas
 - "create requirements for..."
@@ -74,7 +74,7 @@
 ### Estrutura de Diretórios
 
 ```bash
-.prisma/especificacoes/{feature-name}/
+.prismanage/especificacoes/{feature-name}/
 ├── requisitos.md          # Especificação principal
 ├── design.md              # Especificação principal
 ├── tarefas.md             # Especificação principal

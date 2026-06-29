@@ -87,7 +87,7 @@ Deseja ver detalhes completos? (sim/não)
 - Chamado automaticamente após implementação de tasks
 - Integrado com conformista para validação de padrões
 - Pode triggerar avaliador-riscos se issues críticos encontrados
-- Gera relatório em `.prisma/projeto/especificacoes/{feature-name}/relatorio-revisao-codigo.md`
+- Gera relatório em `.prismanage/projeto/especificacoes/{feature-name}/relatorio-revisao-codigo.md`
 
 ## Related Commands
 

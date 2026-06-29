@@ -25,7 +25,7 @@ export const frontmatter = {
   }
 };
 
-export const content = "<user_input>\nLAUNCH A SPEC DEVELOPMENT WORKFLOW\n\nCreate a requirements document for a new feature\n\nFeature Description: {{description}}\n\nWorkspace path: {{workspacePath}}\nSpec base path: {{specBasePath}}\n\nPlease:\n1. Choose an appropriate kebab-case name for this spec based on the description\n2. Create the directory structure with Prisma standard folders:\n   ```\n   {{specBasePath}}/{your-chosen-name}/\n   ├── requirements.md (pendente)\n   ├── design.md (pendente)\n   ├── tasks.md (pendente)\n   ├── artifacts/\n   ├── decisions/\n   └── reports/\n   ```\n3. Follow the spec development workflow\n\nYou have full control over the naming and file creation.\n</user_input>\n";
+export const content = "<user_input>\r\nLAUNCH A SPEC DEVELOPMENT WORKFLOW\r\n\r\nCreate a requirements document for a new feature\r\n\r\nFeature Description: {{description}}\r\n\r\nWorkspace path: {{workspacePath}}\r\nSpec base path: {{specBasePath}}\r\n\r\nPlease:\r\n1. Choose an appropriate kebab-case name for this spec based on the description\r\n2. Create the directory structure with Prisma standard folders:\r\n   ```\r\n   {{specBasePath}}/{your-chosen-name}/\r\n   ├── requirements.md (pendente)\r\n   ├── design.md (pendente)\r\n   ├── tasks.md (pendente)\r\n   ├── artifacts/\r\n   ├── decisions/\r\n   └── reports/\r\n   ```\r\n3. Follow the spec development workflow\r\n\r\nYou have full control over the naming and file creation.\r\n</user_input>\r\n";
 
 export default {
   frontmatter,

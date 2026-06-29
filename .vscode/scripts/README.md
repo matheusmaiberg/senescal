@@ -1,27 +1,27 @@
 # Scripts Prisma Sync
 
-Scripts para sincronizar os arquivos do Prisma (`.prisma/`) com a estrutura do Prisma for Claude Code (`.claude/`).
+Scripts para sincronizar os arquivos do Prismanage (`.prismanage/`) com a estrutura do Prismanage (`.claude/`).
 
 ## 📋 Arquivos
 
-- **prisma-sync.js** - Copia arquivos de `.prisma/` para `.claude/`
-- **prisma-cleanup.js** - Remove arquivos copiados
-- **prisma-files.json** - Tracking dos arquivos (gerado automaticamente)
+- **prismanage-sync.js** - Copia arquivos de `.prismanage/` para `.claude/`
+- **prismanage-cleanup.js** - Remove arquivos copiados
+- **prismanage-files.json** - Tracking dos arquivos (gerado automaticamente)
 
 ## 🚀 Uso
 
 ### Sincronizar arquivos
 
-Copia todos os arquivos de `.prisma/` para `.claude/`:
+Copia todos os arquivos de `.prismanage/` para `.claude/`:
 
 ```bash
 npm run prisma:sync
 ```
 
 Isso irá:
-- Copiar todos os arquivos de `.prisma/` → `.claude/`
+- Copiar todos os arquivos de `.prismanage/` → `.claude/`
 - Criar diretórios necessários
-- Gerar arquivo de tracking em `.vscode/scripts/prisma-files.json`
+- Gerar arquivo de tracking em `.vscode/scripts/prismanage-files.json`
 
 ### Limpar arquivos copiados
 
@@ -39,7 +39,7 @@ Isso irá:
 
 ## 📝 Arquivo de Tracking
 
-O arquivo `prisma-files.json` contém:
+O arquivo `prismanage-files.json` contém:
 
 ```json
 {
@@ -66,20 +66,20 @@ O arquivo `prisma-files.json` contém:
 
 Os scripts podem ser configurados editando as constantes no início de cada arquivo:
 
-**prisma-sync.js:**
+**prismanage-sync.js:**
 ```javascript
 const CONFIG = {
     sourceDir: '.prisma',           // Diretório fonte
     targetDir: '.claude',            // Diretório destino
-    trackingFile: '.vscode/scripts/prisma-files.json',
+    trackingFile: '.vscode/scripts/prismanage-files.json',
     excludeDirs: ['.git', 'node_modules', '.vscode']
 };
 ```
 
-**prisma-cleanup.js:**
+**prismanage-cleanup.js:**
 ```javascript
 const CONFIG = {
-    trackingFile: '.vscode/scripts/prisma-files.json'
+    trackingFile: '.vscode/scripts/prismanage-files.json'
 };
 ```
 
@@ -93,14 +93,14 @@ const CONFIG = {
 
 ### Workflow típico
 
-1. **Desenvolver no Prisma** (`.prisma/`)
+1. **Desenvolver no Prisma** (`.prismanage/`)
 2. **Sincronizar** com `npm run prisma:sync`
 3. **Usar com Prisma** (arquivos em `.claude/`)
 4. **Limpar quando necessário** com `npm run prisma:cleanup`
 
 ### Atualizar arquivos
 
-Se você modificar arquivos em `.prisma/`:
+Se você modificar arquivos em `.prismanage/`:
 
 ```bash
 npm run prisma:cleanup  # Remove versão antiga
@@ -120,7 +120,7 @@ Alguns diretórios em `.claude/` podem ter outros arquivos. O cleanup só remove
 ### Verificar o que foi copiado
 
 ```bash
-cat .vscode/scripts/prisma-files.json
+cat .vscode/scripts/prismanage-files.json
 ```
 
 ## 📊 Estatísticas

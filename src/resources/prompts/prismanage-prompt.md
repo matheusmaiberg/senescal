@@ -40,14 +40,14 @@ Quando o usuário descrever uma nova feature: (user_input: descrição da featur
    - [ ] Documento de Requisitos
    - [ ] Documento de Design
    - [ ] Planejamento de Tarefas
-3. Leia language_preference de .prisma/CLAUDE.md (para passar aos sub-agentes correspondentes no processo)
+3. Leia language_preference de .prismanage/CLAUDE.md (para passar aos sub-agentes correspondentes no processo)
 4. Crie a estrutura de diretórios com subpastas:
 
    ```bash
-   mkdir -p .prisma/especificacoes/{feature_name}/
-   mkdir -p .prisma/especificacoes/{feature_name}/relatorios/      # Relatórios de auditoria, QA, compliance
-   mkdir -p .prisma/especificacoes/{feature_name}/decisoes/        # ADRs e decisões arquiteturais
-   mkdir -p .prisma/especificacoes/{feature_name}/artefatos/       # Diagramas, sessões de brainstorm, arquivos de dados
+   mkdir -p .prismanage/especificacoes/{feature_name}/
+   mkdir -p .prismanage/especificacoes/{feature_name}/relatorios/      # Relatórios de auditoria, QA, compliance
+   mkdir -p .prismanage/especificacoes/{feature_name}/decisoes/        # ADRs e decisões arquiteturais
+   mkdir -p .prismanage/especificacoes/{feature_name}/artefatos/       # Diagramas, sessões de brainstorm, arquivos de dados
    ```
 
    **Uso das Subpastas**:
@@ -155,9 +155,9 @@ stateDiagram-v2
 
 | Feature                         | sub-agente                      | caminho                                                                                  |
 | ------------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------- |
-| Coleta de Requisitos            | analista(suporta paralelo)      | .prisma/especificacoes/{feature_name}/requisitos.md                                      |
-| Criar Documento de Design       | designer(suporta paralelo)      | .prisma/especificacoes/{feature_name}/design.md                                          |
-| Criar Lista de Tarefas          | planejador(suporta paralelo)    | .prisma/especificacoes/{feature_name}/tarefas.md                                         |
+| Coleta de Requisitos            | analista(suporta paralelo)      | .prismanage/especificacoes/{feature_name}/requisitos.md                                      |
+| Criar Documento de Design       | designer(suporta paralelo)      | .prismanage/especificacoes/{feature_name}/design.md                                          |
+| Criar Lista de Tarefas          | planejador(suporta paralelo)    | .prismanage/especificacoes/{feature_name}/tarefas.md                                         |
 | Juiz(opcional)                  | juiz(suporta paralelo)          | sem documento, chamar apenas quando usuário precisar avaliar documentos de especificação |
 | Implementar Tarefa(opcional)    | implementador(suporta paralelo) | sem documento, usar apenas quando usuário solicitar execução paralela (>=2)              |
 | Teste(opcional)                 | testador(chamada única)         | não precisa focar, pertence aos recursos de código                                       |
@@ -389,12 +389,12 @@ flowchart TD
 | Cenário                                                       | Arquivos | Cross-Refs | Validação | Coordenação | Pontos | Executor                         | Justificativa                            |
 | ------------------------------------------------------------- | -------- | ---------- | --------- | ----------- | ------ | -------------------------------- | ---------------------------------------- |
 | **Tarefas Simples (0-15 pts - Orquestrador Executa)**         |
-| Ler prisma.settings.json                                         | 1        | 0          | Simples   | 0           | 5      | Orquestrador                     | Leitura única, sem validação             |
+| Ler prismanage.settings.json                                         | 1        | 0          | Simples   | 0           | 5      | Orquestrador                     | Leitura única, sem validação             |
 | Grep para "MVP" em especificação                              | 1        | 0          | Simples   | 0           | 5      | Orquestrador                     | Busca única                              |
 | Renomear 1 arquivo com git mv                                 | 1        | 1-2        | Simples   | 0           | 8      | Orquestrador                     | Operação simples, poucas refs            |
 | Atualizar número de versão em 1 arquivo                       | 1        | 0          | Simples   | 0           | 5      | Orquestrador                     | Mudança de valor único                   |
 | Ler requisitos.md                                             | 1        | 0          | Simples   | 0           | 5      | Orquestrador                     | Leitura única                            |
-| Listar arquivos em .prisma/especificacoes/                    | 0        | 0          | Simples   | 0           | 2      | Orquestrador                     | Listagem de diretório                    |
+| Listar arquivos em .prismanage/especificacoes/                    | 0        | 0          | Simples   | 0           | 2      | Orquestrador                     | Listagem de diretório                    |
 | Contar linhas em design.md                                    | 1        | 0          | Simples   | 0           | 5      | Orquestrador                     | Métrica simples                          |
 | Verificar se mvp-guidelines.md existe                         | 1        | 0          | Simples   | 0           | 5      | Orquestrador                     | Verificação de existência                |
 | Encontrar títulos duplicados em especificação                 | 1        | 0          | Simples   | 0           | 5      | Orquestrador                     | Scan baseado em grep                     |
@@ -405,7 +405,7 @@ flowchart TD
 | Adicionar checkpoint MVP ao analista                          | 1        | 1-2        | Lógica    | 0           | 16     | Contextual                       | Arquivo único, mudança lógica            |
 | Criar agent-decision-matrix.md                                | 1        | 0          | Lógica    | 5           | 18     | Contextual                       | Novo doc, saídas de agentes              |
 | Renomear 5 arquivos de MAIÚSCULAS para kebab-case             | 5        | 6+         | Simples   | 0           | 23     | Contextual                       | Muitos arquivos, muitas refs             |
-| Atualizar prisma.settings.json com 3 seções                      | 1        | 0          | Lógica    | 0           | 16     | Contextual                       | Arquivo único, estrutura lógica          |
+| Atualizar prismanage.settings.json com 3 seções                      | 1        | 0          | Lógica    | 0           | 16     | Contextual                       | Arquivo único, estrutura lógica          |
 | Validar referências cruzadas em especificação                 | 3        | 6+         | Lógica    | 0           | 25     | Contextual                       | Múltiplos arquivos, validação            |
 | Comparar 2 versões de requisitos.md                           | 2        | 0          | Lógica    | 0           | 18     | Contextual                       | Múltiplos arquivos, análise              |
 | Extrair lições de 3 ADRs                                      | 3        | 0          | Domínio   | 0           | 20     | Contextual                       | Múltiplos arquivos, expertise            |

@@ -18,7 +18,7 @@ editores_suportados:
 # Configuração por Editor
 vscode:
   habilitado: true
-  extensao_id: 'prisma-for-cc'
+  extensao_id: 'prismanage'
 
   # Comandos disponíveis no editor
   comandos:

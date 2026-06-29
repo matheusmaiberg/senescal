@@ -9,7 +9,7 @@ metadata:
 
 # Informações do Projeto
 projeto:
-  nome: 'prisma-for-cc'
+  nome: 'prismanage'
   tipo: 'vscode-extension'
   descricao: 'VSCode extension que integra Sistema Prisma com Claude Code'
   framework: 'TypeScript + VSCode API'
@@ -44,7 +44,7 @@ migracoes:
 
     - nome: 'path-standardization'
       data: '2025-11-02'
-      descricao: 'Padronização de paths para .prisma/projeto/especificacoes'
+      descricao: 'Padronização de paths para .prismanage/projeto/especificacoes'
 
   pendentes: []
 

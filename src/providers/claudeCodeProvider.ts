@@ -82,7 +82,7 @@ export class ClaudeCodeProvider {
      * Invokes Claude Code in a new terminal on the right side (split view) with the given prompt
      * Returns the terminal instance for potential renaming
      */
-    async invokeClaudeSplitView(prompt: string, title: string = 'Prisma for Claude Code'): Promise<vscode.Terminal> {
+    async invokeClaudeSplitView(prompt: string, title: string = 'Prismanage'): Promise<vscode.Terminal> {
         try {
             // 获取 PermissionManager 并检查权限
             const permissionManager = getPermissionManager();

@@ -11,9 +11,9 @@ metadata:
 comandos:
   # === INICIALIZAÇÃO ===
   iniciar:
-    nome: '/prisma:iniciar'
-    descricao: 'Inicializa o sistema Prisma e carrega o agente orquestrador principal'
-    agente: 'prisma'
+    nome: '/prismanage:iniciar'
+    descricao: 'Inicializa o sistema Prismanage e carrega o agente orquestrador principal'
+    agente: 'prismanage'
     habilitado: true
     alias: ['/iniciar', '/start']
 
@@ -27,7 +27,7 @@ comandos:
   nova-especificacao:
     nome: '/especificacao:nova'
     descricao: 'Cria nova especificação de feature'
-    agente: 'prisma'
+    agente: 'prismanage'
     habilitado: true
     alias: ['/nova-spec', '/new-spec']
 

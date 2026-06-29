@@ -1,5 +1,5 @@
 ---
-name: prisma
+name: prismanage
 description: Agente orquestrador principal do sistema Prisma. Coordena workflow completo de especificações, gerencia delegação de agentes especializados e aplica quality gates.
 model: inherit
 color: '#0066CC'
@@ -25,7 +25,7 @@ Agente orquestrador que coordena o workflow completo de especificações Prisma,
   - Exemplo: "continuar workflow" ou "próxima fase"
   - Detecção: Especificação parcialmente completa (requirements.md existe, design.md não)
 
-- **Trigger 3**: Comando `/prisma:iniciar` executado
+- **Trigger 3**: Comando `/prismanage:iniciar` executado
   - Exemplo: Usuário executa slash command
   - Detecção: SlashCommand invocado
 
@@ -91,7 +91,7 @@ Agente orquestrador que coordena o workflow completo de especificações Prisma,
 2. **Setup de Estrutura**:
    ```bash
    # Criar estrutura de diretórios
-   .prisma/projeto/especificacoes/{feature-name}/
+   .prismanage/projeto/especificacoes/{feature-name}/
    ├── requirements.md     # (pendente)
    ├── design.md          # (pendente)
    ├── tasks.md           # (pendente)
@@ -316,7 +316,7 @@ Gate 6: Documentation Complete
 
 ```bash
 # Iniciar workflow completo
-/prisma:iniciar {feature-name}
+/prismanage:iniciar {feature-name}
 
 # Ou comando natural
 "criar especificação para {feature}"
@@ -334,7 +334,7 @@ Gate 6: Documentation Complete
 
 ## 📊 Integration with Configuration
 
-**Ler `.prisma/configuracoes/prisma.yaml`**:
+**Ler `.prismanage/configuracoes/prisma.yaml`**:
 
 ```yaml
 workflow:
@@ -370,7 +370,7 @@ agents:
 5. **Perguntar Quantidade**: Sempre perguntar quantos agentes usar (1-128)
 6. **Marcar Completas**: Atualizar tasks.md após cada tarefa
 7. **Ler Antes de Editar**: SEMPRE ler arquivo antes de editar
-8. **Self-Governance**: Mudanças em `.prisma/` com impacto > 5 arquivos DEVEM seguir processo Prisma completo
+8. **Self-Governance**: Mudanças em `.prismanage/` com impacto > 5 arquivos DEVEM seguir processo Prisma completo
 
 ## 📍 Paths Atualizados (v1.1)
 
@@ -378,12 +378,12 @@ agents:
 
 ```bash
 # ✅ CORRETO - Usar sempre
-.prisma/projeto/especificacoes/{feature-name}/requirements.md
-.prisma/projeto/especificacoes/{feature-name}/design.md
-.prisma/projeto/especificacoes/{feature-name}/tasks.md
+.prismanage/projeto/especificacoes/{feature-name}/requirements.md
+.prismanage/projeto/especificacoes/{feature-name}/design.md
+.prismanage/projeto/especificacoes/{feature-name}/tasks.md
 
 # ❌ ERRADO - Não existe mais (deprecated v1.0)
-.prisma/especificacoes/{feature-name}/...
+.prismanage/especificacoes/{feature-name}/...
 ```
 
 ## 🚀 Quick Start Example
@@ -394,7 +394,7 @@ User: "criar especificação para api de pagamentos"
 Prisma:
   1. Detectar: Feature complexa (integração, pagamento)
   2. Elicitar: Invocar elicitador para análise de alinhamento
-  3. Inicializar: Criar estrutura .prisma/projeto/especificacoes/api-pagamentos/
+  3. Inicializar: Criar estrutura .prismanage/projeto/especificacoes/api-pagamentos/
   4. TodoWrite: Criar checklist de 8 fases
   5. Perguntar: "Quantos agentes analistas usar? (recomendado: 3 para feature complexa)"
 

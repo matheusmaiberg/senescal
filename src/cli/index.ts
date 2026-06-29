@@ -94,7 +94,7 @@ Exemplos:
   $ prismanage help        # Mostrar esta ajuda
 
 Mais informações:
-  https://github.com/matheusmaiberg/prismanage
+  https://github.com/matheusmaiberg/prismanage.ai
 `);
     }
 }

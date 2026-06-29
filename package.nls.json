@@ -37,7 +37,7 @@
   "config.views.steering.visible": "Show Steering view",
   "config.views.mcp.visible": "Show MCP Servers view",
   "config.views.settings.visible": "Show Settings view",
-  "welcome.overview": "Configure Prisma for Claude Code\n\n[$(gear) Open Settings](command:prismanage.settings.open)\n[$(question) Help](command:prismanage.help.open)",
+  "welcome.overview": "Configure Prismanage\n\n[$(gear) Open Settings](command:prismanage.settings.open)\n[$(question) Help](command:prismanage.help.open)",
   "welcome.specs": "Build complex features with structured planning\n\n[$(plus) Create New Spec](command:prismanage.spec.create)\n\n[$(sparkle) Create New Spec With Agents](command:prismanage.spec.createWithAgents)",
   "welcome.hooks": "Automate repetitive tasks with smart triggers",
   "welcome.steering": "[$(globe) Create User Rule](command:prismanage.steering.createUserRule)\n\n[$(root-folder) Create Project Rule](command:prismanage.steering.createProjectRule)",

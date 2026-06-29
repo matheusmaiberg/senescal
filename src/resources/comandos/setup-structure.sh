@@ -273,7 +273,7 @@ Esta pasta contém toda a documentação centralizada do projeto.
 
 - **projeto/especificacoes/**: Documentos PERMANENTES de features (versionados)
 - **projeto/relatorios/**: Relatórios de ANÁLISE permanentes
-- **.prisma/relatorios/**: Relatórios de EXECUÇÃO temporários (podem ser limpos)
+- **.prismanage/relatorios/**: Relatórios de EXECUÇÃO temporários (podem ser limpos)
 
 ## Como Navegar
 
@@ -333,8 +333,8 @@ cp -r _template minha-feature
 ## Ver Também
 
 - Template: `_template/`
-- Onboarding: `.prisma/comandos/onboarding.md`
-- Workflow completo: `.prisma/prompts/prisma-prompt.md`
+- Onboarding: `.prismanage/comandos/onboarding.md`
+- Workflow completo: `.prismanage/prompts/prisma-prompt.md`
 EOF
 
 echo "  ✅ projeto/README.md"
@@ -368,7 +368,7 @@ echo "  $PRISMA_DIR"
 echo ""
 echo "🎯 Próximos passos:"
 echo "  1. Verificar estrutura: tree .prisma -L 2"
-echo "  2. Ler onboarding: cat .prisma/comandos/onboarding.md"
+echo "  2. Ler onboarding: cat .prismanage/comandos/onboarding.md"
 echo "  3. Iniciar primeira spec: Invocar workflow Prisma"
 echo ""
 echo "🎉 Pronto para usar o Prisma!"

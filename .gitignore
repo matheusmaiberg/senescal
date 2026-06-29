@@ -12,3 +12,6 @@ nul
 # VSCode settings locais
 .vscode/settings.local.json
 # .prisma
+
+# Build artifact do empacotamento (vsce package)
+*.vsix

@@ -1,22 +1,22 @@
-# Configuração de Paths - Prisma for Claude Code
+# Configuração de Paths - Prismanage
 # Paths são relativos ao workspace root
-# Documentação: https://github.com/matheusmaiberg/prisma/wiki/yaml-configs
+# Documentação: https://github.com/matheusmaiberg/prismanage.ai/wiki/yaml-configs
 
 paths:
   # Diretório onde agentes built-in são instalados
-  agents: .claude/agents/prisma
+  agents: .claude/agents/prismanage
 
   # Diretório de system prompts globais
   prompts: .claude/system-prompts
 
   # Diretório de slash commands
-  commands: .claude/commands/prisma
+  commands: .claude/commands/prismanage
 
   # Diretório de templates de especificações
   templates: .claude/templates
 
   # Diretório de especificações de features
-  specs: .prisma/projeto/especificacoes
+  specs: .prismanage/projeto/especificacoes
 
   # Diretório de steering documents
   steering: .claude/steering

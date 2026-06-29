@@ -25,7 +25,7 @@ varredura:
     - "./" (raiz - READMEs soltos)
     - "src/" (documentação inline)
     - "docs/" (documentação de usuário)
-    - ".prisma/" (documentação técnica)
+    - ".prismanage/" (documentação técnica)
     - ".claude/" (documentação legada)
 
   padrões_busca:
@@ -54,7 +54,7 @@ classificacao:
 
     technical_docs:
       audiencia: "Desenvolvedores, arquitetos"
-      destino: ".prisma/projeto/"
+      destino: ".prismanage/projeto/"
       exemplos:
         - Architecture patterns
         - Coding standards
@@ -62,7 +62,7 @@ classificacao:
 
     spec_docs:
       audiencia: "Agentes, feature developers"
-      destino: ".prisma/projeto/especificacoes/{feature}/"
+      destino: ".prismanage/projeto/especificacoes/{feature}/"
       exemplos:
         - requirements.md
         - design.md
@@ -91,11 +91,11 @@ classificacao:
 |----------|------------------|
 | **Quem é a audiência?** | |
 | Usuários finais? | → `docs/` |
-| Desenvolvedores internos? | → `.prisma/projeto/` |
-| Agentes Prisma? | → `.prisma/projeto/especificacoes/` |
+| Desenvolvedores internos? | → `.prismanage/projeto/` |
+| Agentes Prisma? | → `.prismanage/projeto/especificacoes/` |
 | Time futuro (decisões)? | → `docs/decisions/` |
 | **O que documenta?** | |
-| Código/implementação? | → `.prisma/projeto/` |
+| Código/implementação? | → `.prismanage/projeto/` |
 | Produto/features? | → `docs/` |
 | Decisões/trade-offs? | → `docs/decisions/` |
 | **Está obsoleto?** | |
@@ -252,7 +252,7 @@ Output esperado:
 
 📁 Analisando ./src/services/README.md
    ⚠️ Mal localizado
-   → Deveria estar em: .prisma/projeto/architecture/services.md
+   → Deveria estar em: .prismanage/projeto/architecture/services.md
    → Razão: Documentação técnica de arquitetura
 
    Mover arquivo? (y/n): y
@@ -260,7 +260,7 @@ Output esperado:
 
 [... continua para cada arquivo ...]
 
-📊 Relatório final gerado em: .prisma/relatorios/doc-organization-2025-01-15.md
+📊 Relatório final gerado em: .prismanage/relatorios/doc-organization-2025-01-15.md
 ```
 
 ### Exemplo 2: Dry Run para Análise
@@ -297,7 +297,7 @@ obsoleto_quando:
   - arquivo_contém: ["Prisma ORM", "NextAuth", "Payload CMS"]
   - path_contém: ["prisma/", "auth/", "payload/"]
   - não_referenciado_por: 30_dias
-  - tecnologia_em: ".prisma/configuracoes/prisma.yaml → migrations.completed"
+  - tecnologia_em: ".prismanage/configuracoes/prisma.yaml → migrations.completed"
 ```
 
 ### Detectar ADRs Não Documentados
@@ -329,7 +329,7 @@ link_check:
 
 ## ⚙️ Configuração
 
-### Arquivo de Configuração: `.prisma/configuracoes/doc-organizer.yaml`
+### Arquivo de Configuração: `.prismanage/configuracoes/doc-organizer.yaml`
 
 ```yaml
 doc_organizer:
@@ -339,7 +339,7 @@ doc_organizer:
     - "./"
     - "src/"
     - "docs/"
-    - ".prisma/"
+    - ".prismanage/"
 
   ignore_paths:
     - "node_modules/"
@@ -363,7 +363,7 @@ doc_organizer:
 
   reporting:
     generate_report: true
-    report_path: ".prisma/relatorios/"
+    report_path: ".prismanage/relatorios/"
     include_metrics: true
 ```
 

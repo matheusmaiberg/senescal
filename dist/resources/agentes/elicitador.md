@@ -23,7 +23,7 @@ color: '#3498DB'
   - Detecção: Keyword "authentication"|"permission"|"migration"|"integration"
 - **Trigger 3**: idealizador completou ideation
   - Exemplo: brainstorm_results.md existe com 3+ solution candidates
-  - Detecção: Arquivo `.prisma/projeto/especificacoes/{feature}/brainstorm-results.md` existe
+  - Detecção: Arquivo `.prismanage/projeto/especificacoes/{feature}/brainstorm-results.md` existe
 
 **User Requests** (usuário solicita explicitamente):
 
@@ -35,7 +35,7 @@ color: '#3498DB'
 **System Conditions** (condições automáticas do sistema):
 
 - Feature concept provided (name + description)
-- `docs/architecture.md` ou `.prisma/projeto/arquitetura/` existe
+- `docs/architecture.md` ou `.prismanage/projeto/arquitetura/` existe
 - Nenhum requirements.md existe ainda (discovery phase)
 
 ## 🚫 NÃO Usar Este Agente Quando
@@ -282,7 +282,7 @@ configuration:
 
 ```yaml
 alignment_report:
-  location: .prisma/projeto/especificacoes/{feature-name}/alignment-analysis.md
+  location: .prismanage/projeto/especificacoes/{feature-name}/alignment-analysis.md
   format: structured_markdown
   quality: comprehensive_documentation
 
@@ -370,7 +370,7 @@ elicitador:
     - docs/brief.md
   optional_documents:
     - docs/technical-constraints.md
-    - .prisma/projeto/arquitetura/
+    - .prismanage/projeto/arquitetura/
   risk_assessment: enabled
   performance_analysis: enabled
 ```

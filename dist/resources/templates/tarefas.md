@@ -1,6 +1,6 @@
 # Tarefas de Implementação - {NOME_FUNCIONALIDADE}
 
-> **Contexto do Prisma**: Este arquivo de tarefas faz parte do Sistema Prisma de desenvolvimento orientado a especificações. Para entender o contexto completo da migração e convenções do projeto, leia `.prisma/tarefas.md`.
+> **Contexto do Prisma**: Este arquivo de tarefas faz parte do Sistema Prisma de desenvolvimento orientado a especificações. Para entender o contexto completo da migração e convenções do projeto, leia `.prismanage/tarefas.md`.
 
 ## Metadados
 
@@ -8,7 +8,7 @@
 - **Criado em**: {DATA}
 - **Última Atualização**: {DATA}
 - **Status**: Não Iniciado
-- **Localização**: `.prisma/especificacoes/{nome-funcionalidade}/tarefas.md`
+- **Localização**: `.prismanage/especificacoes/{nome-funcionalidade}/tarefas.md`
 - **Baseado nos Documentos**:
   - **Requisitos**: requisitos.md v{VERSAO}
   - **Design**: design.md v{VERSAO}
@@ -422,9 +422,9 @@ Os status possíveis para cada tarefa são:
 
 Artefatos relacionados a esta especificação devem ser armazenados em:
 
-- **Relatórios**: `.prisma/especificacoes/{nome-funcionalidade}/relatorios/`
-- **Decisões**: `.prisma/especificacoes/{nome-funcionalidade}/decisoes/`
-- **Artefatos**: `.prisma/especificacoes/{nome-funcionalidade}/artefatos/`
+- **Relatórios**: `.prismanage/especificacoes/{nome-funcionalidade}/relatorios/`
+- **Decisões**: `.prismanage/especificacoes/{nome-funcionalidade}/decisoes/`
+- **Artefatos**: `.prismanage/especificacoes/{nome-funcionalidade}/artefatos/`
 
 ## Acompanhamento de Progresso
 

@@ -393,10 +393,10 @@ review_handoff:
 
 ```yaml
 outputs:
-  analysis_report: '.prisma/projeto/especificacoes/{{feature}}/standards-report.md'
-  pattern_checklist: '.prisma/projeto/especificacoes/{{feature}}/patterns-checklist.md'
-  refactoring_guide: '.prisma/projeto/especificacoes/{{feature}}/refactoring-recommendations.md'
-  architecture_diagram: '.prisma/projeto/especificacoes/{{feature}}/architecture-overview.md'
+  analysis_report: '.prismanage/projeto/especificacoes/{{feature}}/standards-report.md'
+  pattern_checklist: '.prismanage/projeto/especificacoes/{{feature}}/patterns-checklist.md'
+  refactoring_guide: '.prismanage/projeto/especificacoes/{{feature}}/refactoring-recommendations.md'
+  architecture_diagram: '.prismanage/projeto/especificacoes/{{feature}}/architecture-overview.md'
 ```
 
 ## Advanced Pattern Detection
@@ -760,10 +760,10 @@ Antes de invocar este agente, verificar:
 
 ## 📚 Referências
 
-- **Especificação Base**: `.prisma/projeto/especificacoes/meta-agent-improvement/requirements.md` → FR14
-- **Design Doc**: `.prisma/projeto/especificacoes/meta-agent-improvement/design.md` → Section 17 (Activation Context)
+- **Especificação Base**: `.prismanage/projeto/especificacoes/meta-agent-improvement/requirements.md` → FR14
+- **Design Doc**: `.prismanage/projeto/especificacoes/meta-agent-improvement/design.md` → Section 17 (Activation Context)
 - **Related ADRs**: Clean Architecture, Design Patterns Strategy
-- **Overlap Guide**: `.prisma/docs/agent-overlap-guide.md`
+- **Overlap Guide**: `.prismanage/docs/agent-overlap-guide.md`
 - **SOLID Principles**: Detailed explanation in project docs
 
 ---

@@ -1,9 +1,9 @@
-# Prisma for Claude Code
+# Prismanage
 
-[![Visual Studio Marketplace](https://img.shields.io/vscode-marketplace/v/heisebaiyun.prisma-for-cc.svg?style=flat-square)](https://marketplace.visualstudio.com/items?itemName=heisebaiyun.prisma-for-cc)
-[![Downloads](https://img.shields.io/vscode-marketplace/d/heisebaiyun.prisma-for-cc.svg?style=flat-square)](https://marketplace.visualstudio.com/items?itemName=heisebaiyun.prisma-for-cc)
-[![GitHub stars](https://img.shields.io/github/stars/heisebaiyun/prisma.svg?style=flat-square)](https://github.com/heisebaiyun/prisma/stargazers)
-[![GitHub issues](https://img.shields.io/github/issues/heisebaiyun/prisma.svg?style=flat-square)](https://github.com/heisebaiyun/prisma/issues)
+[![Visual Studio Marketplace](https://img.shields.io/vscode-marketplace/v/matheusmaiberg.prismanage.svg?style=flat-square)](https://marketplace.visualstudio.com/items?itemName=matheusmaiberg.prismanage)
+[![Downloads](https://img.shields.io/vscode-marketplace/d/matheusmaiberg.prismanage.svg?style=flat-square)](https://marketplace.visualstudio.com/items?itemName=matheusmaiberg.prismanage)
+[![GitHub stars](https://img.shields.io/github/stars/matheusmaiberg/prismanage.ai.svg?style=flat-square)](https://github.com/matheusmaiberg/prismanage.ai/stargazers)
+[![GitHub issues](https://img.shields.io/github/issues/matheusmaiberg/prismanage.ai.svg?style=flat-square)](https://github.com/matheusmaiberg/prismanage.ai/issues)
 
 ## 📖 Traduções
 
@@ -14,7 +14,7 @@
 
 > [!IMPORTANT]
 > **🎉 Novo: Prisma CLI para Sincronização de Arquivos!**
-> Inclui uma poderosa ferramenta CLI para sincronizar arquivos de `.prisma/` para o diretório `.claude/`, com rastreamento e recursos de limpeza.
+> Inclui uma poderosa ferramenta CLI para sincronizar arquivos de `.prismanage/` para o diretório `.claude/`, com rastreamento e recursos de limpeza.
 
 Uma extensão VSCode que traz desenvolvimento orientado a especificações para o Claude Code com sincronização integrada de arquivos. Gerencie suas specs, documentos de steering e configurações do Prisma visualmente enquanto aproveita os poderosos recursos de IA do Claude Code.
 
@@ -22,7 +22,7 @@ Uma extensão VSCode que traz desenvolvimento orientado a especificações para 
 
 ### 🔄 Prisma CLI
 
-- **Comando Sync**: Copia todos os arquivos de `.prisma/` para `.claude/` com rastreamento
+- **Comando Sync**: Copia todos os arquivos de `.prismanage/` para `.claude/` com rastreamento
 - **Comando Cleanup**: Remove todos os arquivos sincronizados com confirmação
 - **Rastreamento de Arquivos**: Rastreamento baseado em JSON para operações reversíveis
 - **Exclusões Inteligentes**: Exclui automaticamente `.git`, `node_modules` e `.vscode`
@@ -92,38 +92,38 @@ prisma cleanup
 
 1. Abra o VSCode
 2. Vá para Extensões (Cmd+Shift+X)
-3. Procure por "Prisma for Claude Code"
+3. Procure por "Prismanage"
 4. Clique em Instalar
 
 Ou via linha de comando:
 
 ```bash
-code --install-extension heisebaiyun.prisma-for-cc
+code --install-extension matheusmaiberg.prismanage
 ```
 
 **Usuários do Cursor:**
 A extensão está disponível no OpenVSX Registry. No Cursor:
 
 1. Vá para Extensões
-2. Procure por "Prisma for Claude Code"
+2. Procure por "Prismanage"
 3. Clique em Instalar
 
 Ou via linha de comando:
 
 ```bash
-cursor --install-extension heisebaiyun.prisma-for-cc
+cursor --install-extension matheusmaiberg.prismanage
 ```
 
 ### Do arquivo VSIX
 
-Baixe o arquivo `.vsix` mais recente dos [GitHub Releases](https://github.com/heisebaiyun/prisma/releases/latest), então:
+Baixe o arquivo `.vsix` mais recente dos [GitHub Releases](https://github.com/matheusmaiberg/prismanage.ai/releases/latest), então:
 
 ```bash
 # VSCode
-code --install-extension prisma-for-cc-{versao-mais-recente}.vsix
+code --install-extension prismanage-{versao-mais-recente}.vsix
 
 # Cursor
-cursor --install-extension prisma-for-cc-{versao-mais-recente}.vsix
+cursor --install-extension prismanage-{versao-mais-recente}.vsix
 ```
 
 Substitua `{versao-mais-recente}` pelo número real da versão.
@@ -146,7 +146,7 @@ prisma sync
 
 Isso irá:
 
-1. Copiar todos os arquivos de `.prisma/` para `.claude/`
+1. Copiar todos os arquivos de `.prismanage/` para `.claude/`
 2. Criar um arquivo de rastreamento em `.vscode/scripts/prisma-files.json`
 3. Mostrar progresso detalhado com contagens de arquivos e tamanhos
 
@@ -204,7 +204,7 @@ Crie orientação específica do projeto:
 
 ## Configuração
 
-As configurações são armazenadas em `.claude/settings/prisma.settings.json`:
+As configurações são armazenadas em `.claude/settings/prismanage.settings.json`:
 
 ```json
 {
@@ -245,7 +245,7 @@ A extensão cria a seguinte estrutura no seu workspace:
 │       ├── design.md        # Como construir
 │       └── tasks.md         # Passos de implementação
 ├── agents/                  # Agentes do Claude Code
-│   └── prisma/              # Agentes integrados (auto-inicializados)
+│   └── prismanage/          # Agentes integrados (auto-inicializados)
 │       ├── spec-requirements.md
 │       ├── spec-design.md
 │       ├── spec-tasks.md
@@ -258,9 +258,9 @@ A extensão cria a seguinte estrutura no seu workspace:
 │   ├── tech.md             # Padrões técnicos
 │   └── structure.md        # Organização de código
 └── settings/
-    └── prisma.settings.json # Configurações da extensão
+    └── prismanage.settings.json # Configurações da extensão
 
-.prisma/                     # Seus arquivos fonte do Prisma (não modificados)
+.prismanage/                     # Seus arquivos fonte do Prisma (não modificados)
 └── ...                      # Qualquer estrutura que você quiser
 
 .vscode/
@@ -304,7 +304,7 @@ Para mais detalhes da CLI, veja [src/cli/README.md](src/cli/README.md)
 
 ```bash
 # Clone o repositório
-git clone https://github.com/heisebaiyun/prisma.git
+git clone https://github.com/matheusmaiberg/prismanage.ai.git
 cd prisma
 
 # Instale as dependências
@@ -332,7 +332,7 @@ npm link
 # Build do pacote VSIX
 npm run package
 
-# Saída: prisma-for-cc-{versao-mais-recente}.vsix
+# Saída: prismanage-{versao-mais-recente}.vsix
 ```
 
 ### Gerenciamento de Changelog
@@ -390,4 +390,4 @@ Licença MIT - veja [LICENSE](./LICENSE) para detalhes
 
 ---
 
-**Prisma for Claude Code** - Inspirado em [Kiro for Claude Code](https://github.com/notdp/kiro-for-cc)
+**Prismanage** - Inspirado em [Kiro for Claude Code](https://github.com/notdp/kiro-for-cc)

@@ -156,8 +156,8 @@
 - Este documento segue o formato EARS (Easy Approach to Requirements Syntax)
 - Todos os requisitos devem ser testáveis e mensuráveis
 - Prioridades devem ser definidas em colaboração com stakeholders
-- Este arquivo é criado pelo agente **analista** e está localizado em `.prisma/especificacoes/{nome-da-feature}/requisitos.md`
+- Este arquivo é criado pelo agente **analista** e está localizado em `.prismanage/especificacoes/{nome-da-feature}/requisitos.md`
 - Documentos relacionados: `design.md`, `tarefas.md`
-- Relatórios são salvos em `.prisma/especificacoes/{nome-da-feature}/relatorios/`
-- Decisões são registradas em `.prisma/especificacoes/{nome-da-feature}/decisoes/`
-- Artefatos são armazenados em `.prisma/especificacoes/{nome-da-feature}/artefatos/`
+- Relatórios são salvos em `.prismanage/especificacoes/{nome-da-feature}/relatorios/`
+- Decisões são registradas em `.prismanage/especificacoes/{nome-da-feature}/decisoes/`
+- Artefatos são armazenados em `.prismanage/especificacoes/{nome-da-feature}/artefatos/`

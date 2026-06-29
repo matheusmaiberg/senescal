@@ -433,7 +433,7 @@ Débito Técnico:             2.5/10 (Baixo) ✅
 - Pode acionar agente decisor para decisões estratégicas
 - Sugere chamadas ao agente revisor ou conformista
 - Atualiza lições aprendidas na especificação
-- Gera relatório em `.prisma/projeto/especificacoes/{nome-feature}/relatorio-auditoria.md`
+- Gera relatório em `.prismanage/projeto/especificacoes/{nome-feature}/relatorio-auditoria.md`
 
 ## Gatilhos de Auditoria
 

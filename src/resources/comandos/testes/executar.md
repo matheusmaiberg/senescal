@@ -202,9 +202,9 @@ Ready for code-review? (sim/não)
 
 ## Test Report Files
 
-- Test results: `.prisma/projeto/especificacoes/{feature-name}/test-report.md`
-- Coverage: `.prisma/projeto/especificacoes/{feature-name}/coverage-report.html`
-- Failed tests: `.prisma/projeto/especificacoes/{feature-name}/test-failures.log`
+- Test results: `.prismanage/projeto/especificacoes/{feature-name}/test-report.md`
+- Coverage: `.prismanage/projeto/especificacoes/{feature-name}/coverage-report.html`
+- Failed tests: `.prismanage/projeto/especificacoes/{feature-name}/test-failures.log`
 
 ## Quality Gates
 

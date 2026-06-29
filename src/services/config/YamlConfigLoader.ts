@@ -8,14 +8,14 @@ import { PathsConfigSchema, IntegrationsConfigSchema, QualityConfigSchema } from
  * Singleton que carrega, valida e sanitiza configurações YAML do Prisma.
  *
  * Implementa proteção contra path traversal (ADR-001, RS001-RS003).
- * Carrega YAMLs de `.prisma/configuracoes/prisma/` e aplica validação Zod.
+ * Carrega YAMLs de `.prismanage/configuracoes/prisma/` e aplica validação Zod.
  *
  * @example
  * ```typescript
  * const loader = YamlConfigLoader.getInstance();
  * const configs = await loader.loadAll('/path/to/workspace');
  * if (configs) {
- *   console.log(configs.paths.agents); // '.claude/agents/prisma'
+ *   console.log(configs.paths.agents); // '.claude/agents/prismanage'
  * }
  * ```
  */
@@ -63,7 +63,7 @@ export class YamlConfigLoader {
      * const configs = await loader.loadAll('/path/to/workspace');
      *
      * if (configs) {
-     *   console.log(configs.paths.agents);  // '.claude/agents/prisma'
+     *   console.log(configs.paths.agents);  // '.claude/agents/prismanage'
      *   console.log(configs.integrations.invocationMode); // 'cli'
      *   console.log(configs.quality.enabled); // true
      * }
@@ -261,7 +261,7 @@ export class YamlConfigLoader {
             prompts: '.claude/system-prompts',
             commands: '.claude/commands/prismanage',
             templates: '.claude/templates',
-            specs: '.prismanage/specifications',
+            specs: '.prismanage/projeto/especificacoes',
             steering: '.claude/steering',
             settings: '.claude/settings'
         };
@@ -295,7 +295,7 @@ paths:
   prompts: .claude/system-prompts
   commands: .claude/commands/prismanage
   templates: .claude/templates
-  specs: .prismanage/specifications
+  specs: .prismanage/projeto/especificacoes
   steering: .claude/steering
   settings: .claude/settings
 `;
@@ -340,9 +340,9 @@ export interface YamlConfigs {
      * @example
      * ```typescript
      * {
-     *   agents: '.claude/agents/prisma',
+     *   agents: '.claude/agents/prismanage',
      *   prompts: '.claude/system-prompts',
-     *   commands: '.claude/commands/prisma'
+     *   commands: '.claude/commands/prismanage'
      * }
      * ```
      */

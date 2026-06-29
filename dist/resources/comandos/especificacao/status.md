@@ -20,7 +20,7 @@ Exibe status detalhado de uma especificação, incluindo progresso, quality gate
 
 ## What It Does
 
-1. Localiza especificação em `.prisma/projeto/especificacoes/{feature-name}/`
+1. Localiza especificação em `.prismanage/projeto/especificacoes/{feature-name}/`
 2. Lê todos os documentos (requisitos, design, tarefas)
 3. Analisa progresso de implementação
 4. Verifica quality gates

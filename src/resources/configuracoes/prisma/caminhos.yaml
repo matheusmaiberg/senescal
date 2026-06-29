@@ -5,33 +5,33 @@ metadata:
 
 recursos:
   agentes:
-    caminho: '.prisma/agentes'
+    caminho: '.prismanage/agentes'
     subpastas: []
 
   comandos:
-    caminho: '.prisma/comandos'
+    caminho: '.prismanage/comandos'
     subpastas: []
 
   projeto:
-    caminho: '.prisma/projeto'
+    caminho: '.prismanage/projeto'
     subpastas: [especificacoes, mapa, arquitetura, analises, checklists, auditoria, relatorios, revisoes, sumarios, padroes]
 
   prompts:
-    caminho: '.prisma/prompts'
+    caminho: '.prismanage/prompts'
     subpastas: []
 
   templates:
-    caminho: '.prisma/templates'
+    caminho: '.prismanage/templates'
     subpastas: []
 
   configuracoes:
-    caminho: '.prisma/configuracoes'
+    caminho: '.prismanage/configuracoes'
     subpastas: [prisma]
 
   checkpoints:
-    caminho: '.prisma/checkpoints'
+    caminho: '.prismanage/checkpoints'
     subpastas: []
 
   workflows:
-    caminho: '.prisma/workflows'
+    caminho: '.prismanage/workflows'
     subpastas: []

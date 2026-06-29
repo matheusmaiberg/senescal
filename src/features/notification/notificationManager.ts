@@ -124,7 +124,7 @@ export class NotificationManager implements vscode.Disposable {
 	/**
 	 * Open notification configuration file
 	 *
-	 * Opens prisma.settings.json and focuses on the "notifications" section.
+	 * Opens prismanage.settings.json and focuses on the "notifications" section.
 	 * Used by prisma.notification.configure command.
 	 *
 	 * @example
@@ -172,7 +172,7 @@ export class NotificationManager implements vscode.Disposable {
 	 *
 	 * Loads configuration with deep merge strategy:
 	 * 1. Start with DEFAULT_NOTIFICATION_SETTINGS
-	 * 2. Merge user settings from prisma.settings.json
+	 * 2. Merge user settings from prismanage.settings.json
 	 * 3. Apply validation and fallback if needed
 	 *
 	 * @performance < 5ms (cached config)
@@ -226,7 +226,7 @@ export class NotificationManager implements vscode.Disposable {
 	/**
 	 * Setup FileSystemWatcher for configuration hot-reload
 	 *
-	 * Watches prisma.settings.json for changes and automatically reloads
+	 * Watches prismanage.settings.json for changes and automatically reloads
 	 * configuration without requiring extension restart.
 	 *
 	 * Event-driven approach (zero polling overhead):

@@ -7,13 +7,13 @@ system_prompts:
     arquivo: 'prisma-system.md'
     descricao: 'System prompt principal do agente Prisma orquestrador'
     obrigatorio: true
-    usado_por: ['prisma']
+    usado_por: ['prismanage']
 
   prisma-prompt:
     arquivo: 'prisma-prompt.md'
     descricao: 'Prompt de workflow completo do sistema Prisma'
     obrigatorio: true
-    usado_por: ['prisma', 'analista', 'designer', 'planejador']
+    usado_por: ['prismanage', 'analista', 'designer', 'planejador']
 
   elicitacoes:
     arquivo: 'elicitacoes.md'

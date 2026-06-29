@@ -1,4 +1,4 @@
-# Configuração de Integrações - Prisma for Claude Code (TESTE)
+# Configuração de Integrações - Prismanage (TESTE)
 
 claude:
   invocationMode: cli

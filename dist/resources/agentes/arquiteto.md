@@ -136,7 +136,7 @@ current_state:
 
 ```
 REQUIRED:
-- .prisma/projeto/especificacoes/{feature-name}/design.md (aprovado)
+- .prismanage/projeto/especificacoes/{feature-name}/design.md (aprovado)
 
 OPTIONAL:
 - .claude/project/architecture/ (documentação existente)

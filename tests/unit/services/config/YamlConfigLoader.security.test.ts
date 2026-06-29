@@ -184,17 +184,17 @@ describe('YamlConfigLoader - Security (ADR-001)', () => {
 
             // Then: Invalid paths replaced with defaults
             expect(sanitized.paths.agents).not.toBe('../../../etc/passwd');
-            expect(sanitized.paths.agents).toBe('.claude/agents/prisma'); // Default
+            expect(sanitized.paths.agents).toBe('.claude/agents/prismanage'); // Default
 
             expect(sanitized.paths.prompts).toBe('.claude/prompts'); // Preserved (valid)
 
             expect(sanitized.paths.commands).not.toBe('/etc/secrets');
-            expect(sanitized.paths.commands).toBe('.claude/commands/prisma'); // Default
+            expect(sanitized.paths.commands).toBe('.claude/commands/prismanage'); // Default
 
             expect(sanitized.paths.templates).toBe('.claude/templates'); // Preserved (valid)
 
             expect(sanitized.paths.specs).not.toBe('C:\\Windows\\System32');
-            expect(sanitized.paths.specs).toBe('.prisma/projeto/especificacoes'); // Default
+            expect(sanitized.paths.specs).toBe('.prismanage/projeto/especificacoes'); // Default
 
             expect(sanitized.paths.steering).toBe('.custom/steering'); // Preserved (valid)
 
@@ -325,7 +325,7 @@ describe('YamlConfigLoader - Security (ADR-001)', () => {
 
             // Then: Malicious paths replaced with defaults
             expect(configs).not.toBeNull();
-            expect(configs?.paths.agents).toBe('.claude/agents/prisma'); // Not ../../../etc/passwd
+            expect(configs?.paths.agents).toBe('.claude/agents/prismanage'); // Not ../../../etc/passwd
             expect(configs?.paths.prompts).toBe('.claude/system-prompts'); // Not /etc/secrets
             expect(configs?.paths.commands).toBe('.claude/commands'); // Preserved
             expect(configs?.paths.templates).toBe('.claude/templates'); // Not C:\Windows\System32

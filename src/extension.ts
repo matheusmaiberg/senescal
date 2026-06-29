@@ -167,7 +167,7 @@ async function initializeDefaultSettings() {
         // Directory might already exist
     }
 
-    // Create prisma.settings.json if it doesn't exist
+    // Create prismanage.settings.json if it doesn't exist
     const settingsFile = vscode.Uri.joinPath(settingsDir, CONFIG_FILE_NAME);
 
     try {
@@ -272,7 +272,7 @@ function registerCommands(context: vscode.ExtensionContext, specExplorer: SpecEx
 
     // Spec commands
     const createSpecCommand = vscode.commands.registerCommand('prismanage.spec.create', async () => {
-        outputChannel.appendLine('\n=== COMMAND prisma.spec.create TRIGGERED ===');
+        outputChannel.appendLine('\n=== COMMAND prismanage.spec.create TRIGGERED ===');
         outputChannel.appendLine(`Time: ${new Date().toLocaleTimeString()}`);
 
         try {
@@ -454,7 +454,7 @@ function registerCommands(context: vscode.ExtensionContext, specExplorer: SpecEx
                 // Directory might already exist
             }
 
-            // Create or open prisma.settings.json
+            // Create or open prismanage.settings.json
             const settingsFile = vscode.Uri.joinPath(settingsDir, CONFIG_FILE_NAME);
 
             try {
@@ -478,7 +478,7 @@ function registerCommands(context: vscode.ExtensionContext, specExplorer: SpecEx
 
         vscode.commands.registerCommand('prismanage.help.open', async () => {
             outputChannel.appendLine('Opening Prismanagehelp...');
-            const helpUrl = 'https://github.com/matheusmaiberg/prismanage#readme';
+            const helpUrl = 'https://github.com/matheusmaiberg/prismanage.ai#readme';
             vscode.env.openExternal(vscode.Uri.parse(helpUrl));
         }),
 

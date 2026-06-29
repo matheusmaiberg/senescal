@@ -2,6 +2,22 @@
 
 Todas as mudanças notáveis neste projeto serão documentadas neste arquivo.
 
+## [2.0.0] - 2026-06-29
+
+### Mudanças Incompatíveis (Breaking Changes)
+
+- **Diretório `.prisma/` renomeado para `.prismanage/`**: Atualize todas as referências no seu workspace de `.prisma/` para `.prismanage/`. Esta é uma mudança incompatível — workspaces existentes devem renomear a pasta `.prisma/` para `.prismanage/`.
+
+### Alterações
+
+- Rebrand: "Prisma for Claude Code" → "Prismanage"
+- URL do repositório atualizada para `github.com/matheusmaiberg/prismanage.ai`
+- Identidade do publisher consolidada em `matheusmaiberg` (remove referências legadas a `heisebaiyun` e `prisma-for-cc`)
+- Nome do agente: `prisma` → `prismanage`; comando `/prisma:iniciar` → `/prismanage:iniciar`
+- ID da extensão `matheusmaiberg.prismanage` permanece inalterado para continuidade no Marketplace
+
+---
+
 ## [1.0.0] - 2025-11-02
 
 ### 🎉 Lançamento Inicial

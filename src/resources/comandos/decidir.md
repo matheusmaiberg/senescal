@@ -293,8 +293,8 @@ Or provide alternative approach.
 📎 REFERENCES
 ───────────────────────────────────────────────────
 
-- Audit Report: .prisma/projeto/especificacoes/export-markdown/audit-report.md
-- Current Design: .prisma/projeto/especificacoes/export-markdown/design.md
+- Audit Report: .prismanage/projeto/especificacoes/export-markdown/audit-report.md
+- Current Design: .prismanage/projeto/especificacoes/export-markdown/design.md
 - Micro-improvement MI-2: Extract template interface
 
 ═══════════════════════════════════════════════════

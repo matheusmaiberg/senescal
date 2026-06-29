@@ -22,7 +22,7 @@ Valida conformidade de especificações e implementação com regras, padrões e
 
 ## What It Does
 
-1. Lê documentos de especificação (.prisma/projeto/especificacoes/{nome-feature}/)
+1. Lê documentos de especificação (.prismanage/projeto/especificacoes/{nome-feature}/)
 2. Analisa código implementado (se tipo-validacao incluir codigo)
 3. Verifica contra:
    - Regras definidas em configurações
@@ -127,7 +127,7 @@ Deseja ver correções sugeridas? (sim/não)
 - Chamado automaticamente antes de revisar-implementacao
 - Pode triggerar agente arquiteto para correções
 - Bloqueia workflow se score < 70%
-- Gera relatório em `.prisma/projeto/especificacoes/{nome-feature}/compliance-report.md`
+- Gera relatório em `.prismanage/projeto/especificacoes/{nome-feature}/compliance-report.md`
 
 ## Related Commands
 

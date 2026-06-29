@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.0.0] - 2026-06-29
+
+### Breaking Changes
+
+- **`.prisma/` directory renamed to `.prismanage/`**: Update all references in your workspace from `.prisma/` to `.prismanage/`. This is a breaking change — existing workspaces must rename their `.prisma/` folder to `.prismanage/`.
+
+### Changed
+
+- Rebrand: "Prisma for Claude Code" → "Prismanage"
+- Repository URL updated to `github.com/matheusmaiberg/prismanage.ai`
+- Publisher identity consolidated to `matheusmaiberg` (removes legacy `heisebaiyun` and `prisma-for-cc` references)
+- Agent name: `prisma` → `prismanage`; command `/prisma:iniciar` → `/prismanage:iniciar`
+- Extension ID `matheusmaiberg.prismanage` remains unchanged for Marketplace continuity
+
+---
+
 ## [1.0.0] - 2025-11-02
 
 ### 🎉 First Official Release

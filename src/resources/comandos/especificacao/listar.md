@@ -26,7 +26,7 @@ Lista todas as especificações disponíveis com status, progresso e próximas a
 
 ## What It Does
 
-1. Escaneia `.prisma/projeto/especificacoes/` por todas as features
+1. Escaneia `.prismanage/projeto/especificacoes/` por todas as features
 2. Lê status de cada especificação
 3. Calcula progresso e health
 4. Lista com formato visual
@@ -62,7 +62,7 @@ Assistant: 📊 Especificações Disponíveis (3 especificações)
 │ Health: Healthy                                 │
 │ Tasks: 8/10 complete                            │
 │ Next: Complete task 2.3                         │
-│ Files: .prisma/projeto/especificacoes/export-markdown/           │
+│ Files: .prismanage/projeto/especificacoes/export-markdown/           │
 └─────────────────────────────────────────────────┘
 
 ┌─────────────────────────────────────────────────┐
@@ -73,7 +73,7 @@ Assistant: 📊 Especificações Disponíveis (3 especificações)
 │ Health: Warning                                 │
 │ Blocker: Design approval pending                │
 │ Next: Resolve OAuth provider selection          │
-│ Files: .prisma/projeto/especificacoes/auth-integration/          │
+│ Files: .prismanage/projeto/especificacoes/auth-integration/          │
 └─────────────────────────────────────────────────┘
 
 ┌─────────────────────────────────────────────────┐
@@ -84,7 +84,7 @@ Assistant: 📊 Especificações Disponíveis (3 especificações)
 │ Health: Blocked                                 │
 │ Blocker: 2 security concerns                    │
 │ Next: Schedule security review                  │
-│ Files: .prisma/projeto/especificacoes/payment-gateway/           │
+│ Files: .prismanage/projeto/especificacoes/payment-gateway/           │
 └─────────────────────────────────────────────────┘
 
 Summary:

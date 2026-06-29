@@ -99,6 +99,11 @@ export const extensions = {
   getExtension: jest.fn()
 };
 
+export const env = {
+  language: 'en',
+  openExternal: jest.fn()
+};
+
 // Mock EventEmitter
 export class EventEmitter<T> {
   private listeners: Array<(e: T) => any> = [];

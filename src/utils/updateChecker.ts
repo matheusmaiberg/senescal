@@ -67,7 +67,7 @@ export class UpdateChecker {
     private async fetchLatestRelease(): Promise<any> {
         try {
             this.outputChannel.appendLine('[UpdateChecker] Fetching latest release from GitHub...');
-            const response = await fetch('https://api.github.com/repos/matheusmaiberg/prismanage/releases/latest');
+            const response = await fetch('https://api.github.com/repos/matheusmaiberg/prismanage.ai/releases/latest');
             
             if (!response.ok) {
                 this.outputChannel.appendLine(`[UpdateChecker] GitHub API returned ${response.status}: ${response.statusText}`);
@@ -97,7 +97,7 @@ export class UpdateChecker {
         ).then(async (selection) => {
             if (selection === 'View Changelog') {
                 // Open GitHub releases page
-                const releaseUrl = 'https://github.com/matheusmaiberg/prismanage/releases/latest';
+                const releaseUrl = 'https://github.com/matheusmaiberg/prismanage.ai/releases/latest';
                 await vscode.env.openExternal(vscode.Uri.parse(releaseUrl));
             } else if (selection === 'Skip') {
                 // Remember skipped version

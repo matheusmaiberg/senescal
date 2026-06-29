@@ -304,7 +304,7 @@ describe('PermissionManager', () => {
             );
             expect(vscode.commands.executeCommand).toHaveBeenCalledWith(
                 'workbench.extensions.uninstallExtension',
-                'matheusmaiberg.prisma-for-cc'
+                'matheusmaiberg.prismanage'
             );
             expect(result).toBe(false);
         });
