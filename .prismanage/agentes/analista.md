@@ -9,7 +9,7 @@ color: '#E74C3C'
 
 **Agent Metadata**:
 
-- **Version**: 2.0.0
+- **Version**: 1.0
 - **Last Updated**: 2025-10-02
 - **Breaking Changes**: Added MVP Scope Validation checkpoint (mandatory before requirements generation)
 - **Rollback**: Previous version archived in `.claude/agents/archive/v1/`

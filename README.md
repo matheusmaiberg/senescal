@@ -48,7 +48,7 @@ Desenvolvida com foco em produtividade e organizaÃ§Ã£o, a extensÃ£o inclui
 ### Via VSIX
 
 ```bash
-code --install-extension prismanage-2.0.0.vsix
+code --install-extension prismanage-0.0.1.vsix
 ```
 
 ---

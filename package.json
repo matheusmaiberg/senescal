@@ -2,7 +2,7 @@
   "name": "prismanage",
   "displayName": "%displayName%",
   "description": "%description%",
-  "version": "2.0.0",
+  "version": "0.0.1",
   "publisher": "matheusmaiberg",
   "icon": "icon.png",
   "repository": {
