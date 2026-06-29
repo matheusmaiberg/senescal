@@ -1,10 +1,12 @@
 /**
  * github/sync/pr.mjs — Push da branch e abertura de PR
  *
- * Comando: prismanage github sync pr <substring-do-titulo>
+ * Comando: prismanage github sync pr [substring-do-titulo]
  *
  * Fluxo:
- *   1. Encontra Issue pelo título
+ *   1. Resolve a Issue: pelo número da branch (<tipo>/issue-<N>-...) quando
+ *      disponível — determinístico e independente do board — ou, na ausência
+ *      de número, pela substring de título (comportamento legado).
  *   2. Busca metadados da issue (body, labels, assignees)
  *   3. Push da branch atual
  *   4. Cria PR com body estruturado, labels e assignees
@@ -251,6 +253,11 @@ export default {
     return {
       ok: true,
       message: `PR aberto para #${issue.number}`,
+      // Campos estruturados (preservados pelo runner) — consumidores não devem
+      // parsear `message`/`details` por regex. Ver workflow prismanage-task.mjs.
+      pr_number: Number(prNumber),
+      pr_url: prUrl,
+      issue_number: Number(issue.number),
       details: [
         `PR: ${prUrl}`,
         `Labels: ${meta.labels.join(', ') || '(nenhum)'}`,
