@@ -295,6 +295,25 @@ test('github/sync/pr: plugin expõe metadados e run() corretos', async () => {
   assert.equal(typeof pr.run, 'function');
 });
 
+test('github/sync/pr: parseIssueNumberFromBranch deriva o número da branch', async () => {
+  const { parseIssueNumberFromBranch } = await import('../src/github/sync/pr.mjs');
+
+  // Padrões válidos: <tipo>/issue-<N>[-descrição]
+  assert.equal(parseIssueNumberFromBranch('feat/issue-436-tape-chart'), 436);
+  assert.equal(parseIssueNumberFromBranch('fix/issue-7'), 7);
+  assert.equal(parseIssueNumberFromBranch('refactor/issue-471-config-factory'), 471);
+  assert.equal(parseIssueNumberFromBranch('chore/issue-12_algo'), 12);
+
+  // Sem número de issue → null (cai para match por título)
+  assert.equal(parseIssueNumberFromBranch('feat/tape-chart'), null);
+  assert.equal(parseIssueNumberFromBranch('master'), null);
+  assert.equal(parseIssueNumberFromBranch(''), null);
+  assert.equal(parseIssueNumberFromBranch(null), null);
+
+  // Não confunde números colados (issue-436 vs algo-436)
+  assert.equal(parseIssueNumberFromBranch('feat/algo436'), null);
+});
+
 test('github/sync/subtasks: plugin expõe metadados e run() corretos', async () => {
   const subtasks = await discoverPlugin('github', 'sync', 'subtasks');
   assert.ok(subtasks, 'plugin deve ser carregado');

@@ -26,7 +26,7 @@ import {
 
 import { getCurrentBranch, sh } from '../lib/sh.mjs';
 
-import { STATUS_OPTIONS } from '../lib/config.mjs';
+import { STATUS_OPTIONS, PROJECT_NUMBER } from '../lib/config.mjs';
 import { assertNonEmpty } from '../../lib/validation.mjs';
 import { resolveFeatureDir } from '#lib/specs';
 import { getActiveMilestone } from '../lib/milestones.mjs';
@@ -40,6 +40,19 @@ function parseTasksForPR(tasksContent) {
   const taskLines = lines.filter((l) => /^\s*[-*]\s+\[[ xX~!]\]/.test(l));
   if (taskLines.length === 0) return null;
   return taskLines.map((l) => l.trim()).join('\n');
+}
+
+/**
+ * Extrai o número da issue do nome da branch, seguindo o padrão do projeto
+ * `<tipo>/issue-<N>[-descrição]`. Retorna null se a branch não casar.
+ * Fonte de verdade da resolução de issue no sync pr — evita match por título.
+ *
+ * @param {string} branch
+ * @returns {number|null}
+ */
+export function parseIssueNumberFromBranch(branch) {
+  const m = String(branch ?? '').match(/[/-]issue-(\d+)(?:[-_]|$)/i);
+  return m ? Number(m[1]) : null;
 }
 
 function buildPRBody(issue, meta, tasksContent) {
@@ -69,15 +82,6 @@ export default {
     const { log, paths, args } = ctx;
     const { dryRun } = args;
 
-    const titleQuery = args.positional[0];
-    if (!titleQuery) {
-      return {
-        ok: false,
-        message: 'Argumento obrigatório: substring do título da issue',
-        fix_hint: 'Uso: prismanage github sync pr <substring-do-titulo>',
-      };
-    }
-
     const auth = requireToken();
     if (!auth.ok) {
       return { ok: false, message: auth.error, fix_hint: 'Execute: gh auth login' };
@@ -85,20 +89,8 @@ export default {
 
     const repoRoot = paths.root;
 
-    // Encontrar issue
-    log.info(`Buscando issue: "${titleQuery}"`);
-    let issue;
-    try {
-      issue = findIssue(titleQuery);
-    } catch (err) {
-      return { ok: false, message: err.message, fix_hint: 'Verifique o título no GitHub Projects' };
-    }
-    log.info(`Encontrada: #${issue.number} — "${issue.title}"`);
-
-    const titleCheck = assertNonEmpty(issue.title, 'issue title');
-    if (!titleCheck.ok) return { ok: false, message: titleCheck.message };
-
-    // Verificar branch
+    // Verificar branch primeiro — o número da issue na branch é a fonte de
+    // verdade da resolução (evita casar a issue errada por substring de título).
     const branch = getCurrentBranch(repoRoot);
     if (branch === 'master' || branch === 'main') {
       return {
@@ -108,13 +100,69 @@ export default {
       };
     }
 
-    // Buscar metadados da issue (incluindo itemId do projeto)
-    let meta = { body: '', labels: [], assignees: [], milestone: null, itemId: issue.itemId };
-    try {
-      meta = findIssueWithMetadata(issue.number, { includeProjectItem: true });
-    } catch {
-      log.warn('Não foi possível buscar metadados da issue (body/labels/assignees/milestone serão omitidos)');
+    // Padrão do projeto: <tipo>/issue-<N>[-descrição] (mesmo regex de check/context.mjs)
+    const branchIssueNumber = parseIssueNumberFromBranch(branch);
+
+    const titleQuery = args.positional[0];
+    if (!branchIssueNumber && !titleQuery) {
+      return {
+        ok: false,
+        message: 'Não foi possível identificar a issue: a branch não segue o padrão issue-<N> e nenhum título foi informado',
+        fix_hint: 'Use uma branch <tipo>/issue-<N>-... ou: prismanage github sync pr <substring-do-titulo>',
+      };
     }
+
+    // Resolver a issue. Preferência: número da branch (determinístico, via REST,
+    // independente do board). Fallback: substring de título (comportamento legado).
+    let issue;
+    let meta = { number: null, title: '', body: '', labels: [], assignees: [], milestone: null, itemId: null };
+
+    if (branchIssueNumber) {
+      log.info(`Resolvendo issue pelo número da branch: #${branchIssueNumber}`);
+      try {
+        meta = findIssueWithMetadata(branchIssueNumber, { includeProjectItem: true });
+      } catch (err) {
+        return {
+          ok: false,
+          message: `Não foi possível buscar a issue #${branchIssueNumber} (derivada da branch): ${err.message}`,
+          fix_hint: 'Confirme que a issue existe no repositório',
+        };
+      }
+      if (!meta.title) {
+        return {
+          ok: false,
+          message: `Issue #${branchIssueNumber} (da branch) não encontrada ou sem título`,
+          fix_hint: 'Verifique o número da issue no nome da branch',
+        };
+      }
+      // Guarda de consistência: se o usuário também passou um título, ele tem
+      // que casar com a issue da branch — senão é sinal de confusão de issue.
+      if (titleQuery && !meta.title.toLowerCase().includes(titleQuery.toLowerCase())) {
+        return {
+          ok: false,
+          message: `Inconsistência: a branch aponta para #${branchIssueNumber} ("${meta.title}"), mas o título informado "${titleQuery}" não casa`,
+          fix_hint: 'Para usar a issue da branch, rode sem argumento: prismanage github sync pr',
+        };
+      }
+      issue = { number: meta.number, title: meta.title, itemId: meta.itemId };
+    } else {
+      log.info(`Buscando issue por título: "${titleQuery}"`);
+      try {
+        issue = findIssue(titleQuery);
+      } catch (err) {
+        return { ok: false, message: err.message, fix_hint: 'Verifique o título no GitHub Projects' };
+      }
+      try {
+        meta = findIssueWithMetadata(issue.number, { includeProjectItem: true });
+      } catch {
+        log.warn('Não foi possível buscar metadados da issue (body/labels/assignees/milestone serão omitidos)');
+        meta = { number: issue.number, title: issue.title, body: '', labels: [], assignees: [], milestone: null, itemId: issue.itemId };
+      }
+    }
+
+    const titleCheck = assertNonEmpty(issue.title, 'issue title');
+    if (!titleCheck.ok) return { ok: false, message: titleCheck.message };
+    log.info(`Issue alvo: #${issue.number} — "${issue.title}"`);
 
     // Resolver feature a partir da branch para ler tasks.md
     let tasksContent = '';

@@ -171,7 +171,7 @@ export function findProjectItemForIssue(issueNumber) {
  * Busca metadados completos de uma issue pelo número (REST API + project item).
  * @param {number} issueNumber — número da issue
  * @param {{ includeProjectItem?: boolean }} [opts]
- * @returns {{ body: string, labels: string[], assignees: string[], milestone: object|null, itemId?: string|null }}
+ * @returns {{ number: number, title: string, body: string, labels: string[], assignees: string[], milestone: object|null, itemId?: string|null }}
  */
 export function findIssueWithMetadata(issueNumber, opts = {}) {
   const projectId = opts.includeProjectItem ? getProjectId() : undefined;
