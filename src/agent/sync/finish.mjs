@@ -80,11 +80,13 @@ export default {
     if (r.status === 'pending') {
       return {
         ok: true,
-        message: `Merge LIMPO, mas ${r.integrationBranch} está em uso — agente NÃO encerrado (trabalho preservado).`,
+        message: `Merge LIMPO, mas ${r.integrationBranch} está checked-out — agente NÃO encerrado (trabalho preservado).`,
         details: [
-          `Integre quando ${r.integrationBranch} estiver livre (ou pela aba principal): git merge --no-ff ${branch}`,
-          `Depois encerre: prismanage agent sync remove ${name}`,
+          `Modelo master-fixo: detache o dir principal p/ liberar o ref e encerre —`,
+          `  prismanage agent sync detach        (na aba principal)`,
+          `  prismanage agent sync finish ${name}`,
         ],
+        fix_hint: `Rode "prismanage agent sync detach" no dir principal p/ que ${r.integrationBranch} nunca segure o ref.`,
       };
     }
 

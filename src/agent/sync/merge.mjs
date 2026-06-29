@@ -64,12 +64,14 @@ export default {
     if (r.status === 'pending') {
       return {
         ok: true,
-        message: `Merge LIMPO, mas ${r.integrationBranch} está em uso por outra worktree (ex.: aba principal) — não movi automaticamente.`,
+        message: `Merge LIMPO, mas ${r.integrationBranch} está checked-out numa worktree (ex.: aba principal) — não movi automaticamente.`,
         details: [
           `${r.branch} integra sem conflito.`,
-          `Para finalizar quando ${r.integrationBranch} estiver livre (ou pela aba principal):`,
-          `  git merge --no-ff ${r.branch}`,
+          `Modelo master-fixo: libere o ref detachando o dir principal e rode de novo —`,
+          `  prismanage agent sync detach        (na aba principal)`,
+          `  prismanage agent sync merge ${name}`,
         ],
+        fix_hint: `Rode "prismanage agent sync detach" no dir principal p/ que ${r.integrationBranch} nunca segure o ref.`,
       };
     }
     return {

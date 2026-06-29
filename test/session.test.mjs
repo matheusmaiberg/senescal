@@ -169,12 +169,37 @@ test('session run(): branch protegida no dir principal -> risco (ok:false)', asy
 
     assert.equal(r.ok, false);
     assert.match(r.message, /colis/i);
-    assert.match(r.fix_hint, /worktree isolada/);
+    // Modelo master-fixo: master attached + árvore limpa → recomenda detachar
+    // o dir principal (liberar o ref), não criar worktree.
+    assert.match(r.fix_hint, /detach/);
     // signals presentes tambem no branch de risco.
     assert.equal(typeof r.signals, 'object');
     assert.equal(typeof r.signals.dirty, 'boolean');
     assert.equal(typeof r.signals.isMain, 'boolean');
     assert.equal(r.signals.onProtected, true); // branch master = protegida
+    assert.equal(r.signals.detached, false); // attached, não detached
+  } finally {
+    fsSync.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('session run(): dir principal sujo -> fix_hint manda p/ worktree isolada (prioridade sobre detach)', async () => {
+  const root = tmpDir('session-dirty-fixhint-');
+  try {
+    initRepo(root);
+    git(['checkout', '-q', '-b', 'master'], { cwd: root, allowFail: true });
+    fsSync.writeFileSync(nodePath.join(root, 'a.txt'), 'hello', 'utf8');
+    git(['add', 'a.txt'], { cwd: root });
+    git(['commit', '-q', '-m', 'init'], { cwd: root });
+    // Suja a árvore: o sinal "dirty" deve vencer o "onProtected".
+    fsSync.writeFileSync(nodePath.join(root, 'a.txt'), 'dirty', 'utf8');
+
+    const ctx = makeCtx({ root, flags: { fast: true } });
+    const r = await sessionCheck.run(ctx);
+
+    assert.equal(r.ok, false);
+    assert.equal(r.signals.dirty, true);
+    assert.match(r.fix_hint, /worktree isolada/);
   } finally {
     fsSync.rmSync(root, { recursive: true, force: true });
   }
