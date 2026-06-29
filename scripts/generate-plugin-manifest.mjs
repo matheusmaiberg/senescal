@@ -44,6 +44,10 @@ async function main() {
         supports_dry_run: p.supports_dry_run,
         pluginPath: nodePath.relative(SCRIPTS_DIR, p.pluginPath).replace(/\\/g, '/'),
         mtimeMs,
+        // Preserva o estado de erro de carga p/ que `--list --verbose` mostre a
+        // causa mesmo com o manifesto cacheado (JSON omite os undefined dos sãos).
+        load_error: p.load_error,
+        load_error_message: p.load_error_message,
       };
     })
   );

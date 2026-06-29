@@ -248,10 +248,12 @@ export async function discoverAll() {
             }
             // depends: metadata opcional, não consumida pelo runner atualmente
           }
-        } catch {
-          // Plugin com erro de import — inclui com metadados mínimos
+        } catch (err) {
+          // Plugin com erro de import — inclui com metadados mínimos + a
+          // mensagem do erro, surfaceada em --verbose (antes era engolida).
           meta.description = '(erro ao carregar plugin)';
           meta.load_error = true;
+          meta.load_error_message = err?.message ?? String(err);
         }
 
         results.push(meta);

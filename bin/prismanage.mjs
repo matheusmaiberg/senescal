@@ -122,8 +122,9 @@ async function run(argv) {
     const actionFilter = flags.flags.action || null;
     const jsonMode     = flags.flags.json === true;
     const prettyMode   = flags.flags.pretty === true;
+    const verboseMode  = flags.flags.verbose === true || flags.flags.v === true;
 
-    await printList({ domain: domainFilter, action: actionFilter, json: jsonMode, pretty: prettyMode });
+    await printList({ domain: domainFilter, action: actionFilter, json: jsonMode, pretty: prettyMode, verbose: verboseMode });
     return;
   }
 

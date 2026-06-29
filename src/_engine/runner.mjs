@@ -7,6 +7,7 @@
 
 import { discoverPlugin } from './discover.mjs';
 import { buildContext } from './context.mjs';
+import { validatePlugin, validateResultItem } from './validate.mjs';
 
 // ─── runPlugin ────────────────────────────────────────────────────────────────
 
@@ -61,11 +62,14 @@ export async function runPlugin(domain, action, subcommand, args = [], opts = {}
     });
   }
 
-  if (typeof plugin.run !== 'function') {
+  // Valida a FORMA do plugin: rejeita run() ausente, severity inválida,
+  // when/description/supports_dry_run com tipo errado. Contrato explícito.
+  const shape = validatePlugin(plugin);
+  if (!shape.ok) {
     return makeErrorResponse({
       domain, action, subcommand, retryCommand,
       startMs, dryRun: ctx.args.dryRun, unexpected: false,
-      message: `Plugin inválido: falta export "run(ctx)"`,
+      message: `Plugin inválido: ${shape.errors.join('; ')}`,
       rawError: null,
     });
   }
@@ -96,6 +100,19 @@ export async function runPlugin(domain, action, subcommand, args = [], opts = {}
     }
   }
 
+  // Valida a FORMA de cada resultado contra o schema. A normalização já é
+  // tolerante (não quebra), mas violações reais (ex.: details não-array) viram
+  // sinal estruturado: logado em verbose e exposto em `schema_violations`.
+  const verbose = ctx.args.flags?.verbose === true || ctx.args.flags?.v === true;
+  const schemaViolations = [];
+  for (const r of results) {
+    const v = validateResultItem(r);
+    if (v.length) {
+      schemaViolations.push({ name: r.name, violations: v });
+      if (verbose) ctx.log.warn(`[schema] ${r.name}: ${v.join('; ')}`);
+    }
+  }
+
   const openQuestions = results.flatMap(r => r.open_questions ?? []);
 
   return {
@@ -110,6 +127,7 @@ export async function runPlugin(domain, action, subcommand, args = [], opts = {}
     retry_command: retryCommand,
     unexpected: false,
     open_questions: openQuestions,
+    ...(schemaViolations.length ? { schema_violations: schemaViolations } : {}),
   };
 }
 

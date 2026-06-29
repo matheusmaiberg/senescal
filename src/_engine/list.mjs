@@ -52,7 +52,7 @@ export async function listPlugins({ domain, action } = {}) {
  *
  * @param {{ domain?: string, action?: string, json?: boolean }} [opts]
  */
-export async function printList({ domain, action, json = false, pretty = false } = {}) {
+export async function printList({ domain, action, json = false, pretty = false, verbose = false } = {}) {
   const result = await listPlugins({ domain, action });
 
   if (json) {
@@ -79,9 +79,14 @@ export async function printList({ domain, action, json = false, pretty = false }
   for (const cmd of commands) {
     const cmdStr = `prismanage ${cmd.domain} ${cmd.action} ${cmd.subcommand}`;
     const sevTag = cmd.severity ? ` [${cmd.severity}]` : '';
-    console.log(`  ${CYAN}${cmdStr}${RESET}${YELLOW}${sevTag}${RESET}`);
+    const errTag = cmd.load_error ? ` ${YELLOW}⚠ load_error${RESET}` : '';
+    console.log(`  ${CYAN}${cmdStr}${RESET}${YELLOW}${sevTag}${RESET}${errTag}`);
     if (cmd.description) {
       console.log(`  ${GRAY}${cmd.description}${RESET}`);
+    }
+    // Em verbose, mostra a causa do erro de carregamento (antes engolida).
+    if (verbose && cmd.load_error && cmd.load_error_message) {
+      console.log(`  ${YELLOW}↳ ${cmd.load_error_message}${RESET}`);
     }
   }
 
