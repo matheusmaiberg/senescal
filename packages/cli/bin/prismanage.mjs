@@ -15,10 +15,10 @@
  *   prismanage --help | --version
  *
  * Uso:
- *   node scripts/bin/prismanage.mjs <domain> <action> <subcommand> [opções]
- *   node scripts/bin/prismanage.mjs list [domain] [--json]
- *   node scripts/bin/prismanage.mjs github sync start "feat: algo"
- *   node scripts/bin/prismanage.mjs content check frontmatter
+ *   node prismanage/bin/prismanage.mjs <domain> <action> <subcommand> [opções]
+ *   node prismanage/bin/prismanage.mjs list [domain] [--json]
+ *   node prismanage/bin/prismanage.mjs github sync start "feat: algo"
+ *   node prismanage/bin/prismanage.mjs content check frontmatter
  */
 
 import { pathToFileURL } from 'node:url';

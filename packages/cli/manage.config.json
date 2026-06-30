@@ -41,7 +41,7 @@
     "remote": "origin"
   },
   "specs": {
-    "_note": "Convenção das specs de feature (docs/especificacoes/<feature>/). FONTE ÚNICA — antes vivia em .conventions.yml espalhados. Templates do núcleo: scripts/templates/specs/. Scaffolder: prismanage docs make spec <feature>.",
+    "_note": "Convenção das specs de feature (docs/especificacoes/<feature>/). FONTE ÚNICA — antes vivia em .conventions.yml espalhados. Templates do núcleo: prismanage/templates/specs/. Scaffolder: prismanage docs make spec <feature>.",
     "root": "docs/especificacoes",
     "anchor": "prd.md",
     "required_files": [

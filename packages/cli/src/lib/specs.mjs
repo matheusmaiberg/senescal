@@ -6,7 +6,7 @@
  * centralizar aqui deixa o comportamento do prismanage config-driven e independente
  * por projeto (basta mudar o bloco `specs` noutro repo).
  *
- * Os templates do núcleo vivem em scripts/templates/specs/ — a IA preenche, não cria
+ * Os templates do núcleo vivem em prismanage/templates/specs/ — a IA preenche, não cria
  * a estrutura. Scaffolder: `prismanage docs make spec <feature>`.
  */
 
@@ -27,7 +27,7 @@ function parseFrontmatter(text) {
   return fm;
 }
 
-/** Defaults seguros — espelham scripts/templates/specs/ + o painel docs check prds. */
+/** Defaults seguros — espelham prismanage/templates/specs/ + o painel docs check prds. */
 export const SPECS_DEFAULTS = {
   root: 'docs/especificacoes',
   anchor: 'prd.md',

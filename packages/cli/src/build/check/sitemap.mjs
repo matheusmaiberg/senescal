@@ -92,7 +92,7 @@ export default {
       return {
         ok: false,
         message: 'sitemap.xml não encontrado',
-        fix_hint: 'Execute: node scripts/bin/prismanage.mjs build run prerender',
+        fix_hint: 'Execute: node prismanage/bin/prismanage.mjs build run prerender',
         details: [
           `Procurado em: ${APP_DIST}/sitemap.xml`,
           `Procurado em: ${APP_PUBLIC}/sitemap.xml`,

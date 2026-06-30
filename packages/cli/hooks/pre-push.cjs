@@ -66,8 +66,8 @@ function main() {
     log.info("  1. Trabalhe numa branch:  git checkout -b feat/minha-feature");
     log.info("  2. Commit:                 git commit -m \"feat: descricao\"");
     log.info("  3. Push da branch:         git push -u origin feat/minha-feature");
-    log.info("  4. Abrir PR:               node scripts/bin/prismanage.mjs github pr \"substring\"");
-    log.info("  5. Merge após review:      node scripts/bin/prismanage.mjs github done \"substring\"");
+    log.info("  4. Abrir PR:               node prismanage/bin/prismanage.mjs github pr \"substring\"");
+    log.info("  5. Merge após review:      node prismanage/bin/prismanage.mjs github done \"substring\"");
     log.info("");
     log.info("Para HOTFIX de produção (somente emergências):");
     log.info("   git push --no-verify  # pula hooks intencionalmente");
@@ -79,7 +79,7 @@ function main() {
   const remoteCheck = spawnSync("git", ["ls-remote", "--heads", "origin", branch], { encoding: "utf-8" });
   if (!remoteCheck.stdout.trim()) {
     log.info(`Primeiro push da branch '${branch}' — crie o PR em seguida:`);
-    log.info(`   node scripts/bin/prismanage.mjs github sync pr <substring-titulo>`);
+    log.info(`   node prismanage/bin/prismanage.mjs github sync pr <substring-titulo>`);
     process.exit(0);
   }
 
@@ -94,7 +94,7 @@ function main() {
     log.error("PUSH BLOQUEADO — Nenhum PR aberto para branch '" + branch + "'.");
     log.info("");
     log.info("Antes de dar push, crie o PR:");
-    log.info("   node scripts/bin/prismanage.mjs github pr \"substring do titulo\"");
+    log.info("   node prismanage/bin/prismanage.mjs github pr \"substring do titulo\"");
     log.info("");
     log.info("Se o PR já existe mas não foi detectado:");
     log.info("   gh pr list --head " + branch);

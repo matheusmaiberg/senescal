@@ -106,7 +106,7 @@ export default {
       return {
         ok: false,
         message: 'Diretório dist não encontrado — execute o build primeiro',
-        fix_hint: 'Execute: node scripts/bin/prismanage.mjs build run prerender (ou npm run build)',
+        fix_hint: 'Execute: node prismanage/bin/prismanage.mjs build run prerender (ou npm run build)',
         details: [`Caminho esperado: ${distDir}`],
       };
     }

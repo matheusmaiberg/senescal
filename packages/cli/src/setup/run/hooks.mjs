@@ -3,12 +3,12 @@
  *
  * Comando: prismanage setup run hooks [--dry-run]
  *
- * Aponta o `core.hooksPath` local deste repo para `scripts/hooks/`, onde vivem
+ * Aponta o `core.hooksPath` local deste repo para `prismanage/hooks/`, onde vivem
  * os entrypoints extensionless (pre-commit, pre-push, commit-msg, post-commit)
  * que delegam para os `.cjs` correspondentes. Sem isso, o git nunca dispara os
  * hooks (a pasta padrão `.git/hooks/` só tem os *.sample).
  *
- * Idempotente: lê o valor atual primeiro; se já for `scripts/hooks`, reporta ok
+ * Idempotente: lê o valor atual primeiro; se já for `prismanage/hooks`, reporta ok
  * sem mexer. `--dry-run` apenas imprime o comando que RODARIA, sem alterar nada.
  *
  * ⚠ Efeito real: depois de wirado, TODO commit/push neste repo passa pelos hooks
@@ -21,12 +21,12 @@
 
 import { git } from '#lib/git';
 
-const HOOKS_PATH = 'scripts/hooks';
+const HOOKS_PATH = 'prismanage/hooks';
 const ACTIVE_HOOKS = ['pre-commit', 'pre-push', 'commit-msg', 'post-commit'];
 
 export default {
   name: 'setup-run-hooks',
-  description: 'Wira os git hooks do projeto (core.hooksPath -> scripts/hooks)',
+  description: 'Wira os git hooks do projeto (core.hooksPath -> prismanage/hooks)',
   when: ['manual'],
   supports_dry_run: true,
 
@@ -68,7 +68,7 @@ export default {
       };
     }
 
-    // Efeito real: aponta o core.hooksPath local para scripts/hooks.
+    // Efeito real: aponta o core.hooksPath local para prismanage/hooks.
     log.info(`> ${cmd}`);
     const res = git(['config', 'core.hooksPath', HOOKS_PATH], { cwd, allowFail: true });
     if (!res.ok) {

@@ -9,7 +9,7 @@ CLI de gerenciamento do projeto `fimdatrilha.com.br`.
 cd scripts && npm link
 
 # Ou rodar diretamente, sem instalar
-node scripts/bin/prismanage.mjs <domain> <action> <subcommand>
+node prismanage/bin/prismanage.mjs <domain> <action> <subcommand>
 ```
 
 ## Arquitetura — roteamento por filesystem (3 níveis)
@@ -73,12 +73,12 @@ Copie `scripts/.env.example` para `scripts/.env` e preencha os tokens:
 
 ## Hooks
 
-Os hooks de git em `scripts/hooks/` (`pre-commit`, `pre-push`, `post-commit`)
+Os hooks de git em `prismanage/hooks/` (`pre-commit`, `pre-push`, `post-commit`)
 chamam o `prismanage` para validações automáticas. Veja cada arquivo para o
 detalhe do que roda em cada gatilho.
 
 Ative-os uma vez por clone com `prismanage setup run hooks` (seta
-`core.hooksPath=scripts/hooks` → branch-protection + pre-push). As guardas
+`core.hooksPath=prismanage/hooks` → branch-protection + pre-push). As guardas
 anti-colisão entre sessões do Claude Code ficam em `.claude/settings.json`
 (hooks `SessionStart`/`PreToolUse`); cheque o risco manualmente com
 `prismanage agent check session --json`.

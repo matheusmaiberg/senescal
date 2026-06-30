@@ -4,10 +4,10 @@
  * FONTE ÚNICA das constantes = scripts/manage.config.json (blocos `repo` e
  * `githubProject`). As queries/mutations (strings GraphQL) ficam aqui.
  *
- * Consumidor vivo: scripts/hooks/check-project-link.cjs → require("./lib/queries")
+ * Consumidor vivo: prismanage/hooks/check-project-link.cjs → require("./lib/queries")
  */
 
-// scripts/hooks/lib/ → scripts/  (env > config > fallback)
+// prismanage/hooks/lib/ → scripts/  (env > config > fallback)
 let _cfg = {};
 try { _cfg = require("../../manage.config.json"); } catch {}
 const _repo = _cfg.repo ?? {};
