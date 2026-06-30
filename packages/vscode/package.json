@@ -1,0 +1,419 @@
+{
+  "name": "prismanage",
+  "displayName": "%displayName%",
+  "description": "%description%",
+  "version": "0.0.1",
+  "publisher": "matheusmaiberg",
+  "icon": "icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/matheusmaiberg/prismanage.ai"
+  },
+  "engines": {
+    "vscode": "^1.84.0"
+  },
+  "categories": [
+    "AI",
+    "Programming Languages",
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./dist/extension.js",
+  "bin": {
+    "prismanage-vscode": "./dist/cli/index.js"
+  },
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "prismanage",
+          "title": "Prisma",
+          "icon": "./icons/prismanage.svg"
+        }
+      ]
+    },
+    "views": {
+      "prismanage": [
+        {
+          "id": "prismanage.views.specExplorer",
+          "name": "%views.specs%",
+          "when": "!(workbenchState == empty || workspaceFolderCount == 0) && config.prismanage.views.specs.visible"
+        },
+        {
+          "id": "prismanage.views.agentsExplorer",
+          "name": "%views.agents%",
+          "when": "!(workbenchState == empty || workspaceFolderCount == 0) && config.prismanage.views.agents.visible"
+        },
+        {
+          "id": "prismanage.views.steeringExplorer",
+          "name": "%views.steering%",
+          "when": "!(workbenchState == empty || workspaceFolderCount == 0) && config.prismanage.views.steering.visible"
+        },
+        {
+          "id": "prismanage.views.mcpServerStatus",
+          "name": "%views.mcpServers%",
+          "when": "!(workbenchState == empty || workspaceFolderCount == 0) && config.prismanage.views.mcp.visible"
+        },
+        {
+          "id": "prismanage.views.hooksStatus",
+          "name": "%views.hooks%",
+          "when": "!(workbenchState == empty || workspaceFolderCount == 0) && config.prismanage.views.hooks.visible"
+        },
+        {
+          "id": "prismanage.views.overview",
+          "name": "%views.settings%",
+          "visibility": "collapsed",
+          "when": "!(workbenchState == empty || workspaceFolderCount == 0) && config.prismanage.views.settings.visible"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "prismanage.views.overview",
+        "contents": "%welcome.overview%"
+      },
+      {
+        "view": "prismanage.views.specExplorer",
+        "contents": "%welcome.specs%"
+      },
+      {
+        "view": "prismanage.views.hooksStatus",
+        "contents": "%welcome.hooks%"
+      },
+      {
+        "view": "prismanage.views.steeringExplorer",
+        "contents": "%welcome.steering%"
+      },
+      {
+        "view": "prismanage.views.mcpServerStatus",
+        "contents": "%welcome.mcp%"
+      }
+    ],
+    "commands": [
+      {
+        "command": "prismanage.spec.create",
+        "title": "%cmd.spec.create%",
+        "category": "Prismanage",
+        "icon": "$(plus)"
+      },
+      {
+        "command": "prismanage.spec.createWithAgents",
+        "title": "%cmd.spec.createWithAgents%",
+        "category": "Prismanage",
+        "icon": "$(sparkle)"
+      },
+      {
+        "command": "prismanage.steering.create",
+        "title": "%cmd.steering.create%",
+        "category": "Prismanage",
+        "icon": "$(plus)"
+      },
+      {
+        "command": "prismanage.steering.generateInitial",
+        "title": "%cmd.steering.init%",
+        "category": "Prismanage",
+        "icon": "$(sparkle)"
+      },
+      {
+        "command": "prismanage.steering.refine",
+        "title": "%cmd.steering.refine%",
+        "category": "Prismanage",
+        "icon": "$(sparkle)"
+      },
+      {
+        "command": "prismanage.spec.delete",
+        "title": "%cmd.spec.delete%",
+        "category": "Prismanage",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "prismanage.steering.delete",
+        "title": "%cmd.steering.delete%",
+        "category": "Prismanage",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "prismanage.steering.createUserRule",
+        "title": "%cmd.steering.createUserRule%",
+        "category": "Prismanage",
+        "icon": "$(globe)"
+      },
+      {
+        "command": "prismanage.steering.createProjectRule",
+        "title": "%cmd.steering.createProjectRule%",
+        "category": "Prismanage",
+        "icon": "$(root-folder)"
+      },
+      {
+        "command": "prismanage.hooks.refresh",
+        "title": "%cmd.hooks.refresh%",
+        "category": "Prismanage",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "prismanage.mcp.refresh",
+        "title": "%cmd.mcp.refresh%",
+        "category": "Prismanage",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "prismanage.settings.open",
+        "title": "%cmd.settings.open%",
+        "category": "Prismanage",
+        "icon": "$(gear)"
+      },
+      {
+        "command": "prismanage.checkForUpdates",
+        "title": "%cmd.checkForUpdates%",
+        "category": "Prismanage",
+        "icon": "$(sync)"
+      },
+      {
+        "command": "prismanage.spec.refresh",
+        "title": "%cmd.spec.refresh%",
+        "category": "Prismanage",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "prismanage.steering.refresh",
+        "title": "%cmd.steering.refresh%",
+        "category": "Prismanage",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "prismanage.agents.refresh",
+        "title": "%cmd.agents.refresh%",
+        "category": "Prismanage",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "prismanage.help.open",
+        "title": "%cmd.help.open%",
+        "category": "Prismanage",
+        "icon": "$(question)"
+      },
+      {
+        "command": "prismanage.menu.open",
+        "title": "%cmd.menu.open%",
+        "category": "Prismanage",
+        "icon": "$(ellipsis)"
+      },
+      {
+        "command": "prismanage.permission.check",
+        "title": "%cmd.permission.check%",
+        "category": "Prismanage",
+        "icon": "$(info)"
+      },
+      {
+        "command": "prismanage.permission.reset",
+        "title": "%cmd.permission.reset%",
+        "category": "Prismanage",
+        "icon": "$(debug-restart)"
+      },
+      {
+        "command": "prismanage.spec.implTask",
+        "title": "%cmd.spec.implTask%",
+        "category": "Prismanage"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "prismanage.menu.open",
+          "when": "view == prismanage.views.overview",
+          "group": "navigation"
+        },
+        {
+          "command": "prismanage.spec.create",
+          "when": "view == prismanage.views.specExplorer",
+          "group": "navigation@1"
+        },
+        {
+          "command": "prismanage.spec.createWithAgents",
+          "when": "view == prismanage.views.specExplorer",
+          "group": "navigation@2"
+        },
+        {
+          "command": "prismanage.spec.refresh",
+          "when": "view == prismanage.views.specExplorer",
+          "group": "navigation@3"
+        },
+        {
+          "command": "prismanage.steering.generateInitial",
+          "when": "view == prismanage.views.steeringExplorer",
+          "group": "navigation@2"
+        },
+        {
+          "command": "prismanage.steering.create",
+          "when": "view == prismanage.views.steeringExplorer",
+          "group": "navigation@1"
+        },
+        {
+          "command": "prismanage.steering.refresh",
+          "when": "view == prismanage.views.steeringExplorer",
+          "group": "navigation@3"
+        },
+        {
+          "command": "prismanage.mcp.refresh",
+          "when": "view == prismanage.views.mcpServerStatus",
+          "group": "navigation"
+        },
+        {
+          "command": "prismanage.hooks.refresh",
+          "when": "view == prismanage.views.hooksStatus",
+          "group": "navigation"
+        },
+        {
+          "command": "prismanage.agents.refresh",
+          "when": "view == prismanage.views.agentsExplorer",
+          "group": "navigation"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "prismanage.spec.delete",
+          "when": "view == prismanage.views.specExplorer && viewItem == spec",
+          "group": "7_modification"
+        },
+        {
+          "command": "prismanage.steering.refine",
+          "when": "view == prismanage.views.steeringExplorer && viewItem == steering-document",
+          "group": "inline"
+        },
+        {
+          "command": "prismanage.steering.delete",
+          "when": "view == prismanage.views.steeringExplorer && viewItem == steering-document",
+          "group": "7_modification"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "prismanage.spec.create"
+        },
+        {
+          "command": "prismanage.steering.create",
+          "when": "workspaceFolderCount > 0"
+        },
+        {
+          "command": "prismanage.checkForUpdates"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "%displayName%",
+      "properties": {
+        "prismanage.claudePath": {
+          "type": "string",
+          "default": "claude",
+          "description": "%config.claudePath%"
+        },
+        "prismanage.autoRefreshSpecs": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.autoRefreshSpecs%"
+        },
+        "prismanage.showWelcomeMessage": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.showWelcomeMessage%"
+        },
+        "prismanage.views.specs.visible": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.views.specs.visible%"
+        },
+        "prismanage.views.agents.visible": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.views.agents.visible%"
+        },
+        "prismanage.views.hooks.visible": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.views.hooks.visible%"
+        },
+        "prismanage.views.steering.visible": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.views.steering.visible%"
+        },
+        "prismanage.views.mcp.visible": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.views.mcp.visible%"
+        },
+        "prismanage.views.settings.visible": {
+          "type": "boolean",
+          "default": false,
+          "description": "%config.views.settings.visible%"
+        },
+        "prismanage.claude.invocationMode": {
+          "type": "string",
+          "enum": [
+            "cli",
+            "extension"
+          ],
+          "default": "cli",
+          "enumDescriptions": [
+            "%config.claude.invocationMode.cli%",
+            "%config.claude.invocationMode.extension%"
+          ],
+          "description": "%config.claude.invocationMode.description%",
+          "order": 1
+        },
+        "prismanage.claude.cliPath": {
+          "type": "string",
+          "default": "claude",
+          "description": "%config.claude.cliPath.description%",
+          "order": 2
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run package-web",
+    "compile": "npm run build-prompts && tsc -p ./",
+    "watch": "concurrently \"tsc -watch -p ./\" \"node scripts/watch-prompts.js\"",
+    "package": "vsce package",
+    "build-prompts": "node scripts/build-prompts.js",
+    "compile-web": "webpack --mode development",
+    "watch-web": "webpack --mode development --watch",
+    "package-web": "npm run build-prompts && webpack --mode production --devtool hidden-source-map",
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "test:coverage": "jest --coverage",
+    "prismanage:init": "node dist/cli/index.js init",
+    "prismanage:sync": "node dist/cli/index.js sync",
+    "prismanage:cleanup": "node dist/cli/index.js cleanup",
+    "changelog:update": "node scripts/update-changelog.js",
+    "hooks:install": "node scripts/install-hooks.js",
+    "postinstall": "npm run hooks:install"
+  },
+  "dependencies": {
+    "gray-matter": "^4.0.3",
+    "handlebars": "^4.7.8",
+    "js-yaml": "^4.1.0",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@jest/globals": "^29.7.0",
+    "@types/glob": "^8.1.0",
+    "@types/handlebars": "^4.0.40",
+    "@types/jest": "^30.0.0",
+    "@types/js-yaml": "^4.0.9",
+    "@types/node": "^20.x",
+    "@types/vscode": "^1.84.0",
+    "concurrently": "^9.2.0",
+    "copy-webpack-plugin": "^13.0.0",
+    "jest": "^29.7.0",
+    "ts-jest": "^29.4.0",
+    "ts-loader": "^9.5.2",
+    "typescript": "^5.3.0",
+    "vsce": "^2.15.0",
+    "webpack": "^5.100.2",
+    "webpack-cli": "^6.0.1"
+  },
+  "license": "MIT"
+}

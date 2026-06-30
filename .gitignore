@@ -1,17 +1,13 @@
-node_modules
-dist
+# Monorepo root — cada package tem o seu .gitignore próprio também.
+node_modules/
+**/node_modules/
 
-# Claude Code (gerado pela extensão)
-.claude/
-
-# Arquivos temporários
-nul
-*.log
-*.tmp
-
-# VSCode settings locais
-.vscode/settings.local.json
-# .prisma
-
-# Build artifact do empacotamento (vsce package)
+# Artefatos de build/empacotamento
 *.vsix
+*.log
+
+# Cache do CLI (packages/cli)
+**/.plugin-manifest.json
+
+# Estado local de agentes/sessões
+.claude/
