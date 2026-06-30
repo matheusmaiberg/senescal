@@ -1,0 +1,84 @@
+# prismanage CLI
+
+CLI de gerenciamento do projeto `fimdatrilha.com.br`.
+
+## Instalação
+
+```bash
+# Via npm link (global) — expõe o comando `prismanage`
+cd scripts && npm link
+
+# Ou rodar diretamente, sem instalar
+node scripts/bin/prismanage.mjs <domain> <action> <subcommand>
+```
+
+## Arquitetura — roteamento por filesystem (3 níveis)
+
+Todo comando é `prismanage <domain> <action> <subcommand>`, mapeado direto para
+`scripts/src/<domain>/<action>/<subcommand>.mjs`. **O arquivo existir É o
+registro** — não há registro nem import manual.
+
+```
+scripts/src/
+├── _engine/      # roteamento: discover, runner, orchestrator, list, status
+├── _templates/   # contrato de cada action (check / make / run / sync)
+├── <domain>/
+│   ├── check/    # validações read-only (severity ok | warn | error)
+│   ├── make/     # geração de artefatos
+│   ├── run/      # efeitos colaterais / pipelines
+│   └── sync/     # operações de git / GitHub
+├── lib/          # helpers compartilhados
+└── factories/    # lógica pura (dados → conteúdo, sem I/O)
+```
+
+Actions válidas: `check`, `make`, `run`, `sync`, `list`, `create`, `guard`.
+
+## Uso
+
+```bash
+# Descobrir comandos
+prismanage list                      # lista todos os plugins (alias: --list)
+prismanage list github --json        # filtra por domain, saída machine-readable
+
+# Estado e orquestração
+prismanage status                    # git + contagem de plugins por domain
+prismanage check <domain>            # roda todos os check/ de um domain
+
+# Exemplos reais
+prismanage github check context --json
+prismanage github sync start "feat: minha feature"
+prismanage github sync pr "feat: minha feature"
+prismanage content check frontmatter
+prismanage build run full
+```
+
+> Em automação/IA, sempre use `--json` — saída estruturada, sem ruído ANSI.
+
+## Configuração
+
+O CLI lê `scripts/manage.config.json` (locales, bloco `git`, bloco `agents`, …).
+
+## Variáveis de ambiente
+
+Copie `scripts/.env.example` para `scripts/.env` e preencha os tokens:
+
+| Variável | Descrição |
+|----------|-----------|
+| `COOLIFY_API_TOKEN` | Token da instância Coolify |
+| `CF_GLOBAL_API_TOKEN` | Cloudflare Global API Token |
+| `CF_API_TOKEN` | Cloudflare Scoped API Token (Pages) |
+| `GITHUB_DISPATCH_TOKEN` | PAT para repository_dispatch |
+| `DEEPL_API_KEY` | DeepL API (tradução) |
+| `GOOGLE_PLACES_API_KEY` | Google Places API (fotos) |
+
+## Hooks
+
+Os hooks de git em `scripts/hooks/` (`pre-commit`, `pre-push`, `post-commit`)
+chamam o `prismanage` para validações automáticas. Veja cada arquivo para o
+detalhe do que roda em cada gatilho.
+
+Ative-os uma vez por clone com `prismanage setup run hooks` (seta
+`core.hooksPath=scripts/hooks` → branch-protection + pre-push). As guardas
+anti-colisão entre sessões do Claude Code ficam em `.claude/settings.json`
+(hooks `SessionStart`/`PreToolUse`); cheque o risco manualmente com
+`prismanage agent check session --json`.

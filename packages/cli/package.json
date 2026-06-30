@@ -1,0 +1,23 @@
+{
+  "name": "@fimdatrilha/prismanage",
+  "version": "1.0.0",
+  "description": "CLI de gerenciamento do projeto fimdatrilha.com.br",
+  "type": "module",
+  "bin": {
+    "prismanage": "./bin/prismanage.mjs"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "test": "node --test",
+    "postinstall": "node scripts/generate-plugin-manifest.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "imports": {
+    "#lib/*": "./src/lib/*.mjs"
+  },
+  "dependencies": {
+    "smol-toml": "^1.7.0"
+  }
+}

@@ -1,0 +1,270 @@
+/**
+ * github/sync/pr.mjs — Push da branch e abertura de PR
+ *
+ * Comando: prismanage github sync pr [substring-do-titulo]
+ *
+ * Fluxo:
+ *   1. Resolve a Issue: pelo número da branch (<tipo>/issue-<N>-...) quando
+ *      disponível — determinístico e independente do board — ou, na ausência
+ *      de número, pela substring de título (comportamento legado).
+ *   2. Busca metadados da issue (body, labels, assignees)
+ *   3. Push da branch atual
+ *   4. Cria PR com body estruturado, labels e assignees
+ *   5. Vincula PR ao projeto
+ *   6. Move issue para "Review"
+ */
+
+import { writeFileSync, unlinkSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import {
+  requireToken,
+  findIssue,
+  findIssueWithMetadata,
+  moveToStatus,
+  addItemToProject,
+} from '../lib/github.mjs';
+
+import { getCurrentBranch, sh } from '../lib/sh.mjs';
+
+import { STATUS_OPTIONS, PROJECT_NUMBER } from '../lib/config.mjs';
+import { assertNonEmpty } from '../../lib/validation.mjs';
+import { resolveFeatureDir } from '#lib/specs';
+import { getActiveMilestone } from '../lib/milestones.mjs';
+
+/**
+ * Extrai linhas de tarefas (checkboxes) de um tasks.md.
+ * Retorna null se não houver tarefas.
+ */
+function parseTasksForPR(tasksContent) {
+  const lines = tasksContent.split(/\r?\n/);
+  const taskLines = lines.filter((l) => /^\s*[-*]\s+\[[ xX~!]\]/.test(l));
+  if (taskLines.length === 0) return null;
+  return taskLines.map((l) => l.trim()).join('\n');
+}
+
+/**
+ * Extrai o número da issue do nome da branch, seguindo o padrão do projeto
+ * `<tipo>/issue-<N>[-descrição]`. Retorna null se a branch não casar.
+ * Fonte de verdade da resolução de issue no sync pr — evita match por título.
+ *
+ * @param {string} branch
+ * @returns {number|null}
+ */
+export function parseIssueNumberFromBranch(branch) {
+  const m = String(branch ?? '').match(/[/-]issue-(\d+)(?:[-_]|$)/i);
+  return m ? Number(m[1]) : null;
+}
+
+function buildPRBody(issue, meta, tasksContent) {
+  const lines = [`Closes #${issue.number}`];
+  if (meta.body?.trim()) {
+    lines.push('', '## Contexto', '', meta.body.trim());
+  }
+
+  if (tasksContent) {
+    const tasks = parseTasksForPR(tasksContent);
+    if (tasks) {
+      lines.push('', '## Tarefas', '', tasks);
+    }
+  }
+
+  lines.push('', '## Checklist', '', '- [ ] Testes passando (CI)', '- [ ] Revisão de código feita');
+  return lines.join('\n');
+}
+
+export default {
+  name: 'github-sync-pr',
+  description: 'Push da branch, cria PR e move issue para Review',
+  when: ['manual'],
+  supports_dry_run: true,
+
+  async run(ctx) {
+    const { log, paths, args } = ctx;
+    const { dryRun } = args;
+
+    const auth = requireToken();
+    if (!auth.ok) {
+      return { ok: false, message: auth.error, fix_hint: 'Execute: gh auth login' };
+    }
+
+    const repoRoot = paths.root;
+
+    // Verificar branch primeiro — o número da issue na branch é a fonte de
+    // verdade da resolução (evita casar a issue errada por substring de título).
+    const branch = getCurrentBranch(repoRoot);
+    if (branch === 'master' || branch === 'main') {
+      return {
+        ok: false,
+        message: `Você está na branch "${branch}". Faça checkout na branch da feature primeiro.`,
+        fix_hint: `git checkout <branch-da-feature>`,
+      };
+    }
+
+    // Padrão do projeto: <tipo>/issue-<N>[-descrição] (mesmo regex de check/context.mjs)
+    const branchIssueNumber = parseIssueNumberFromBranch(branch);
+
+    const titleQuery = args.positional[0];
+    if (!branchIssueNumber && !titleQuery) {
+      return {
+        ok: false,
+        message: 'Não foi possível identificar a issue: a branch não segue o padrão issue-<N> e nenhum título foi informado',
+        fix_hint: 'Use uma branch <tipo>/issue-<N>-... ou: prismanage github sync pr <substring-do-titulo>',
+      };
+    }
+
+    // Resolver a issue. Preferência: número da branch (determinístico, via REST,
+    // independente do board). Fallback: substring de título (comportamento legado).
+    let issue;
+    let meta = { number: null, title: '', body: '', labels: [], assignees: [], milestone: null, itemId: null };
+
+    if (branchIssueNumber) {
+      log.info(`Resolvendo issue pelo número da branch: #${branchIssueNumber}`);
+      try {
+        meta = findIssueWithMetadata(branchIssueNumber, { includeProjectItem: true });
+      } catch (err) {
+        return {
+          ok: false,
+          message: `Não foi possível buscar a issue #${branchIssueNumber} (derivada da branch): ${err.message}`,
+          fix_hint: 'Confirme que a issue existe no repositório',
+        };
+      }
+      if (!meta.title) {
+        return {
+          ok: false,
+          message: `Issue #${branchIssueNumber} (da branch) não encontrada ou sem título`,
+          fix_hint: 'Verifique o número da issue no nome da branch',
+        };
+      }
+      // Guarda de consistência: se o usuário também passou um título, ele tem
+      // que casar com a issue da branch — senão é sinal de confusão de issue.
+      if (titleQuery && !meta.title.toLowerCase().includes(titleQuery.toLowerCase())) {
+        return {
+          ok: false,
+          message: `Inconsistência: a branch aponta para #${branchIssueNumber} ("${meta.title}"), mas o título informado "${titleQuery}" não casa`,
+          fix_hint: 'Para usar a issue da branch, rode sem argumento: prismanage github sync pr',
+        };
+      }
+      issue = { number: meta.number, title: meta.title, itemId: meta.itemId };
+    } else {
+      log.info(`Buscando issue por título: "${titleQuery}"`);
+      try {
+        issue = findIssue(titleQuery);
+      } catch (err) {
+        return { ok: false, message: err.message, fix_hint: 'Verifique o título no GitHub Projects' };
+      }
+      try {
+        meta = findIssueWithMetadata(issue.number, { includeProjectItem: true });
+      } catch {
+        log.warn('Não foi possível buscar metadados da issue (body/labels/assignees/milestone serão omitidos)');
+        meta = { number: issue.number, title: issue.title, body: '', labels: [], assignees: [], milestone: null, itemId: issue.itemId };
+      }
+    }
+
+    const titleCheck = assertNonEmpty(issue.title, 'issue title');
+    if (!titleCheck.ok) return { ok: false, message: titleCheck.message };
+    log.info(`Issue alvo: #${issue.number} — "${issue.title}"`);
+
+    // Resolver feature a partir da branch para ler tasks.md
+    let tasksContent = '';
+    try {
+      const featureDir = resolveFeatureDir(ctx, { branch, issueNumber: issue.number });
+      if (featureDir) {
+        const tasksPath = join(featureDir, 'tasks.md');
+        tasksContent = readFileSync(tasksPath, 'utf8');
+        log.info(`tasks.md encontrado: ${tasksPath}`);
+      }
+    } catch {
+      /* best-effort: sem tasks.md continua com body padrão */
+    }
+
+    if (dryRun) {
+      log.warn('Modo --dry-run: nenhuma ação executada');
+      return {
+        ok: true,
+        dry_run: true,
+        message: `3 ações seriam executadas para issue #${issue.number}`,
+        details: [
+          `Push da branch: ${branch}`,
+          `Criar PR: "${issue.title}" → master${meta.labels.length ? ` [${meta.labels.join(', ')}]` : ''}`,
+          `Mover para "Review" no projeto #${PROJECT_NUMBER}`,
+        ],
+      };
+    }
+
+    // Push
+    log.info(`Push da branch: ${branch}`);
+    sh('git', ['push', '-u', 'origin', branch], { cwd: repoRoot });
+
+    // Criar PR com body via arquivo temporário (evita injection)
+    log.info('Criando pull request...');
+    const prBody = buildPRBody(issue, meta, tasksContent);
+    const bodyFile = join(tmpdir(), `pr-body-${process.pid}.md`);
+    writeFileSync(bodyFile, prBody, 'utf-8');
+
+    const prArgs = ['pr', 'create', '--title', issue.title, '--body-file', bodyFile, '--base', 'master'];
+    for (const label of meta.labels) prArgs.push('--label', label);
+    for (const assignee of meta.assignees) prArgs.push('--assignee', assignee);
+    // Milestone é aplicado após a criação (gh pr create não aceita --milestone de forma confiável)
+
+    let prUrl;
+    try {
+      prUrl = sh('gh', prArgs, { cwd: repoRoot, timeout: 30000 });
+    } finally {
+      try { unlinkSync(bodyFile); } catch { /* ignorar */ }
+    }
+
+    const prNumber = prUrl.split('/').pop();
+    log.info(`PR criado: ${prUrl}`);
+
+    // Aplicar milestone no PR: prioridade para o milestone ativo local,
+    // fallback para o milestone já atribuído à issue.
+    const activeMilestone = getActiveMilestone();
+    const milestoneToApply = activeMilestone ?? meta.milestone;
+    if (milestoneToApply) {
+      log.info(`Aplicando milestone "${milestoneToApply.title}" no PR...`);
+      try {
+        sh('gh', ['pr', 'edit', String(prNumber), '--milestone', milestoneToApply.title], { cwd: repoRoot });
+      } catch (err) {
+        log.warn(`Não foi possível aplicar milestone no PR: ${err.message}`);
+      }
+    }
+
+    // Vincular PR ao projeto
+    log.info('Vinculando PR ao projeto...');
+    try {
+      const prNodeId = JSON.parse(sh('gh', ['pr', 'view', String(prNumber), '--json', 'id'], { cwd: repoRoot })).id;
+      await addItemToProject(prNodeId);
+    } catch (err) {
+      log.warn(`Não foi possível vincular PR ao projeto: ${err.message}`);
+    }
+
+    // Mover para Review (se o projeto tiver essa coluna configurada)
+    const reviewOptionId = STATUS_OPTIONS.review ?? STATUS_OPTIONS.in_progress;
+    const itemId = meta.itemId ?? issue.itemId;
+    if (reviewOptionId && itemId) {
+      log.info('Movendo para "Review"...');
+      await moveToStatus(itemId, reviewOptionId);
+    } else {
+      log.warn('Coluna "Review" ou "In Progress" nao configurada, ou itemId nao encontrado — issue nao foi movida');
+    }
+
+    return {
+      ok: true,
+      message: `PR aberto para #${issue.number}`,
+      // Campos estruturados (preservados pelo runner) — consumidores não devem
+      // parsear `message`/`details` por regex. Ver workflow prismanage-task.mjs.
+      pr_number: Number(prNumber),
+      pr_url: prUrl,
+      issue_number: Number(issue.number),
+      details: [
+        `PR: ${prUrl}`,
+        `Labels: ${meta.labels.join(', ') || '(nenhum)'}`,
+        `Assignees: ${meta.assignees.join(', ') || '(nenhum)'}`,
+        `Status: ${STATUS_OPTIONS.review ? 'Review' : 'In Progress (Review nao configurado)'}`,
+        `Próximo: Aguarde aprovação, depois rode: prismanage github sync done <titulo>`,
+      ],
+    };
+  },
+};

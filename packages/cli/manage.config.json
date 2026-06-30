@@ -1,0 +1,89 @@
+{
+  "baseUrl": "https://www.fimdatrilha.com.br",
+  "locales": [
+    "pt-br",
+    "en"
+  ],
+  "site": {
+    "url": "https://www.fimdatrilha.com.br",
+    "name": "Pousada Fim da Trilha",
+    "description": "Pousada Fim da Trilha — hospedagem, reservas e casamentos na Ilha do Mel, litoral do Paraná."
+  },
+  "repo": {
+    "owner": "groufy",
+    "name": "fimdatrilha.com.br"
+  },
+  "githubProject": {
+    "number": 1,
+    "projectId": "PVT_kwDODnBBi84Ba3m_",
+    "repoId": "R_kgDOSVO70g",
+    "statusFieldId": "PVTSSF_lADODnBBi84Ba3m_zhVsGig",
+    "statusOptions": {
+      "todo": "f75ad846",
+      "in_progress": "47fc9ee4",
+      "done": "98236657",
+      "review": ""
+    },
+    "typeOptions": {},
+    "customFields": {
+      "priority": { "fieldId": "", "options": {} },
+      "size": { "fieldId": "", "options": {} }
+    },
+    "_note": "statusOptions/typeOptions devem bater com os campos reais do GitHub Project. Se review ficar vazio, o fluxo usa In Progress como fallback. customFields e opcional. Rode: prismanage setup check github"
+  },
+  "agents": {
+    "worktreesDir": "worktrees",
+    "integrationBranch": "master",
+    "branchPrefix": "agent/"
+  },
+  "git": {
+    "autoSync": true,
+    "remote": "origin"
+  },
+  "specs": {
+    "_note": "Convenção das specs de feature (docs/especificacoes/<feature>/). FONTE ÚNICA — antes vivia em .conventions.yml espalhados. Templates do núcleo: scripts/templates/specs/. Scaffolder: prismanage docs make spec <feature>.",
+    "root": "docs/especificacoes",
+    "anchor": "prd.md",
+    "required_files": [
+      "prd.md",
+      "ears.md",
+      "tasks.md",
+      "tests.md",
+      "status.md",
+      "decisions.md",
+      "context.md"
+    ],
+    "optional_files": [
+      "runbook.md"
+    ],
+    "status_enum": [
+      "draft",
+      "not-started",
+      "in-progress",
+      "blocked",
+      "shipped",
+      "done"
+    ],
+    "required_frontmatter": [
+      "feature",
+      "type",
+      "status",
+      "updated"
+    ],
+    "frontmatter_file": "status.md",
+    "skip_dirs": [
+      "_template"
+    ],
+    "stale_days": 60
+  },
+  "issues": {
+    "_note": "Config para criação automática de issues GitHub a partir de violações de check plugins. labels: mapa severity→GitHub label. title_prefix: prefixo opcional nos títulos (ex: '[prismanage] ').",
+    "labels": {
+      "error": "bug",
+      "warn": "enhancement",
+      "info": "documentation"
+    },
+    "default_assignee": "",
+    "title_prefix": ""
+  }
+}

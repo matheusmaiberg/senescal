@@ -1,0 +1,180 @@
+/**
+ * github/lib/graphql.mjs — Adaptadores GraphQL e helpers compartilhados
+ *
+ * Todas as funções de consulta/mutação no GitHub GraphQL API usadas pelos
+ * plugins de github/sync/ e github/check/.
+ *
+ * Usa `gh api graphql` (autenticação via gh CLI).
+ * Para sub-issues usa curl direto com o header GraphQL-Features.
+ *
+ * As funções de transporte (execGraphQL, execGraphQLSubIssues) estão em
+ * ./transport/graphql.mjs — este módulo re-exporta para manter compatibilidade.
+ *
+ * As funções find* e listProjectItems são re-exportadas de lib/queries.mjs
+ * (Camada 2) com IDs injetados do config — compatibilidade temporária.
+ *
+ * As mutações (moveToStatus, setDate, setType) são re-exportadas de
+ * lib/mutations.mjs com IDs de config já injetados.
+ *
+ * Auth helpers (requireToken, getProjectId) foram movidos para lib/auth.mjs.
+ */
+
+import {
+  PROJECT_ID,
+  REPO_OWNER,
+  REPO_NAME,
+  STATUS_FIELD_ID,
+  TYPE_FIELD_ID,
+} from './config.mjs';
+
+import { execGraphQL, execGraphQLSubIssues } from './transport/graphql.mjs';
+export { execGraphQL, execGraphQLSubIssues };
+
+import {
+  findDraftIssue as _findDraftIssue,
+  findIssue as _findIssue,
+  findIssueByNumber as _findIssueByNumber,
+  findPR as _findPR,
+  findIssueWithMetadata as _findIssueWithMetadata,
+  listProjectItems as _listProjectItems,
+} from './queries.mjs';
+
+import {
+  moveToStatus as _moveToStatus,
+  setDate as _setDate,
+  setType as _setType,
+} from './mutations.mjs';
+
+import { getProjectId as _getProjectId } from './auth.mjs';
+
+// ─── getProjectId (delegado para auth.mjs) ───────────────────────────────────
+
+/**
+ * Resolve o node-id do GitHub Project (delegado para auth.mjs).
+ * @returns {string} node-id do ProjectV2
+ */
+export function getProjectId() {
+  return _getProjectId(REPO_OWNER, REPO_NAME, PROJECT_ID);
+}
+
+// ─── find* e listProjectItems — re-exportados de lib/queries.mjs ─────────────
+//
+// Compatibilidade temporária: injeta IDs de config nas funções parametrizadas.
+// Quando lib/github.mjs (facade) estiver pronto, estes wrappers serão removidos.
+
+/**
+ * Busca um DraftIssue no projeto pelo substring do título.
+ * @param {string} titleQuery
+ * @returns {{ itemId, draftId, title, body }}
+ * @throws se nenhum ou múltiplos encontrados
+ */
+export function findDraftIssue(titleQuery) {
+  return _findDraftIssue(getProjectId(), titleQuery);
+}
+
+/**
+ * Busca um Issue no projeto pelo substring do título.
+ * @param {string} titleQuery
+ * @returns {{ itemId, issueId, number, title, url }}
+ * @throws se nenhum ou múltiplos encontrados
+ */
+export function findIssue(titleQuery) {
+  return _findIssue(getProjectId(), titleQuery);
+}
+
+/**
+ * Busca um Issue no projeto pelo número exato.
+ * @param {number} issueNumber
+ * @returns {{ itemId, issueId, number, title, url }}
+ * @throws se não encontrado
+ */
+export function findIssueByNumber(issueNumber) {
+  return _findIssueByNumber(getProjectId(), issueNumber);
+}
+
+/**
+ * Busca um PR aberto pelo substring do título.
+ * @param {string} titleQuery
+ * @returns {{ id, number, title, headRefName }}
+ * @throws se nenhum ou múltiplos encontrados
+ */
+export function findPR(titleQuery) {
+  return _findPR(REPO_OWNER, REPO_NAME, titleQuery);
+}
+
+/**
+ * Retorna todos os itens do projeto com título, número e status.
+ * @returns {Array<{ title, number, status }>}
+ */
+export function listProjectItems() {
+  return _listProjectItems(getProjectId());
+}
+
+/**
+ * Busca metadados completos de uma issue pelo número (REST API).
+ * @param {number} issueNumber
+ * @returns {{ body: string, labels: string[], assignees: string[] }}
+ */
+export function findIssueWithMetadata(issueNumber) {
+  return _findIssueWithMetadata(REPO_OWNER, REPO_NAME, issueNumber);
+}
+
+// ─── moveToStatus — delegado para mutations.mjs ──────────────────────────────
+
+/**
+ * Move um item do projeto para o status especificado.
+ * @param {string} itemId
+ * @param {string} optionId
+ */
+export function moveToStatus(itemId, optionId) {
+  return _moveToStatus(getProjectId(), itemId, STATUS_FIELD_ID, optionId);
+}
+
+// ─── setDate — delegado para mutations.mjs ───────────────────────────────────
+
+/**
+ * Define um campo de data num item do projeto.
+ * @param {string} itemId
+ * @param {string} fieldId
+ * @param {string} dateStr — formato YYYY-MM-DD
+ */
+export function setDate(itemId, fieldId, dateStr) {
+  return _setDate(getProjectId(), itemId, fieldId, dateStr);
+}
+
+// ─── setType — delegado para mutations.mjs ───────────────────────────────────
+
+/**
+ * Define o campo Type de um item do projeto.
+ * @param {string} itemId
+ * @param {string} optionId
+ */
+export function setType(itemId, optionId) {
+  return _setType(getProjectId(), itemId, TYPE_FIELD_ID, optionId);
+}
+
+// ─── resolveIssueOrDraft ─────────────────────────────────────────────────────
+
+/**
+ * Tenta encontrar um DraftIssue primeiro; se não achar, tenta Issue real.
+ *
+ * @param {string} titleQuery — substring do título
+ * @returns {{ type: 'draft', itemId, draftId, title, body }
+ *          |{ type: 'issue', itemId, issueId, number, title, url }}
+ * @throws se nenhum dos dois for encontrado
+ */
+export function resolveIssueOrDraft(titleQuery) {
+  try {
+    const draft = findDraftIssue(titleQuery);
+    return { type: 'draft', ...draft };
+  } catch {
+    // Não era DraftIssue — tenta Issue real
+  }
+
+  try {
+    const issue = findIssue(titleQuery);
+    return { type: 'issue', ...issue };
+  } catch {
+    throw new Error(`Nenhum DraftIssue ou Issue encontrado com título "${titleQuery}"`);
+  }
+}

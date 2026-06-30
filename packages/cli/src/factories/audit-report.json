@@ -1,0 +1,85 @@
+{
+  "generatedAt": "2026-04-24T23:07:11.752Z",
+  "summary": {
+    "total": 44,
+    "published": 41
+  },
+  "stats": {
+    "links": {
+      "ok": 34,
+      "broken": 0,
+      "draft": 8,
+      "warning": 0
+    },
+    "seo": {
+      "ok": 41,
+      "issues": 0
+    },
+    "provider": {
+      "ok": 41,
+      "issues": 0
+    },
+    "content": {
+      "ok": 41,
+      "issues": 0
+    }
+  },
+  "issues": [
+    {
+      "type": "draft",
+      "source": "praia:praia-do-farol",
+      "field": "nearbyRestaurants",
+      "handle": "beehouse",
+      "message": "Entidade existe mas não está publicada"
+    },
+    {
+      "type": "draft",
+      "source": "trilha:trilha-do-farol",
+      "field": "nearbyRestaurants",
+      "handle": "beehouse",
+      "message": "Entidade existe mas não está publicada"
+    },
+    {
+      "type": "draft",
+      "source": "trilha:trilha-encantadas-nova-brasilia",
+      "field": "nearbyRestaurants",
+      "handle": "beehouse",
+      "message": "Entidade existe mas não está publicada"
+    },
+    {
+      "type": "draft",
+      "source": "atracao:farol-das-conchas",
+      "field": "nearbyRestaurants",
+      "handle": "beehouse",
+      "message": "Entidade existe mas não está publicada"
+    },
+    {
+      "type": "draft",
+      "source": "ilha:ilha-da-galeta",
+      "field": "tours",
+      "handle": "passeio-barco-volta-ilha",
+      "message": "Entidade existe mas não está publicada"
+    },
+    {
+      "type": "draft",
+      "source": "trapiche:trapiche-brasilia",
+      "field": "nearbyRestaurants",
+      "handle": "beehouse",
+      "message": "Entidade existe mas não está publicada"
+    },
+    {
+      "type": "draft",
+      "source": "trapiche:trapiche-brasilia",
+      "field": "nearbyPousadas",
+      "handle": "pousada-astral-da-ilha",
+      "message": "Entidade existe mas não está publicada"
+    },
+    {
+      "type": "draft",
+      "source": "trapiche:trapiche-fortaleza",
+      "field": "tours",
+      "handle": "passeio-barco-volta-ilha",
+      "message": "Entidade existe mas não está publicada"
+    }
+  ]
+}
