@@ -10,6 +10,7 @@
 import { discoverAll } from './discover.mjs';
 import { runPlugin } from './runner.mjs';
 import { getActiveMilestoneDocPath } from '../github/lib/milestones.mjs';
+import { resolveProjectRoot } from './root.mjs';
 
 const DEFAULT_TIMEOUT_MS = 120_000;
 
@@ -93,7 +94,7 @@ export async function runChecksForDomain(domain, opts = {}) {
                       : results.some(r => r.status === 'warn')  ? 'warn'
                       : 'ok';
 
-  const milestone = getActiveMilestoneDocPath(process.cwd());
+  const milestone = getActiveMilestoneDocPath(resolveProjectRoot());
 
   return {
     schema_version: 1,

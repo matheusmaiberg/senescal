@@ -56,7 +56,7 @@ export function loadManageConfig() {
     if (_cache !== null && _cachePath === CONFIG_PATH && _cacheMtime === null) {
       return _cache;
     }
-    _cache = {};
+    _cache = { _root: nodePath.dirname(CONFIG_PATH) };
     _cacheMtime = null;
     _cachePath = CONFIG_PATH;
     return _cache;
@@ -79,6 +79,9 @@ export function loadManageConfig() {
   } catch (err) {
     throw new Error(`JSON invalido em ${CONFIG_PATH}: ${err.message}`);
   }
+  // Fonte-única do root: quem lê o config (milestones, orchestrator) usa cfg._root
+  // em vez de re-derivar via process.cwd(). O root é o dir que contém o config.
+  parsed._root = nodePath.dirname(CONFIG_PATH);
   _cache = parsed;
   _cacheMtime = stat.mtimeMs;
   _cachePath = CONFIG_PATH;
