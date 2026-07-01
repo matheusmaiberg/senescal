@@ -25,9 +25,16 @@ import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from '../src/lib/args.mjs';
+import { resolveProjectRoot } from '../src/_engine/root.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+// Resolve o root do projeto consumidor UMA vez e propaga via env, ANTES de
+// qualquer import dinâmico do _engine (discover/list/status/orchestrator/runner
+// são todos `await import`, logo rodam depois desta linha). Assim todo o núcleo
+// reusa a mesma raiz memoizada em vez de recalcular ad-hoc.
+process.env.PRISMANAGE_ROOT = process.env.PRISMANAGE_ROOT || resolveProjectRoot();
 
 const CLI_NAME = 'prismanage';
 const VERSION = '1.0.0';

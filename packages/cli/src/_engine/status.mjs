@@ -15,6 +15,8 @@ import { existsSync } from 'node:fs';
 import nodePath from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { discoverAll } from './discover.mjs';
+import { resolveProjectRoot, resolvePaths } from './root.mjs';
+import { loadManageConfig } from '../lib/manage-config.mjs';
 import { getActiveMilestoneDocPath } from '../github/lib/milestones.mjs';
 import { git as runGit } from '../lib/git.mjs';
 
@@ -37,6 +39,10 @@ function parseGitStatus(raw) {
 export async function getStatus() {
   const startMs = Date.now();
 
+  // ── root/paths (config-driven; nao mais process.cwd() ad-hoc) ──────────────
+  const root  = resolveProjectRoot();
+  const paths = resolvePaths(root, loadManageConfig());
+
   // ── git ───────────────────────────────────────────────────────────────────
   const branch     = git(['branch', '--show-current']) || '(detached)';
   const statusRaw  = git(['status', '--short']);
@@ -54,10 +60,10 @@ export async function getStatus() {
   }
 
   // ── wrangler environments (lightweight, sem chamar CLI) ─────────────────────
-  const wrangler = await detectWranglerEnvironments(process.cwd(), branch);
+  const wrangler = await detectWranglerEnvironments(paths, branch);
 
   // ── milestone ativo ─────────────────────────────────────────────────────────
-  const activeMilestone = getActiveMilestoneDocPath(process.cwd());
+  const activeMilestone = getActiveMilestoneDocPath(root);
 
   // ── próxima ação sugerida ─────────────────────────────────────────────────
   let next_action = null;
@@ -93,13 +99,15 @@ export async function getStatus() {
 
 // ─── wrangler status helper ──────────────────────────────────────────────────
 
-async function detectWranglerEnvironments(cwd, branch) {
-  const tomlPath = nodePath.join(cwd, 'app', 'wrangler.toml');
+async function detectWranglerEnvironments(paths, branch) {
+  const tomlPath = nodePath.join(paths.app, 'wrangler.toml');
   if (!existsSync(tomlPath)) return null;
 
   try {
+    // paths.scripts == PACKAGE_ROOT, onde env.mjs realmente vive (o CLI e o
+    // dono desse modulo, nao o projeto consumidor). [GAP-b]
     const { parseWranglerToml, listEnvironments, deriveUrls, activeEnvFromBranch } =
-      await import(pathToFileURL(nodePath.join(cwd, 'scripts', 'src', 'wrangler', 'lib', 'env.mjs')).href);
+      await import(pathToFileURL(nodePath.join(paths.scripts, 'src', 'wrangler', 'lib', 'env.mjs')).href);
 
     const config = parseWranglerToml(tomlPath);
     const envs = listEnvironments(config);

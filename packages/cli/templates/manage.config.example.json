@@ -1,0 +1,91 @@
+{
+  "baseUrl": "https://www.SEU-SITE.com.br",
+  "locales": [
+    "pt-br",
+    "en"
+  ],
+  "site": {
+    "url": "https://www.SEU-SITE.com.br",
+    "name": "Nome do Site",
+    "description": "Descricao curta do site — usada em metadados e paginas."
+  },
+  "repo": {
+    "owner": "SEU-OWNER",
+    "name": "seu-repo"
+  },
+  "paths": {
+    "_note": "Opcional. Paths do projeto relativos ao root (dir do manage.config.json). Estes sao os defaults — omita o bloco inteiro para usa-los. `scripts` NAO e configuravel: aponta sempre para o dir do proprio CLI.",
+    "app": "app",
+    "dist": "app/dist",
+    "data": "app/src/data",
+    "content": "app/src/content",
+    "docs": "docs",
+    "cms": "backend",
+    "hooks": "prismanage/hooks"
+  },
+  "githubProject": {
+    "number": 1,
+    "projectId": "",
+    "repoId": "",
+    "statusFieldId": "",
+    "statusOptions": {},
+    "typeOptions": {},
+    "customFields": {},
+    "_note": "statusOptions/typeOptions devem bater com os campos reais do GitHub Project. Se review ficar vazio, o fluxo usa In Progress como fallback. customFields e opcional. Rode: prismanage setup check github"
+  },
+  "agents": {
+    "worktreesDir": "worktrees",
+    "integrationBranch": "master",
+    "branchPrefix": "agent/"
+  },
+  "git": {
+    "autoSync": true,
+    "remote": "origin"
+  },
+  "specs": {
+    "_note": "Convenção das specs de feature (docs/especificacoes/<feature>/). FONTE ÚNICA — antes vivia em .conventions.yml espalhados. Templates do núcleo: prismanage/templates/specs/. Scaffolder: prismanage docs make spec <feature>.",
+    "root": "docs/especificacoes",
+    "anchor": "prd.md",
+    "required_files": [
+      "prd.md",
+      "ears.md",
+      "tasks.md",
+      "tests.md",
+      "status.md",
+      "decisions.md",
+      "context.md"
+    ],
+    "optional_files": [
+      "runbook.md"
+    ],
+    "status_enum": [
+      "draft",
+      "not-started",
+      "in-progress",
+      "blocked",
+      "shipped",
+      "done"
+    ],
+    "required_frontmatter": [
+      "feature",
+      "type",
+      "status",
+      "updated"
+    ],
+    "frontmatter_file": "status.md",
+    "skip_dirs": [
+      "_template"
+    ],
+    "stale_days": 60
+  },
+  "issues": {
+    "_note": "Config para criação automática de issues GitHub a partir de violações de check plugins. labels: mapa severity→GitHub label. title_prefix: prefixo opcional nos títulos (ex: '[prismanage] ').",
+    "labels": {
+      "error": "bug",
+      "warn": "enhancement",
+      "info": "documentation"
+    },
+    "default_assignee": "",
+    "title_prefix": ""
+  }
+}

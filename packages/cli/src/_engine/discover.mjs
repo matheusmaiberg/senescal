@@ -12,14 +12,17 @@ import fsPromises from 'node:fs/promises';
 import fsSync from 'node:fs';
 import nodePath from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { PACKAGE_ROOT } from './root.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = nodePath.dirname(__filename);
 
-// Raiz de scripts/src/
-const SRC_DIR = nodePath.resolve(__dirname, '..'); // scripts/src/
-const SCRIPTS_DIR = nodePath.resolve(__dirname, '..', '..'); // scripts/
-const MANIFEST_PATH = nodePath.join(SCRIPTS_DIR, '.plugin-manifest.json');
+// O discovery varre os PLUGINS do PROPRIO pacote (package-scoped), NAO o root
+// do consumidor. Por isso ancoramos no PACKAGE_ROOT (dir que contem bin/ e
+// src/) — mesmo valor que o antigo resolve(__dirname,'..','..'), mas sem
+// duplicar o calculo e deixando explicito que isto e do pacote, nao do projeto.
+const SRC_DIR = nodePath.resolve(__dirname, '..'); // <packageRoot>/src/
+const MANIFEST_PATH = nodePath.join(PACKAGE_ROOT, '.plugin-manifest.json');
 
 // Diretórios ignorados no discovery (não são domains)
 const IGNORED_DIRS = new Set([
@@ -94,8 +97,8 @@ async function loadManifest() {
   for (const entry of manifest.plugins) {
     if (!entry.pluginPath || typeof entry.pluginPath !== 'string') return null;
 
-    const absPath = nodePath.resolve(SCRIPTS_DIR, entry.pluginPath);
-    if (!absPath.startsWith(SCRIPTS_DIR + nodePath.sep)) return null;
+    const absPath = nodePath.resolve(PACKAGE_ROOT, entry.pluginPath);
+    if (!absPath.startsWith(PACKAGE_ROOT + nodePath.sep)) return null;
 
     try {
       const stat = await fsPromises.stat(absPath);
@@ -108,7 +111,7 @@ async function loadManifest() {
 
   return manifest.plugins.map((entry) => ({
     ...entry,
-    pluginPath: nodePath.resolve(SCRIPTS_DIR, entry.pluginPath),
+    pluginPath: nodePath.resolve(PACKAGE_ROOT, entry.pluginPath),
   }));
 }
 

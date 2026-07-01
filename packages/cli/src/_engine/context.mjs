@@ -5,16 +5,7 @@
  * process.env é acessado diretamente nos plugins quando necessário.
  */
 
-import nodePath from 'node:path';
-import { fileURLToPath } from 'node:url';
-import fsSync from 'node:fs';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = nodePath.dirname(__filename);
-
-// scripts/src/_engine/ → scripts/ → raiz do monorepo
-const SCRIPTS_DIR = nodePath.resolve(__dirname, '..', '..'); // scripts/
-const ROOT_DIR    = nodePath.resolve(SCRIPTS_DIR, '..');      // raiz
+import { resolveProjectRoot, resolvePaths } from './root.mjs';
 
 // ─── logger ──────────────────────────────────────────────────────────────────
 
@@ -68,21 +59,15 @@ function readConfig() {
 export function buildContext(args, { jsonMode = false } = {}) {
   const parsedArgs = parseArgs(args);
 
+  const root = resolveProjectRoot();
+  const cfg  = readConfig();
+
   return {
     log: makeLogger(jsonMode || parsedArgs.flags.json),
 
-    paths: {
-      root:    ROOT_DIR,
-      app:     nodePath.join(ROOT_DIR, 'app'),
-      dist:    nodePath.join(ROOT_DIR, 'app', 'dist'),
-      data:    nodePath.join(ROOT_DIR, 'app', 'src', 'data'),
-      content: nodePath.join(ROOT_DIR, 'app', 'src', 'content'),
-      docs:    nodePath.join(ROOT_DIR, 'docs'),
-      cms:     nodePath.join(ROOT_DIR, 'backend'),
-      scripts: SCRIPTS_DIR,
-    },
+    paths: resolvePaths(root, cfg),
 
-    config: readConfig(),
+    config: cfg,
 
     args: parsedArgs,
   };
