@@ -115,7 +115,7 @@ async function detectWranglerEnvironments(paths, branch) {
     const active = activeEnvFromBranch(branch);
 
     return {
-      project: config.name || 'fimdatrilha',
+      project: config.name || null,
       active_environment: active,
       environments: [
         ...envs.map((e) => ({ name: e.name, url: urls[e.name] || '', active: e.name === active })),

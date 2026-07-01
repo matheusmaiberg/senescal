@@ -20,6 +20,7 @@ import { join } from 'node:path';
 
 import { requireToken } from '../lib/github.mjs';
 import { sh } from '../lib/sh.mjs';
+import { REPO_OWNER, REPO_NAME } from '../lib/config.mjs';
 import { issuesConfig, issueBody } from '../../lib/issues.mjs';
 import { assertNonEmpty } from '../../lib/validation.mjs';
 
@@ -47,7 +48,9 @@ export default {
 
     // ─── Config ────────────────────────────────────────────────────────────────
     const iCfg = issuesConfig(ctx);
-    const repo = ctx.config?.repo ?? { owner: 'groufy', name: 'fimdatrilha.com.br' };
+    // Repo canônico via github/lib/config.mjs (fail-loud: lança mensagem clara
+    // se repo.owner/name faltar em manage.config.json — não há fallback mágico).
+    const repo = { owner: REPO_OWNER, name: REPO_NAME };
 
     // ─── Severidade + labels ───────────────────────────────────────────────────
     const severity = flags.severity ?? 'warn';

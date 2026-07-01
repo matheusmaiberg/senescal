@@ -22,6 +22,7 @@ import { ghCli } from './sh.mjs';
 import { memoizeSync } from '#lib/cache';
 import { REPO_OWNER, REPO_NAME } from './config.mjs';
 import { loadManageConfig } from '#lib/manage-config';
+import { resolvePaths } from '../../_engine/root.mjs';
 
 // ─── Estado local ─────────────────────────────────────────────────────────────
 
@@ -227,7 +228,8 @@ export function milestoneSlug(title) {
 export function resolveMilestoneDocPath(milestone, repoRoot) {
   const milestoneNumber = typeof milestone === 'object' ? milestone.number : null;
   const milestoneTitle = typeof milestone === 'object' ? milestone.title : milestone;
-  const docsDir = join(repoRoot, 'docs', 'milestones');
+  // docs vem de paths.docs (config-driven) em vez do literal 'docs'.
+  const docsDir = join(resolvePaths(repoRoot, loadManageConfig()).docs, 'milestones');
   if (!existsSync(docsDir)) return null;
 
   let files;

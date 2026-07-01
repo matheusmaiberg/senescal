@@ -91,10 +91,13 @@ export default {
 
     const repoRoot = paths.root;
 
+    // Branch de integração (base do PR) vem do config; default 'master'.
+    const integ = ctx.config?.agents?.integrationBranch ?? 'master';
+
     // Verificar branch primeiro — o número da issue na branch é a fonte de
     // verdade da resolução (evita casar a issue errada por substring de título).
     const branch = getCurrentBranch(repoRoot);
-    if (branch === 'master' || branch === 'main') {
+    if (branch === integ || branch === 'main') {
       return {
         ok: false,
         message: `Você está na branch "${branch}". Faça checkout na branch da feature primeiro.`,
@@ -187,7 +190,7 @@ export default {
         message: `3 ações seriam executadas para issue #${issue.number}`,
         details: [
           `Push da branch: ${branch}`,
-          `Criar PR: "${issue.title}" → master${meta.labels.length ? ` [${meta.labels.join(', ')}]` : ''}`,
+          `Criar PR: "${issue.title}" → ${integ}${meta.labels.length ? ` [${meta.labels.join(', ')}]` : ''}`,
           `Mover para "Review" no projeto #${PROJECT_NUMBER}`,
         ],
       };
@@ -203,7 +206,7 @@ export default {
     const bodyFile = join(tmpdir(), `pr-body-${process.pid}.md`);
     writeFileSync(bodyFile, prBody, 'utf-8');
 
-    const prArgs = ['pr', 'create', '--title', issue.title, '--body-file', bodyFile, '--base', 'master'];
+    const prArgs = ['pr', 'create', '--title', issue.title, '--body-file', bodyFile, '--base', integ];
     for (const label of meta.labels) prArgs.push('--label', label);
     for (const assignee of meta.assignees) prArgs.push('--assignee', assignee);
     // Milestone é aplicado após a criação (gh pr create não aceita --milestone de forma confiável)

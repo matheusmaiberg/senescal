@@ -75,6 +75,9 @@ export default {
     const titleQuery = args.positional[0];
     const repoRoot = paths.root;
 
+    // Branch de integração (sincronizada após o merge); default 'master'.
+    const integ = ctx.config?.agents?.integrationBranch ?? 'master';
+
     const auth = requireToken();
     if (!auth.ok) {
       return { ok: false, message: auth.error, fix_hint: 'Execute: gh auth login' };
@@ -135,7 +138,7 @@ export default {
         details: [
           `PR #${pr.number}: ${pr.title}`,
           'Ação: gh pr merge --merge --delete-branch',
-          'Sincroniza master (fetch + ff-only se seguro)',
+          `Sincroniza ${integ} (fetch + ff-only se seguro)`,
           'Move issue vinculada para Done',
         ],
       };
@@ -146,20 +149,20 @@ export default {
     ghCli(['pr', 'merge', String(pr.number), '--merge', '--delete-branch'], { cwd: repoRoot });
     log.info('Merge concluído, branch deletada');
 
-    // Sincroniza master
+    // Sincroniza a branch de integração
     const remote = gitConfig(ctx).remote;
-    const fetched = git(['fetch', remote, 'master'], { cwd: repoRoot, allowFail: true });
+    const fetched = git(['fetch', remote, integ], { cwd: repoRoot, allowFail: true });
     if (!fetched.ok) {
-      log.warn('git fetch falhou (offline?) — pulei a sincronizacao do master');
+      log.warn(`git fetch falhou (offline?) — pulei a sincronizacao do ${integ}`);
     } else {
-      const onMaster =
-        git(['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: repoRoot, allowFail: true }).stdout === 'master';
+      const onInteg =
+        git(['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: repoRoot, allowFail: true }).stdout === integ;
       const treeClean = git(['status', '--porcelain'], { cwd: repoRoot, allowFail: true }).stdout === '';
-      if (onMaster && treeClean) {
-        git(['merge', '--ff-only', `${remote}/master`], { cwd: repoRoot, allowFail: true });
-        log.info(`master sincronizado (fetch + ff de ${remote}/master)`);
+      if (onInteg && treeClean) {
+        git(['merge', '--ff-only', `${remote}/${integ}`], { cwd: repoRoot, allowFail: true });
+        log.info(`${integ} sincronizado (fetch + ff de ${remote}/${integ})`);
       } else {
-        log.info(`Fetch de ${remote}/master concluido. Working dir intocado (branch/arvore em uso).`);
+        log.info(`Fetch de ${remote}/${integ} concluido. Working dir intocado (branch/arvore em uso).`);
       }
     }
 

@@ -58,9 +58,21 @@ export default {
     const { log, config, args } = ctx;
     const { dryRun } = args;
     const repo = config.repo ?? {};
-    const owner = repo.owner ?? 'groufy';
-    const name = repo.name ?? 'fimdatrilha.com.br';
+    const owner = repo.owner;
+    const name = repo.name;
     const steps = [];
+
+    // Este plugin GRAVA IDs descobertos no config — owner/name precisam existir
+    // de entrada. Guard fail-loud inline (sem importar github/lib/config, que
+    // lança em import-time e derrubaria o discover do plugin).
+    if (!owner || !name) {
+      return {
+        ok: false,
+        message: 'repo.owner/name ausente em manage.config.json',
+        fix_hint: 'preencha o bloco repo e rode prismanage setup check github',
+        steps,
+      };
+    }
 
     // 0. Pré-requisito: scope `project` (read+write)
     let scopes = [];

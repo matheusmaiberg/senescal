@@ -102,7 +102,10 @@ export default {
       };
     }
 
-    const outDir = nodePath.join(paths.docs, 'especificacoes', feature);
+    // specsRoot vem do bloco `specs` do config (mesma FONTE ÚNICA do docs check prds,
+    // que usa join(paths.root, cfg.root)) — não hardcodar 'especificacoes'.
+    const specsRoot = cfg.root;
+    const outDir = nodePath.join(paths.root, specsRoot, feature);
     const relOut = nodePath.relative(paths.root, outDir).replace(/\\/g, '/');
 
     const vars = {
