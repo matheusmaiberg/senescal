@@ -22,11 +22,17 @@ const prismanage = path.join(__dirname, "../bin/prismanage.mjs");
 
 const PROTECTED_BRANCHES = ["master", "main", "deploy"];
 
-// FONTE ÚNICA: lê owner/repo do manage.config.json (bloco `repo`). env > config > fallback.
-let _cfg = {};
-try { _cfg = require("../manage.config.json"); } catch {}
-const OWNER = process.env.GITHUB_REPO_OWNER ?? _cfg.repo?.owner ?? "groufy";
-const REPO = process.env.GITHUB_REPO_NAME ?? _cfg.repo?.name ?? "fimdatrilha.com.br";
+// FONTE ÚNICA: lê owner/repo do manage.config.json (bloco `repo`). env > config.
+// Sem fallback mágico de projeto antigo — se ausente, falha cedo e claro.
+const { resolveProjectRoot, loadConfigTolerant } = require("./lib/root.cjs");
+const _cfg = loadConfigTolerant(resolveProjectRoot());
+const OWNER = process.env.GITHUB_REPO_OWNER ?? _cfg.repo?.owner;
+const REPO = process.env.GITHUB_REPO_NAME ?? _cfg.repo?.name;
+
+if (!OWNER || !REPO) {
+  log.error("repo.owner/name ausente em manage.config.json — rode: prismanage setup check github");
+  process.exit(1);
+}
 
 function getOpenPRsForBranch(branch) {
   const result = spawnSync(

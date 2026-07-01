@@ -8,7 +8,11 @@ const fs = require('fs');
 const path = require('path');
 const { defaultLogger: log } = require('./lib/logger.cjs');
 
-const APP_DIR = path.resolve(__dirname, '../../app');
+const { resolveProjectRoot, resolvePaths, loadConfigTolerant } = require('./lib/root.cjs');
+const ROOT = resolveProjectRoot();
+const P = resolvePaths(ROOT, loadConfigTolerant(ROOT));
+
+const APP_DIR = P.app;
 const PROTECTED_BRANCHES = ['master', 'main', 'deploy'];
 
 // Pastas que não precisam disparar build (conteúdo puro, sem impacto no app)
@@ -116,8 +120,8 @@ checkBranchProtection();
 
 // 📝 BLOQUEIO: .md só pode existir em docs/ (exceto AGENTS.md e README.md na raiz)
 function checkMarkdownLocation() {
-  const repoRoot = path.resolve(__dirname, '../..');
-  const docsDir = path.join(repoRoot, 'docs');
+  const repoRoot = P.root;
+  const docsDir = P.docs;
   const allowedRootFiles = ['AGENTS.md', 'CLAUDE.md', 'README.md', 'CHANGELOG.md', 'CODE_OF_CONDUCT.md', 'CONTRIBUTING.md', 'SECURITY.md'];
 
   let staged;
@@ -164,7 +168,7 @@ checkMarkdownLocation();
 // Valida convenções de documentos (severity: warn — educa, não bloqueia)
 log.info('📋 Verificando convenções de documentos...');
 try {
-  const manageScript = path.resolve(__dirname, '../bin/prismanage.mjs');
+  const manageScript = path.join(P.scripts, 'bin', 'prismanage.mjs');
   execSync(`node "${manageScript}" docs check conventions`, { stdio: 'inherit' });
 } catch {
   // severity: warn — não bloqueia o commit, apenas educa
@@ -188,7 +192,7 @@ try {
 
 // Verifica console.log de debug
 log.info('🔍 Verificando console.log de debug...');
-const srcDir = path.join(APP_DIR, 'src');
+const srcDir = path.join(P.app, 'src');
 function checkConsoleLog(dir) {
   for (const f of fs.readdirSync(dir)) {
     const p = path.join(dir, f);
