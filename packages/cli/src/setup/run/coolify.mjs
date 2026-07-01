@@ -9,7 +9,12 @@
  * CRIAR um serviço novo do zero NÃO é feito às cegas: a API de criação do
  * Coolify pede payload específico (tipo, server, env) e provisionar errado
  * mexe na infra de produção. Isso fica como passo guiado (ver fix_hint).
+ *
+ * Base URL do Coolify: env COOLIFY_BASE_URL → infra.coolify.baseUrl
+ * (manage.config.json). Sem host hardcoded.
  */
+
+import { COOLIFY } from '../../config/index.mjs';
 
 const PB_HINT = 'reservas';
 
@@ -41,9 +46,13 @@ export default {
   async run(ctx) {
     const { log, args } = ctx;
     const { dryRun } = args;
-    const base = (process.env.COOLIFY_BASE_URL || 'https://control.suevich.com').replace(/\/$/, '');
+    const base = COOLIFY.baseUrl.replace(/\/$/, '');
     const token = process.env.COOLIFY_API_TOKEN || '';
     const steps = [];
+
+    if (!base) {
+      return { ok: false, message: 'COOLIFY_BASE_URL não configurado', fix_hint: 'defina COOLIFY_BASE_URL no .env ou infra.coolify.baseUrl no manage.config.json', steps };
+    }
 
     if (!token) {
       return { ok: false, message: 'COOLIFY_API_TOKEN ausente', fix_hint: 'defina COOLIFY_API_TOKEN no .env', steps };

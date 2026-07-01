@@ -13,6 +13,11 @@
     "owner": "OWNER",
     "name": "REPO"
   },
+  "infra": {
+    "_note": "URLs de infra OPCIONAIS. Precedência — Coolify: env COOLIFY_BASE_URL → coolify.baseUrl. PocketBase: env PB_URL/VITE_PB_URL → app/wrangler.toml → pocketbase.url. Vazio = não configurado; os checks de setup falham com mensagem clara (sem host hardcoded no núcleo).",
+    "coolify": { "baseUrl": "" },
+    "pocketbase": { "url": "" }
+  },
   "_paths_note": "Bloco `paths` abaixo: caminhos do projeto relativos ao root, merge raso sobre DEFAULT_PATHS em _engine/root.mjs. São os defaults documentados — ajuste por projeto. (Este _paths_note fica FORA de `paths` de propósito: resolvePaths itera as chaves de `paths` como caminhos.)",
   "paths": {
     "app": "app",

@@ -4,8 +4,11 @@
  * Comando: prismanage setup check coolify
  *
  * Read-only (só sondagem). severity: 'error'.
- * Env: COOLIFY_API_TOKEN, COOLIFY_BASE_URL (default https://control.suevich.com).
+ * COOLIFY_API_TOKEN (env). Base URL: env COOLIFY_BASE_URL → infra.coolify.baseUrl
+ * (manage.config.json). Sem host hardcoded — vazio = não configurado.
  */
+
+import { COOLIFY } from '../../config/index.mjs';
 
 async function probe(url, opts = {}, timeoutMs = 8000) {
   const ac = new AbortController();
@@ -27,7 +30,7 @@ export default {
   when: ['manual'],
 
   async run() {
-    const base = (process.env.COOLIFY_BASE_URL || 'https://control.suevich.com').replace(/\/$/, '');
+    const base = COOLIFY.baseUrl.replace(/\/$/, '');
     const token = process.env.COOLIFY_API_TOKEN || '';
 
     const details = [];
@@ -36,6 +39,10 @@ export default {
     const ok = (m) => details.push(`✓ ${m}`);
     const bad = (m, hint) => { details.push(`✗ ${m}`); problems.push(m); if (hint) hints.push(hint); };
 
+    if (!base) {
+      bad('COOLIFY_BASE_URL não configurado', 'defina COOLIFY_BASE_URL no .env ou infra.coolify.baseUrl no manage.config.json');
+      return finalize();
+    }
     ok(`base: ${base}`);
 
     if (!token) {

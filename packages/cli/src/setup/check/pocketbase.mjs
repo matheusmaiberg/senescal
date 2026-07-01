@@ -4,12 +4,14 @@
  * Comando: prismanage setup check pocketbase
  *
  * Read-only (só sondagem). severity: 'error' — sem PB o site não roda.
- * PB_URL: env (PB_URL/VITE_PB_URL) → app/wrangler.toml → fallback.
+ * PB_URL: env (PB_URL/VITE_PB_URL) → app/wrangler.toml → infra.pocketbase.url
+ * (manage.config.json). Sem host hardcoded — vazio = não configurado.
  * Auth de superuser (PB_SUPERUSER_*) é opcional aqui; se ausente, pula.
  */
 
 import { readFileSync } from 'node:fs';
 import nodePath from 'node:path';
+import { POCKETBASE } from '../../config/index.mjs';
 
 async function probe(url, opts = {}, timeoutMs = 8000) {
   const ac = new AbortController();
@@ -34,7 +36,7 @@ function resolvePbUrl(paths) {
     const m = toml.match(/PB_URL\s*=\s*"([^"]+)"/);
     if (m) return m[1];
   } catch { /* sem toml */ }
-  return 'https://reservas.control.suevich.com';
+  return POCKETBASE.url || '';
 }
 
 export default {
@@ -53,6 +55,17 @@ export default {
     const ok = (m) => details.push(`✓ ${m}`);
     const bad = (m, hint) => { details.push(`✗ ${m}`); problems.push(m); if (hint) hints.push(hint); };
     const skip = (m) => details.push(`• ${m}`);
+
+    if (!pbUrl) {
+      bad('PB_URL não configurado', 'defina PB_URL/VITE_PB_URL no env, PB_URL em app/wrangler.toml, ou infra.pocketbase.url no manage.config.json');
+      return {
+        ok: false,
+        message: 'PB_URL não configurado',
+        fix_hint: hints[0] ?? null,
+        details,
+        open_questions: [],
+      };
+    }
 
     ok(`PB_URL: ${pbUrl}`);
 

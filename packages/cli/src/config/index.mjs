@@ -13,6 +13,7 @@ const cfg = loadManageConfig();
 const site = cfg.site ?? {};
 const repo = cfg.repo ?? {};
 const project = cfg.githubProject ?? {};
+const infra = cfg.infra ?? {};
 
 export const PROJECT = {
   name: repo.name,
@@ -33,8 +34,18 @@ export const CMS = {
   url: process.env.CMS_URL || '',
 };
 
+// Infra opcional (config-driven). Precedência do Coolify: env COOLIFY_BASE_URL →
+// manage.config.json `infra.coolify.baseUrl` → '' (não configurado). Sem host
+// hardcoded: o valor real do projeto vive no config do consumidor, não no núcleo.
 export const COOLIFY = {
-  baseUrl: process.env.COOLIFY_BASE_URL || 'https://control.suevich.com',
+  baseUrl: process.env.COOLIFY_BASE_URL || infra.coolify?.baseUrl || '',
+};
+
+// PocketBase: precedência env (PB_URL/VITE_PB_URL) e app/wrangler.toml ficam nos
+// consumidores (setup/check/pocketbase); aqui expomos só o default de config,
+// usado como último recurso no lugar do antigo host hardcoded.
+export const POCKETBASE = {
+  url: infra.pocketbase?.url || '',
 };
 
 export const CLOUDFLARE = {
