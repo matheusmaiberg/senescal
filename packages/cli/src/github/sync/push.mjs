@@ -27,7 +27,10 @@ export default {
 
     const branch = getCurrentBranch(paths.root);
 
-    if (branch === 'master' || branch === 'main' || branch === 'deploy') {
+    // Branches protegidas: a de integração (config; default 'master') + main/deploy.
+    const integ = ctx.config?.agents?.integrationBranch ?? 'master';
+    const PROTECTED = [integ, 'main', 'deploy'];
+    if (PROTECTED.includes(branch)) {
       return {
         ok: false,
         message: `Push direto para '${branch}' bloqueado`,

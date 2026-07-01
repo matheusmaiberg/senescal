@@ -10,9 +10,13 @@ const fs = require('fs');
 const path = require('path');
 const { defaultLogger: log } = require('./lib/logger.cjs');
 
-const REPO_ROOT = path.resolve(__dirname, '../..');
-const APP_DIR = path.join(REPO_ROOT, 'app');
-const PACKAGE_JSON = path.join(APP_DIR, 'package.json');
+const { resolveProjectRoot, resolvePaths, loadConfigTolerant } = require('./lib/root.cjs');
+const ROOT = resolveProjectRoot();
+const P = resolvePaths(ROOT, loadConfigTolerant(ROOT));
+
+const REPO_ROOT = P.root;
+const APP_DIR = P.app;
+const PACKAGE_JSON = path.join(P.app, 'package.json');
 
 function getStagedFiles() {
   try {

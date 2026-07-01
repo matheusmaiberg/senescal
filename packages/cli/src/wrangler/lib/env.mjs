@@ -138,7 +138,10 @@ export function activeEnvFromBranch(branch) {
  * @returns {{ production: string, preview: string, dev: string }}
  */
 export function deriveUrls(config, branch) {
-  const project = config.name || 'fimdatrilha-website';
+  const project = config.name;
+  if (!project) {
+    throw new Error('wrangler.toml sem name — não dá para derivar URLs de Pages');
+  }
   const safeBranch = branch ? branch.replace(/[^a-zA-Z0-9_-]/g, '-') : '';
   return {
     production: `https://${project}.pages.dev`,

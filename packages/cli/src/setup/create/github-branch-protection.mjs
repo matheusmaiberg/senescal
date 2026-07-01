@@ -19,9 +19,20 @@ export default {
     const { config, args } = ctx;
     const { dryRun } = args;
     const repo = config.repo ?? {};
-    const owner = repo.owner ?? 'groufy';
-    const name = repo.name ?? 'fimdatrilha.com.br';
+    const owner = repo.owner;
+    const name = repo.name;
     const steps = [];
+
+    // Plugin de escrita: owner/name precisam existir de entrada. Guard fail-loud
+    // inline (sem fallback de projeto alheio).
+    if (!owner || !name) {
+      return {
+        ok: false,
+        message: 'repo.owner/name ausente em manage.config.json',
+        fix_hint: 'preencha o bloco repo e rode prismanage setup check github',
+        steps,
+      };
+    }
 
     // Verificar scope `repo`
     let scopes = [];

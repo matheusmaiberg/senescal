@@ -7,49 +7,71 @@
  * Consumidor vivo: prismanage/hooks/check-project-link.cjs → require("./lib/queries")
  */
 
-// prismanage/hooks/lib/ → scripts/  (env > config > fallback)
-let _cfg = {};
-try { _cfg = require("../../manage.config.json"); } catch {}
+// FONTE ÚNICA = manage.config.json (blocos `repo` e `githubProject`), resolvido
+// via lib/root.cjs. Precedência: env > config. Sem fallbacks mágicos de projeto
+// antigo — se o bloco githubProject não estiver preenchido, falha cedo e claro.
+const { resolveProjectRoot, loadConfigTolerant } = require("./root.cjs");
+const _cfg = loadConfigTolerant(resolveProjectRoot());
 const _repo = _cfg.repo ?? {};
 const _proj = _cfg.githubProject ?? {};
 const _statusOpt = _proj.statusOptions ?? {};
 const _typeOpt = _proj.typeOptions ?? {};
 
+function requireRepo(key, value) {
+  if (value === undefined || value === null || value === "") {
+    throw new Error(
+      `Configuracao GitHub ausente em manage.config.json: repo.${key}. ` +
+      `Rode: prismanage setup check github`
+    );
+  }
+  return value;
+}
+
+function requireProj(key, value) {
+  if (value === undefined || value === null || value === "") {
+    throw new Error(
+      `Configuracao GitHub ausente em manage.config.json: githubProject.${key}. ` +
+      `Rode: prismanage setup check github`
+    );
+  }
+  return value;
+}
+
 const gitu = {
   /* ── Constantes do projeto (do manage.config.json) ────────────── */
-  PROJECT_ID:  _proj.projectId ?? "PVT_kwHOBxvlyc4BVHO_",
-  PROJECT_NUM: _proj.number ?? 4,
-  REPO_OWNER:  process.env.GITHUB_REPO_OWNER ?? _repo.owner ?? "groufy",
-  REPO_NAME:   process.env.GITHUB_REPO_NAME ?? _repo.name ?? "fimdatrilha.com.br",
-  REPO_ID:     _proj.repoId ?? "R_kgDOSVO70g",
+  PROJECT_ID:  requireProj("projectId", _proj.projectId),
+  PROJECT_NUM: _proj.number ?? 1,
+  REPO_OWNER:  process.env.GITHUB_REPO_OWNER ?? requireRepo("owner", _repo.owner),
+  REPO_NAME:   process.env.GITHUB_REPO_NAME ?? requireRepo("name", _repo.name),
+  REPO_ID:     requireProj("repoId", _proj.repoId),
 
-  /* ── IDs dos campos do Project v2 ────────────────────────────── */
+  /* ── IDs dos campos do Project v2 (undefined se ausente → consumidor falha claro) ── */
   fields: {
-    status:    _proj.statusFieldId ?? "PVTSSF_lAHOBxvlyc4BVHO_zhQlPJ0",
-    type:      _proj.typeFieldId ?? "PVTSSF_lAHOBxvlyc4BVHO_zhQlRKg",
-    startDate: _proj.startDateFieldId ?? "PVTF_lAHOBxvlyc4BVHO_zhQlRKs",
+    status:    _proj.statusFieldId,
+    type:      _proj.typeFieldId,
+    startDate: _proj.startDateFieldId,
   },
 
-  /* ── Option IDs do campo Status ──────────────────────────────── */
+  /* ── Option IDs do campo Status (do projeto real; sem fallback inventado) ── */
   status: {
-    inProgress: _statusOpt.in_progress ?? "150b4c4a",
-    review:     _statusOpt.review ?? "a6fcd18c",
-    done:       _statusOpt.done ?? "4afb546b",
+    inProgress: _statusOpt.in_progress,
+    review:     _statusOpt.review,
+    done:       _statusOpt.done,
   },
 
   /* ── Option IDs do campo Type (mapeados por prefixo de commit) ── */
   types: {
-    feat:     _typeOpt.feat ?? "79ec9007",     // Feature
-    fix:      _typeOpt.fix ?? "e6342b3d",      // Bug
-    docs:     _typeOpt.docs ?? "06c051b7",     // Docs
-    refactor: _typeOpt.refactor ?? "d9eb403c", // Refactor
-    perf:     _typeOpt.perf ?? "5d143a15",     // DevOps
-    test:     _typeOpt.test ?? "5d143a15",     // DevOps
-    chore:    _typeOpt.chore ?? "5d143a15",    // DevOps
-    style:    _typeOpt.style ?? "9da4b900",    // Design
-    seo:      _typeOpt.seo ?? "efbb42af",      // SEO
-    content:  _typeOpt.content ?? "c6a9b8af",  // Content
-    data:     _typeOpt.data ?? "c6a9b8af",     // Content
+    feat:     _typeOpt.feat,
+    fix:      _typeOpt.fix,
+    docs:     _typeOpt.docs,
+    refactor: _typeOpt.refactor,
+    perf:     _typeOpt.perf,
+    test:     _typeOpt.test,
+    chore:    _typeOpt.chore,
+    style:    _typeOpt.style,
+    seo:      _typeOpt.seo,
+    content:  _typeOpt.content,
+    data:     _typeOpt.data,
   },
 
   /* ── Queries ─────────────────────────────────────────────────── */
