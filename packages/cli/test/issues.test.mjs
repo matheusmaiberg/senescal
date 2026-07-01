@@ -40,7 +40,7 @@ test('issueBody: smoke test — seções presentes e ausentes conforme resultado
     details: ['detalhe 1', 'detalhe 2'],
     open_questions: [],
   };
-  const body = issueBody(result, { plugin: 'docs/check/conventions', repo: { owner: 'groufy', name: 'fimdatrilha.com.br' } });
+  const body = issueBody(result, { plugin: 'docs/check/conventions', repo: { owner: 'acme', name: 'meu-repo' } });
 
   assert.ok(body.includes('## Problema'), 'deve ter seção Problema');
   assert.ok(body.includes('algo errado'), 'deve ter a mensagem');
