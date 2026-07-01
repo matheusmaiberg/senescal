@@ -16,8 +16,9 @@ import nodePath from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
-const ROOT_DIR = nodePath.resolve(__filename, '..', '..', '..');
-const PRISMANAGE = nodePath.join(ROOT_DIR, 'scripts', 'bin', 'prismanage.mjs');
+// __filename = packages/cli/test/perf.test.mjs → sobe 2 = packages/cli (raiz do pacote).
+const ROOT_DIR = nodePath.resolve(__filename, '..', '..');
+const PRISMANAGE = nodePath.join(ROOT_DIR, 'bin', 'prismanage.mjs');
 
 const THRESHOLDS = {
   list: 5000,    // ms — depende principalmente do manifesto de plugins
