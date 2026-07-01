@@ -6,8 +6,7 @@
  * Domínio-agnóstico: lê as URLs do sitemap canônico (dist/sitemap.xml, gerado
  * pelo build do app) e usa host/baseUrl do config (SITE.url). A key vem de
  * INDEXNOW_KEY (env) e precisa estar hospedada em <SITE.url>/<key>.txt.
- * Substitui o antigo scripts/app/indexnow-submit.cjs (vemprailhadomel + rotas
- * de turismo hardcoded). --dry-run não submete.
+ * Substitui uma versão antiga com domínio e rotas hardcoded. --dry-run não submete.
  */
 
 import { readFileSync, existsSync } from 'node:fs';

@@ -1,9 +1,9 @@
 /**
  * Configuracoes derivadas do projeto.
  *
- * FONTE UNICA = scripts/manage.config.json (lido via lib/manage-config.mjs).
+ * FONTE UNICA = manage.config.json (lido via lib/manage-config.mjs).
  * Aqui so DERIVAMOS os objetos no shape que os consumidores esperam — nao
- * hardcode owner/repo/url aqui (foi o que causou o drift vemprailhadomel).
+ * hardcode owner/repo/url aqui (foi o que causou drift entre projetos consumidores).
  * Secrets vem de process.env.
  */
 

@@ -77,8 +77,8 @@ export default {
       }
     }
 
-    // (IndexNow saiu do pipeline: era vemprailhadomel-específico — key/rotas do
-    // projeto antigo. Reimplementar p/ fimdatrilha lendo URLs do sitemap + key nova.)
+    // (IndexNow saiu do pipeline: dependia de key/rotas hardcoded de um projeto
+    // antigo. Reimplementar de forma config-driven lendo URLs do sitemap + key nova.)
 
     const okCount = steps.filter(s => s.status === 'ok').length;
     return {

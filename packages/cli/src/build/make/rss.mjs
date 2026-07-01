@@ -2,8 +2,8 @@
  * build make rss — Gera dist/feed.xml (RSS do blog).
  *
  * Self-contained: lê os posts de app/src/content/blog/pt e usa domínio/branding
- * do config (SITE.url / SITE.name) — sem hardcode de domínio. Substitui o antigo
- * scripts/app/rss-feed.cjs (vemprailhadomel).
+ * do config (SITE.url / SITE.name) — sem hardcode de domínio. Substitui uma versão
+ * antiga com domínio hardcoded.
  */
 
 import { readFileSync, readdirSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';

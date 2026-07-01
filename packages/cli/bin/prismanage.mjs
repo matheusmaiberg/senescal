@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
- * prismanage — CLI de gerenciamento do projeto fimdatrilha.com.br
+ * prismanage — CLI de gerenciamento de projetos (prismanage.ai)
  *
  * Roteamento domain-first (3 níveis), via auto-discovery por filesystem:
  *   prismanage <domain> <action> <subcommand>   → _engine/runner.mjs
  *
- * O arquivo scripts/src/<domain>/<action>/<subcommand>.mjs existir É o registro.
+ * O arquivo src/<domain>/<action>/<subcommand>.mjs existir É o registro.
  * Não há registro manual. Actions válidas: check, make, sync, run, list.
  *
  * Comandos meta:
@@ -37,7 +37,7 @@ const __dirname = path.dirname(__filename);
 process.env.PRISMANAGE_ROOT = process.env.PRISMANAGE_ROOT || resolveProjectRoot();
 
 const CLI_NAME = 'prismanage';
-const VERSION = '1.0.0';
+const VERSION = '0.0.1';
 const ENGINE_DIR = path.join(__dirname, '..', 'src', '_engine');
 
 // Actions que identificam roteamento domain-first (devem casar com VALID_ACTIONS em _engine/discover.mjs)

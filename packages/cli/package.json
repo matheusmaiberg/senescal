@@ -1,8 +1,14 @@
 {
-  "name": "@fimdatrilha/prismanage",
-  "version": "1.0.0",
-  "description": "CLI de gerenciamento do projeto fimdatrilha.com.br",
+  "name": "@prismanage/cli",
+  "version": "0.0.1",
+  "description": "prismanage CLI — roteador de comandos por domínio para gestão de projetos (prismanage.ai)",
   "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/matheusmaiberg/prismanage.ai",
+    "directory": "packages/cli"
+  },
+  "homepage": "https://github.com/matheusmaiberg/prismanage.ai",
   "bin": {
     "prismanage": "./bin/prismanage.mjs"
   },

@@ -73,7 +73,7 @@ export default {
       const who = runOut(wrangler.program, wranglerArgs(['whoami'], wrangler.hasPrefix), { cwd: paths.app, timeout: WRANGLER_TIMEOUT });
       const acc = who.match(/([a-f0-9]{32})/i)?.[1];
       if (expectedAccount && acc && acc === expectedAccount) ok(`autenticado na account certa (${acc})`);
-      else if (acc) bad(`account autenticada (${acc}) != wrangler.toml (${expectedAccount ?? '?'})`, 'wrangler login na conta Groufy');
+      else if (acc) bad(`account autenticada (${acc}) != wrangler.toml (${expectedAccount ?? '?'})`, 'wrangler login na conta correta');
       else ok('autenticado (account id não identificado no output)');
     } catch {
       bad('wrangler não autenticado', 'wrangler login');

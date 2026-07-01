@@ -47,8 +47,8 @@ let _projectIdCache = null;
  * Cai no `fallback` se o lookup falhar (ex.: token sem scope read:project).
  * Cacheado por processo.
  *
- * @param {string} owner    — login/org dona do projeto (ex.: 'groufy')
- * @param {string} title    — título exato do projeto (ex.: 'fimdatrilha.com.br')
+ * @param {string} owner    — login/org dona do projeto (ex.: 'my-org')
+ * @param {string} title    — título exato do projeto (ex.: 'My Project')
  * @param {string} fallback — node-id configurado para usar se lookup falhar
  * @returns {string} node-id do ProjectV2
  */

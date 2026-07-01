@@ -1,12 +1,12 @@
 # prismanage CLI
 
-CLI de gerenciamento do projeto `fimdatrilha.com.br`.
+CLI de gerenciamento de projetos — roteador de comandos por domínio (`prismanage.ai`).
 
 ## Instalação
 
 ```bash
 # Via npm link (global) — expõe o comando `prismanage`
-cd scripts && npm link
+cd packages/cli && npm link
 
 # Ou rodar diretamente, sem instalar
 node prismanage/bin/prismanage.mjs <domain> <action> <subcommand>

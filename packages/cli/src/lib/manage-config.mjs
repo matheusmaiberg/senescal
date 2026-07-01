@@ -3,7 +3,7 @@
  *
  * Todo modulo que precise de owner/repo/site/projeto deve ler daqui (ou de
  * ctx.config, que o engine popula com o mesmo arquivo). Nao hardcode esses
- * valores em outro lugar — foi o que causou o drift fimdatrilha vs vemprailhadomel.
+ * valores em outro lugar — foi o que causou o drift de valores entre projetos consumidores.
  *
  * [FIX#2] O caminho do config NAO e mais fixo em SCRIPTS_DIR/manage.config.json.
  * Ele e resolvido via resolveProjectRoot() (mesmo resolver que o resto do

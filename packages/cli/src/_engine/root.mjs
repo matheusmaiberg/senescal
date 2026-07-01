@@ -32,7 +32,7 @@ export const PACKAGE_ROOT = nodePath.resolve(__dirname, '..', '..');
 const CONFIG_FILENAME = 'manage.config.json';
 
 /**
- * Defaults dos paths do projeto (relativos ao root), na convenção do fimda.
+ * Defaults dos paths do projeto (relativos ao root), na convenção padrão do monorepo.
  * FONTE ÚNICA — merge raso sobre o bloco `paths` do manage.config.json.
  */
 export const DEFAULT_PATHS = Object.freeze({
