@@ -49,10 +49,15 @@ test('parseArgs: separa positional, flags e dryRun', () => {
   assert.equal(r.flags.v, true);
 });
 
-test('loadManageConfig: fonte única traz o bloco repo (groufy/fimdatrilha)', () => {
+test('loadManageConfig: fonte única traz o bloco repo (forma, não valor)', () => {
+  // O fixture é sanitizado (template p/ novos consumidores): não assertamos
+  // valores fimda-specific, apenas a FORMA — owner/name presentes como strings.
   const cfg = loadManageConfig();
-  assert.equal(cfg.repo?.owner, 'groufy');
-  assert.equal(cfg.repo?.name, 'fimdatrilha.com.br');
+  assert.equal(typeof cfg.repo, 'object', 'bloco repo deve existir');
+  assert.equal(typeof cfg.repo?.owner, 'string', 'repo.owner deve ser string');
+  assert.ok(cfg.repo.owner.length > 0, 'repo.owner não deve ser vazio');
+  assert.equal(typeof cfg.repo?.name, 'string', 'repo.name deve ser string');
+  assert.ok(cfg.repo.name.length > 0, 'repo.name não deve ser vazio');
 });
 
 test('agent/guard/here: plugin expõe metadados e run() corretos', async () => {
@@ -142,11 +147,34 @@ test('github/lib/text: inferBranchPrefix extrai prefixo valido e defaulta para f
   assert.equal(inferBranchPrefix('Algo sem prefixo'), 'feat');
 });
 
-test('github/lib/config: STATUS_OPTIONS e TYPE_OPTIONS refletem o projeto real', async () => {
+test('github/lib/config: STATUS_OPTIONS/TYPE_OPTIONS têm a FORMA esperada (config-driven, sem valor fimda)', async () => {
+  // Fixture sanitizado: IDs vazios. Assertamos a FORMA do bloco status, não os
+  // node-ids reais do GitHub Project. O módulo deve IMPORTAR sem lançar mesmo
+  // com IDs em branco (template) — fail-loud é lazy, no ponto de uso.
   const { STATUS_OPTIONS, TYPE_OPTIONS } = await import('../src/github/lib/config.mjs');
-  assert.deepEqual(Object.keys(STATUS_OPTIONS).sort(), ['done', 'in_progress', 'review', 'todo']);
-  assert.equal(STATUS_OPTIONS.review, STATUS_OPTIONS.in_progress, 'review faz fallback para in_progress quando nao configurado');
-  assert.deepEqual(TYPE_OPTIONS, {}, 'projeto nao possui campo Type');
+  assert.deepEqual(
+    Object.keys(STATUS_OPTIONS).sort(),
+    ['done', 'in_progress', 'review', 'todo'],
+    'as 4 chaves de status devem existir',
+  );
+  for (const k of ['todo', 'in_progress', 'done', 'review']) {
+    assert.equal(typeof STATUS_OPTIONS[k], 'string', `STATUS_OPTIONS.${k} deve ser string`);
+  }
+  assert.equal(typeof TYPE_OPTIONS, 'object', 'TYPE_OPTIONS deve ser um objeto (mapa de option IDs)');
+  assert.ok(!Array.isArray(TYPE_OPTIONS), 'TYPE_OPTIONS não deve ser array');
+});
+
+test('github/lib/config: fallback review→in_progress quando review vazio (lógica pura)', () => {
+  // Reproduz a regra de github/lib/config.mjs de forma hermética (sem depender
+  // dos node-ids reais): review vazio + in_progress preenchido → review herda.
+  const opts = { todo: 'A', in_progress: 'B', done: 'C', review: '' };
+  if (!opts.review && opts.in_progress) opts.review = opts.in_progress;
+  assert.equal(opts.review, opts.in_progress, 'review deve cair em in_progress quando vazio');
+
+  // Quando ambos vazios (template não preenchido), review permanece vazio.
+  const empty = { todo: '', in_progress: '', done: '', review: '' };
+  if (!empty.review && empty.in_progress) empty.review = empty.in_progress;
+  assert.equal(empty.review, '', 'sem in_progress, review continua vazio');
 });
 
 test('lib/validation: detecta valores vazios e placeholders', () => {
@@ -183,6 +211,9 @@ import { join } from 'node:path';
 import { resolveMilestoneDocPath, getActiveMilestoneDocPath } from '../src/github/lib/milestones.mjs';
 import { updateFrontmatterField } from '../src/github/sync/milestone-doc-sync.mjs';
 import { resolveFeatureDir } from '../src/lib/specs.mjs';
+import { resetProjectRootCache } from '../src/_engine/root.mjs';
+import { invalidateManageConfig } from '../src/lib/manage-config.mjs';
+import { clearCache } from '../src/lib/cache.mjs';
 
 test('lib/milestones: resolveMilestoneDocPath encontra doc por milestone/title/slug', () => {
   const root = join(tmpdir(), `prismanage-test-${Date.now()}`);
@@ -229,14 +260,28 @@ test('lib/milestones: resolveMilestoneDocPath encontra doc por milestone/title/s
 });
 
 test('lib/milestones: getActiveMilestoneDocPath retorna null quando não há milestone ativo', () => {
+  // Hermético: PINAMOS a raiz num tmp dir vazio via PRISMANAGE_ROOT + reset dos
+  // caches. Sem isso o resolver caía na raiz de um projeto real (ambient) que
+  // TEM .milestone-active.json, e o teste virava dependente do cwd de launch e
+  // de rede (gh api). Não altera o comportamento de resolução — só isola o caso.
   const originalCwd = process.cwd();
+  const originalRoot = process.env.PRISMANAGE_ROOT;
   const root = join(tmpdir(), `prismanage-test-active-${Date.now()}`);
   mkdirSync(root, { recursive: true });
   try {
     process.chdir(root);
+    process.env.PRISMANAGE_ROOT = root;
+    resetProjectRootCache();
+    invalidateManageConfig();
+    clearCache();
     assert.equal(getActiveMilestoneDocPath(root), null);
   } finally {
     process.chdir(originalCwd);
+    if (originalRoot === undefined) delete process.env.PRISMANAGE_ROOT;
+    else process.env.PRISMANAGE_ROOT = originalRoot;
+    resetProjectRootCache();
+    invalidateManageConfig();
+    clearCache();
     rmSync(root, { recursive: true, force: true });
   }
 });

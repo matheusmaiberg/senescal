@@ -1,11 +1,16 @@
 /**
  * github/lib/config.mjs — Configuracao do GitHub (repo + Projects v2).
  *
- * FONTE UNICA = scripts/manage.config.json (blocos `repo` e `githubProject`),
+ * FONTE UNICA = manage.config.json (blocos `repo` e `githubProject`),
  * lida via lib/manage-config.mjs. Ordem de precedencia: env > config.
  *
- * Nao mantemos fallbacks magicos de projeto antigo. Se o bloco githubProject
- * nao estiver preenchido, o CLI falha cedo com mensagem clara.
+ * Nao mantemos fallbacks magicos de projeto antigo. Se um campo obrigatorio
+ * faltar, o CLI falha cedo com mensagem clara — mas a validacao e LAZY: nunca
+ * lancamos em import-time. Um consumidor novo com o manage.config.json ainda
+ * em branco (template) precisa conseguir importar este modulo para rodar
+ * `prismanage list`, `--help`, `setup check github`, etc. sem stack trace. O
+ * throw acontece quando o valor faltante e REALMENTE consumido (via require*()),
+ * nao quando o modulo carrega. [#475 — fixture sanitizado = template]
  */
 
 import { loadManageConfig } from '#lib/manage-config';
@@ -14,8 +19,19 @@ const cfg  = loadManageConfig();
 const repo = cfg.repo ?? {};
 const proj = cfg.githubProject ?? {};
 
-function requireConfig(key, value) {
-  if (value === undefined || value === null || value === '') {
+function isMissing(value) {
+  return value === undefined || value === null || value === '';
+}
+
+/**
+ * Fail-loud LAZY para campos de githubProject: chame no ponto de uso (nao no
+ * top-level do modulo). Lanca so quando o valor e realmente necessario e falta.
+ * @param {string} key
+ * @param {*} value
+ * @returns {*}
+ */
+export function requireConfig(key, value) {
+  if (isMissing(value)) {
     throw new Error(
       `Configuracao GitHub ausente em manage.config.json: githubProject.${key}. ` +
       `Rode: prismanage setup check github`
@@ -24,8 +40,14 @@ function requireConfig(key, value) {
   return value;
 }
 
-function requireRepo(key, value) {
-  if (value === undefined || value === null || value === '') {
+/**
+ * Fail-loud LAZY para campos de repo. Mesma semantica de requireConfig.
+ * @param {string} key
+ * @param {*} value
+ * @returns {*}
+ */
+export function requireRepo(key, value) {
+  if (isMissing(value)) {
     throw new Error(
       `Configuracao GitHub ausente em manage.config.json: repo.${key}. ` +
       `Rode: prismanage setup check github`
@@ -35,13 +57,18 @@ function requireRepo(key, value) {
 }
 
 // ─── Repo / Projeto ──────────────────────────────────────────────────────────
+//
+// Valores CRUS (env > config). Podem ser '' quando o config e um template ainda
+// nao preenchido. NAO lancamos aqui — quem precisa de um valor obrigatorio deve
+// passar por requireConfig/requireRepo (ou pela camada gh, que ja falha loud com
+// a mensagem da API). Isso mantem o modulo importavel para o discovery/list.
 
-export const REPO_OWNER     = process.env.GITHUB_REPO_OWNER    ?? requireRepo('owner', repo.owner);
-export const REPO_NAME      = process.env.GITHUB_REPO_NAME     ?? requireRepo('name',  repo.name);
+export const REPO_OWNER     = process.env.GITHUB_REPO_OWNER    ?? repo.owner  ?? '';
+export const REPO_NAME      = process.env.GITHUB_REPO_NAME     ?? repo.name   ?? '';
 
-export const PROJECT_NUMBER = Number(process.env.GITHUB_PROJECT_NUMBER ?? requireConfig('number', proj.number));
-export const PROJECT_ID     = process.env.GITHUB_PROJECT_ID    ?? requireConfig('projectId', proj.projectId);
-export const REPO_ID        = process.env.GITHUB_REPO_ID       ?? requireConfig('repoId', proj.repoId);
+export const PROJECT_NUMBER = Number(process.env.GITHUB_PROJECT_NUMBER ?? proj.number ?? 0);
+export const PROJECT_ID     = process.env.GITHUB_PROJECT_ID    ?? proj.projectId ?? '';
+export const REPO_ID        = process.env.GITHUB_REPO_ID       ?? proj.repoId    ?? '';
 
 // ─── Field IDs (ProjectV2) ───────────────────────────────────────────────────
 

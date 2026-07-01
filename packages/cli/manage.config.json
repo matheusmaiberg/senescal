@@ -1,27 +1,37 @@
 {
-  "baseUrl": "https://www.fimdatrilha.com.br",
+  "baseUrl": "https://exemplo.com",
   "locales": [
     "pt-br",
     "en"
   ],
   "site": {
-    "url": "https://www.fimdatrilha.com.br",
-    "name": "Pousada Fim da Trilha",
-    "description": "Pousada Fim da Trilha — hospedagem, reservas e casamentos na Ilha do Mel, litoral do Paraná."
+    "url": "https://exemplo.com",
+    "name": "Meu Projeto",
+    "description": "Descrição do projeto — ajuste no manage.config.json do seu repositório."
   },
   "repo": {
-    "owner": "groufy",
-    "name": "fimdatrilha.com.br"
+    "owner": "OWNER",
+    "name": "REPO"
+  },
+  "_paths_note": "Bloco `paths` abaixo: caminhos do projeto relativos ao root, merge raso sobre DEFAULT_PATHS em _engine/root.mjs. São os defaults documentados — ajuste por projeto. (Este _paths_note fica FORA de `paths` de propósito: resolvePaths itera as chaves de `paths` como caminhos.)",
+  "paths": {
+    "app": "app",
+    "dist": "app/dist",
+    "data": "app/src/data",
+    "content": "app/src/content",
+    "docs": "docs",
+    "cms": "backend",
+    "hooks": "prismanage/hooks"
   },
   "githubProject": {
     "number": 1,
-    "projectId": "PVT_kwDODnBBi84Ba3m_",
-    "repoId": "R_kgDOSVO70g",
-    "statusFieldId": "PVTSSF_lADODnBBi84Ba3m_zhVsGig",
+    "projectId": "",
+    "repoId": "",
+    "statusFieldId": "",
     "statusOptions": {
-      "todo": "f75ad846",
-      "in_progress": "47fc9ee4",
-      "done": "98236657",
+      "todo": "",
+      "in_progress": "",
+      "done": "",
       "review": ""
     },
     "typeOptions": {},
@@ -29,7 +39,7 @@
       "priority": { "fieldId": "", "options": {} },
       "size": { "fieldId": "", "options": {} }
     },
-    "_note": "statusOptions/typeOptions devem bater com os campos reais do GitHub Project. Se review ficar vazio, o fluxo usa In Progress como fallback. customFields e opcional. Rode: prismanage setup check github"
+    "_note": "Preencha com os IDs reais do seu GitHub Project (projectId/repoId/statusFieldId + option IDs). statusOptions/typeOptions devem bater com os campos reais do GitHub Project. Se review ficar vazio, o fluxo usa In Progress como fallback. customFields é opcional. Rode: prismanage setup check github"
   },
   "agents": {
     "worktreesDir": "worktrees",
