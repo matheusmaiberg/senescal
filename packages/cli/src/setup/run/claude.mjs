@@ -1,0 +1,172 @@
+/**
+ * setup/run/claude — Provisiona a integração Claude Code do prismanage num projeto.
+ *
+ * Comando: prismanage setup run claude [--dry-run] [--overwrite]
+ *
+ * O pacote do CLI (bin/src/hooks) NÃO carrega os recursos do Claude Code
+ * (subagentes, slash command, skills, workflows, hooks anti-colisão) — eles
+ * vivem em `.claude/`. Este plugin copia o subconjunto PORTÁVEL desses recursos
+ * (de templates/claude/, tokenizados) para o `.claude/` do projeto alvo,
+ * substituindo os placeholders a partir do manage.config.json:
+ *   {{WORKDIR}}   → raiz absoluta do projeto (paths.root)
+ *   {{REPO}}      → `${repo.owner}/${repo.name}`
+ *   {{OWNER}}     → repo.owner
+ *   {{REPO_NAME}} → repo.name
+ *
+ * Idempotente: pula arquivos que já existem (a menos de --overwrite). O
+ * settings.json do Claude é MESCLADO (só adiciona os hooks do prismanage —
+ * session-guard/pretool-guard — sem clobberar hooks existentes). --dry-run
+ * reporta o que faria sem escrever nada.
+ *
+ * Pré-requisito: o CLI precisa estar vendorizado em `prismanage/` no alvo
+ * (os recursos invocam `prismanage/bin/prismanage.mjs`). Fora do escopo (não
+ * portável): agentes específicos de projeto (ex.: revisores de conteúdo).
+ */
+
+import fsSync from 'node:fs';
+import nodePath from 'node:path';
+import { PACKAGE_ROOT } from '../../_engine/root.mjs';
+import { loadManageConfig } from '#lib/manage-config';
+
+const TEMPLATES_DIR = nodePath.join(PACKAGE_ROOT, 'templates', 'claude');
+const SETTINGS_SNIPPET = 'settings.snippet.json';
+
+/** Lista recursiva de arquivos (relativos a `dir`). */
+function listFiles(dir, base = dir, acc = []) {
+  for (const entry of fsSync.readdirSync(dir, { withFileTypes: true })) {
+    const full = nodePath.join(dir, entry.name);
+    if (entry.isDirectory()) listFiles(full, base, acc);
+    else acc.push(nodePath.relative(base, full).split(nodePath.sep).join('/'));
+  }
+  return acc;
+}
+
+/** Substitui os tokens {{WORKDIR}}/{{REPO}}/{{OWNER}}/{{REPO_NAME}}. */
+function applyTokens(content, subs) {
+  return content
+    .replace(/\{\{WORKDIR\}\}/g, subs.WORKDIR)
+    .replace(/\{\{REPO\}\}/g, subs.REPO)
+    .replace(/\{\{OWNER\}\}/g, subs.OWNER)
+    .replace(/\{\{REPO_NAME\}\}/g, subs.REPO_NAME);
+}
+
+/** Todos os `command` de hook dentro de um bloco de evento (p/ dedupe). */
+function commandsOf(entry) {
+  return (entry?.hooks || []).map(h => h.command).filter(Boolean);
+}
+
+/**
+ * Mescla os hooks do snippet no settings do alvo. Só adiciona blocos cujo
+ * `command` ainda não exista naquele evento (idempotente). Retorna
+ * { merged, added: [{event, command}] }.
+ */
+function mergeSettings(target, snippet) {
+  const merged = { ...target };
+  merged.hooks = { ...(target.hooks || {}) };
+  const added = [];
+  for (const [event, blocks] of Object.entries(snippet.hooks || {})) {
+    const existing = merged.hooks[event] ? [...merged.hooks[event]] : [];
+    const existingCmds = new Set(existing.flatMap(commandsOf));
+    for (const block of blocks) {
+      const cmds = commandsOf(block);
+      if (cmds.some(c => existingCmds.has(c))) continue; // já presente
+      existing.push(block);
+      cmds.forEach(c => { existingCmds.add(c); added.push({ event, command: c }); });
+    }
+    merged.hooks[event] = existing;
+  }
+  return { merged, added };
+}
+
+export default {
+  name: 'setup-run-claude',
+  description: 'Provisiona a integração Claude Code (agentes, command, skills, workflows, hooks) no .claude/ do projeto',
+  when: ['manual'],
+  supports_dry_run: true,
+
+  async run(ctx) {
+    const { log, paths, args } = ctx;
+    const dryRun = !!args.dryRun;
+    const overwrite = args.flags?.overwrite === true;
+
+    if (!fsSync.existsSync(TEMPLATES_DIR)) {
+      return {
+        ok: false,
+        message: `Templates não encontrados em ${TEMPLATES_DIR}`,
+        fix_hint: 'o pacote do CLI está incompleto — reinstale/atualize o prismanage',
+        details: [], steps: [], open_questions: [],
+      };
+    }
+
+    const cfg = loadManageConfig();
+    const owner = cfg.repo?.owner || '';
+    const name = cfg.repo?.name || '';
+    const subs = {
+      // Barra normal (não `\`): casa com o estilo do fimda e evita problemas em git-bash.
+      WORKDIR: String(paths.root).replace(/\\/g, '/'),
+      REPO: owner && name ? `${owner}/${name}` : '',
+      OWNER: owner,
+      REPO_NAME: name,
+    };
+
+    const warnings = [];
+    if (!owner || !name) {
+      warnings.push('repo.owner/repo.name ausentes no manage.config.json — {{REPO}} ficará vazio nos recursos (preencha e rode de novo com --overwrite).');
+    }
+
+    const files = listFiles(TEMPLATES_DIR).filter(f => f !== SETTINGS_SNIPPET);
+    const created = [];
+    const skipped = [];
+
+    for (const rel of files) {
+      const dst = nodePath.join(paths.root, '.claude', rel);
+      const exists = fsSync.existsSync(dst);
+      if (exists && !overwrite) { skipped.push(rel); continue; }
+      if (dryRun) { created.push(rel + (exists ? ' (sobrescreveria)' : '')); continue; }
+      const content = applyTokens(fsSync.readFileSync(nodePath.join(TEMPLATES_DIR, rel), 'utf8'), subs);
+      fsSync.mkdirSync(nodePath.dirname(dst), { recursive: true });
+      fsSync.writeFileSync(dst, content, 'utf8');
+      created.push(rel);
+    }
+
+    // Merge do settings.json do Claude (só os hooks do prismanage).
+    const snippet = JSON.parse(fsSync.readFileSync(nodePath.join(TEMPLATES_DIR, SETTINGS_SNIPPET), 'utf8'));
+    const settingsPath = nodePath.join(paths.root, '.claude', 'settings.json');
+    let settingsMsg;
+    let target = {};
+    if (fsSync.existsSync(settingsPath)) {
+      try { target = JSON.parse(fsSync.readFileSync(settingsPath, 'utf8')); }
+      catch { return { ok: false, message: `settings.json inválido em ${settingsPath}`, fix_hint: 'corrija o JSON e rode de novo', details: [], steps: [], open_questions: [] }; }
+    }
+    const { merged, added } = mergeSettings(target, snippet);
+    if (added.length === 0) {
+      settingsMsg = 'settings.json: hooks do prismanage já presentes (nada a mesclar)';
+    } else if (dryRun) {
+      settingsMsg = `settings.json: adicionaria ${added.length} hook(s) — ${added.map(a => a.event).join(', ')}`;
+    } else {
+      fsSync.mkdirSync(nodePath.dirname(settingsPath), { recursive: true });
+      fsSync.writeFileSync(settingsPath, JSON.stringify(merged, null, 2) + '\n', 'utf8');
+      settingsMsg = `settings.json: +${added.length} hook(s) do prismanage (${added.map(a => a.event).join(', ')})`;
+    }
+
+    const prefix = dryRun ? '[dry-run] ' : '';
+    if (!dryRun) log.info(`Recursos Claude provisionados em ${nodePath.join(paths.root, '.claude')}`);
+
+    return {
+      ok: true,
+      dry_run: dryRun,
+      message: `${prefix}${created.length} arquivo(s) ${dryRun ? 'seriam criados' : 'criados'}, ${skipped.length} pulado(s); ${settingsMsg}`,
+      fix_hint: skipped.length && !overwrite ? 'use --overwrite para sobrescrever os pulados' : (warnings[0] || null),
+      details: [
+        ...(created.length ? [`criados: ${created.join(', ')}`] : []),
+        ...(skipped.length ? [`pulados (já existem): ${skipped.join(', ')}`] : []),
+        settingsMsg,
+        `substituições: WORKDIR=${subs.WORKDIR}, REPO=${subs.REPO || '(vazio)'}`,
+        'lembrete: os recursos invocam prismanage/bin/prismanage.mjs — garanta o CLI vendorizado em prismanage/',
+        ...warnings,
+      ],
+      steps: [],
+      open_questions: [],
+    };
+  },
+};

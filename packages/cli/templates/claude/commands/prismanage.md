@@ -1,0 +1,219 @@
+Você tem acesso ao CLI `prismanage` deste projeto. Use-o **sempre** no lugar de comandos git/gh diretos — o output estruturado é legível no chat sem ruído de ANSI.
+
+## Início de sessão — SEMPRE faça isso primeiro
+
+```bash
+prismanage github check context --json
+```
+
+Retorna em uma chamada: branch atual, PR aberto, task In Progress, reviews pendentes, build age. Use para orientar o próximo passo.
+
+## Descoberta de comandos — SEMPRE faça isso quando não souber o subcommand
+
+```bash
+prismanage --list --json
+```
+
+O JSON retorna todos os plugins com `domain`, `action`, `subcommand`, `description`, `severity`, `when` e `supports_dry_run`. Use o campo `description` e `when` para decidir qual plugin usar — **não adivinhe nomes de comando**.
+
+Filtrar por domínio:
+```bash
+prismanage --list --json | node -e "
+  const d=require('fs').readFileSync(0,'utf8');
+  const j=JSON.parse(d);
+  j.commands.filter(c=>c.domain==='github').forEach(c=>
+    console.log(c.domain+'/'+c.action+'/'+c.subcommand,'—',c.description)
+  );
+"
+```
+
+## Regra principal
+
+**Sempre use `--json`** ao chamar prismanage:
+```bash
+prismanage <domain> <action> <subcommand> --json
+```
+
+Shape de resposta:
+```json
+{
+  "status": "ok",
+  "results": [{
+    "ok": true,
+    "message": "...",
+    "details": ["..."],
+    "fix_hint": "..."
+  }]
+}
+```
+
+Se `status === "error"` → explique o `fix_hint` e proponha correção. Não corrija sem confirmar com o usuário.
+
+## Regras de uso
+
+1. **Início de sessão** → `prismanage github check context --json` antes de qualquer ação
+2. **Comando desconhecido** → `prismanage --list --json` antes de adivinhar
+3. **Nunca use `git push`** → use `prismanage github sync push --json`
+4. **Nunca use `gh pr list`** → use `prismanage github check reviews --json`
+5. PR, review ou comentário mencionado → rode `prismanage github check reviews --json` primeiro
+6. Operações destrutivas (sync done, merge) → `--dry-run` primeiro para confirmar
+7. `--verbose` em check plugins mostra detalhes extras (inline comments, tasks de PRD, etc.)
+
+## Scaffold de especificações — `prismanage docs make spec`
+
+Specs novas NÃO são criadas na mão — a IA **preenche** templates do sistema. Para criar o núcleo de uma feature em `docs/especificacoes/<feature>/`:
+
+```bash
+prismanage docs make spec <feature> --json
+```
+
+Estampa o núcleo (`prd/ears/tasks/status/decisions/context`) a partir de `prismanage/templates/specs/` — **determinístico e idempotente** (não sobrescreve arquivo já preenchido). Flags:
+
+- `--title "<...>"` — título-base (default: Title-Case do `<feature>`)
+- `--owner "<...>"` · `--branch "<...>"` (default: branch atual) · `--prefix "<...>"` (EARS, ex.: BE)
+- `--with-runbook` — cria também `runbook.md` (opcional: só features com deploy/flag/secret/cron)
+- `--overwrite` — regenera arquivos existentes · `--dry-run` — lista sem escrever
+
+Depois é só **preencher** o conteúdo. A convenção (núcleo obrigatório, enum de status) vive no bloco `specs` do `manage.config.json`; valide com `docs check conventions` e veja o painel com `docs check prds`.
+
+## Issues GitHub automáticas (3 níveis)
+
+Cria e rastreia issues GitHub automaticamente a partir de violações de check plugins.
+
+### Nível 1 — Criar issues ricas
+
+```bash
+# A partir de flags diretas
+prismanage github make issue --title "Bug: X" --severity error --dry-run
+prismanage github make issue --title "Spec incompleta: booking" --severity warn
+
+# Flags disponíveis
+--title <string>      Título da issue (obrigatório)
+--body <string>       Corpo raw (sobrepõe o gerado automaticamente)
+--severity <s>        error | warn | info  (default: warn)
+--labels <l1,l2>      Labels explícitas (mergeadas com o mapeamento de severity)
+--assignee <user>     Assignee (default: issues.default_assignee do config)
+--dry-run             Preview sem chamar o gh
+```
+
+Config em `manage.config.json` bloco `issues`: `labels` (mapa severity→label), `default_assignee`, `title_prefix`.
+
+### Nível 2 — Verificar issues vs PR (pré-push)
+
+```bash
+prismanage github check pr-issues
+```
+
+Antes de criar o PR, mostra:
+- **Resolve:** issues abertas referenciadas no nome da branch ou em mensagens de commit (`#N`)
+- **Conflito (heurística):** issues abertas com palavras em comum com a branch (máx. 3)
+- **Não relacionadas:** contagem de issues abertas restantes
+
+Roda automaticamente no `pre-push` (configurado em `when: ['manual', 'pre-push']`).
+
+### Nível 3 — Board (aguardando `read:project`)
+
+`prismanage github sync issue-project <number>` — deferido até o token ter escopo `read:project`.
+
+## Delegação autônoma de tarefas — workflow `agent-task`
+
+Para delegar uma tarefa de código de forma **totalmente automática** (sem gerenciar worktrees manualmente), use o workflow `agent-task`:
+
+```javascript
+Workflow({ name: 'agent-task', args: { task: "...", context: "..." } })
+```
+
+O workflow tem duas fases:
+
+1. **Execute** — agente executor roda em worktree isolada (`isolation:"worktree"` do Agent SDK). Implementa, testa (`tsc --noEmit`), commita. A worktree é destruída automaticamente se não houver mudanças; se houver commits, a branch é retornada.
+2. **Review** — bug hunter faz `git diff origin/master...<branch>`, revisa lógica, tipos, segurança e retorna `verdict: approve | needs_fixes | reject`.
+
+Retorna `{ branch, ready_to_merge, next_steps }`. Se `ready_to_merge: true`, crio o PR; se `needs_fixes`, corrijo na branch antes.
+
+**Quando usar `agent-task` vs `prismanage agent`:**
+
+| Cenário | Use |
+|---|---|
+| Tarefa autônoma única (eu delegando para mim mesmo) | `agent-task` workflow |
+| N agentes paralelos em tarefas simultâneas | `prismanage agent sync start` |
+
+`agent-task` não acumula órfãos, não precisa de registro em config, ciclo de vida é 100% gerenciado pelo SDK.
+
+---
+
+## Trabalho paralelo — múltiplos agentes no mesmo projeto (`prismanage agent`)
+
+Quando **mais de um agente** (mais de uma aba do Claude Code) precisa trabalhar ao mesmo tempo, NÃO editem o mesmo working dir — vocês se atropelam. Cada agente trabalha numa **git worktree + branch isolada** (`agent/<nome>` em `worktrees/<nome>/`), compartilhando o mesmo `.git`. Merge é **local** (sem remoto).
+
+```bash
+# Criar um agente (branch agent/<nome> + worktree worktrees/<nome>)
+prismanage agent sync start <nome> --task "o que vai fazer" --json
+#   → abra uma aba do Claude Code com cwd em worktrees/<nome> e trabalhe lá
+
+# Ver agentes ativos e estado (sujo, ahead/behind, órfão)
+prismanage agent check list --json
+
+# RADAR de colisão — arquivos tocados por 2+ agentes (rode antes de integrar)
+prismanage agent check status --json
+prismanage agent check status <nome> --json   # detalhe de um agente
+
+# Prever conflitos do merge SEM tocar em nada
+prismanage agent sync merge <nome> --dry-run --json
+
+# Integrar na branch de integração (master). Se master estiver em uso por
+# outra worktree (ex.: aba principal), devolve 'pending' e NÃO move nada.
+prismanage agent sync merge <nome> --json
+
+# Integrar + encerrar (remove worktree + apaga branch)
+prismanage agent sync finish <nome> --json
+
+# Descartar um agente SEM integrar (abandona o trabalho; --force se houver pendência)
+prismanage agent sync remove <nome> --force --json
+```
+
+**Garantias de segurança:** os merges nunca tocam o working dir principal nem a worktree de outro agente. `merge`/`finish` só avançam `master` automaticamente quando ele **não** está com checkout em nenhuma worktree; se estiver, reportam `pending`. `remove` recusa descartar trabalho não integrado sem `--force`.
+
+### Modelo master-fixo (recomendado p/ multi-agente)
+
+A causa do `pending` é o **dir principal segurar `master` como branch checked-out**. No modelo *master-fixo*, **nenhuma working tree segura `master`** — ele é só um ref-alvo de integração. Assim os merges de agente **sempre** avançam (zero `pending`), e some o "dir principal em master" onde sessões/Kimi se atropelam.
+
+```bash
+# Na aba principal: detacha o dir principal no topo de master (libera o ref).
+# Re-rode após merges p/ atualizar a árvore principal (refresh).
+prismanage agent sync detach --json
+```
+
+Regras do modelo:
+
+- **`master` nunca é checked-out** numa worktree → `agent sync merge/finish` sempre dão ff.
+- **Cada agente** (inclusive a sessão "principal") trabalha numa **worktree própria** com ref próprio (`agent/<nome>`) — nunca detached puro (commit sem ref vira dangling).
+- ⚠️ **Limite:** isto **não** impede tecnicamente um 2º CLI (ex.: Kimi, que não roda os hooks do Claude) de colidir se apontado pro **mesmo** dir. A barreira real continua sendo *1 worktree por CLI*; o master-fixo só remove a tentação de trabalhar no dir principal. Ver hooks em `.claude/hooks/` e o skill `prismanage-guard`.
+
+**Config** (em `manage.config.json`, bloco `agents`): `worktreesDir` (default `worktrees`), `integrationBranch` (default `master`), `branchPrefix` (default `agent/`). O dir `worktrees/` é gitignorado (paths locais da máquina).
+
+### Sincronização automática com o remoto (`git.autoSync`)
+
+Regra de ouro multi-agente: **auto-`fetch` sim, auto-`pull`/`checkout` no working dir principal jamais** — `fetch` só mexe em refs/object-store (seguro com árvore suja e compartilhada entre worktrees); `pull`/`checkout` no root é perigoso quando outra aba está editando.
+
+Governado pelo bloco `git` em `manage.config.json` (`autoSync` default `true`, `remote` default `origin`). Com `autoSync` ligado:
+- **`agent sync start`** faz `git fetch` e cria a worktree a partir de **`origin/<integrationBranch>`** (nasce atualizada, mesmo que o `master` local esteja velho). Desligue numa chamada com `--no-sync`, ou force uma base com `--base <ref>`.
+- **`github sync done`** troca o antigo `git checkout master && git pull` por `git fetch` + fast-forward **só se** você estiver em `master` com a árvore limpa; caso contrário, só sincroniza o remote-tracking sem tocar a working tree.
+
+### Guarda automática anti-colisão (não precisa lembrar de rodar)
+
+Regra de ouro: **1 sessão por working dir**. Para não depender de ninguém lembrar, há guardas automáticas:
+
+- **`SessionStart` hook** (`.claude/settings.json` → `.claude/hooks/session-guard.mjs`): no início da sessão, avisa se o dir PRINCIPAL está em risco (branch protegida / árvore suja / atrás da integração) e manda abrir worktree.
+- **`PreToolUse` hook** (`.claude/hooks/pretool-guard.mjs`): **bloqueia** `git stash/pull/merge/rebase/checkout/switch/reset --hard` quando o dir principal está sujo (foi o que gerou o conflito de stash-pop). Worktree isolada não é bloqueada (lá o agente é dono da árvore). Fail-open: bug no guard nunca trava trabalho legítimo.
+- **Checar manualmente:** `prismanage agent check session --json`.
+- **Git hooks (branch-protection + pre-push):** ative UMA vez por clone com `prismanage setup run hooks` (seta `core.hooksPath=prismanage/hooks`). ⚠️ É config local compartilhada entre todas as worktrees do mesmo `.git`. `pre-commit` roda lint+build (precisa das deps do app); use `--no-verify` só quando justificado.
+
+## Automações ativas (não precisam de comando manual)
+
+| Gatilho      | O que roda automaticamente                                                |
+|--------------|---------------------------------------------------------------------------|
+| `pre-commit` | conventions, project-link, console.log check, prettier, build             |
+| `pre-push`   | PR validation + plugins `when: ["pre-push"]` (ex: frontmatter) + reviews  |
+| `post-commit`| schemas-jsonld (se .mdx/.tsx mudou) + api-json (se entities mudou)        |
+
+Os plugins com `when: ["pre-commit"]`, `when: ["pre-push"]` ou `when: ["post-build"]` já são executados automaticamente — só chame manualmente quando quiser rodar fora do ciclo normal.

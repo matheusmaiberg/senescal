@@ -1,0 +1,302 @@
+export const meta = {
+  name: 'prismanage-task',
+  description: 'Orquestra o ciclo completo de uma issue usando prismanage: start → implement → push → pr → review → done',
+  phases: [
+    { title: 'Start', detail: 'Inicia issue e branch via prismanage github sync start' },
+    { title: 'Implement', detail: 'Agente implementador codifica e commita na branch' },
+    { title: 'Push', detail: 'Push seguro via prismanage github sync push' },
+    { title: 'PR', detail: 'Abre PR via prismanage github sync pr' },
+    { title: 'Review', detail: 'Revisor valida e retorna verdict' },
+    { title: 'Done', detail: 'Merge via prismanage github sync done (com confirmação humana)' },
+  ],
+}
+
+// args = { task: string, context?: string, draft_title?: string, issue_number?: number, dry_run?: boolean }
+
+// O CLI é invocado via `node` + caminho RELATIVO ao cwd (raiz do repo), evitando
+// tanto o hardcode de caminho absoluto quanto o shim `prismanage.cmd` do Windows
+// (que `spawn` sem shell não executa). Spawnar `node` (executável real) é portável.
+const PRISMANAGE_BIN = 'prismanage/bin/prismanage.mjs'
+
+const IMPL_SCHEMA = {
+  type: 'object',
+  required: ['ok', 'branch', 'commits', 'files_changed'],
+  properties: {
+    ok: { type: 'boolean' },
+    branch: { type: 'string' },
+    commits: { type: 'array', items: { type: 'string' } },
+    files_changed: { type: 'array', items: { type: 'string' } },
+    summary: { type: 'string' },
+    message: { type: 'string' },
+    pr_number: { type: 'number' },
+    pr_url: { type: 'string' },
+  },
+}
+
+const REVIEW_SCHEMA = {
+  type: 'object',
+  required: ['verdict', 'bugs', 'summary'],
+  properties: {
+    verdict: { type: 'string', enum: ['approve', 'needs_fixes', 'reject'] },
+    bugs: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['file', 'description', 'severity'],
+        properties: {
+          file: { type: 'string' },
+          line: { type: 'number' },
+          description: { type: 'string' },
+          severity: { type: 'string', enum: ['error', 'warn', 'info'] },
+          fix: { type: 'string' },
+        },
+      },
+    },
+    summary: { type: 'string' },
+    message: { type: 'string' },
+  },
+}
+
+const task = args?.task || ''
+const context = args?.context || ''
+const draftTitle = args?.draft_title || ''
+const dryRun = args?.dry_run === true
+
+if (!task && !draftTitle) {
+  throw new Error('args.task ou args.draft_title é obrigatório')
+}
+
+// ── helpers ──────────────────────────────────────────────────────────────────
+
+function safeJsonParse(raw) {
+  if (!raw) return null
+  try {
+    return JSON.parse(raw)
+  } catch {
+    return null
+  }
+}
+
+function firstResult(payload) {
+  return payload?.results?.[0] || payload
+}
+
+// Os plugins github sync start/pr expõem campos estruturados de topo
+// (issue_number, branch, pr_number, pr_url), preservados pelo runner. Lemos
+// esses campos primeiro; o parsing por regex de message/details é só fallback
+// para compatibilidade com versões antigas do CLI.
+
+function readIssueNumber(data) {
+  if (Number.isFinite(data?.issue_number)) return Number(data.issue_number)
+  const m = String(data?.message || '').match(/#(\d+)/)
+  return m ? Number(m[1]) : null
+}
+
+function readBranch(data) {
+  if (data?.branch) return String(data.branch)
+  const m = String(data?.message || '').match(/branch\s+(\S+)/i)
+  return m ? m[1] : null
+}
+
+function readPrNumber(data) {
+  if (Number.isFinite(data?.pr_number)) return Number(data.pr_number)
+  const line = Array.isArray(data?.details)
+    ? data.details.find(d => /PR:\s*https?:\/\/\S+\/pull\/\d+/.test(String(d)))
+    : null
+  const m = line && line.match(/\/pull\/(\d+)/)
+  return m ? Number(m[1]) : null
+}
+
+async function runPrismanage(args) {
+  const dryFlag = dryRun ? ['--dry-run'] : []
+  const out = await sh('node', [PRISMANAGE_BIN, ...args, '--json', ...dryFlag])
+  const parsed = safeJsonParse(out)
+  if (!parsed) {
+    throw new Error(`prismanage retornou output não-JSON: ${String(out).slice(0, 200)}`)
+  }
+  return parsed
+}
+
+// ── Phase 1: Start ───────────────────────────────────────────────────────────
+
+phase('Start')
+log('Iniciando task via prismanage...')
+
+let issueNumber = null
+let branch = null
+let issueTitle = ''
+
+if (draftTitle) {
+  const startResult = await runPrismanage(['github', 'sync', 'start', draftTitle])
+  const startData = firstResult(startResult)
+
+  if (!startData?.ok) {
+    return { status: 'failed', reason: 'start_failed', details: startResult }
+  }
+
+  issueNumber = readIssueNumber(startData)
+  branch = readBranch(startData)
+  issueTitle = draftTitle
+
+  if (!issueNumber || !branch) {
+    return {
+      status: 'failed',
+      reason: 'start_parse_failed',
+      message: `Não foi possível extrair issue/branch do retorno do start: ${startData.message}`,
+      details: startData.details,
+    }
+  }
+} else {
+  issueNumber = args?.issue_number
+  branch = args?.branch
+  issueTitle = task
+
+  if (!issueNumber || !branch) {
+    return {
+      status: 'failed',
+      reason: 'missing_args',
+      message: 'Sem draft_title, é obrigatório passar issue_number e branch',
+    }
+  }
+}
+
+log(`Issue #${issueNumber} — branch: ${branch}`)
+
+if (dryRun) {
+  log('[dry-run] Nenhuma ação destrutiva será executada além do start')
+}
+
+// ── Phase 2: Implement ───────────────────────────────────────────────────────
+
+phase('Implement')
+log('Delegando implementação para github-implementor...')
+
+const impl = await agent(
+  `Você é o github-implementor.
+
+Missão: ${task}
+Contexto: ${context}
+Issue: #${issueNumber}
+Branch já criada: ${branch}
+
+Siga seu checklist com estas regras adicionais:
+1. Faça checkout da branch ${branch} (não recrie; ela já existe).
+2. Implemente a mudança mínima necessária.
+3. Valide (tsc, testes, prismanage check pr-issues).
+4. Commite com arquivos específicos.
+5. NÃO faça push nem abra PR — o orquestrador fará isso.
+6. Retorne ok=true com branch, commits, files_changed e, se possível, um resumo.
+
+NUNCA use git push, gh pr create ou prismanage done.`,
+  { schema: IMPL_SCHEMA, label: 'implementor', phase: 'Implement' },
+)
+
+if (!impl || !impl.ok) {
+  return { status: 'failed', reason: 'implement_failed', issue_number: issueNumber, branch, details: impl }
+}
+
+log(`Implementação concluída — ${impl.commits.length} commit(s)`)
+log(`Arquivos: ${impl.files_changed.join(', ')}`)
+
+// ── Phase 3: Push ────────────────────────────────────────────────────────────
+
+phase('Push')
+log('Push via prismanage...')
+
+const pushResult = await runPrismanage(['github', 'sync', 'push'])
+const pushData = firstResult(pushResult)
+
+if (!pushData?.ok) {
+  return { status: 'failed', reason: 'push_failed', issue_number: issueNumber, branch, details: pushResult }
+}
+
+log('Push ok')
+
+// ── Phase 4: PR ──────────────────────────────────────────────────────────────
+
+phase('PR')
+log('Abrindo PR via prismanage...')
+
+const prResult = await runPrismanage(['github', 'sync', 'pr', issueTitle])
+const prData = firstResult(prResult)
+
+if (!prData?.ok) {
+  return { status: 'failed', reason: 'pr_failed', issue_number: issueNumber, branch, details: prResult }
+}
+
+const prNumber = readPrNumber(prData)
+if (!prNumber) {
+  return { status: 'failed', reason: 'pr_number_not_found', issue_number: issueNumber, branch, details: prResult }
+}
+
+log(`PR #${prNumber} aberto`)
+
+// ── Phase 5: Review ──────────────────────────────────────────────────────────
+
+phase('Review')
+log('Delegando revisão para pr-reviewer...')
+
+const review = await agent(
+  `Você é o pr-reviewer.
+
+Revise o PR #${prNumber} (branch ${branch}).
+NÃO chame prismanage done e NÃO mergeie. Apenas analise o diff e retorne:
+- verdict: approve | needs_fixes | reject
+- bugs: lista de problemas reais (error/warn/info)
+- summary: resumo da revisão
+
+Se encontrar erros corrigíveis, descreva-os; o orquestrador decidirá se aplica correções.`,
+  { schema: REVIEW_SCHEMA, label: 'reviewer', phase: 'Review' },
+)
+
+if (!review) {
+  return { status: 'failed', reason: 'review_failed', issue_number: issueNumber, branch, pr_number: prNumber }
+}
+
+const errorCount = review.bugs?.filter(b => b.severity === 'error').length ?? 0
+log(`Revisão: ${review.verdict} — ${errorCount} erro(s)`)
+
+if (review.verdict === 'reject') {
+  return { status: 'rejected', issue_number: issueNumber, branch, pr_number: prNumber, review }
+}
+
+if (review.verdict === 'needs_fixes') {
+  return { status: 'needs_fixes', issue_number: issueNumber, branch, pr_number: prNumber, review }
+}
+
+// ── Phase 6: Done ────────────────────────────────────────────────────────────
+
+phase('Done')
+
+if (dryRun) {
+  log('[dry-run] Pularia prismanage github sync done')
+  return {
+    status: 'done',
+    issue_number: issueNumber,
+    branch,
+    pr_number: prNumber,
+    merged: false,
+    dry_run: true,
+    review,
+  }
+}
+
+log('Finalizando via prismanage github sync done...')
+
+const doneResult = await runPrismanage(['github', 'sync', 'done', issueTitle])
+const doneData = firstResult(doneResult)
+
+if (!doneData?.ok) {
+  return { status: 'failed', reason: 'done_failed', issue_number: issueNumber, branch, pr_number: prNumber, details: doneResult }
+}
+
+log('Merge concluído')
+
+return {
+  status: 'done',
+  issue_number: issueNumber,
+  branch,
+  pr_number: prNumber,
+  merged: true,
+  review,
+}

@@ -82,3 +82,25 @@ Ative-os uma vez por clone com `prismanage setup run hooks` (seta
 anti-colisão entre sessões do Claude Code ficam em `.claude/settings.json`
 (hooks `SessionStart`/`PreToolUse`); cheque o risco manualmente com
 `prismanage agent check session --json`.
+
+## Integração Claude Code (subagentes, command, skills, workflows)
+
+O pacote do CLI (`bin`/`src`/`hooks`) **não** carrega os recursos do Claude Code
+— eles vivem em `.claude/`. Para provisionar o subconjunto portável num projeto:
+
+```bash
+prismanage setup run claude [--dry-run] [--overwrite]
+```
+
+Copia de `templates/claude/` para o `.claude/` do projeto, substituindo os
+placeholders a partir do `manage.config.json` (`{{WORKDIR}}`, `{{REPO}}`,
+`{{OWNER}}`, `{{REPO_NAME}}`):
+
+- **agents/**: `prismanage-orchestrator`, `github-implementor`, `pr-reviewer`
+- **commands/**: `prismanage` (slash command)
+- **skills/**: `prismanage`, `prismanage-guard`, `prismanage-orchestrator`
+- **workflows/**: `prismanage-task`, `agent-task`, `review-open-prs`, `implement-milestone-issues`
+- **hooks/**: `pretool-guard`, `session-guard` (anti-colisão) + merge no `settings.json`
+
+Idempotente (pula o que já existe; `--overwrite` força). Agentes específicos de
+projeto (ex.: revisores de conteúdo) **não** são portáveis e ficam de fora.

@@ -1,0 +1,157 @@
+export const meta = {
+  name: 'agent-task',
+  description: 'Executa tarefa de código em worktree isolada, revisa bugs e retorna branch p/ merge',
+  phases: [
+    { title: 'Execute', detail: 'Agente executor implementa a tarefa em worktree isolada' },
+    { title: 'Review', detail: 'Bug hunter revisa a implementação' },
+  ],
+}
+
+// args = { task: string, context?: string }
+
+const EXECUTION_SCHEMA = {
+  type: 'object',
+  required: ['branch', 'commits', 'summary', 'files_changed'],
+  properties: {
+    branch: { type: 'string' },
+    commits: { type: 'array', items: { type: 'string' } },
+    summary: { type: 'string' },
+    files_changed: { type: 'array', items: { type: 'string' } },
+    warnings: { type: 'array', items: { type: 'string' } },
+    checks_passed: { type: 'boolean' },
+  },
+}
+
+const REVIEW_SCHEMA = {
+  type: 'object',
+  required: ['verdict', 'bugs', 'summary'],
+  properties: {
+    verdict: { type: 'string', enum: ['approve', 'needs_fixes', 'reject'] },
+    bugs: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['file', 'description', 'severity'],
+        properties: {
+          file: { type: 'string' },
+          line: { type: 'number' },
+          description: { type: 'string' },
+          severity: { type: 'string', enum: ['error', 'warn', 'info'] },
+          fix: { type: 'string' },
+        },
+      },
+    },
+    summary: { type: 'string' },
+  },
+}
+
+const task = args?.task
+const context = args?.context || ''
+
+if (!task) throw new Error('args.task é obrigatório')
+
+// ── Phase 1: Executor ────────────────────────────────────────────────────────
+
+phase('Execute')
+log(`Iniciando executor para: ${task.slice(0, 80)}…`)
+
+const execution = await agent(
+  `Você é um agente de código autônomo. Sua tarefa:
+
+${task}
+${context ? `\nContexto adicional:\n${context}\n` : ''}
+
+## Instruções obrigatórias
+
+1. Implemente a tarefa completamente no codebase atual (você está em uma worktree isolada).
+2. Após implementar, rode verificações:
+   - TypeScript: \`cd app && npx tsc -b --noEmit 2>&1 | tail -20\` (se tocar arquivos TS/TSX)
+   - Lint: \`cd scripts && node bin/prismanage.mjs --list --json > /dev/null && echo ok\`
+3. Faça git add dos arquivos modificados e commite:
+   \`\`\`
+   git add <arquivo1> <arquivo2> ...
+   git commit -m "feat: <descrição concisa do que foi feito>"
+   \`\`\`
+4. Descubra sua branch atual: \`git branch --show-current\`
+5. Retorne estrutura com o que foi feito.
+
+## Regras de qualidade
+- Não adicione comentários que expliquem O QUE o código faz (nomes já explicam).
+- Não adicione tratamento de erro para cenários impossíveis.
+- Não crie arquivos de documentação ou README.
+- Prefira editar arquivos existentes a criar novos.
+- Não implemente mais do que o pedido.`,
+  { isolation: 'worktree', schema: EXECUTION_SCHEMA, label: 'executor', phase: 'Execute' },
+)
+
+if (!execution) {
+  log('Executor falhou ou foi cancelado')
+  return { status: 'failed', reason: 'executor_failed' }
+}
+
+if (execution.commits.length === 0) {
+  log('Executor não fez commits — nada a revisar')
+  return { status: 'no_changes', execution }
+}
+
+log(`Executor concluído — branch: ${execution.branch} | ${execution.commits.length} commit(s)`)
+log(`Arquivos: ${execution.files_changed.join(', ')}`)
+
+// ── Phase 2: Bug Hunter ──────────────────────────────────────────────────────
+
+phase('Review')
+log('Bug hunter revisando implementação…')
+
+const review = await agent(
+  `Você é um revisor de código crítico e bug hunter. Um agente implementou esta tarefa:
+
+**Tarefa:** ${task}
+
+**O que foi feito:**
+${execution.summary}
+
+**Branch:** \`${execution.branch}\`
+**Arquivos alterados:** ${execution.files_changed.join(', ')}
+**Commits:** ${execution.commits.join('; ')}
+${execution.warnings?.length ? `**Avisos do executor:** ${execution.warnings.join('; ')}` : ''}
+
+## Sua missão
+
+1. Rode o diff para ver as mudanças:
+   \`\`\`
+   git diff origin/master...${execution.branch}
+   \`\`\`
+   Ou arquivo a arquivo:
+   \`\`\`
+   git diff origin/master...${execution.branch} -- <arquivo>
+   \`\`\`
+
+2. Leia os arquivos alterados no contexto do resto do codebase (use grep/read para entender dependências).
+
+3. Procure ativamente por:
+   - Bugs de lógica e casos de borda não tratados
+   - Problemas de segurança (injeção, input não validado nas fronteiras do sistema)
+   - Erros de TypeScript ou falta de tipagem
+   - Falta de tratamento de erro para falhas REAIS (APIs externas, banco)
+   - Regressões em comportamento existente
+
+4. Seja crítico mas justo — só reporte problemas reais, não estilo.
+
+Retorne: verdict=approve se está pronto pra merge, needs_fixes se tem bugs corrigíveis, reject se precisa reescrever.`,
+  { schema: REVIEW_SCHEMA, label: 'bug-hunter', phase: 'Review' },
+)
+
+const errorCount = review?.bugs?.filter((b) => b.severity === 'error').length ?? 0
+const warnCount = review?.bugs?.filter((b) => b.severity === 'warn').length ?? 0
+log(`Revisão: ${review?.verdict} — ${errorCount} erro(s), ${warnCount} aviso(s)`)
+
+return {
+  status: 'done',
+  branch: execution.branch,
+  execution,
+  review,
+  ready_to_merge: review?.verdict === 'approve',
+  next_steps: review?.verdict === 'approve'
+    ? `git merge ${execution.branch} (ou criar PR com gh pr create --head ${execution.branch})`
+    : `Corrija os ${errorCount} erro(s) na branch ${execution.branch} antes de mergear`,
+}
