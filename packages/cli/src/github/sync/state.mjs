@@ -16,6 +16,7 @@ import {
   findProjectItemForIssue,
   addItemToProject,
   moveToStatus,
+  appendJournalEntry,
 } from '../lib/github.mjs';
 import { ghCli } from '../lib/sh.mjs';
 import { STATUS_OPTIONS } from '../lib/config.mjs';
@@ -49,6 +50,7 @@ export default {
   supports_dry_run: true,
   usage: [
     `prismanage github sync state 15 implementing   # estados: ${PIPELINE_STATES.join(' | ')}`,
+    `prismanage github sync state 15 review --note "gates verdes; desvios: nenhum"`,
   ],
 
   async run(ctx) {
@@ -103,6 +105,23 @@ export default {
       boardNote = `Board: aviso — ${err.message}`;
     }
 
+    // ─── Diário: --note acrescenta entrada no comentário-diário da issue ─────
+    const note = args.flags.note ?? null;
+    let journalNote;
+    if (note && typeof note === 'string' && note.trim()) {
+      try {
+        const date = new Date().toISOString().slice(0, 10);
+        const journalResult = appendJournalEntry(issue.number, { date, stage: String(state), text: note.trim() });
+        if (journalResult.result === 'skipped') {
+          journalNote = 'Diário: entrada idêntica ignorada (idempotência)';
+        } else {
+          journalNote = `Diário: ${journalResult.result === 'created' ? 'criado' : 'atualizado'} (comment #${journalResult.commentId})`;
+        }
+      } catch (err) {
+        journalNote = `Diário: aviso — ${err.message}`;
+      }
+    }
+
     return succeed(
       `#${issue.number}: ${previous ?? '(sem estado)'} → pipeline:${state}`,
       {
@@ -110,7 +129,7 @@ export default {
         state: String(state),
         previous,
         next_command: NEXT_BY_STATE[state]?.replaceAll('<n>', String(issue.number)) ?? null,
-        details: [boardNote],
+        details: [boardNote, ...(journalNote ? [journalNote] : [])],
       },
     );
   },

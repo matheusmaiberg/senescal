@@ -1,0 +1,195 @@
+/**
+ * test/journal.test.mjs — funções puras do diário de implementação (node --test)
+ *
+ * Testa: renderJournalEntry, hasJournalMarker, isLastEntryDuplicate.
+ * Zero rede — as funções com REST (appendJournalEntry) não são cobertas aqui.
+ */
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+  renderJournalEntry,
+  hasJournalMarker,
+  isLastEntryDuplicate,
+  parsePaginatedSlurp,
+  checkJournalBodyLength,
+  JOURNAL_MARKER,
+  JOURNAL_HEADER,
+} from '../src/github/lib/journal.mjs';
+
+// ─── renderJournalEntry ───────────────────────────────────────────────────────
+
+test('renderJournalEntry: formato canônico', () => {
+  const out = renderJournalEntry({ date: '2026-07-03', stage: 'implementing', text: 'worktree X criada' });
+  assert.equal(out, '### 2026-07-03 · implementing\nworktree X criada\n');
+});
+
+test('renderJournalEntry: stage com hífen (fix-1)', () => {
+  const out = renderJournalEntry({ date: '2026-07-03', stage: 'fix-1', text: 'corrigido lint' });
+  assert.equal(out, '### 2026-07-03 · fix-1\ncorrigido lint\n');
+});
+
+test('renderJournalEntry: texto com múltiplas linhas é preservado', () => {
+  const text = 'linha 1\nlinha 2';
+  const out = renderJournalEntry({ date: '2026-07-03', stage: 'review', text });
+  assert.ok(out.includes('linha 1\nlinha 2'));
+});
+
+test('renderJournalEntry: determinístico (mesmo input → mesmo output)', () => {
+  const args = { date: '2026-07-03', stage: 'spec', text: 'planejado' };
+  assert.equal(renderJournalEntry(args), renderJournalEntry(args));
+});
+
+// ─── hasJournalMarker ────────────────────────────────────────────────────────
+
+test('hasJournalMarker: detecta marker na primeira linha após header', () => {
+  const body = `${JOURNAL_HEADER}\n${JOURNAL_MARKER}\n\n### 2026-07-03 · implementing\nnota\n`;
+  assert.equal(hasJournalMarker(body), true);
+});
+
+test('hasJournalMarker: detecta marker em qualquer posição', () => {
+  const body = `texto anterior\n${JOURNAL_MARKER}\ntexto posterior`;
+  assert.equal(hasJournalMarker(body), true);
+});
+
+test('hasJournalMarker: retorna false sem marker', () => {
+  const body = '## Comentário normal\nSem nada especial';
+  assert.equal(hasJournalMarker(body), false);
+});
+
+test('hasJournalMarker: retorna false em string vazia', () => {
+  assert.equal(hasJournalMarker(''), false);
+});
+
+test('hasJournalMarker: retorna false quando body é undefined/null', () => {
+  assert.equal(hasJournalMarker(undefined), false);
+  assert.equal(hasJournalMarker(null), false);
+});
+
+// ─── isLastEntryDuplicate ─────────────────────────────────────────────────────
+
+const BASE_BODY = [
+  JOURNAL_HEADER,
+  JOURNAL_MARKER,
+  '',
+  '### 2026-07-01 · spec',
+  'planejado',
+  '',
+  '### 2026-07-02 · implementing',
+  'worktree criada',
+  '',
+].join('\n');
+
+test('isLastEntryDuplicate: detecta última entrada idêntica (stage + text)', () => {
+  assert.equal(isLastEntryDuplicate(BASE_BODY, 'implementing', 'worktree criada'), true);
+});
+
+test('isLastEntryDuplicate: retorna false quando stage difere', () => {
+  assert.equal(isLastEntryDuplicate(BASE_BODY, 'review', 'worktree criada'), false);
+});
+
+test('isLastEntryDuplicate: retorna false quando text difere', () => {
+  assert.equal(isLastEntryDuplicate(BASE_BODY, 'implementing', 'outra nota'), false);
+});
+
+test('isLastEntryDuplicate: retorna false quando body vazio', () => {
+  assert.equal(isLastEntryDuplicate('', 'implementing', 'nota'), false);
+});
+
+test('isLastEntryDuplicate: retorna false quando body sem headings', () => {
+  const body = `${JOURNAL_HEADER}\n${JOURNAL_MARKER}\n`;
+  assert.equal(isLastEntryDuplicate(body, 'implementing', 'nota'), false);
+});
+
+test('isLastEntryDuplicate: última entrada é a mais recente (não a primeira)', () => {
+  // spec é a PRIMEIRA entrada, não a última — não deve ser reportada como duplicata
+  assert.equal(isLastEntryDuplicate(BASE_BODY, 'spec', 'planejado'), false);
+});
+
+test('isLastEntryDuplicate: compara text trimado (ignora espaço extra)', () => {
+  assert.equal(isLastEntryDuplicate(BASE_BODY, 'implementing', '  worktree criada  '), true);
+});
+
+// ─── Constantes exportadas ────────────────────────────────────────────────────
+
+test('JOURNAL_MARKER é o valor esperado', () => {
+  assert.equal(JOURNAL_MARKER, '<!-- prismanage:journal -->');
+});
+
+test('JOURNAL_HEADER é o valor esperado', () => {
+  assert.equal(JOURNAL_HEADER, '## 📓 Diário de implementação');
+});
+
+// ─── parsePaginatedSlurp (E1) ─────────────────────────────────────────────────
+
+test('parsePaginatedSlurp: páginas múltiplas são achatadas em array único', () => {
+  const fixture = JSON.stringify([[{ id: 1 }, { id: 2 }], [{ id: 3 }]]);
+  const result = parsePaginatedSlurp(fixture);
+  assert.deepEqual(result, [{ id: 1 }, { id: 2 }, { id: 3 }]);
+});
+
+test('parsePaginatedSlurp: página única retorna array simples', () => {
+  const fixture = JSON.stringify([[{ id: 1 }]]);
+  const result = parsePaginatedSlurp(fixture);
+  assert.deepEqual(result, [{ id: 1 }]);
+});
+
+test('parsePaginatedSlurp: zero páginas retorna array vazio', () => {
+  const fixture = JSON.stringify([]);
+  const result = parsePaginatedSlurp(fixture);
+  assert.deepEqual(result, []);
+});
+
+// ─── isLastEntryDuplicate: texto contendo heading não engana (W2) ─────────────
+
+test('isLastEntryDuplicate: texto com heading interno não engana a checagem', () => {
+  // A entrada real é "implementing" com texto simples.
+  // Dentro do texto há uma linha que parece heading de entrada — não deve confundir.
+  const bodyWithFakeHeading = [
+    JOURNAL_HEADER,
+    JOURNAL_MARKER,
+    '',
+    '### 2026-07-01 · spec',
+    'planejado',
+    '',
+    '### 2026-07-02 · implementing',
+    'veja decisão:\n### 2026-07-02 · fake\nesto é apenas texto, não heading de entrada',
+    '',
+  ].join('\n');
+
+  // O stage "implementing" com o texto real deve ser detectado corretamente
+  assert.equal(
+    isLastEntryDuplicate(bodyWithFakeHeading, 'implementing', 'veja decisão:\n### 2026-07-02 · fake\nesto é apenas texto, não heading de entrada'),
+    true,
+  );
+  // "fake" não deve ser considerado a última entrada
+  assert.equal(isLastEntryDuplicate(bodyWithFakeHeading, 'fake', 'esto é apenas texto, não heading de entrada'), false);
+});
+
+test('isLastEntryDuplicate: texto multi-parágrafo é idempotente (regressão review c2)', () => {
+  const textoMultiParagrafo = 'primeiro parágrafo da nota.\n\nsegundo parágrafo, após linha em branco.';
+
+  // Entrada única com texto multi-parágrafo
+  const single = [JOURNAL_HEADER, JOURNAL_MARKER, '', `### 2026-07-03 · fix-1`, textoMultiParagrafo, ''].join('\n');
+  assert.equal(isLastEntryDuplicate(single, 'fix-1', textoMultiParagrafo), true);
+
+  // Após append de uma segunda entrada multi-parágrafo
+  const appended = `${single.trimEnd()}\n\n### 2026-07-03 · review\n${textoMultiParagrafo}\n`;
+  assert.equal(isLastEntryDuplicate(appended, 'review', textoMultiParagrafo), true);
+  // A entrada anterior não é mais a última
+  assert.equal(isLastEntryDuplicate(appended, 'fix-1', textoMultiParagrafo), false);
+});
+
+// ─── checkJournalBodyLength (W3) ─────────────────────────────────────────────
+
+test('checkJournalBodyLength: não lança para body dentro do limite', () => {
+  assert.doesNotThrow(() => checkJournalBodyLength('a'.repeat(65536)));
+});
+
+test('checkJournalBodyLength: lança Error para body acima de 65536 chars', () => {
+  assert.throws(
+    () => checkJournalBodyLength('a'.repeat(65537)),
+    /65536/,
+  );
+});

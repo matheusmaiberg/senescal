@@ -140,6 +140,52 @@ export function addNativeBlockedBy(issueNumber, blockingIssueId) {
 
 export { withRetry, updateDraftIssueBody } from './mutations.mjs';
 
+// ─── Journal (diário de implementação por issue) ──────────────────────────────
+
+import {
+  appendJournalEntry as _appendJournalEntry,
+  renderJournalEntry,
+  hasJournalMarker,
+  isLastEntryDuplicate,
+  parsePaginatedSlurp,
+  checkJournalBodyLength,
+  JOURNAL_MARKER,
+  JOURNAL_HEADER,
+} from './journal.mjs';
+
+export {
+  renderJournalEntry,
+  hasJournalMarker,
+  isLastEntryDuplicate,
+  parsePaginatedSlurp,
+  checkJournalBodyLength,
+  JOURNAL_MARKER,
+  JOURNAL_HEADER,
+};
+
+import { ghCli } from './sh.mjs';
+
+/** Obtém o login do usuário autenticado via gh api (cache simples de módulo). */
+let _cachedLogin = null;
+function getAuthenticatedLogin() {
+  if (_cachedLogin) return _cachedLogin;
+  _cachedLogin = ghCli(['api', 'user', '-q', '.login']);
+  return _cachedLogin;
+}
+
+/**
+ * Busca ou cria o comentário-diário de uma issue e acrescenta a entrada.
+ * O login do usuário autenticado é resolvido aqui e injetado na camada 2.
+ *
+ * @param {number} issueNumber
+ * @param {{ date: string, stage: string, text: string }} entry
+ * @returns {{ result: 'created'|'appended'|'skipped', commentId?: number, url?: string }}
+ */
+export function appendJournalEntry(issueNumber, entry) {
+  const login = getAuthenticatedLogin();
+  return _appendJournalEntry(REPO_OWNER, REPO_NAME, issueNumber, entry, login);
+}
+
 // ─── getProjectId ─────────────────────────────────────────────────────────────
 
 /**
