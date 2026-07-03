@@ -68,7 +68,7 @@ export default {
     if (!owner || !name) {
       return {
         ok: false,
-        message: 'repo.owner/name ausente em manage.config.json',
+        message: 'repo.owner/name ausente em .prismanage/config.json',
         fix_hint: 'preencha o bloco repo e rode prismanage setup check github',
         steps,
       };

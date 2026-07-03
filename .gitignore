@@ -12,5 +12,12 @@ node_modules/
 # Estado local de agentes/sessões
 .claude/
 
+# Estado local do milestone ativo (novo layout .prismanage/)
+# Nota: .prismanage/config.json é VERSIONADO — NÃO adicione .prismanage/ aqui.
+.prismanage/milestone-active.json
+
+# Legado — estado local do milestone ativo (antigo layout na raiz)
+.milestone-active.json
+
 # Secrets locais (nunca commitar)
 .env

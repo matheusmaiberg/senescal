@@ -29,7 +29,10 @@ const __dirname = nodePath.dirname(__filename);
 // src/_engine/ → src/ → packageRoot (o dir que contém bin/ e src/).
 export const PACKAGE_ROOT = nodePath.resolve(__dirname, '..', '..');
 
-const CONFIG_FILENAME = 'manage.config.json';
+// Nomes de arquivo reconhecidos como marcadores do root do projeto.
+// O canônico (.prismanage/config.json) é checado ANTES do legado.
+const CONFIG_FILENAME        = 'manage.config.json';
+const CANONICAL_CONFIG_PATH  = nodePath.join('.prismanage', 'config.json');
 
 /**
  * Defaults dos paths do projeto (relativos ao root), na convenção padrão do monorepo.
@@ -51,11 +54,16 @@ function isAbsExisting(p) {
   return typeof p === 'string' && p.length > 0 && nodePath.isAbsolute(p) && fsSync.existsSync(p);
 }
 
-/** Walk-up a partir de `start` procurando o 1º dir com manage.config.json. */
+/**
+ * Walk-up a partir de `start` procurando o 1º dir com:
+ *   .prismanage/config.json  (canônico — verificado primeiro)
+ *   manage.config.json       (legado)
+ */
 function findConfigUpwards(start) {
   let dir = nodePath.resolve(start);
   // eslint-disable-next-line no-constant-condition
   while (true) {
+    if (fsSync.existsSync(nodePath.join(dir, CANONICAL_CONFIG_PATH))) return dir;
     if (fsSync.existsSync(nodePath.join(dir, CONFIG_FILENAME))) return dir;
     const parent = nodePath.dirname(dir);
     if (parent === dir) return null; // chegou na raiz do FS

@@ -51,7 +51,7 @@ export default {
     const steps = [];
 
     if (!base) {
-      return { ok: false, message: 'COOLIFY_BASE_URL não configurado', fix_hint: 'defina COOLIFY_BASE_URL no .env ou infra.coolify.baseUrl no manage.config.json', steps };
+      return { ok: false, message: 'COOLIFY_BASE_URL não configurado', fix_hint: 'defina COOLIFY_BASE_URL no .env ou infra.coolify.baseUrl no .prismanage/config.json', steps };
     }
 
     if (!token) {

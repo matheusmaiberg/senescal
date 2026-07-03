@@ -93,7 +93,7 @@ Referências comuns:
 - `.claude/skills/prismanage.md`
 - `AGENTS.md`
 - `prismanage/src/github/`
-- `manage.config.json`
+- `.prismanage/config.json` (config canônica — era `manage.config.json`, migre com `prismanage setup run migrate-config`)
 
 ## Passo 3 — Implementar EXATAMENTE o que a issue descreve
 

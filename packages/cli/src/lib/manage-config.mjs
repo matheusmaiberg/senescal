@@ -1,16 +1,19 @@
 /**
- * lib/manage-config.mjs — Carrega o manage.config.json (FONTE UNICA de verdade).
+ * lib/manage-config.mjs — Carrega a config do projeto (FONTE UNICA de verdade).
+ *
+ * Layout canônico (ordem de resolução por processo):
+ *   1. <root>/.prismanage/config.json  (NOVO — versionado)
+ *   2. <root>/manage.config.json       (LEGADO — funciona, emite warn 1x/processo)
+ *   3. ausente → retorna {} (fail-soft; consumidores fail-loud por campo)
  *
  * Todo modulo que precise de owner/repo/site/projeto deve ler daqui (ou de
- * ctx.config, que o engine popula com o mesmo arquivo). Nao hardcode esses
- * valores em outro lugar — foi o que causou o drift de valores entre projetos consumidores.
+ * ctx.config, que o engine popula com o mesmo objeto). Nao hardcode esses
+ * valores em outro lugar.
  *
  * [FIX#2] O caminho do config NAO e mais fixo em SCRIPTS_DIR/manage.config.json.
  * Ele e resolvido via resolveProjectRoot() (mesmo resolver que o resto do
  * nucleo), avaliado LAZY dentro das funcoes — assim respeita o PRISMANAGE_ROOT
- * setado pelo bin e o chdir dos testes. No monorepo, o walk-up a partir de
- * packages/cli acha packages/cli/manage.config.json (fixture de dev), que e o
- * que os testes (issues.test/prismanage.test) leem.
+ * setado pelo bin e o chdir dos testes.
  *
  * Loader TOLERANTE: se o arquivo nao existir, retorna {} em vez de lancar. Os
  * consumidores fail-loud (github/lib/config.mjs) ja lancam mensagem clara
@@ -23,22 +26,39 @@ import nodePath from 'node:path';
 import fsSync from 'node:fs';
 import { resolveProjectRoot } from '../_engine/root.mjs';
 
+// Nomes de arquivo canônico e legado.
+const CANONICAL_FILENAME = nodePath.join('.prismanage', 'config.json');
+const LEGACY_FILENAME    = 'manage.config.json';
+
+// Warn de compat legada emitido no MÁXIMO 1x por processo.
+let _legacyWarnEmitted = false;
+
 /**
- * Caminho do manage.config.json, resolvido LAZY a cada chamada a partir do
- * root do projeto. Nao cachear o caminho no top-level: o bin seta
- * PRISMANAGE_ROOT e os testes fazem chdir depois deste modulo ser importado.
- * @returns {string}
+ * Resolve o caminho da config LAZY a cada chamada.
+ * Retorna { path, legacy } onde legacy=true indica o arquivo legado.
+ *
+ * @returns {{ path: string, legacy: boolean }}
  */
-function configPath() {
-  return nodePath.join(resolveProjectRoot(), 'manage.config.json');
+function resolveConfigPath() {
+  const root = resolveProjectRoot();
+  const canonical = nodePath.join(root, CANONICAL_FILENAME);
+  if (fsSync.existsSync(canonical)) {
+    return { path: canonical, legacy: false };
+  }
+  const legacy = nodePath.join(root, LEGACY_FILENAME);
+  if (fsSync.existsSync(legacy)) {
+    return { path: legacy, legacy: true };
+  }
+  // Ausente: aponta para o canônico (para que _root seja consistente)
+  return { path: canonical, legacy: false };
 }
 
-let _cache = null;
+let _cache     = null;
 let _cacheMtime = null;
-let _cachePath = null;
+let _cachePath  = null;
 
 /**
- * Le (e cacheia) o manage.config.json.
+ * Le (e cacheia) a config do projeto.
  *
  * Fail-soft: se o arquivo nao existir, retorna {} (objeto vazio) em vez de
  * lancar. Cacheia tambem o caso 'ausente'. O cache e invalidado por mtime E
@@ -48,7 +68,8 @@ let _cachePath = null;
  * @throws {Error} apenas se o arquivo existir mas for JSON invalido / ilegivel.
  */
 export function loadManageConfig() {
-  const CONFIG_PATH = configPath();
+  const { path: CONFIG_PATH, legacy } = resolveConfigPath();
+
   const stat = fsSync.statSync(CONFIG_PATH, { throwIfNoEntry: false });
 
   // Arquivo ausente: retorna defaults minimos ({}) e cacheia o caso.
@@ -56,7 +77,11 @@ export function loadManageConfig() {
     if (_cache !== null && _cachePath === CONFIG_PATH && _cacheMtime === null) {
       return _cache;
     }
-    _cache = { _root: nodePath.dirname(CONFIG_PATH) };
+    // O root é o dir PAI de .prismanage/ (ou raiz direta para legado)
+    const root = legacy
+      ? nodePath.dirname(CONFIG_PATH)
+      : nodePath.dirname(nodePath.dirname(CONFIG_PATH));
+    _cache = { _root: root };
     _cacheMtime = null;
     _cachePath = CONFIG_PATH;
     return _cache;
@@ -79,9 +104,23 @@ export function loadManageConfig() {
   } catch (err) {
     throw new Error(`JSON invalido em ${CONFIG_PATH}: ${err.message}`);
   }
-  // Fonte-única do root: quem lê o config (milestones, orchestrator) usa cfg._root
-  // em vez de re-derivar via process.cwd(). O root é o dir que contém o config.
-  parsed._root = nodePath.dirname(CONFIG_PATH);
+
+  // Emite warn de compat legada UMA vez por processo.
+  if (legacy && !_legacyWarnEmitted) {
+    _legacyWarnEmitted = true;
+    console.warn(
+      `\x1b[33m[prismanage] config legada detectada em manage.config.json — ` +
+      `rode: prismanage setup run migrate-config\x1b[0m`
+    );
+  }
+
+  // Fonte-única do root: o root é o dir que contém o .prismanage/ (ou legado).
+  // Para o canônico: .prismanage/config.json → dirname(dirname(path)) = root.
+  // Para o legado: manage.config.json → dirname(path) = root.
+  parsed._root = legacy
+    ? nodePath.dirname(CONFIG_PATH)
+    : nodePath.dirname(nodePath.dirname(CONFIG_PATH));
+
   _cache = parsed;
   _cacheMtime = stat.mtimeMs;
   _cachePath = CONFIG_PATH;
@@ -90,23 +129,26 @@ export function loadManageConfig() {
 
 /**
  * Invalida o cache em memoria. Util quando o arquivo e editado em runtime.
+ * Tambem reseta o flag de warn legado para que testes possam verificar o warn.
  */
 export function invalidateManageConfig() {
   _cache = null;
   _cacheMtime = null;
   _cachePath = null;
+  _legacyWarnEmitted = false;
 }
 
 /**
- * Aplica um patch no manage.config.json e grava (merge raso por bloco de topo).
+ * Aplica um patch na config e grava (merge raso por bloco de topo).
  * Usado pelo dominio `setup` para persistir valores descobertos (ex.: IDs do
  * GitHub Project). Invalida o cache. Sempre le do disco antes de mesclar.
+ * Grava no mesmo arquivo que foi carregado (canonical ou legado).
  *
  * @param {Record<string, any>} patch — ex.: { githubProject: { projectId: '...' } }
  * @returns {Record<string, any>} config resultante (ja gravado)
  */
 export function updateManageConfig(patch) {
-  const CONFIG_PATH = configPath();
+  const { path: CONFIG_PATH } = resolveConfigPath();
 
   let current = {};
   try {

@@ -5,7 +5,7 @@
  *
  * Read-only (só sondagem). severity: 'error'.
  * COOLIFY_API_TOKEN (env). Base URL: env COOLIFY_BASE_URL → infra.coolify.baseUrl
- * (manage.config.json). Sem host hardcoded — vazio = não configurado.
+ * (.prismanage/config.json). Sem host hardcoded — vazio = não configurado.
  */
 
 import { COOLIFY } from '../../config/index.mjs';
@@ -40,7 +40,7 @@ export default {
     const bad = (m, hint) => { details.push(`✗ ${m}`); problems.push(m); if (hint) hints.push(hint); };
 
     if (!base) {
-      bad('COOLIFY_BASE_URL não configurado', 'defina COOLIFY_BASE_URL no .env ou infra.coolify.baseUrl no manage.config.json');
+      bad('COOLIFY_BASE_URL não configurado', 'defina COOLIFY_BASE_URL no .env ou infra.coolify.baseUrl no .prismanage/config.json');
       return finalize();
     }
     ok(`base: ${base}`);

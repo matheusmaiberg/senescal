@@ -1,12 +1,12 @@
 /**
  * github/lib/config.mjs — Configuracao do GitHub (repo + Projects v2).
  *
- * FONTE UNICA = manage.config.json (blocos `repo` e `githubProject`),
+ * FONTE UNICA = .prismanage/config.json (blocos `repo` e `githubProject`),
  * lida via lib/manage-config.mjs. Ordem de precedencia: env > config.
  *
  * Nao mantemos fallbacks magicos de projeto antigo. Se um campo obrigatorio
  * faltar, o CLI falha cedo com mensagem clara — mas a validacao e LAZY: nunca
- * lancamos em import-time. Um consumidor novo com o manage.config.json ainda
+ * lancamos em import-time. Um consumidor novo com o .prismanage/config.json ainda
  * em branco (template) precisa conseguir importar este modulo para rodar
  * `prismanage list`, `--help`, `setup check github`, etc. sem stack trace. O
  * throw acontece quando o valor faltante e REALMENTE consumido (via require*()),
@@ -33,7 +33,7 @@ function isMissing(value) {
 export function requireConfig(key, value) {
   if (isMissing(value)) {
     throw new Error(
-      `Configuracao GitHub ausente em manage.config.json: githubProject.${key}. ` +
+      `Configuracao GitHub ausente em .prismanage/config.json: githubProject.${key}. ` +
       `Rode: prismanage setup check github`
     );
   }
@@ -49,7 +49,7 @@ export function requireConfig(key, value) {
 export function requireRepo(key, value) {
   if (isMissing(value)) {
     throw new Error(
-      `Configuracao GitHub ausente em manage.config.json: repo.${key}. ` +
+      `Configuracao GitHub ausente em .prismanage/config.json: repo.${key}. ` +
       `Rode: prismanage setup check github`
     );
   }
