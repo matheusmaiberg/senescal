@@ -19,6 +19,7 @@
  */
 
 import { requireToken, listProjectItems } from '../lib/github.mjs';
+import { normalizeStatus } from '../lib/sync-helpers.mjs';
 
 const STATUS_ORDER = { 'In Progress': 1, Review: 2, Backlog: 3, Done: 4 };
 
@@ -54,9 +55,10 @@ export default {
       };
     }
 
-    // Filtrar por status
+    // Filtrar por status (normalizado: case-insensitive, ignora espaço/underscore/hífen)
     if (!showAll) {
-      items = items.filter(i => i.status === statusFilter);
+      const normalizedFilter = normalizeStatus(statusFilter);
+      items = items.filter(i => normalizeStatus(i.status) === normalizedFilter);
     }
 
     // Filtrar por texto

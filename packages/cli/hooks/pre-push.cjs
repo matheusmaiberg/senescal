@@ -1,13 +1,21 @@
 #!/usr/bin/env node
 /**
- * Pre-push hook — bloqueia push direto na master e exige PR aberto
+ * Pre-push hook — bloqueia push direto na master e exige PR aberto.
  *
  * Regra: nenhum código pode chegar à master sem passar por PR review.
+ *
+ * Regras especiais:
+ *   (a) Deleções de branch remota (local_sha zerado no stdin) → sempre permitidas.
+ *   (b) Primeira publicação de uma branch com issue-<N> aberta → permitida (PR nasce depois).
+ *   (c) Mensagens sem path vendorizado — sugere `prismanage github sync pr`.
  */
 const { spawnSync } = require("child_process");
+const fs = require("fs");
 const path = require("path");
 const { defaultLogger: log } = require("./lib/logger.cjs");
 const { execSync } = require("child_process");
+
+const ZERO_SHA = "0000000000000000000000000000000000000000";
 
 function getBranch() {
   try {
@@ -15,6 +23,30 @@ function getBranch() {
   } catch (err) {
     log.error("Falha ao obter branch atual");
     throw err;
+  }
+}
+
+/**
+ * Lê as linhas do stdin do pre-push (fornecidas pelo git):
+ *   <local_ref> <local_sha> <remote_ref> <remote_sha>
+ * Retorna true se TODOS os refs sendo empurrados são deleções
+ * (local_sha = ZERO_SHA, i.e., `git push origin --delete <branch>`).
+ *
+ * Usa fd 0 (stdin) para leitura síncrona — compatível com Windows e Unix.
+ */
+function isPushDeletionOnly() {
+  try {
+    // fd 0 = stdin; funciona em Windows e Unix (git fornece stdin para hooks)
+    const input = fs.readFileSync(0, { encoding: "utf-8" });
+    const lines = input.trim().split("\n").filter(Boolean);
+    if (lines.length === 0) return false;
+    return lines.every((line) => {
+      const parts = line.trim().split(/\s+/);
+      // local_sha é o segundo campo
+      return parts[1] === ZERO_SHA;
+    });
+  } catch {
+    return false;
   }
 }
 
@@ -59,40 +91,70 @@ function getOpenPRsForBranch(branch) {
   }
 }
 
+/**
+ * Verifica se a branch tem o padrão issue-<N> e se essa issue está aberta no repo.
+ * Usado para permitir o primeiro push (chicken-and-egg: PR não existe ainda).
+ */
+function branchHasOpenIssue(branch) {
+  const m = String(branch).match(/issue-(\d+)/i);
+  if (!m) return false;
+  const issueNumber = m[1];
+  const result = spawnSync(
+    "gh",
+    ["issue", "view", issueNumber, "--repo", `${OWNER}/${REPO}`, "--json", "state", "--jq", ".state"],
+    { encoding: "utf-8", shell: false, timeout: 10000 }
+  );
+  if (result.status !== 0) return false;
+  return result.stdout.trim().toUpperCase() === "OPEN";
+}
+
 function main() {
+  // (a) Deleções: stdin com local_sha zerado → exit 0 imediatamente
+  if (isPushDeletionOnly()) {
+    process.exit(0);
+  }
+
   const branch = getBranch();
 
-  // 🚨 BLOQUEIO 1: push direto para master/main/deploy
+  // BLOQUEIO 1: push direto para master/main/deploy
   if (PROTECTED_BRANCHES.includes(branch)) {
-    log.error("PUSH BLOQUEADO — Push direto para '" + branch + "' é proibido.");
+    log.error("PUSH BLOQUEADO — Push direto para '" + branch + "' e proibido.");
     log.info("");
-    log.info("Todo código deve chegar à master via Pull Request.");
+    log.info("Todo codigo deve chegar a master via Pull Request.");
     log.info("");
     log.info("Fluxo correto:");
     log.info("  1. Trabalhe numa branch:  git checkout -b feat/minha-feature");
-    log.info("  2. Commit:                 git commit -m \"feat: descricao\"");
-    log.info("  3. Push da branch:         git push -u origin feat/minha-feature");
-    log.info("  4. Abrir PR:               node prismanage/bin/prismanage.mjs github pr \"substring\"");
-    log.info("  5. Merge após review:      node prismanage/bin/prismanage.mjs github done \"substring\"");
+    log.info("  2. Commit:                git commit -m \"feat: descricao\"");
+    log.info("  3. Push da branch:        git push -u origin feat/minha-feature");
+    log.info("  4. Abrir PR:              prismanage github sync pr \"substring\"");
+    log.info("  5. Merge apos review:     prismanage github sync done \"substring\"");
     log.info("");
-    log.info("Para HOTFIX de produção (somente emergências):");
+    log.info("Para HOTFIX de producao (somente emergencias):");
     log.info("   git push --no-verify  # pula hooks intencionalmente");
     log.info("");
     process.exit(1);
   }
 
-  // Primeiro push: branch ainda não existe remotamente — permite para criar PR depois
+  // Primeiro push: branch ainda não existe remotamente
   const remoteCheck = spawnSync("git", ["ls-remote", "--heads", "origin", branch], { encoding: "utf-8" });
   if (!remoteCheck.stdout.trim()) {
+    // (b) Se a branch tem issue-<N> com issue aberta → permitir (PR nasce depois)
+    if (branchHasOpenIssue(branch)) {
+      log.info(`Primeiro push da branch '${branch}' (issue detectada) — crie o PR em seguida:`);
+      log.info(`   prismanage github sync pr`);
+      process.exit(0);
+    }
+
+    // Branch sem issue-N: aviso mas permite (usuário pode criar PR manualmente)
     log.info(`Primeiro push da branch '${branch}' — crie o PR em seguida:`);
-    log.info(`   node prismanage/bin/prismanage.mjs github sync pr <substring-titulo>`);
+    log.info(`   prismanage github sync pr "<substring-titulo>"`);
     process.exit(0);
   }
 
-  // 🚨 BLOQUEIO 2: branch sem PR aberto
+  // BLOQUEIO 2: branch sem PR aberto
   const prs = getOpenPRsForBranch(branch);
   if (prs === null) {
-    log.error("Não foi possível verificar PRs abertos. Push bloqueado por segurança.");
+    log.error("Nao foi possivel verificar PRs abertos. Push bloqueado por seguranca.");
     process.exit(1);
   }
 
@@ -100,12 +162,12 @@ function main() {
     log.error("PUSH BLOQUEADO — Nenhum PR aberto para branch '" + branch + "'.");
     log.info("");
     log.info("Antes de dar push, crie o PR:");
-    log.info("   node prismanage/bin/prismanage.mjs github pr \"substring do titulo\"");
+    log.info("   prismanage github sync pr");
     log.info("");
-    log.info("Se o PR já existe mas não foi detectado:");
+    log.info("Se o PR ja existe mas nao foi detectado:");
     log.info("   gh pr list --head " + branch);
     log.info("");
-    log.info("Para pular esta verificação (não recomendado):");
+    log.info("Para pular esta verificacao (nao recomendado):");
     log.info("   git push --no-verify");
     log.info("");
     process.exit(1);

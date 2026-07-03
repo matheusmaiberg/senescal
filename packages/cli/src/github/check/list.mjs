@@ -15,6 +15,7 @@
 
 import { requireToken, listProjectItems } from '../lib/github.mjs';
 import { PROJECT_NUMBER } from '../lib/config.mjs';
+import { normalizeStatus } from '../lib/sync-helpers.mjs';
 
 const STATUS_ORDER = { 'In Progress': 1, Review: 2, Backlog: 3, Done: 4 };
 
@@ -51,9 +52,10 @@ export default {
       };
     }
 
+    const normalizedFilter = normalizeStatus(statusFilter);
     const filtered = showAll
       ? allItems
-      : allItems.filter(i => i.status === statusFilter);
+      : allItems.filter(i => normalizeStatus(i.status) === normalizedFilter);
 
     if (filtered.length === 0) {
       const available = [...new Set(allItems.map(i => i.status))].filter(Boolean);

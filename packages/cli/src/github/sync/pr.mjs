@@ -32,6 +32,7 @@ import { STATUS_OPTIONS, PROJECT_NUMBER } from '../lib/config.mjs';
 import { assertNonEmpty } from '../../lib/validation.mjs';
 import { resolveFeatureDir } from '#lib/specs';
 import { getActiveMilestone } from '../lib/milestones.mjs';
+import { parsePrNumber } from '../lib/sync-helpers.mjs';
 
 /**
  * Extrai linhas de tarefas (checkboxes) de um tasks.md.
@@ -112,8 +113,11 @@ export default {
     if (!branchIssueNumber && !titleQuery) {
       return {
         ok: false,
-        message: 'Não foi possível identificar a issue: a branch não segue o padrão issue-<N> e nenhum título foi informado',
-        fix_hint: 'Use uma branch <tipo>/issue-<N>-... ou: prismanage github sync pr <substring-do-titulo>',
+        message: `Não foi possível identificar a issue: a branch "${branch}" não segue o padrão issue-<N> e nenhum título foi informado`,
+        fix_hint: [
+          `Renomeie a branch: git branch -m <tipo>/issue-<N>-<slug>`,
+          `Ou informe o título: prismanage github sync pr "<substring>"`,
+        ].join(' | '),
       };
     }
 
@@ -218,7 +222,12 @@ export default {
       try { unlinkSync(bodyFile); } catch { /* ignorar */ }
     }
 
-    const prNumber = prUrl.split('/').pop();
+    let prNumber;
+    try {
+      prNumber = parsePrNumber(prUrl);
+    } catch (err) {
+      return { ok: false, message: `PR criado mas número não pôde ser extraído da URL: ${err.message}`, fix_hint: `URL retornada: ${prUrl}` };
+    }
     log.info(`PR criado: ${prUrl}`);
 
     // Aplicar milestone no PR: prioridade para o milestone ativo local,
