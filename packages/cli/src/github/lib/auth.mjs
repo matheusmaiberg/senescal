@@ -10,31 +10,44 @@ import { ghCli } from './sh.mjs';
 // ─── requireToken ─────────────────────────────────────────────────────────────
 
 /**
+ * Cache in-process do resultado de requireToken().
+ * O processo vive apenas ms — TTL desnecessário.
+ * @type {{ ok: true, token: string } | { ok: false, token: null, error: string } | null}
+ */
+let _tokenCache = null;
+
+/**
  * Verifica se o token GitHub está disponível via gh CLI.
+ * Memoizado por processo: a primeira chamada faz o spawn de `gh auth token`;
+ * todas as seguintes retornam o valor em memória (~600ms poupados por chamada).
  *
  * @returns {{ ok: true, token: string } | { ok: false, token: null, error: string }}
  */
 export function requireToken() {
+  if (_tokenCache !== null) return _tokenCache;
   try {
     const token = ghCli(['auth', 'token'], { timeout: 5000 });
     if (!token) {
-      return {
+      _tokenCache = {
         ok: false,
         token: null,
         error:
           'Token GitHub vazio. Execute: gh auth login\n' +
           'Ou defina GITHUB_TOKEN no ambiente.',
       };
+      return _tokenCache;
     }
-    return { ok: true, token };
+    _tokenCache = { ok: true, token };
+    return _tokenCache;
   } catch {
-    return {
+    _tokenCache = {
       ok: false,
       token: null,
       error:
         'Token GitHub não disponível. Execute: gh auth login\n' +
         'Ou defina GITHUB_TOKEN no ambiente.',
     };
+    return _tokenCache;
   }
 }
 

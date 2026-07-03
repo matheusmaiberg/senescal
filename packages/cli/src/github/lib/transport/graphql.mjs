@@ -10,6 +10,7 @@
  */
 
 import { ghCli, ghCliAsync, sh } from '../sh.mjs';
+import { requireToken } from '../auth.mjs';
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
 
@@ -85,7 +86,10 @@ export async function execGraphQLAsync(query, variables = {}) {
  * @returns {object}
  */
 export function execGraphQLSubIssues(query, variables = {}) {
-  const token = ghCli(['auth', 'token'], { timeout: 5000 });
+  // requireToken() cacheia o resultado por processo — evita spawn duplo de gh auth token.
+  const auth = requireToken();
+  if (!auth.ok) throw new Error(`execGraphQLSubIssues: ${auth.error}`);
+  const token = auth.token;
   const payload = JSON.stringify({ query, variables });
 
   const result = sh('curl', [

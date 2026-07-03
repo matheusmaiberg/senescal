@@ -199,7 +199,12 @@ export {
 
 import { ghCli } from './sh.mjs';
 
-/** Obtém o login do usuário autenticado via gh api (cache simples de módulo). */
+/**
+ * Obtém o login do usuário autenticado via gh api (cache simples de módulo).
+ * Nota: requireToken() (camada 2) já cacheia o token por processo; este cache
+ * evita um spawn adicional de `gh api user` — os dois pontos de cache são
+ * independentes e atendem necessidades distintas (token vs login).
+ */
 let _cachedLogin = null;
 function getAuthenticatedLogin() {
   if (_cachedLogin) return _cachedLogin;
