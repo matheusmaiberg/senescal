@@ -46,8 +46,13 @@ export function hasJournalMarker(body) {
  * Usada para idempotência: evita duplicar entradas quando o mesmo comando
  * é chamado duas vezes sem mudança de estado.
  *
- * Implementação por blocos: split em \n\n+ garante que texto contendo
- * `### YYYY-MM-DD · fake` dentro de uma entrada não engane a checagem.
+ * Segmenta o body pelos HEADINGS de entrada, nunca por parágrafos (review
+ * #2 c2 — split por \n\n quebrava a idempotência de texto multi-parágrafo).
+ * Fronteira de entrada = heading precedido de linha em branco, que é a
+ * estrutura que o append sempre produz; um heading forjado no meio de uma
+ * linha de texto corrido não divide. Heading forjado que ABRE um parágrafo
+ * ainda divide — pior caso é dup não detectada (entrada repetida), nunca
+ * skip indevido.
  *
  * @param {string} body      — body atual do comentário-diário
  * @param {string} stage     — estado a comparar
@@ -57,15 +62,15 @@ export function hasJournalMarker(body) {
 export function isLastEntryDuplicate(body, stage, text) {
   if (!body) return false;
 
-  // Corpo = header+marker seguido de blocos separados por linha em branco.
-  // Última entrada = último bloco que começa com um heading de entrada.
-  const blocks = body.split(/\n\n+/).map((b) => b.trim()).filter(Boolean);
-  const entryRe = /^### \d{4}-\d{2}-\d{2} · (.+?)\n([\s\S]*)$/;
-  for (let i = blocks.length - 1; i >= 0; i--) {
-    const m = entryRe.exec(blocks[i]);
-    if (m) return m[1].trim() === stage && m[2].trim() === text.trim();
-  }
-  return false;
+  const parts = body
+    .split(/(?<=\n\n)(?=### \d{4}-\d{2}-\d{2} · )/)
+    .filter((p) => /^### \d{4}-\d{2}-\d{2} · /.test(p));
+  if (parts.length === 0) return false;
+
+  const last = parts[parts.length - 1];
+  const m = /^### \d{4}-\d{2}-\d{2} · (.+?)\n([\s\S]*)$/.exec(last.trim());
+  if (!m) return false;
+  return m[1].trim() === stage && m[2].trim() === text.trim();
 }
 
 // ─── Helpers puros de paginação e validação ───────────────────────────────────

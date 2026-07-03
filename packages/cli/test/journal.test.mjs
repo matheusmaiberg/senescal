@@ -167,6 +167,20 @@ test('isLastEntryDuplicate: texto com heading interno não engana a checagem', (
   assert.equal(isLastEntryDuplicate(bodyWithFakeHeading, 'fake', 'esto é apenas texto, não heading de entrada'), false);
 });
 
+test('isLastEntryDuplicate: texto multi-parágrafo é idempotente (regressão review c2)', () => {
+  const textoMultiParagrafo = 'primeiro parágrafo da nota.\n\nsegundo parágrafo, após linha em branco.';
+
+  // Entrada única com texto multi-parágrafo
+  const single = [JOURNAL_HEADER, JOURNAL_MARKER, '', `### 2026-07-03 · fix-1`, textoMultiParagrafo, ''].join('\n');
+  assert.equal(isLastEntryDuplicate(single, 'fix-1', textoMultiParagrafo), true);
+
+  // Após append de uma segunda entrada multi-parágrafo
+  const appended = `${single.trimEnd()}\n\n### 2026-07-03 · review\n${textoMultiParagrafo}\n`;
+  assert.equal(isLastEntryDuplicate(appended, 'review', textoMultiParagrafo), true);
+  // A entrada anterior não é mais a última
+  assert.equal(isLastEntryDuplicate(appended, 'fix-1', textoMultiParagrafo), false);
+});
+
 // ─── checkJournalBodyLength (W3) ─────────────────────────────────────────────
 
 test('checkJournalBodyLength: não lança para body dentro do limite', () => {
