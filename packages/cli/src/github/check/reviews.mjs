@@ -74,7 +74,7 @@ export default {
       const branch = getCurrentBranch(paths.root);
       try {
         const prs = await execRESTAsync(
-          `/repos/${REPO_OWNER}/${REPO_NAME}/pulls?head=${REPO_OWNER}:${branch}&state=open&per_page=10`
+          `/repos/${REPO_OWNER}/${REPO_NAME}/pulls?head=${REPO_OWNER}:${encodeURIComponent(branch)}&state=open&per_page=10`
         );
         if (!prs.length) {
           return { ok: true, message: `Branch "${branch}" sem PR aberto` };

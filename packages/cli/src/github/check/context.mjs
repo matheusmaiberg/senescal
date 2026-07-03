@@ -124,7 +124,7 @@ export default {
       // Item 2: gh pr list → REST /pulls?head=owner:branch (zero spawn)
       (async () => {
         const prs = await execRESTAsync(
-          `/repos/${REPO_OWNER}/${REPO_NAME}/pulls?head=${REPO_OWNER}:${branch}&state=open&per_page=10`
+          `/repos/${REPO_OWNER}/${REPO_NAME}/pulls?head=${REPO_OWNER}:${encodeURIComponent(branch)}&state=open&per_page=10`
         );
         const raw = prs[0] ?? null;
         if (!raw) return null;
@@ -141,9 +141,13 @@ export default {
       // listMilestonesAsync — variante async via fetch nativo (zero spawn)
       listMilestonesAsync({ state: 'all' }),
       // Item 3: gh run list → REST /actions/runs?branch=... (zero spawn)
+      // paginate:false — o endpoint retorna envelope-objeto { total_count, workflow_runs:[...] };
+      // apenas a 1ª página é consumida (data[0].workflow_runs); páginas extras seriam
+      // round-trips sequenciais jogados fora — cortamos aqui para evitar latência desperdiçada.
       (async () => {
         const data = await execRESTAsync(
-          `/repos/${REPO_OWNER}/${REPO_NAME}/actions/runs?branch=${branch}&per_page=30`
+          `/repos/${REPO_OWNER}/${REPO_NAME}/actions/runs?branch=${encodeURIComponent(branch)}&per_page=30`,
+          { paginate: false }
         );
         // REST retorna objeto { workflow_runs: [...] } envolvido por execRESTAsync como array
         // execRESTAsync faz push do objeto inteiro (não é array de top-level), então extraímos
