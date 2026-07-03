@@ -32,6 +32,14 @@ import { generateNonce, claimSession } from '../lib/session.mjs';
 // ─── helpers de install ───────────────────────────────────────────────────────
 
 /**
+ * Resolve o binário pnpm de forma segura entre plataformas.
+ * No Windows, `spawn('pnpm', ...)` falha com ENOENT porque pnpm é instalado
+ * como shim .cmd e não como executável nativo. Usa 'pnpm.cmd' no Windows.
+ * @returns {string}
+ */
+const PNPM_BIN = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm';
+
+/**
  * Roda um comando com streaming de progresso (última linha visível no stderr).
  * Resolve com o código de saída; nunca lança exceção.
  *
@@ -83,7 +91,7 @@ async function runInstall({ wtPath, repoRoot, log }) {
 
   // pnpm install --prefer-offline
   log.info('--install: rodando pnpm install --prefer-offline...');
-  const installResult = await runStreaming('pnpm', ['install', '--prefer-offline'], { cwd: wtPath, log });
+  const installResult = await runStreaming(PNPM_BIN, ['install', '--prefer-offline'], { cwd: wtPath, log });
   if (installResult.ok) {
     details.push('pnpm install: ok');
   } else {
@@ -98,7 +106,7 @@ async function runInstall({ wtPath, repoRoot, log }) {
   const schemaPath = join(wtPath, 'prisma', 'schema.prisma');
   if (existsSync(schemaPath)) {
     log.info('--install: rodando pnpm exec prisma generate...');
-    const prismaResult = await runStreaming('pnpm', ['exec', 'prisma', 'generate'], { cwd: wtPath, log });
+    const prismaResult = await runStreaming(PNPM_BIN, ['exec', 'prisma', 'generate'], { cwd: wtPath, log });
     if (prismaResult.ok) {
       details.push('prisma generate: ok');
     } else {

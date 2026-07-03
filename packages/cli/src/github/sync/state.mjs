@@ -13,13 +13,11 @@
 import {
   setPipelineState,
   PIPELINE_STATES,
-  findProjectItemForIssue,
-  addItemToProject,
+  ensureProjectItemForIssue,
   moveToStatus,
   appendJournalEntry,
   renderActor,
 } from '../lib/github.mjs';
-import { ghCli } from '../lib/sh.mjs';
 import { STATUS_OPTIONS } from '../lib/config.mjs';
 import { requireAuth, requireIssueArg, fail, succeed } from '../lib/plugin-kit.mjs';
 
@@ -96,21 +94,10 @@ export default {
     const boardStatusKey = BOARD_STATUS_MAP[state] ?? null;
 
     const [boardNote, journalNote] = await Promise.all([
-      // ── Board: best-effort mirror ──────────────────────────────────────────
+      // ── Board: best-effort mirror — ensureProjectItemForIssue (get-or-add) ──
       (async () => {
         try {
-          let itemId;
-          try {
-            const found = findProjectItemForIssue(issue.number);
-            itemId = found.itemId;
-          } catch {
-            // Issue não está no board ainda — adiciona primeiro
-            const nodeId = JSON.parse(
-              ghCli(['issue', 'view', String(issue.number), '--json', 'id'], { cwd: ctx.paths.root }),
-            ).id;
-            const addResult = await addItemToProject(nodeId);
-            itemId = addResult.data?.itemId ?? null;
-          }
+          const { itemId } = await ensureProjectItemForIssue(issue.number);
           const optionId = boardStatusKey ? STATUS_OPTIONS[boardStatusKey] : null;
           if (itemId && optionId) {
             await moveToStatus(itemId, optionId);

@@ -27,7 +27,7 @@ import nodePath from 'node:path';
 import { requireToken, listProjectItemsAsync } from '../lib/github.mjs';
 import { REPO_OWNER, REPO_NAME } from '../lib/config.mjs';
 import { getCurrentBranch, ghCliAsync } from '../lib/sh.mjs';
-import { getActiveMilestone, getActiveMilestoneDocPath, listMilestones, resolveMilestoneDocPath, milestoneSlug } from '../lib/milestones.mjs';
+import { getActiveMilestone, getActiveMilestoneDocPath, listMilestones, listMilestonesAsync, resolveMilestoneDocPath, milestoneSlug } from '../lib/milestones.mjs';
 
 /**
  * Retorna o caminho relativo docs/milestones/<arquivo>.md para o milestone ativo.
@@ -86,10 +86,10 @@ export function formatMilestone(m, isActive) {
  */
 function milestonesSummary(all) {
   try {
-    const milestones = all && all.length > 0 ? all : listMilestones({ state: 'all' });
-    const open = milestones.filter(m => m.state === 'open').length;
-    const closed = milestones.filter(m => m.state === 'closed').length;
-    return `${milestones.length} total (${open} open, ${closed} closed)`;
+    if (!all || all.length === 0) return 'indisponível';
+    const open = all.filter(m => m.state === 'open').length;
+    const closed = all.filter(m => m.state === 'closed').length;
+    return `${all.length} total (${open} open, ${closed} closed)`;
   } catch {
     return 'indisponível';
   }
@@ -126,8 +126,10 @@ export default {
         );
         return prs[0] ?? null;
       })(),
-      (async () => listProjectItemsAsync())(),
-      (async () => listMilestones({ state: 'all' }))(),
+      // listProjectItemsAsync usa getProjectIdAsync internamente — não bloqueia o event loop
+      listProjectItemsAsync(),
+      // listMilestonesAsync — variante async para overlap real com os outros spawns
+      listMilestonesAsync({ state: 'all' }),
       (async () => {
         const runs = JSON.parse(
           await ghCliAsync(['run', 'list', '--repo', repo, '--limit', '30', '--json', 'databaseId,conclusion,name,headBranch,url'], { timeout: 15000 })
@@ -239,28 +241,11 @@ export default {
           hasChangesRequested = reviews.some(r => r.state === 'CHANGES_REQUESTED');
         } catch { /* best-effort */ }
       })(),
-      // Detalhes dos runs falhos em paralelo
+      // Resumo de CI: usa apenas os dados já disponíveis do run list (name, headBranch, url).
+      // Elimina os 3× gh run view (cada um ~1.3s) que dominavam a fase 2.
+      // Detalhe de jobs fica disponível via `gh run view <id>` manual se necessário.
       (async () => {
-        if (failedRuns.length === 0) return;
-        const jobResults = await Promise.allSettled(
-          failedRuns.map(async (run) => {
-            try {
-              const jobs = JSON.parse(await ghCliAsync(['run', 'view', String(run.databaseId), '--json', 'jobs'], { timeout: 15000 })).jobs ?? [];
-              const failedJobs = jobs
-                .filter(j => j.conclusion === 'failure')
-                .map(j => ({
-                  job: j.name,
-                  steps: j.steps.filter(s => s.conclusion === 'failure').map(s => s.name),
-                }));
-              return { name: run.name, branch: run.headBranch, url: run.url, failedJobs };
-            } catch {
-              return { name: run.name, branch: run.headBranch, url: run.url, failedJobs: [] };
-            }
-          })
-        );
-        ciErrors = jobResults
-          .filter(r => r.status === 'fulfilled')
-          .map(r => r.value);
+        ciErrors = failedRuns.map(run => ({ name: run.name, branch: run.headBranch, url: run.url, failedJobs: [] }));
       })(),
     ]);
 

@@ -67,7 +67,7 @@ import {
 
 import { memoizeSync, memoizeAsync } from '#lib/cache';
 
-import { getProjectId as _getProjectId } from './auth.mjs';
+import { getProjectId as _getProjectId, getProjectIdAsync as _getProjectIdAsync } from './auth.mjs';
 
 import {
   findDraftIssue as _findDraftIssue,
@@ -78,6 +78,7 @@ import {
   findPR as _findPR,
   findProjectItemForPR as _findProjectItemForPR,
   findProjectItemForIssue as _findProjectItemForIssue,
+  findIssueProjectItem as _findIssueProjectItem,
   findIssueWithMetadata as _findIssueWithMetadata,
   listProjectItems as _listProjectItems,
   listProjectItemsAsync as _listProjectItemsAsync,
@@ -275,6 +276,16 @@ export const getProjectId = memoizeSync(function getProjectId() {
   return _getProjectId(REPO_OWNER, REPO_NAME, PROJECT_ID);
 }, { ttlMs: 300000 });
 
+/**
+ * Variante assíncrona — não bloqueia o event loop, permite paralelismo real
+ * em Promise.allSettled quando executada junto com outras chamadas async.
+ * Compartilha o mesmo cache interno de auth.mjs que getProjectId().
+ * @returns {Promise<string>} node-id do ProjectV2
+ */
+export async function getProjectIdAsync() {
+  return _getProjectIdAsync(REPO_OWNER, REPO_NAME, PROJECT_ID);
+}
+
 // ─── Queries de leitura — com projectId/repo injetados de config.mjs ──────────
 
 /**
@@ -369,6 +380,46 @@ export function findProjectItemForIssue(issueNumber) {
 }
 
 /**
+ * Get-or-add: garante que a issue está no board e retorna seu itemId.
+ *
+ * Usa `repository.issue(number).projectItems` — 1 query GraphQL no caminho
+ * comum (item já no board); 2 spawns no caminho de adição (query + mutation).
+ * Substitui o padrão findProjectItemForIssue/catch+addItemToProject espalhado
+ * pelos callers.
+ *
+ * @param {number} issueNumber — número da issue
+ * @returns {Promise<{ itemId: string, issueId: string, number: number, title: string, url: string }>}
+ * @throws {Error} se a issue não for encontrada no repositório ou se addItemToProject falhar
+ */
+export async function ensureProjectItemForIssue(issueNumber) {
+  const projectId = getProjectId();
+  const found = _findIssueProjectItem(REPO_OWNER, REPO_NAME, issueNumber, projectId);
+
+  if (!found) {
+    throw new Error(`Issue #${issueNumber} não encontrada no repositório ${REPO_OWNER}/${REPO_NAME}`);
+  }
+
+  if (found.itemId) {
+    // Item já está no board — 1 spawn apenas (a query acima)
+    return { itemId: found.itemId, issueId: found.issueId, number: found.number, title: found.title, url: found.url };
+  }
+
+  // Issue existe mas não está no board — adiciona via mutation
+  const addResult = await _addItemToProject(projectId, found.issueId);
+  if (!addResult.ok || !addResult.data?.itemId) {
+    throw new Error(`Falha ao adicionar issue #${issueNumber} ao projeto: ${addResult.error ?? 'itemId nulo'}`);
+  }
+
+  return {
+    itemId: addResult.data.itemId,
+    issueId: found.issueId,
+    number: found.number,
+    title: found.title,
+    url: found.url,
+  };
+}
+
+/**
  * Busca metadados completos de uma issue pelo número (REST API + project item).
  * @param {number} issueNumber — número da issue
  * @param {{ includeProjectItem?: boolean }} [opts]
@@ -389,10 +440,13 @@ export const listProjectItems = memoizeSync(function listProjectItems() {
 
 /**
  * Retorna todos os itens do projeto com título, número e status (assíncrono).
+ * Usa getProjectIdAsync internamente para não bloquear o event loop —
+ * permite overlap real com outros spawns num Promise.allSettled.
  * @returns {Promise<Array<{ title, number, status }>>}
  */
-export const listProjectItemsAsync = memoizeAsync(function listProjectItemsAsync() {
-  return _listProjectItemsAsync(getProjectId());
+export const listProjectItemsAsync = memoizeAsync(async function listProjectItemsAsync() {
+  const projectId = await getProjectIdAsync();
+  return _listProjectItemsAsync(projectId);
 }, { ttlMs: 60000 });
 
 // ─── resolveIssueOrDraft ──────────────────────────────────────────────────────

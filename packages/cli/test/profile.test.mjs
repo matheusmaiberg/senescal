@@ -48,24 +48,36 @@ function runNormal(args) {
 // ─── Formato das linhas individuais ──────────────────────────────────────────
 
 test('profile: linhas individuais seguem o formato [profile] <programa> <args> <N>ms', () => {
-  // Usa um comando que faz pelo menos 1 spawn de gh (auth token) mesmo sem rede.
-  // `prismanage --list` não faz spawn de rede — usa só fs. Precisamos de um
-  // comando que chame sh/ghCli. `tools check plugins` é read-only e faz gh.
-  // Se não houver token configurado o spawn ainda ocorre (e falha), mas o [profile]
-  // é registrado ANTES do lançamento da exceção, então aparece no stderr.
-  //
   // Para evitar dependência de rede usamos `--list` que NÃO faz spawn de gh,
   // e verificamos que quando não há spawns, nenhuma linha [profile] é emitida
   // (contrato de zero-custo).
   const { stderr } = runProfile(['--list']);
   // --list não faz spawn externo → nenhuma linha [profile] de spawn individual.
-  // O sumário só aparece se _profileSpawns.length > 0.
   const profileLines = stderr.split('\n').filter(l => l.startsWith('[profile]'));
   // Pode ter 0 linhas (sem spawns) — o que está correto para --list.
+  assert.equal(profileLines.length, 0, `--list não deve emitir linhas [profile]: ${profileLines.join('\n')}`);
   // O contrato é que NÃO aparecem linhas de profile no stdout.
   const { stdout: stdoutNormal } = runNormal(['--list']);
   const { stdout: stdoutProfile } = runProfile(['--list']);
   assert.equal(stdoutNormal, stdoutProfile, 'stdout deve ser byte-idêntico com e sem PRISMANAGE_PROFILE=1');
+});
+
+test('profile: spawn real registra linha individual e sumário no stderr', () => {
+  // Qualquer github subcommand chama requireToken() → ghCli(['auth', 'token']) → 1 spawn.
+  // `github check context` sempre chama requireToken antes de qualquer ação de rede.
+  // O spawn de gh auth token ocorre mesmo sem conectividade; [profile] é registrado
+  // ANTES do lançamento da exceção (no finally do sh()), então aparece no stderr
+  // independente do resultado do comando.
+  const { stderr } = runProfile(['github', 'check', 'context']);
+  const profileLines = stderr.split('\n').filter(l => l.startsWith('[profile]'));
+  const LINE_RE = /^\[profile\] .+ \d+ms$/;
+  const SUMMARY_RE = /^\[profile\] total: \d+ spawns?, \d+ms$/;
+  // Deve ter ao menos 1 linha de spawn individual (gh auth token no mínimo)
+  const spawnLines = profileLines.filter(l => LINE_RE.test(l));
+  assert.ok(spawnLines.length >= 1, `Esperado ao menos 1 linha [profile] de spawn; stderr:\n${stderr}`);
+  // Deve ter exatamente 1 linha de sumário
+  const summaryLines = profileLines.filter(l => SUMMARY_RE.test(l));
+  assert.equal(summaryLines.length, 1, `Esperado exatamente 1 linha de sumário [profile] total; stderr:\n${stderr}`);
 });
 
 test('profile: formato de linha individual é "[profile] <label> <N>ms"', () => {

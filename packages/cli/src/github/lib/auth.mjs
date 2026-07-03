@@ -5,7 +5,7 @@
  * Nunca jogam exceção; sinalizam falha via { ok: false, error }.
  */
 
-import { ghCli } from './sh.mjs';
+import { ghCli, ghCliAsync } from './sh.mjs';
 
 // ─── requireToken ─────────────────────────────────────────────────────────────
 
@@ -85,6 +85,45 @@ export function getProjectId(owner, title, fallback) {
     );
   } catch {
     // token sem read:project ou projeto inacessível → usa o fallback do config
+    console.warn(
+      `[auth] Falha ao listar projetos de ${owner}. ` +
+        'Usando PROJECT_ID do config como fallback.\n' +
+        'Dica: gh auth refresh -s read:project',
+    );
+  }
+  _projectIdCache = fallback;
+  return _projectIdCache;
+}
+
+/**
+ * Variante assíncrona de getProjectId.
+ * Permite iniciar o lookup de project list em paralelo com outros spawns
+ * dentro de Promise.allSettled (evita serialização por spawnSync bloqueante).
+ * Compartilha o mesmo cache _projectIdCache que a versão síncrona.
+ *
+ * @param {string} owner
+ * @param {string} title
+ * @param {string} fallback
+ * @returns {Promise<string>} node-id do ProjectV2
+ */
+export async function getProjectIdAsync(owner, title, fallback) {
+  if (_projectIdCache) return _projectIdCache;
+  try {
+    const out = await ghCliAsync(['project', 'list', '--owner', owner, '--format', 'json'], {
+      timeout: 15000,
+    });
+    const projects = JSON.parse(out)?.projects ?? [];
+    const match = projects.find((p) => p.title === title);
+    if (match?.id) {
+      _projectIdCache = match.id;
+      return _projectIdCache;
+    }
+    console.warn(
+      `[auth] Projeto "${title}" não encontrado em ${owner}. ` +
+        'Usando PROJECT_ID do config como fallback.\n' +
+        'Dica: gh auth refresh -s read:project',
+    );
+  } catch {
     console.warn(
       `[auth] Falha ao listar projetos de ${owner}. ` +
         'Usando PROJECT_ID do config como fallback.\n' +
