@@ -33,11 +33,14 @@ import { generateNonce, claimSession } from '../lib/session.mjs';
 
 /**
  * Resolve o binário pnpm de forma segura entre plataformas.
- * No Windows, `spawn('pnpm', ...)` falha com ENOENT porque pnpm é instalado
- * como shim .cmd e não como executável nativo. Usa 'pnpm.cmd' no Windows.
+ * No Windows, pnpm é shim .cmd: `spawn('pnpm')` dá ENOENT e `spawn('pnpm.cmd')`
+ * sem shell lança EINVAL síncrono no Node ≥20.12 (CVE-2024-27980 — mesma lição
+ * de release/lib/npm-exec.mjs). Saída: shell:true com args ESTÁTICOS (literais
+ * fixos + cwd derivado = zero superfície de injeção; review #7 c2, opção 2).
  * @returns {string}
  */
-const PNPM_BIN = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm';
+const PNPM_BIN = 'pnpm';
+const PNPM_NEEDS_SHELL = process.platform === 'win32';
 
 /**
  * Roda um comando com streaming de progresso (última linha visível no stderr).
@@ -50,12 +53,21 @@ const PNPM_BIN = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm';
  */
 function runStreaming(program, args, { cwd, log }) {
   return new Promise((resolve) => {
-    const child = spawn(program, args, {
-      cwd,
-      stdio: ['ignore', 'pipe', 'pipe'],
-      shell: false,
-      env: { ...process.env },
-    });
+    // spawn() pode lançar SINCRONAMENTE (ex.: EINVAL de .cmd no Node ≥20.12),
+    // antes do handler 'error' existir — o try/catch honra o contrato
+    // "nunca lança exceção" desta função (review #7 c2).
+    let child;
+    try {
+      child = spawn(program, args, {
+        cwd,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        shell: PNPM_NEEDS_SHELL && program === PNPM_BIN,
+        env: { ...process.env },
+      });
+    } catch (err) {
+      resolve({ ok: false, lastLine: err.message, code: 1 });
+      return;
+    }
 
     let lastLine = '';
     const onData = (chunk) => {
