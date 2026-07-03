@@ -237,41 +237,45 @@ export async function execRESTAsync(path, opts = {}) {
     const allItems = [];
     let url = path.startsWith('http') ? path : `${REST_BASE}${path}`;
 
-    try {
-      while (url) {
-        const t0 = PROFILE ? Date.now() : 0;
-        const resp = await fetch(url, {
+    while (url) {
+      const t0 = PROFILE ? Date.now() : 0;
+
+      // Isola apenas a falha de REDE no try/catch — erros HTTP ficam fora do escopo do fallback.
+      let resp;
+      try {
+        resp = await fetch(url, {
           method,
           headers,
           body: opts.body ?? undefined,
         });
-        if (PROFILE) profileFetchRecord(`rest ${method} ${path.slice(0, 40)}`, Date.now() - t0);
-
-        if (!resp.ok) {
-          // Erro HTTP de aplicação (4xx/5xx): lança direto, sem fallback.
-          // Fallback gh é reservado para falha de REDE (catch abaixo).
-          let detail = '';
-          try { detail = await resp.text(); } catch { /* ignore */ }
-          throw new Error(`REST HTTP ${resp.status} em ${path}: ${detail.slice(0, 200)}`);
-        }
-
-        const page = await resp.json();
-        if (Array.isArray(page)) {
-          allItems.push(...page);
-        } else {
-          allItems.push(page);
-        }
-
-        // Seguir Link header para próxima página
-        const linkHeader = resp.headers.get('Link') ?? '';
-        const next = parseLinkNext(linkHeader);
-        url = next;
+      } catch (netErr) {
+        // Falha de rede (ECONNREFUSED, proxy, socket): cai no fallback gh.
+        warnFallback(netErr.message);
+        return execRESTFallbackAsync(path, opts);
       }
-      return allItems;
-    } catch (netErr) {
-      warnFallback(netErr.message);
-      return execRESTFallbackAsync(path, opts);
+      if (PROFILE) profileFetchRecord(`rest ${method} ${path.slice(0, 40)}`, Date.now() - t0);
+
+      if (!resp.ok) {
+        // Erro HTTP de aplicação (4xx/5xx): lança direto, sem fallback.
+        // Fallback gh é reservado exclusivamente para falha de REDE (catch acima).
+        let detail = '';
+        try { detail = await resp.text(); } catch { /* ignore */ }
+        throw new Error(`REST HTTP ${resp.status} em ${path}: ${detail.slice(0, 200)}`);
+      }
+
+      const page = await resp.json();
+      if (Array.isArray(page)) {
+        allItems.push(...page);
+      } else {
+        allItems.push(page);
+      }
+
+      // Seguir Link header para próxima página
+      const linkHeader = resp.headers.get('Link') ?? '';
+      const next = parseLinkNext(linkHeader);
+      url = next;
     }
+    return allItems;
   }
 
   return execRESTFallbackAsync(path, opts);
