@@ -91,6 +91,21 @@ prismanage github sync subtasks 3 --link 15          # vincula #15 como sub-issu
 prismanage github sync subtasks 3 --create "TG-05 — ..."  # cria sub-issue (herda labels/milestone/assignees)
 ```
 
+### Pipeline determinístico — o CLI decide, o agente executa
+
+Cada comando emite `→ próximo:` com o passo seguinte — **siga-o em vez de decidir**:
+
+```bash
+prismanage github check queue [--milestone N]   # fila topológica (deps nativas + "Depende de: #N");
+                                                # exclui guarda-chuva; aponta a próxima issue READY
+prismanage github check playbook <n>            # gate: a issue é executável? (seções + gates + milestone)
+prismanage github check gates <n>               # roda os comandos do bloco ```gates da issue (read-only)
+prismanage github sync deps --milestone N       # "Depende de: #N" (texto) → dependências NATIVAS do GitHub
+prismanage github check ears [--milestone N]    # rastreabilidade: EARS da descrição do milestone ↔ issues
+```
+
+Ciclo por issue: `queue` → `playbook` → implementar (sonnet) → `gates` → commit → `push` → `pr` → review (opus) → `done`. A dependência entre issues é objeto nativo do GitHub (blocked_by), não convenção de texto.
+
 ## Issues como playbook para subagentes (economia de modelo)
 
 **Política de modelos — FIXA e determinística:**

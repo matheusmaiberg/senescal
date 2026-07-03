@@ -82,29 +82,23 @@ const REVIEW_SCHEMA = {
 phase('Discover')
 log('Buscando milestone ativo e issues abertas…')
 
+// A ORDEM vem do CLI (determinística) — o agente só executa comandos e junta os dados.
 const discovery = await agent(
-  `Você é um agente de descoberta. Sua missão é retornar o milestone ativo e as issues abertas dele.
+  `Você é um executor de comandos — NÃO tome nenhuma decisão. Execute e retorne.
 
-Passos:
-
-1. Descubra o milestone ativo:
+1. Fila determinística (a ordem já vem resolvida pelo CLI — topological sort por dependências):
    \`\`\`
-   node "${WORKDIR}/prismanage/bin/prismanage.mjs" github check milestone
+   node "${WORKDIR}/prismanage/bin/prismanage.mjs" github check queue ${args?.milestone_number ? `--milestone ${args.milestone_number} ` : ''}--json
    \`\`\`
-   Extraia: milestone_number (número inteiro) e milestone_title (string).
-   ${args?.milestone_number ? `Milestone solicitado: #${args.milestone_number}` : ''}
+   De \`results[0]\`: extraia \`milestone_number\`, \`milestone_title\` e \`queue\` (array já ordenado; ignore issues com \`playbook_ok: false\` — reporte-as em vez de implementá-las).
 
-2. Liste as issues abertas do milestone:
+2. Bodies (a fila não os inclui):
    \`\`\`
    gh issue list --repo ${REPO} --milestone "<milestone_title>" --state open --json number,title,body --limit 100
    \`\`\`
+   Faça o join por \`number\`, preservando EXATAMENTE a ordem da fila do passo 1.
 
-3. Ordene as issues respeitando as linhas "Depende de: #N" nos bodies
-   (dependência vem ANTES do dependente; sem dependência = ordem numérica).
-   Exclua issues guarda-chuva (as que só listam sub-issues, sem seção "## Especificação").
-
-4. Retorne milestone_number, milestone_title e o array ORDENADO de issues.
-   Cada issue: { number, title, body } — sem assignees, sem labels, sem outros campos.`,
+3. Retorne milestone_number, milestone_title e o array de issues { number, title, body } na ordem da fila.`,
   { schema: DISCOVERY_SCHEMA, label: 'discovery', phase: 'Discover', model: 'sonnet' },
 )
 
@@ -131,6 +125,11 @@ for (const issue of discovery.issues) {
   let impl = await agent(
     `Implemente a issue abaixo no repositório ${REPO}. O body é o contrato — siga a
 especificação à risca; se for ambígua, retorne ok:false com a dúvida exata (NÃO improvise).
+
+VERIFICAÇÃO OBRIGATÓRIA (você não escolhe os comandos — eles estão declarados na issue):
+após implementar e ANTES de commitar, rode:
+  node "${WORKDIR}/prismanage/bin/prismanage.mjs" github check gates ${issue.number}
+Só finalize com ok:true se TODOS os gates passarem; se falhar, corrija e rode de novo.
 
 issue_number: ${issue.number}
 title: ${issue.title}

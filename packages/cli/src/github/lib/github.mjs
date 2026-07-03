@@ -97,6 +97,40 @@ export { execGraphQL, execGraphQLSubIssues } from './transport/graphql.mjs';
 
 export { requireToken } from './auth.mjs';
 
+// ─── Playbook determinístico (parsing puro re-exportado; REST com repo injetado) ─
+
+export {
+  parseDependsOn,
+  parseGatesBlock,
+  validatePlaybook,
+  parseEarsIds,
+  topoSort,
+  REQUIRED_PLAYBOOK_SECTIONS,
+} from './playbook.mjs';
+
+import {
+  listMilestoneIssues as _listMilestoneIssues,
+  getIssueState as _getIssueState,
+  getNativeBlockedBy as _getNativeBlockedBy,
+  addNativeBlockedBy as _addNativeBlockedBy,
+} from './playbook.mjs';
+
+export function listMilestoneIssues(milestoneNumber, opts) {
+  return _listMilestoneIssues(REPO_OWNER, REPO_NAME, milestoneNumber, opts);
+}
+
+export function getIssueState(issueNumber) {
+  return _getIssueState(REPO_OWNER, REPO_NAME, issueNumber);
+}
+
+export function getNativeBlockedBy(issueNumber) {
+  return _getNativeBlockedBy(REPO_OWNER, REPO_NAME, issueNumber);
+}
+
+export function addNativeBlockedBy(issueNumber, blockingIssueId) {
+  return _addNativeBlockedBy(REPO_OWNER, REPO_NAME, issueNumber, blockingIssueId);
+}
+
 export { withRetry, updateDraftIssueBody } from './mutations.mjs';
 
 // ─── getProjectId ─────────────────────────────────────────────────────────────

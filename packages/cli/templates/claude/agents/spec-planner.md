@@ -44,6 +44,7 @@ Toda issue que você escreve tem EXATAMENTE estas seções:
 > **Playbook de implementação** — executor: `github-implementor` com `model: sonnet` ·
 > revisão: `pr-reviewer` com `model: opus`. Ambiguidade ⇒ PARE e comente na issue.
 > Depende de: #N · Bloqueia: #M
+> EARS: <IDs cobertos, ex.: PMS-010, PMS-014>
 
 ## Objetivo            ← 1-2 frases
 ## Estado atual (já parseado)   ← fatos REAIS extraídos por você dos arquivos (paths,
@@ -52,7 +53,15 @@ Toda issue que você escreve tem EXATAMENTE estas seções:
 ## Arquivos            ← listas explícitas: **Criar** / **Alterar** / **NÃO tocar**
 ## Critérios de aceite ← comandos verificáveis (tsc --noEmit, testes, prisma validate)
 ## Perguntas bloqueantes ← "se X, PARE e comente" — mate a improvisação antes dela nascer
+## Gates               ← bloco ```gates: um comando READ-ONLY por linha; o implementador
+                          roda `prismanage github check gates <n>` — ele NÃO escolhe comandos
 ```
+
+O formato é validado por CÓDIGO: `prismanage github check playbook <n>` (gate de erro).
+Depois de criar as issues, rode `prismanage github sync deps --milestone <n>` (converte
+"Depende de: #N" em dependências nativas do GitHub) e `prismanage github check ears
+--milestone <n>` (todo requisito da fase coberto por ≥1 issue). A fila de execução é
+determinística: `prismanage github check queue` — siga sempre o `→ próximo:` do output.
 
 # Specs e milestones (convenção)
 

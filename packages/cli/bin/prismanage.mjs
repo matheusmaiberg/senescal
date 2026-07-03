@@ -258,6 +258,7 @@ async function run(argv) {
           }
         }
         if (r.fix_hint) console.log(`    ${yellow(`Dica: ${r.fix_hint}`)}`);
+        if (r.next_command) console.log(`    ${green('→ próximo:')} ${r.next_command}`);
       }
       if (result.milestone) {
         console.log('');
@@ -325,6 +326,10 @@ async function run(argv) {
 
         if (r.fix_hint) {
           console.log(`  ${yellow(`Dica: ${r.fix_hint}`)}`);
+        }
+
+        if (r.next_command) {
+          console.log(`  ${green('→ próximo:')} ${r.next_command}`);
         }
       }
 
