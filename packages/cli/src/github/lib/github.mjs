@@ -140,6 +140,37 @@ export function addNativeBlockedBy(issueNumber, blockingIssueId) {
 
 export { withRetry, updateDraftIssueBody } from './mutations.mjs';
 
+// ─── Actors (mapa papel→modelo, com override de config) ──────────────────────
+
+import { ACTORS as _ACTORS_DEFAULT, renderActor as _renderActor } from './actors.mjs';
+import { loadManageConfig } from '#lib/manage-config';
+
+export { ACTORS as ACTORS_DEFAULT } from './actors.mjs';
+
+/**
+ * Retorna o mapa de atores efetivo: ACTORS default mesclado com `journal.actors`
+ * do manage.config.json (spread shallow — papel desconhecido fora do default é
+ * aceito se vier da config, pois é extensão intencional do usuário).
+ *
+ * @returns {Readonly<Record<string, string|null>>}
+ */
+export function resolveActors() {
+  const cfg = loadManageConfig();
+  const overrides = cfg.journal?.actors ?? {};
+  return Object.freeze({ ..._ACTORS_DEFAULT, ...overrides });
+}
+
+/**
+ * Renderiza um label de ator usando o mapa efetivo (default + config).
+ * Lança Error fail-loud se o papel não for reconhecido.
+ *
+ * @param {string} role
+ * @returns {string}
+ */
+export function renderActor(role) {
+  return _renderActor(role, resolveActors());
+}
+
 // ─── Journal (diário de implementação por issue) ──────────────────────────────
 
 import {
@@ -149,6 +180,9 @@ import {
   isLastEntryDuplicate,
   parsePaginatedSlurp,
   checkJournalBodyLength,
+  listIssueComments as _listIssueComments,
+  createIssueComment as _createIssueComment,
+  patchIssueComment as _patchIssueComment,
   JOURNAL_MARKER,
   JOURNAL_HEADER,
 } from './journal.mjs';
@@ -178,12 +212,42 @@ function getAuthenticatedLogin() {
  * O login do usuário autenticado é resolvido aqui e injetado na camada 2.
  *
  * @param {number} issueNumber
- * @param {{ date: string, stage: string, text: string }} entry
+ * @param {{ date: string, stage: string, text: string, actor?: string }} entry
+ *   actor: string renderizado opcional — resultado de renderActor(role)
  * @returns {{ result: 'created'|'appended'|'skipped', commentId?: number, url?: string }}
  */
 export function appendJournalEntry(issueNumber, entry) {
   const login = getAuthenticatedLogin();
   return _appendJournalEntry(REPO_OWNER, REPO_NAME, issueNumber, entry, login);
+}
+
+/**
+ * Lista comentários de uma issue (wrapper de camada 3 com repo injetado).
+ * @param {number} issueNumber
+ * @returns {Array<{ id: number, body: string, user: { login: string } }>}
+ */
+export function listIssueComments(issueNumber) {
+  return _listIssueComments(REPO_OWNER, REPO_NAME, issueNumber);
+}
+
+/**
+ * Cria um comentário standalone em uma issue (wrapper de camada 3 com repo injetado).
+ * @param {number} issueNumber
+ * @param {string} body
+ * @returns {{ id: number, html_url: string }}
+ */
+export function createIssueComment(issueNumber, body) {
+  return _createIssueComment(REPO_OWNER, REPO_NAME, issueNumber, body);
+}
+
+/**
+ * Atualiza (PATCH) um comentário existente (wrapper de camada 3 com repo injetado).
+ * @param {number} commentId
+ * @param {string} newBody
+ * @returns {{ id: number, html_url: string }}
+ */
+export function patchIssueComment(commentId, newBody) {
+  return _patchIssueComment(REPO_OWNER, REPO_NAME, commentId, newBody);
 }
 
 // ─── getProjectId ─────────────────────────────────────────────────────────────

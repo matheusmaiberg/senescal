@@ -127,9 +127,30 @@ git -C "${workdir}" worktree remove --force "${WORKTREE}" 2>/dev/null || true
 }
 ```
 
+## 5. Publicar o review como comentário assinado
+
+Depois de produzir os findings, **não os repasse pelo contexto do orquestrador**. Salve em um arquivo e poste diretamente na issue:
+
+```bash
+# Salve os findings em arquivo temporário
+cat > review-c1.md << 'EOF'
+... findings completos ...
+EOF
+
+# Poste comentário assinado (idempotente: PATCH se o mesmo ciclo já existir)
+prismanage github sync review <N> --verdict needs_fixes --cycle 1 --body-file review-c1.md
+# → retorna URL do comentário e next_command sugerido
+
+# Atualize o estado da issue com atribuição de ator
+prismanage github sync state <N> fix-1 --note "<resumo 1 linha>" --actor pr-reviewer
+```
+
+O fixer recebe o ponteiro para o comentário — não o paste do verdict. Isso elimina a transição de contexto pelo orquestrador.
+
 # Princípios
 
 - Seja crítico mas justo.
 - Não mergeie.
 - Não aplique correções sozinho.
 - `reject` só para problemas estruturais.
+- Publique os findings via `sync review` (comentário standalone assinado), não via chat.

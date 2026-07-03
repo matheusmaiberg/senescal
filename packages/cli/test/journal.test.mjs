@@ -41,6 +41,54 @@ test('renderJournalEntry: determinístico (mesmo input → mesmo output)', () =>
   assert.equal(renderJournalEntry(args), renderJournalEntry(args));
 });
 
+// ─── renderJournalEntry com actor (3º segmento opcional) ─────────────────────
+
+test('renderJournalEntry: com actor → heading com 3º segmento', () => {
+  const out = renderJournalEntry({ date: '2026-07-03', stage: 'implementing', text: 'nota', actor: 'implementor · sonnet' });
+  assert.equal(out, '### 2026-07-03 · implementing · implementor · sonnet\nnota\n');
+});
+
+test('renderJournalEntry: actor humano sem modelo', () => {
+  const out = renderJournalEntry({ date: '2026-07-03', stage: 'review', text: 'ok', actor: 'humano' });
+  assert.equal(out, '### 2026-07-03 · review · humano\nok\n');
+});
+
+test('renderJournalEntry: sem actor → formato v0.2.0 byte-idêntico', () => {
+  const out = renderJournalEntry({ date: '2026-07-03', stage: 'implementing', text: 'worktree X criada' });
+  assert.equal(out, '### 2026-07-03 · implementing\nworktree X criada\n');
+});
+
+// ─── isLastEntryDuplicate com actor ───────────────────────────────────────────
+
+const BASE_BODY_ACTOR = [
+  '## 📓 Diário de implementação',
+  '<!-- prismanage:journal -->',
+  '',
+  '### 2026-07-01 · spec',
+  'planejado',
+  '',
+  '### 2026-07-02 · implementing · implementor · sonnet',
+  'worktree criada',
+  '',
+].join('\n');
+
+test('isLastEntryDuplicate: detecta dup com ator (stage + actor + text)', () => {
+  assert.equal(isLastEntryDuplicate(BASE_BODY_ACTOR, 'implementing', 'worktree criada', 'implementor · sonnet'), true);
+});
+
+test('isLastEntryDuplicate: retorna false se actor difere', () => {
+  assert.equal(isLastEntryDuplicate(BASE_BODY_ACTOR, 'implementing', 'worktree criada', 'orquestrador · fable'), false);
+});
+
+test('isLastEntryDuplicate: sem actor fornecido aceita entrada COM ator (compat)', () => {
+  // Chamada sem actor (3º param do isLastEntryDuplicate undefined) → compara apenas stage+text
+  assert.equal(isLastEntryDuplicate(BASE_BODY_ACTOR, 'implementing', 'worktree criada'), true);
+});
+
+test('isLastEntryDuplicate: entrada sem ator não é dup de entrada com ator', () => {
+  assert.equal(isLastEntryDuplicate(BASE_BODY_ACTOR, 'implementing', 'worktree criada', 'humano'), false);
+});
+
 // ─── hasJournalMarker ────────────────────────────────────────────────────────
 
 test('hasJournalMarker: detecta marker na primeira linha após header', () => {

@@ -110,7 +110,7 @@ prismanage github check ears [--milestone N]    # rastreabilidade: EARS da descr
 prismanage github make milestone-from-spec <feature> --fase N --create   # milestone gerado da spec (parsing puro)
 ```
 
-Ciclo por issue: `queue` → `playbook` → `start <n>` → implementar (sonnet) → `gates` → commit → `push` → `pr` → review (opus) → `done`. A dependência entre issues é objeto nativo do GitHub (blocked_by), o estado é label `pipeline:*` (retomável após crash) e o milestone nasce da spec por parsing determinístico.
+Ciclo por issue: `queue` → `playbook` → `start <n>` → implementar (sonnet) → `gates` → commit → `push` → `pr` → review (opus) → `sync review` → `done`. A dependência entre issues é objeto nativo do GitHub (blocked_by), o estado é label `pipeline:*` (retomável após crash) e o milestone nasce da spec por parsing determinístico.
 
 ## Issues como playbook para subagentes (economia de modelo)
 
@@ -138,15 +138,47 @@ O planejador (fable) lê o código real, decide arquitetura — **ports & adapte
 ```
 0. Agent(spec-planner, model=fable) escreve/valida a issue-playbook
 1. prismanage github sync start "<titulo da sub-issue>"   → branch + In Progress
+   prismanage github sync state N implementing --note "<setup>" --actor orquestrador
 2. Agent(github-implementor, model=sonnet) com issue_number/title/BODY COMPLETO/branch
    ↳ ok:false (ambiguidade) → volta ao spec-planner, NÃO force o implementor
+   ↳ ao terminar: prismanage github sync state N review --note "<resumo desvios>" --actor implementor
 3. Gates objetivos: tsc --noEmit · testes · prisma validate (se schema)
-4. Agent(pr-reviewer, model=opus) no diff → verdict approve/needs_fixes/reject
-   ↳ needs_fixes → devolver ao implementor COM os bugs (máx. 2 ciclos; 3ª falha → spec-planner)
+4. Agent(pr-reviewer, model=opus) no diff → grava findings em review-c1.md e roda:
+   prismanage github sync review N --verdict needs_fixes --cycle 1 --body-file review-c1.md
+   prismanage github sync state N fix-1 --note "<resumo 1 linha>" --actor pr-reviewer
+   ↳ needs_fixes → fixer lê comentário review diretamente da issue (ponteiro, não paste)
+                   "leia o comentário review c1 da issue #N e aplique as correções"
+                   (máx. 2 ciclos; 3ª falha → spec-planner)
    ↳ reject → spec-planner re-especifica
+   ↳ approve → next_command sugere sync push / sync pr
 5. prismanage github sync pr → prismanage github sync done --dry-run → done
 6. Próxima sub-issue (respeitar Depende de:)
 ```
+
+### Atores nos comentários — `sync state` e `sync journal` com `--actor`
+
+Todo comentário de agente no diário identifica papel + modelo. Papéis disponíveis:
+
+| Papel | Modelo exibido | Quando usar |
+|---|---|---|
+| `spec-planner` | fable | spec-planner escrevendo |
+| `implementor` | sonnet | github-implementor escrevendo |
+| `pr-reviewer` | opus | pr-reviewer escrevendo |
+| `orquestrador` | fable | orquestrador coordenando |
+| `humano` | (sem modelo) | ação humana |
+
+```bash
+prismanage github sync state N implementing --note "setup completo" --actor orquestrador
+prismanage github sync journal N --stage implementing --text "decisão X" --actor implementor
+prismanage github sync state N review --note "gates verdes; desvios: nenhum" --actor implementor
+prismanage github sync state N fix-1 --note "2 bugs encontrados" --actor pr-reviewer
+```
+
+Override do mapa modelo via `manage.config.json`:
+```json
+{ "journal": { "actors": { "qa-bot": "gemini" } } }
+```
+O bloco mescla sobre o default (spread), não substitui.
 
 Sub-issues independentes podem rodar em paralelo via `prismanage agent sync start` (worktrees isoladas); dependentes rodam em série na mesma branch ou em branches encadeadas.
 

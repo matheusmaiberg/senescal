@@ -17,6 +17,7 @@ import {
   addItemToProject,
   moveToStatus,
   appendJournalEntry,
+  renderActor,
 } from '../lib/github.mjs';
 import { ghCli } from '../lib/sh.mjs';
 import { STATUS_OPTIONS } from '../lib/config.mjs';
@@ -107,11 +108,19 @@ export default {
 
     // ─── Diário: --note acrescenta entrada no comentário-diário da issue ─────
     const note = args.flags.note ?? null;
+    const actorRole = args.flags.actor ?? 'orquestrador';
     let journalNote;
     if (note && typeof note === 'string' && note.trim()) {
+      // Resolve ator (fail-loud fora do try — é erro de uso, não erro de rede)
+      let actorLabel;
+      try {
+        actorLabel = renderActor(actorRole);
+      } catch (err) {
+        return fail(err.message, 'Use um papel válido: spec-planner, implementor, pr-reviewer, orquestrador, humano');
+      }
       try {
         const date = new Date().toISOString().slice(0, 10);
-        const journalResult = appendJournalEntry(issue.number, { date, stage: String(state), text: note.trim() });
+        const journalResult = appendJournalEntry(issue.number, { date, stage: String(state), text: note.trim(), actor: actorLabel });
         if (journalResult.result === 'skipped') {
           journalNote = 'Diário: entrada idêntica ignorada (idempotência)';
         } else {

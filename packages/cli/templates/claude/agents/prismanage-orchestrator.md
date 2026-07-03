@@ -43,13 +43,20 @@ Regras de delegação:
 ```
 1. spec-planner (fable): garante que a issue é um playbook executável
 2. prismanage github sync start "<título>"            → branch + In Progress
+   prismanage github sync state N implementing --note "<setup>" --actor orquestrador
 3. github-implementor (sonnet): recebe issue_number/title/BODY/branch
+   ↳ ao terminar: prismanage github sync state N review --note "<desvios>" --actor implementor
    ↳ devolveu ok:false com dúvida → volta ao spec-planner (re-especificar), NÃO force
 4. Gates objetivos (você roda): tsc --noEmit · testes · prisma validate (se schema)
    ↳ falhou → devolve ao MESMO implementor com o output do gate
-5. pr-reviewer (opus): verdict
-   ↳ needs_fixes → implementor com os bugs listados (máx. 2 ciclos; 3ª falha → spec-planner)
+5. pr-reviewer (opus): salva findings em review-c<N>.md, depois:
+   prismanage github sync review N --verdict <v> --cycle <c> --body-file review-c<N>.md
+   prismanage github sync state N <próximo-estado> --note "<resumo>" --actor pr-reviewer
+   ↳ needs_fixes → fixer lê comentário review diretamente da issue (sem repaste pelo orquestrador)
+                   Prompt: "leia o comentário review c<c> da issue #N e aplique as correções"
+                   (máx. 2 ciclos; 3ª falha → spec-planner)
    ↳ reject → spec-planner re-especifica
+   ↳ approve → sync push → sync pr → (confirmação humana) → sync done
 6. prismanage github sync push → sync pr → (confirmação humana) → sync done
 ```
 
