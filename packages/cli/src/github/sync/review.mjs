@@ -22,6 +22,7 @@ import {
   listIssueComments,
   createIssueComment,
   patchIssueComment,
+  checkJournalBodyLength,
 } from '../lib/github.mjs';
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
@@ -76,9 +77,11 @@ export default {
         `Use: --verdict ${VALID_VERDICTS.join(' | --verdict ')}`,
       );
     }
-    if (!cycle && cycle !== 0) {
+    // `--cycle` sem valor vira boolean true no parser (Number(true) === 1):
+    // rejeitar explicitamente para não assumir ciclo 1 silencioso (review #4 W1).
+    if (cycle === undefined || cycle === true) {
       return fail(
-        'Flag obrigatória: --cycle',
+        'Flag obrigatória: --cycle <n>',
         'Exemplo: --cycle 1',
       );
     }
@@ -111,6 +114,16 @@ export default {
     const marker = reviewMarker(cycleNum);
     const header = `## 🔍 Review c${cycleNum} — pr-reviewer · opus — ${verdict}`;
     const commentBody = `${header}\n${marker}\n\n${findings.trim()}\n`;
+
+    // Limite de 65536 chars vale para QUALQUER comentário (review #4 E2).
+    try {
+      checkJournalBodyLength(commentBody);
+    } catch (err) {
+      return fail(
+        err.message,
+        'Reduza o tamanho do arquivo --body-file ou divida o review em seções.',
+      );
+    }
 
     // ─── dry-run ──────────────────────────────────────────────────────────────
     if (args.dryRun) {

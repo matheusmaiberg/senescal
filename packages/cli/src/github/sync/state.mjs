@@ -72,6 +72,19 @@ export default {
     if (res.fail) return res.fail;
     const { issue } = res;
 
+    // ─── Ator: resolver ANTES de qualquer efeito colateral (fail-loud) ───────
+    // Um --actor inválido não pode deixar label/board aplicados (review #4 E1).
+    const note = args.flags.note ?? null;
+    const hasNote = Boolean(note && typeof note === 'string' && note.trim());
+    let actorLabel;
+    if (hasNote) {
+      try {
+        actorLabel = renderActor(args.flags.actor ?? 'orquestrador');
+      } catch (err) {
+        return fail(err.message, 'Use um papel válido: spec-planner, implementor, pr-reviewer, orquestrador, humano');
+      }
+    }
+
     if (args.dryRun) {
       return succeed(`dry-run: #${issue.number} → pipeline:${state}`, { result: 'dry-run' });
     }
@@ -107,17 +120,9 @@ export default {
     }
 
     // ─── Diário: --note acrescenta entrada no comentário-diário da issue ─────
-    const note = args.flags.note ?? null;
-    const actorRole = args.flags.actor ?? 'orquestrador';
+    // (ator já resolvido e validado antes dos efeitos colaterais)
     let journalNote;
-    if (note && typeof note === 'string' && note.trim()) {
-      // Resolve ator (fail-loud fora do try — é erro de uso, não erro de rede)
-      let actorLabel;
-      try {
-        actorLabel = renderActor(actorRole);
-      } catch (err) {
-        return fail(err.message, 'Use um papel válido: spec-planner, implementor, pr-reviewer, orquestrador, humano');
-      }
+    if (hasNote) {
       try {
         const date = new Date().toISOString().slice(0, 10);
         const journalResult = appendJournalEntry(issue.number, { date, stage: String(state), text: note.trim(), actor: actorLabel });
