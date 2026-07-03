@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.4.1 — 2026-07-03
+
+### Fixes
+
+- **agent**: exclude do .agent-owner com git-path absoluto (Windows) e best-effort nunca mudo (#3) (edd025c)
+
 ## v0.4.0 — 2026-07-03
 
 ### Features
