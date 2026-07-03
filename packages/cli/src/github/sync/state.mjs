@@ -13,13 +13,11 @@
 import {
   setPipelineState,
   PIPELINE_STATES,
-  findProjectItemForIssue,
-  addItemToProject,
+  ensureProjectItemForIssue,
   moveToStatus,
   appendJournalEntry,
   renderActor,
 } from '../lib/github.mjs';
-import { ghCli } from '../lib/sh.mjs';
 import { STATUS_OPTIONS } from '../lib/config.mjs';
 import { requireAuth, requireIssueArg, fail, succeed } from '../lib/plugin-kit.mjs';
 
@@ -92,51 +90,44 @@ export default {
     log.info(`#${issue.number} → pipeline:${state}`);
     const { previous } = setPipelineState(issue.number, String(state));
 
-    // ─── Board: best-effort mirror ────────────────────────────────────────────
+    // ─── Board e Diário em paralelo (independentes após setPipelineState) ────
     const boardStatusKey = BOARD_STATUS_MAP[state] ?? null;
-    let boardNote;
-    try {
-      let itemId;
-      try {
-        const found = findProjectItemForIssue(issue.number);
-        itemId = found.itemId;
-      } catch {
-        // Issue não está no board ainda — adiciona primeiro
-        const nodeId = JSON.parse(
-          ghCli(['issue', 'view', String(issue.number), '--json', 'id'], { cwd: ctx.paths.root }),
-        ).id;
-        const addResult = await addItemToProject(nodeId);
-        itemId = addResult.data?.itemId ?? null;
-      }
-      const optionId = boardStatusKey ? STATUS_OPTIONS[boardStatusKey] : null;
-      if (itemId && optionId) {
-        await moveToStatus(itemId, optionId);
-        boardNote = `Board: movida para ${boardStatusKey}`;
-      } else {
-        boardNote = itemId ? `Board: status "${boardStatusKey}" não configurado em STATUS_OPTIONS` : 'Board: não foi possível obter itemId';
-      }
-    } catch (err) {
-      boardNote = `Board: aviso — ${err.message}`;
-    }
 
-    // ─── Diário: --note acrescenta entrada no comentário-diário da issue ─────
-    // (ator já resolvido e validado antes dos efeitos colaterais)
-    let journalNote;
-    if (hasNote) {
-      try {
-        const iso = new Date().toISOString();
-        const date = iso.slice(0, 10);
-        const time = iso.slice(11, 16);
-        const journalResult = appendJournalEntry(issue.number, { date, time, stage: String(state), text: note.trim(), actor: actorLabel });
-        if (journalResult.result === 'skipped') {
-          journalNote = 'Diário: entrada idêntica ignorada (idempotência)';
-        } else {
-          journalNote = `Diário: ${journalResult.result === 'created' ? 'criado' : 'atualizado'} (comment #${journalResult.commentId})`;
+    const [boardNote, journalNote] = await Promise.all([
+      // ── Board: best-effort mirror — ensureProjectItemForIssue (get-or-add) ──
+      (async () => {
+        try {
+          const { itemId } = await ensureProjectItemForIssue(issue.number);
+          const optionId = boardStatusKey ? STATUS_OPTIONS[boardStatusKey] : null;
+          if (itemId && optionId) {
+            await moveToStatus(itemId, optionId);
+            return `Board: movida para ${boardStatusKey}`;
+          }
+          return itemId
+            ? `Board: status "${boardStatusKey}" não configurado em STATUS_OPTIONS`
+            : 'Board: não foi possível obter itemId';
+        } catch (err) {
+          return `Board: aviso — ${err.message}`;
         }
-      } catch (err) {
-        journalNote = `Diário: aviso — ${err.message}`;
-      }
-    }
+      })(),
+      // ── Diário: --note acrescenta entrada no comentário-diário da issue ───
+      // (ator já resolvido e validado antes dos efeitos colaterais)
+      (async () => {
+        if (!hasNote) return undefined;
+        try {
+          const iso = new Date().toISOString();
+          const date = iso.slice(0, 10);
+          const time = iso.slice(11, 16);
+          const journalResult = appendJournalEntry(issue.number, { date, time, stage: String(state), text: note.trim(), actor: actorLabel });
+          if (journalResult.result === 'skipped') {
+            return 'Diário: entrada idêntica ignorada (idempotência)';
+          }
+          return `Diário: ${journalResult.result === 'created' ? 'criado' : 'atualizado'} (comment #${journalResult.commentId})`;
+        } catch (err) {
+          return `Diário: aviso — ${err.message}`;
+        }
+      })(),
+    ]);
 
     return succeed(
       `#${issue.number}: ${previous ?? '(sem estado)'} → pipeline:${state}`,

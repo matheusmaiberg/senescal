@@ -2,13 +2,21 @@
  * agent/sync/start.mjs — Cria um agente: branch + worktree isolada.
  *
  * Comando: prismanage agent sync start <nome> [--base <ref>] [--task "descrição"]
+ *          [--install] [--no-env]
  *
  * Cada agente trabalha numa worktree própria (worktrees/<nome>) na branch
  * agent/<nome>, sem atropelar o working dir principal nem outros agentes.
+ *
+ * --install   : após criar a worktree, roda `pnpm install --prefer-offline`
+ *               e, se prisma/schema.prisma existir, `pnpm exec prisma generate`.
+ *               Streaming da última linha; falha = warn (worktree fica criada).
+ * --no-env    : desliga a cópia automática de .env da raiz para a worktree.
+ *               Por default, copia se .env existir na raiz e NÃO existir na worktree.
  */
 
-import { existsSync, writeFileSync, readFileSync, mkdirSync } from 'node:fs';
+import { existsSync, writeFileSync, readFileSync, mkdirSync, copyFileSync } from 'node:fs';
 import { join, isAbsolute, dirname } from 'node:path';
+import { spawn } from 'node:child_process';
 import {
   agentConfig,
   validateName,
@@ -20,6 +28,109 @@ import {
 } from '../lib/worktree.mjs';
 import { freshBaseRef } from '../../lib/git.mjs';
 import { generateNonce, claimSession } from '../lib/session.mjs';
+
+// ─── helpers de install ───────────────────────────────────────────────────────
+
+/**
+ * Resolve o binário pnpm de forma segura entre plataformas.
+ * No Windows, pnpm é shim .cmd: `spawn('pnpm')` dá ENOENT e `spawn('pnpm.cmd')`
+ * sem shell lança EINVAL síncrono no Node ≥20.12 (CVE-2024-27980 — mesma lição
+ * de release/lib/npm-exec.mjs). Saída: shell:true com args ESTÁTICOS (literais
+ * fixos + cwd derivado = zero superfície de injeção; review #7 c2, opção 2).
+ * @returns {string}
+ */
+const PNPM_BIN = 'pnpm';
+const PNPM_NEEDS_SHELL = process.platform === 'win32';
+
+/**
+ * Roda um comando com streaming de progresso (última linha visível no stderr).
+ * Resolve com o código de saída; nunca lança exceção.
+ *
+ * @param {string} program
+ * @param {string[]} args
+ * @param {{ cwd: string, log: object }} opts
+ * @returns {Promise<{ ok: boolean, lastLine: string, code: number }>}
+ */
+function runStreaming(program, args, { cwd, log }) {
+  return new Promise((resolve) => {
+    // spawn() pode lançar SINCRONAMENTE (ex.: EINVAL de .cmd no Node ≥20.12),
+    // antes do handler 'error' existir — o try/catch honra o contrato
+    // "nunca lança exceção" desta função (review #7 c2).
+    let child;
+    try {
+      child = spawn(program, args, {
+        cwd,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        shell: PNPM_NEEDS_SHELL && program === PNPM_BIN,
+        env: { ...process.env },
+      });
+    } catch (err) {
+      resolve({ ok: false, lastLine: err.message, code: 1 });
+      return;
+    }
+
+    let lastLine = '';
+    const onData = (chunk) => {
+      const text = String(chunk);
+      const lines = text.split(/\r?\n/).filter((l) => l.trim());
+      if (lines.length) lastLine = lines[lines.length - 1];
+      // Imprime a última linha visível no stderr (progresso)
+      log.info(lastLine.slice(0, 120));
+    };
+
+    child.stdout?.on('data', onData);
+    child.stderr?.on('data', onData);
+
+    child.once('error', (err) => {
+      resolve({ ok: false, lastLine: err.message, code: 1 });
+    });
+
+    child.once('close', (code) => {
+      resolve({ ok: code === 0, lastLine, code: code ?? 1 });
+    });
+  });
+}
+
+/**
+ * Executa pnpm install + prisma generate na worktree, com streaming.
+ * Falha = warn não-mudo; worktree continua criada.
+ *
+ * @param {{ wtPath: string, repoRoot: string, log: object }} opts
+ * @returns {Promise<string[]>} linhas de detalhe para o resultado
+ */
+async function runInstall({ wtPath, repoRoot, log }) {
+  const details = [];
+
+  // pnpm install --prefer-offline
+  log.info('--install: rodando pnpm install --prefer-offline...');
+  const installResult = await runStreaming(PNPM_BIN, ['install', '--prefer-offline'], { cwd: wtPath, log });
+  if (installResult.ok) {
+    details.push('pnpm install: ok');
+  } else {
+    const msg = `pnpm install falhou (código ${installResult.code}): ${installResult.lastLine}`;
+    log.warn(msg);
+    details.push(`AVISO: ${msg}`);
+    details.push('Execute manualmente: cd ' + wtPath + ' && pnpm install');
+    return details; // não tenta prisma se install falhou
+  }
+
+  // prisma generate — apenas se schema existir
+  const schemaPath = join(wtPath, 'prisma', 'schema.prisma');
+  if (existsSync(schemaPath)) {
+    log.info('--install: rodando pnpm exec prisma generate...');
+    const prismaResult = await runStreaming(PNPM_BIN, ['exec', 'prisma', 'generate'], { cwd: wtPath, log });
+    if (prismaResult.ok) {
+      details.push('prisma generate: ok');
+    } else {
+      const msg = `prisma generate falhou (código ${prismaResult.code}): ${prismaResult.lastLine}`;
+      log.warn(msg);
+      details.push(`AVISO: ${msg}`);
+      details.push('Execute manualmente: cd ' + wtPath + ' && pnpm exec prisma generate');
+    }
+  }
+
+  return details;
+}
 
 export default {
   name: 'agent-sync-start',
@@ -47,6 +158,8 @@ export default {
     const task = typeof flags.task === 'string' ? flags.task : '';
     const noSync = flags['no-sync'] === true;
     const explicitBase = typeof flags.base === 'string' ? flags.base : null;
+    const doInstall = flags.install === true;
+    const noEnv = flags['no-env'] === true;
 
     if (branchExists(ctx, branch)) {
       return {
@@ -70,7 +183,8 @@ export default {
           `Branch: ${branch} (a partir de ${baseLabel})`,
           `Worktree: ${wtPath}`,
           task ? `Tarefa: ${task}` : 'Sem descrição de tarefa',
-        ],
+          doInstall ? 'pnpm install --prefer-offline (+ prisma generate se schema existir)' : null,
+        ].filter(Boolean),
       };
     }
 
@@ -125,6 +239,28 @@ export default {
       claimSession(nonce);
     } catch { /* best-effort — não impede a criação da worktree */ }
 
+    // ── Cópia de .env (best-effort, default ativo; --no-env desliga) ──────────
+    const extraDetails = [];
+    if (!noEnv) {
+      const rootEnv = join(paths.root, '.env');
+      const wtEnv = join(wtPath, '.env');
+      if (existsSync(rootEnv) && !existsSync(wtEnv)) {
+        try {
+          copyFileSync(rootEnv, wtEnv);
+          extraDetails.push('.env copiado da raiz para a worktree');
+        } catch (err) {
+          log.warn(`aviso: falha ao copiar .env (${err.message})`);
+          extraDetails.push(`AVISO: .env não copiado (${err.message})`);
+        }
+      }
+    }
+
+    // ── --install: pnpm install + prisma generate ─────────────────────────────
+    if (doInstall) {
+      const installDetails = await runInstall({ wtPath, repoRoot: paths.root, log });
+      extraDetails.push(...installDetails);
+    }
+
     return {
       ok: true,
       message: `Agente "${name}" criado — branch ${branch}`,
@@ -132,6 +268,7 @@ export default {
         `Worktree: ${wtPath}`,
         `Branch: ${branch} (base ${base})`,
         task ? `Tarefa: ${task}` : null,
+        ...extraDetails,
         'Próximo: abra uma aba do Claude Code com cwd nessa worktree e trabalhe isolado.',
         'Acompanhe colisões com os outros agentes: prismanage agent check status --json',
       ].filter(Boolean),

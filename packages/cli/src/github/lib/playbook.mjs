@@ -8,7 +8,7 @@
  * Dep: lib/sh.mjs (ghCli). Config injetada pelos wrappers em github.mjs.
  */
 
-import { ghCli } from './sh.mjs';
+import { ghCli, ghCliAsync } from './sh.mjs';
 
 // ─── Parsing puro (sem rede) ─────────────────────────────────────────────────
 
@@ -180,6 +180,18 @@ export function getIssueState(repoOwner, repoName, issueNumber) {
  */
 export function getNativeBlockedBy(repoOwner, repoName, issueNumber) {
   const raw = ghCli([
+    'api',
+    `repos/${repoOwner}/${repoName}/issues/${issueNumber}/dependencies/blocked_by?per_page=100`,
+  ]);
+  return JSON.parse(raw).map((i) => ({ number: i.number, state: i.state }));
+}
+
+/**
+ * Versão assíncrona de getNativeBlockedBy — permite paralelismo via Promise.all.
+ * @returns {Promise<Array<{ number: number, state: string }>>}
+ */
+export async function getNativeBlockedByAsync(repoOwner, repoName, issueNumber) {
+  const raw = await ghCliAsync([
     'api',
     `repos/${repoOwner}/${repoName}/issues/${issueNumber}/dependencies/blocked_by?per_page=100`,
   ]);

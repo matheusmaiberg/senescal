@@ -334,6 +334,59 @@ export function findIssueWithMetadata(repoOwner, repoName, issueNumber, projectI
   };
 }
 
+// ─── findIssueProjectItem ────────────────────────────────────────────────────
+
+/**
+ * Resolve o project item de uma issue pelo caminho da própria issue —
+ * `repository.issue(number).projectItems(first: 10)` — filtrado pelo projectId.
+ *
+ * 1 query GraphQL no caminho comum (item já no board).
+ * Muito mais rápido que paginar todos os itens do projeto inteiro.
+ *
+ * @param {string} repoOwner   — dono do repositório
+ * @param {string} repoName    — nome do repositório
+ * @param {number} issueNumber — número da issue
+ * @param {string} projectId   — node-id do ProjectV2 para filtrar
+ * @returns {{
+ *   issueId: string,
+ *   number: number,
+ *   title: string,
+ *   url: string,
+ *   itemId: string | null
+ * } | null} null se a issue não for encontrada no repositório.
+ *   itemId é null se a issue existe mas não está no projeto.
+ */
+export function findIssueProjectItem(repoOwner, repoName, issueNumber, projectId) {
+  const query = `
+    query($owner: String!, $name: String!, $number: Int!) {
+      repository(owner: $owner, name: $name) {
+        issue(number: $number) {
+          id number title url
+          projectItems(first: 10) {
+            nodes {
+              id
+              project { id }
+            }
+          }
+        }
+      }
+    }
+  `;
+  const data = execGraphQL(query, { owner: repoOwner, name: repoName, number: issueNumber });
+  const issue = data?.data?.repository?.issue;
+  if (!issue) return null;
+
+  const projectItem = issue.projectItems?.nodes?.find(n => n.project?.id === projectId);
+
+  return {
+    issueId: issue.id,
+    number: issue.number,
+    title: issue.title,
+    url: issue.url,
+    itemId: projectItem?.id ?? null,
+  };
+}
+
 // ─── listProjectItems ────────────────────────────────────────────────────────
 
 /**

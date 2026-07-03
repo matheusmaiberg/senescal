@@ -18,7 +18,7 @@
 import { existsSync, readFileSync, writeFileSync, unlinkSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
-import { ghCli } from './sh.mjs';
+import { ghCli, ghCliAsync } from './sh.mjs';
 import { memoizeSync } from '#lib/cache';
 import { REPO_OWNER, REPO_NAME } from './config.mjs';
 import { loadManageConfig } from '#lib/manage-config';
@@ -115,6 +115,23 @@ export const listMilestones = memoizeSync(function listMilestones({ state = 'ope
   ]);
   return JSON.parse(raw);
 }, { ttlMs: 60000 });
+
+/**
+ * Lista milestones do repositório via REST (assíncrono).
+ * Permite paralelismo real com outros spawns em Promise.allSettled.
+ * @param {{ state?: 'open'|'closed'|'all' }} [opts]
+ * @returns {Promise<Array<{ number: number, title: string, state: string, open_issues: number, closed_issues: number, due_on: string|null }>>}
+ */
+export async function listMilestonesAsync({ state = 'open' } = {}) {
+  const raw = await ghCliAsync([
+    'api',
+    `repos/${REPO_OWNER}/${REPO_NAME}/milestones`,
+    '-X', 'GET',
+    '-f', `state=${state}`,
+    '-f', 'per_page=100',
+  ]);
+  return JSON.parse(raw);
+}
 
 /**
  * Resolve o número de um milestone por substring do título.

@@ -5,12 +5,51 @@
  * Aceita SOMENTE array de args — interpolacao de string nao existe.
  *
  * Camada 1 do plano de migracao (PRD: docs/especificacoes/github-sync-refactor/prd.md).
+ *
+ * PRISMANAGE_PROFILE=1: loga cada spawn em stderr com duração e totaliza no fim.
+ * Zero custo quando a var nao esta definida.
  */
 
 import { spawn, spawnSync } from 'node:child_process';
 import { memoizeSync } from '#lib/cache';
 
 const DEFAULT_TIMEOUT_MS = 30_000;
+
+// ─── profile ──────────────────────────────────────────────────────────────────
+
+const PROFILE = process.env.PRISMANAGE_PROFILE === '1';
+
+/** Acumulador de spawns para o sumário final. */
+const _profileSpawns = [];
+
+/**
+ * Registra um spawn no acumulador de profile (só quando PRISMANAGE_PROFILE=1).
+ * @param {string} program
+ * @param {string[]} args
+ * @param {number} durationMs
+ */
+function profileRecord(program, args, durationMs) {
+  if (!PROFILE) return;
+  const label = `${program} ${args.slice(0, 4).join(' ')}${args.length > 4 ? ' …' : ''}`;
+  process.stderr.write(`[profile] ${label} ${durationMs}ms\n`);
+  _profileSpawns.push(durationMs);
+}
+
+/**
+ * Emite o sumário de profile no stderr.
+ * Chamado automaticamente via process.on('exit') quando PROFILE está ativo.
+ */
+function profileSummary() {
+  if (!PROFILE || _profileSpawns.length === 0) return;
+  const total = _profileSpawns.reduce((s, v) => s + v, 0);
+  process.stderr.write(`[profile] total: ${_profileSpawns.length} spawns, ${total}ms\n`);
+}
+
+if (PROFILE) {
+  process.on('exit', profileSummary);
+}
+
+// ─── shell env ────────────────────────────────────────────────────────────────
 
 function shellEnv() {
   return { ...process.env, LC_ALL: 'C', LANG: 'C', LANGUAGE: 'C' };
@@ -30,6 +69,7 @@ function shellEnv() {
  */
 export function sh(program, args, opts = {}) {
   const { cwd, timeout = DEFAULT_TIMEOUT_MS, input } = opts;
+  const t0 = PROFILE ? Date.now() : 0;
   const result = spawnSync(program, args, {
     encoding: 'utf-8',
     cwd,
@@ -38,6 +78,7 @@ export function sh(program, args, opts = {}) {
     stdio: ['pipe', 'pipe', 'pipe'],
     env: shellEnv(),
   });
+  if (PROFILE) profileRecord(program, args, Date.now() - t0);
 
   if (result.error) {
     throw new Error(`sh(${program}): ${result.error.message}`);
@@ -107,6 +148,7 @@ export const getCurrentBranch = memoizeSync(function getCurrentBranch(repoRoot) 
  */
 export function shAsync(program, args, opts = {}) {
   const { cwd, timeout = DEFAULT_TIMEOUT_MS, input } = opts;
+  const t0 = PROFILE ? Date.now() : 0;
   return new Promise((resolve, reject) => {
     const child = spawn(program, args, {
       cwd,
@@ -142,6 +184,7 @@ export function shAsync(program, args, opts = {}) {
 
     child.once('close', (code, signal) => {
       cleanup();
+      if (PROFILE) profileRecord(program, args, Date.now() - t0);
       if (signal) {
         reject(new Error(`shAsync(${program} ${args.join(' ')}) terminado por sinal ${signal} (timeout ${timeout}ms?)`));
       } else if (code !== 0) {

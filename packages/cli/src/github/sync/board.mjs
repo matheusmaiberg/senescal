@@ -20,11 +20,9 @@
 
 import {
   listMilestoneIssues,
-  findProjectItemForIssue,
-  addItemToProject,
+  ensureProjectItemForIssue,
   moveToStatus,
 } from '../lib/github.mjs';
-import { ghCli } from '../lib/sh.mjs';
 import { STATUS_OPTIONS, REPO_OWNER, PROJECT_NUMBER } from '../lib/config.mjs';
 import { requireAuth, resolveMilestoneArg } from '../lib/plugin-kit.mjs';
 
@@ -103,27 +101,18 @@ export default {
         continue;
       }
 
-      // Garantir que a issue está no board
+      // Garantir que a issue está no board via get-or-add (ensureProjectItemForIssue)
       let itemId = null;
       try {
-        const found = findProjectItemForIssue(issue.number);
+        const found = await ensureProjectItemForIssue(issue.number);
         itemId = found.itemId;
-      } catch {
-        // Issue não está no board — adiciona
-        try {
-          const nodeId = JSON.parse(
-            ghCli(['issue', 'view', String(issue.number), '--json', 'id'], { cwd: ctx.paths.root }),
-          ).id;
-          const addResult = await addItemToProject(nodeId);
-          itemId = addResult.data?.itemId ?? null;
-        } catch (err) {
-          details.push(`#${issue.number} AVISO add: ${err.message}`);
-          continue;
-        }
+      } catch (err) {
+        details.push(`#${issue.number} AVISO add: ${err.message}`);
+        continue;
       }
 
       if (!itemId) {
-        details.push(`#${issue.number} AVISO: itemId nulo após add`);
+        details.push(`#${issue.number} AVISO: itemId nulo após ensure`);
         continue;
       }
 
