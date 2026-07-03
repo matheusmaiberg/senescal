@@ -262,8 +262,10 @@ export function updateManageConfig(patch) {
   const tmpPath = `${CONFIG_PATH}.tmp`;
   fsSync.writeFileSync(tmpPath, JSON.stringify(next, null, 2) + '\n', 'utf8');
   fsSync.renameSync(tmpPath, CONFIG_PATH);
-  _cache = next;
-  _cacheMtime = fsSync.statSync(CONFIG_PATH).mtimeMs;
-  _cachePath = CONFIG_PATH;
+  // Invalida em vez de popular: popular aqui deixava o cache BASE-only com
+  // _cacheLocalMtime stale — os overrides de config.local.json sumiam
+  // silenciosamente no mesmo processo (re-review #10 c2). O próximo load
+  // refaz o merge base+local do zero.
+  invalidateManageConfig();
   return next;
 }
