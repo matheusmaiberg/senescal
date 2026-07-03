@@ -18,14 +18,25 @@ const NPM_CLI_JS = (() => {
 
 /**
  * Roda `npm <args>` de forma portável.
+ *
+ * PRISMANAGE_ROOT é removido do ambiente do filho: é estado por-invocação do
+ * CLI pai — herdado, contamina testes/scripts que resolvem a própria raiz
+ * (bug real pego pelo gate de release no dogfood).
+ *
  * @param {string[]} args
  * @param {{ cwd?: string, timeout?: number }} [opts]
  * @returns {string} stdout trimado (lança em exit != 0)
  */
 export function runNpm(args, opts = {}) {
-  if (NPM_CLI_JS) {
-    return sh(process.execPath, [NPM_CLI_JS, ...args], opts);
+  const savedRoot = process.env.PRISMANAGE_ROOT;
+  delete process.env.PRISMANAGE_ROOT;
+  try {
+    if (NPM_CLI_JS) {
+      return sh(process.execPath, [NPM_CLI_JS, ...args], opts);
+    }
+    // Fallback (unix / node sem npm embutido): binário direto
+    return sh(process.platform === 'win32' ? 'npm.cmd' : 'npm', args, opts);
+  } finally {
+    if (savedRoot !== undefined) process.env.PRISMANAGE_ROOT = savedRoot;
   }
-  // Fallback (unix / node sem npm embutido): binário direto
-  return sh(process.platform === 'win32' ? 'npm.cmd' : 'npm', args, opts);
 }
