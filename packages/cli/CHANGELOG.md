@@ -1,5 +1,31 @@
 # Changelog
 
+## v0.6.0 — 2026-07-03
+
+### Features
+
+- **agent**: adiciona --install e --no-env ao sync start (#7) (f5ae020)
+
+### Fixes
+
+- **agent**: --install via shell:true com args estaticos + runStreaming nunca lanca (#7 review c2) (0f48c80)
+
+### Performance
+
+- **context**: paraleliza spawns bloqueantes e funde GraphQL get-or-add (#7 review c1) (88f80f4)
+- **queue**: paraleliza lookups de dependencias nativas em check queue (#7) (44eea22)
+- **state**: paraleliza board + journal em sync state (#7) (0f1d35f)
+- **auth**: memoiza requireToken() por processo e unifica ponto de cache (#7) (1116b0e)
+- **profile**: instrumentacao PRISMANAGE_PROFILE=1 no transporte sh.mjs (#7) (721ed01)
+
+### Docs
+
+- **templates**: shift-left dos findings recorrentes — checklist do implementor, regra de cobertura de gates no planner, sobreposicao CI/re-review no orquestrador (4dc321f)
+
+### Outros
+
+- Merge feat/issue-7 — performance: profile, cache auth, paralelizacao real, fusao GraphQL, sync start --install (#7) (3a04542)
+
 ## v0.5.0 — 2026-07-03
 
 ### Features
