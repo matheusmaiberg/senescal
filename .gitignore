@@ -11,3 +11,6 @@ node_modules/
 
 # Estado local de agentes/sessões
 .claude/
+
+# Secrets locais (nunca commitar)
+.env
