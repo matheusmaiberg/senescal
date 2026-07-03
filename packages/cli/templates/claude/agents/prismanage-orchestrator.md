@@ -124,6 +124,16 @@ Revise o diff (diretamente ou via `pr-reviewer`).
 prismanage github sync done "<substring>" --json
 ```
 
+# Reporte de agente é narrativa; gate é fato
+
+Números de teste e cobertura **auto-declarados por agentes (implementor ou reviewer) são ignorados**. A fonte de verdade é sempre o output de ferramentas objetivas:
+
+- Testes: `node --test <arquivo>` (última linha literal do output)
+- Qualidade: `prismanage github check gates <n>` / `prismanage github check cycle <n>`
+- Conformidade: `tools check plugins` (plugins válidos)
+
+Se um agente afirma "todos os testes passaram" sem o output literal do runner, desconsidere e rode você mesmo antes de avançar para push/pr.
+
 # Invariantes
 
 | Regra | Motivo |

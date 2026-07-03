@@ -58,6 +58,23 @@ test('renderJournalEntry: sem actor → formato v0.2.0 byte-idêntico', () => {
   assert.equal(out, '### 2026-07-03 · implementing\nworktree X criada\n');
 });
 
+// ─── renderJournalEntry com time (hora opcional) ─────────────────────────────
+
+test('renderJournalEntry: com time → heading inclui hora', () => {
+  const out = renderJournalEntry({ date: '2026-07-03', time: '14:30', stage: 'implementing', text: 'nota' });
+  assert.equal(out, '### 2026-07-03 14:30 · implementing\nnota\n');
+});
+
+test('renderJournalEntry: com time e actor → heading com data hora e 3º segmento', () => {
+  const out = renderJournalEntry({ date: '2026-07-03', time: '14:30', stage: 'implementing', text: 'nota', actor: 'implementor · sonnet' });
+  assert.equal(out, '### 2026-07-03 14:30 · implementing · implementor · sonnet\nnota\n');
+});
+
+test('renderJournalEntry: sem time → formato byte-idêntico ao legado', () => {
+  const out = renderJournalEntry({ date: '2026-07-03', stage: 'spec', text: 'planejado' });
+  assert.equal(out, '### 2026-07-03 · spec\nplanejado\n');
+});
+
 // ─── isLastEntryDuplicate com actor ───────────────────────────────────────────
 
 const BASE_BODY_ACTOR = [
@@ -157,6 +174,44 @@ test('isLastEntryDuplicate: última entrada é a mais recente (não a primeira)'
 
 test('isLastEntryDuplicate: compara text trimado (ignora espaço extra)', () => {
   assert.equal(isLastEntryDuplicate(BASE_BODY, 'implementing', '  worktree criada  '), true);
+});
+
+// ─── isLastEntryDuplicate: suporte aos 4 formatos de heading (issue #5) ──────
+
+const BODY_WITH_TIME = [
+  '## 📓 Diário de implementação',
+  '<!-- prismanage:journal -->',
+  '',
+  '### 2026-07-01 10:00 · spec',
+  'planejado',
+  '',
+  '### 2026-07-01 11:30 · implementing · implementor · sonnet',
+  'worktree criada',
+  '',
+].join('\n');
+
+test('isLastEntryDuplicate: detecta dup em heading com hora e ator', () => {
+  assert.equal(isLastEntryDuplicate(BODY_WITH_TIME, 'implementing', 'worktree criada', 'implementor · sonnet'), true);
+});
+
+test('isLastEntryDuplicate: retorna false se text difere em heading com hora', () => {
+  assert.equal(isLastEntryDuplicate(BODY_WITH_TIME, 'implementing', 'outra nota', 'implementor · sonnet'), false);
+});
+
+test('isLastEntryDuplicate: retorna false se stage difere em heading com hora', () => {
+  assert.equal(isLastEntryDuplicate(BODY_WITH_TIME, 'spec', 'planejado'), false);
+});
+
+test('isLastEntryDuplicate: compat retroativa — heading com hora sem ator aceita chamada sem actor', () => {
+  const bodyHoraNoActor = [
+    '## 📓 Diário de implementação',
+    '<!-- prismanage:journal -->',
+    '',
+    '### 2026-07-01 14:00 · review',
+    'gates verdes',
+    '',
+  ].join('\n');
+  assert.equal(isLastEntryDuplicate(bodyHoraNoActor, 'review', 'gates verdes'), true);
 });
 
 // ─── Constantes exportadas ────────────────────────────────────────────────────

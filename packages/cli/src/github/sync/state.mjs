@@ -124,8 +124,10 @@ export default {
     let journalNote;
     if (hasNote) {
       try {
-        const date = new Date().toISOString().slice(0, 10);
-        const journalResult = appendJournalEntry(issue.number, { date, stage: String(state), text: note.trim(), actor: actorLabel });
+        const iso = new Date().toISOString();
+        const date = iso.slice(0, 10);
+        const time = iso.slice(11, 16);
+        const journalResult = appendJournalEntry(issue.number, { date, time, stage: String(state), text: note.trim(), actor: actorLabel });
         if (journalResult.result === 'skipped') {
           journalNote = 'Diário: entrada idêntica ignorada (idempotência)';
         } else {
