@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.4.0 — 2026-07-03
+
+### Features
+
+- **cycle**: check cycle + gaps v0.3.0 (#5) (071556a)
+
+### Outros
+
+- Merge feat/issue-5 — check cycle (metricas deterministicas) + gaps v0.3.0 (#5) (ae4cfb3)
+
 ## v0.3.0 — 2026-07-03
 
 ### Features
