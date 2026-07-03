@@ -1,5 +1,33 @@
 # Changelog
 
+## v0.7.0 — 2026-07-03
+
+### Features
+
+- **config**: .prismanage/config.json como layout canônico (#10) (fe52583)
+- **transport**: fetch nativo com fallback gh e REST paginado por Link header (#8) (86b24b7)
+
+### Fixes
+
+- **config**: auto-hospedagem ganha statusOptions sanitizado (forma completa, IDs vazios) — suite passa de qualquer cwd (5a20d40)
+- **config**: updateManageConfig invalida o cache em vez de popular base-only (#10 review c2) (835e540)
+- **config**: implement config.local.json merge, repo URL guard, and fix tests (#10 review c1) (f7472db)
+- **context**: corta paginação de /actions/runs e encodeURIComponent no branch (#9 review c1) (ebe6f7d)
+- **transport**: descontamina context.mjs e corrige E2 REST !resp.ok (#8 review c2) (7bc6c6e)
+- **playbook**: paginar listMilestoneIssues com --paginate --slurp (#8) (51a71c2)
+
+### Performance
+
+- **hot-paths**: elimina spawns restantes de check context/milestones/reviews (#9) (a5a6ebf)
+- **transport**: E1 migra hot-path context para execRESTAsync; E2 !resp.ok lança direto (#8 review c1) (76cbe12)
+- **queries**: caminho reverso, early-exit, batch stateOf, fieldValueByName (#8) (14343ec)
+
+### Outros
+
+- Merge feat/issue-9 — hot paths sem spawns: config-first projectId, pr/run/reviews via REST (#9) (675a83c)
+- Merge feat/issue-10 — config em .prismanage/ (base + local overrides), migrate-config, auto-hospedagem, fail-loud (#10) (6891fbd)
+- Merge feat/issue-8 — fetch nativo no transporte, fix paginacao milestones, otimizacoes de query (#8) (19fb798)
+
 ## v0.6.0 — 2026-07-03
 
 ### Features
