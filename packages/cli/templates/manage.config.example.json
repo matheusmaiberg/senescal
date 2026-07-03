@@ -14,7 +14,7 @@
     "name": "seu-repo"
   },
   "paths": {
-    "_note": "Opcional. Paths do projeto relativos ao root (dir do manage.config.json). Estes sao os defaults — omita o bloco inteiro para usa-los. `scripts` NAO e configuravel: aponta sempre para o dir do proprio CLI.",
+    "_note": "Opcional. Paths do projeto relativos ao root (dir que contém .prismanage/). Estes sao os defaults — omita o bloco inteiro para usa-los. `scripts` NAO e configuravel: aponta sempre para o dir do proprio CLI.",
     "app": "app",
     "dist": "app/dist",
     "data": "app/src/data",

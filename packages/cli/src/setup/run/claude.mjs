@@ -111,7 +111,7 @@ export default {
 
     const warnings = [];
     if (!owner || !name) {
-      warnings.push('repo.owner/repo.name ausentes no manage.config.json — {{REPO}} ficará vazio nos recursos (preencha e rode de novo com --overwrite).');
+      warnings.push('repo.owner/repo.name ausentes em .prismanage/config.json — {{REPO}} ficará vazio nos recursos (preencha e rode de novo com --overwrite).');
     }
 
     const files = listFiles(TEMPLATES_DIR).filter(f => f !== SETTINGS_SNIPPET);

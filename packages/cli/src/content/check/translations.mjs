@@ -94,7 +94,7 @@ export default {
           openQuestions.push(
             `Não foi possível determinar locales obrigatórios. ` +
             `Diretórios encontrados: ${existingDirs.join(', ')}. ` +
-            `Verificar manage.config.json (locales: ${configLocales.join(', ') || 'não configurado'}).`
+            `Verificar .prismanage/config.json (locales: ${configLocales.join(', ') || 'não configurado'}).`
           );
         } else {
           for (const [slug, localesSet] of slugToLocales) {

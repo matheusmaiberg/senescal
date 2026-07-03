@@ -1,0 +1,16 @@
+{
+  "_note": "config.local.json — overrides por máquina/dev. GITIGNORADO. Merge profundo sobre config.json: objetos mesclam recursivamente; arrays e escalares SUBSTITUEM. Qualquer chave de config.json pode ser sobreposta aqui.",
+  "repo": {
+    "_note_owner": "Exemplo: seu fork pessoal para testes em vez do repo do time"
+  },
+  "agents": {
+    "worktreesDir": "/tmp/meu-projeto-worktrees",
+    "_note_worktreesDir": "Caminho absoluto ou relativo ao root. Override local não altera o config do time.",
+    "integrationBranch": "feat/local-test",
+    "_note_integrationBranch": "Branch de integração alternativa para testes locais."
+  },
+  "githubProject": {
+    "_note": "Override do board de dev local (ex.: board pessoal de teste, número de projeto diferente).",
+    "number": 99
+  }
+}

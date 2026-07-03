@@ -68,7 +68,7 @@ export default {
     if (!owner || !name) {
       return {
         ok: false,
-        message: 'repo.owner/name ausente em manage.config.json',
+        message: 'repo.owner/name ausente em .prismanage/config.json',
         fix_hint: 'preencha o bloco repo e rode prismanage setup check github',
         steps,
       };
@@ -161,9 +161,9 @@ export default {
       typeOptions: optionsMap(typeField),
     };
 
-    // 3. Gravar no manage.config.json
+    // 3. Gravar em .prismanage/config.json
     updateManageConfig({ githubProject });
-    steps.push('manage.config.json atualizado (bloco githubProject)');
+    steps.push('.prismanage/config.json atualizado (bloco githubProject)');
 
     // 4. Merge settings + branch protection (via lib compartilhada)
     steps.push(applyMergeSettings(owner, name).message);

@@ -50,7 +50,7 @@ export default {
     //    como problema em vez de crashar; sem fallback de projeto alheio.)
     const hasRepoConfig = !!(owner && name);
     if (!hasRepoConfig) {
-      bad('repo.owner/name ausente em manage.config.json', 'preencha o bloco repo');
+      bad('repo.owner/name ausente em .prismanage/config.json', 'preencha o bloco repo');
     }
 
     // 1. gh autenticado + scopes do token
@@ -88,7 +88,7 @@ export default {
           ok(`remote origin = ${owner}/${name}`);
         } else {
           bad(`remote origin (${gotOwner}/${gotName}) != config (${owner}/${name})`,
-            'ajuste o bloco `repo` em manage.config.json ou o remote');
+            'ajuste o bloco `repo` em .prismanage/config.json ou o remote');
         }
       } catch {
         bad('git remote origin não encontrado', null);
@@ -136,9 +136,9 @@ export default {
             if (aliases[key]) continue; // alias nao e uma option real do projeto
             const actualId = actualIds[key];
             if (!actualId) {
-              bad(`Status '${key}' configurado mas não existe no GitHub Project`, `remova ou renomeie em manage.config.json`);
+              bad(`Status '${key}' configurado mas não existe no GitHub Project`, `remova ou renomeie em .prismanage/config.json`);
             } else if (actualId !== configuredId) {
-              bad(`Status '${key}': ID configurado (${configuredId}) != ID real (${actualId})`, `atualize manage.config.json`);
+              bad(`Status '${key}': ID configurado (${configuredId}) != ID real (${actualId})`, `atualize .prismanage/config.json`);
             } else {
               ok(`Status '${key}' validado`);
             }
@@ -154,15 +154,15 @@ export default {
           for (const [key, configuredId] of Object.entries(TYPE_OPTIONS)) {
             const actualId = actualIds[key];
             if (!actualId) {
-              bad(`Type '${key}' configurado mas não existe no GitHub Project`, `remova ou renomeie em manage.config.json`);
+              bad(`Type '${key}' configurado mas não existe no GitHub Project`, `remova ou renomeie em .prismanage/config.json`);
             } else if (actualId !== configuredId) {
-              bad(`Type '${key}': ID configurado (${configuredId}) != ID real (${actualId})`, `atualize manage.config.json`);
+              bad(`Type '${key}': ID configurado (${configuredId}) != ID real (${actualId})`, `atualize .prismanage/config.json`);
             } else {
               ok(`Type '${key}' validado`);
             }
           }
         } else if (Object.keys(TYPE_OPTIONS).length > 0) {
-          bad('Campo Type não encontrado no GitHub Project, mas typeOptions está configurado', `remova typeOptions de manage.config.json`);
+          bad('Campo Type não encontrado no GitHub Project, mas typeOptions está configurado', `remova typeOptions de .prismanage/config.json`);
         } else {
           ok('Campo Type não configurado (typeOptions vazio)');
         }

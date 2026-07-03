@@ -45,7 +45,7 @@ export default {
    * @param {object} ctx — contexto injetado pelo engine
    * @param {object} ctx.log        — { info, warn, error, debug }
    * @param {object} ctx.paths      — { root, dist, content, scripts }
-   * @param {object} ctx.config     — conteúdo de manage.config.json
+   * @param {object} ctx.config     — conteúdo de .prismanage/config.json (ou manage.config.json legado)
    * @param {object} ctx.args       — { positional, flags, dryRun }
    *
    * @returns {Promise<{

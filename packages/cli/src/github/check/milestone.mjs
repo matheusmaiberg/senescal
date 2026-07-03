@@ -16,7 +16,7 @@
  */
 
 import { requireToken } from '../lib/github.mjs';
-import { REQUIRE_MILESTONE, REPO_OWNER, REPO_NAME } from '../lib/config.mjs';
+import { REQUIRE_MILESTONE, repoPath } from '../lib/config.mjs';
 import { ghCli, getCurrentBranch } from '../lib/sh.mjs';
 
 export default {
@@ -70,7 +70,7 @@ export default {
     try {
       const raw = ghCli([
         'api',
-        `repos/${REPO_OWNER}/${REPO_NAME}/issues/${issueNumber}`,
+        repoPath('issues', issueNumber),
       ]);
       issue = JSON.parse(raw);
     } catch (err) {

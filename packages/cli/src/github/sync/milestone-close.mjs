@@ -16,7 +16,7 @@
 
 import { requireToken } from '../lib/github.mjs';
 import { ghCli } from '../lib/sh.mjs';
-import { REPO_OWNER, REPO_NAME } from '../lib/config.mjs';
+import { repoPath } from '../lib/config.mjs';
 import {
   resolveMilestone,
   getActiveMilestone,
@@ -78,7 +78,7 @@ export default {
     try {
       const raw = ghCli([
         'api',
-        `repos/${REPO_OWNER}/${REPO_NAME}/issues`,
+        repoPath('issues'),
         '-X', 'GET',
         '-f', `milestone=${milestone.number}`,
         '-f', 'state=open',
@@ -137,7 +137,7 @@ export default {
     try {
       ghCli([
         'api',
-        `repos/${REPO_OWNER}/${REPO_NAME}/milestones/${milestone.number}`,
+        repoPath('milestones', milestone.number),
         '-X', 'PATCH',
         '-f', 'state=closed',
       ]);

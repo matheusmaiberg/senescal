@@ -24,7 +24,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 
 import { requireToken } from '../lib/github.mjs';
 import { ghCli } from '../lib/sh.mjs';
-import { REPO_OWNER, REPO_NAME } from '../lib/config.mjs';
+import { repoPath } from '../lib/config.mjs';
 import {
   getActiveMilestone,
   resolveMilestoneDocPath,
@@ -120,7 +120,7 @@ export default {
     try {
       const raw = ghCli([
         'api',
-        `repos/${REPO_OWNER}/${REPO_NAME}/milestones/${active.number}`,
+        repoPath('milestones', active.number),
       ]);
       milestone = JSON.parse(raw);
     } catch (err) {

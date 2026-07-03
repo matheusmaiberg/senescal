@@ -21,16 +21,37 @@ import { join, relative } from 'node:path';
 import { ghCli } from './sh.mjs';
 import { execRESTAsync } from './transport/graphql.mjs';
 import { memoizeSync } from '#lib/cache';
-import { REPO_OWNER, REPO_NAME } from './config.mjs';
+import { REPO_OWNER, REPO_NAME, requireRepo } from './config.mjs';
 import { loadManageConfig } from '#lib/manage-config';
 import { resolvePaths } from '../../_engine/root.mjs';
 
+/**
+ * Guard fail-loud: owner e name DEVEM estar preenchidos antes de construir
+ * qualquer URL REST. Evita requests silenciosos para /repos///milestones.
+ * Lança com mensagem clara e instrução de correção.
+ */
+function assertRepoConfigured() {
+  requireRepo('owner', REPO_OWNER);
+  requireRepo('name',  REPO_NAME);
+}
+
 // ─── Estado local ─────────────────────────────────────────────────────────────
 
+/**
+ * Resolve o path do arquivo de milestone ativo.
+ * Caminho canônico: <root>/.prismanage/milestone-active.json
+ * Fallback legado:  <root>/.milestone-active.json  (se existir; sem warn — arquivo local)
+ */
 function activeFilePath() {
   const cfg = loadManageConfig();
   const root = cfg._root ?? process.cwd();
-  return join(root, '.milestone-active.json');
+  const canonical = join(root, '.prismanage', 'milestone-active.json');
+  const legacy    = join(root, '.milestone-active.json');
+  // Se o arquivo legado existir e o canônico não, use o legado (compat transparente).
+  if (!existsSync(canonical) && existsSync(legacy)) {
+    return legacy;
+  }
+  return canonical;
 }
 
 /**
@@ -76,6 +97,7 @@ const getActiveMilestoneDocPathImpl = memoizeSync(function getActiveMilestoneDoc
   if (!active) return null;
 
   try {
+    assertRepoConfigured();
     const raw = ghCli([
       'api',
       `repos/${REPO_OWNER}/${REPO_NAME}/milestones/${active.number}`,
@@ -107,6 +129,7 @@ export { getActiveMilestoneDocPathImpl as getActiveMilestoneDocPath };
  * @returns {Array<{ number: number, title: string, state: string, open_issues: number, closed_issues: number, due_on: string|null }>}
  */
 export const listMilestones = memoizeSync(function listMilestones({ state = 'open' } = {}) {
+  assertRepoConfigured();
   const raw = ghCli([
     'api',
     `repos/${REPO_OWNER}/${REPO_NAME}/milestones`,
@@ -124,6 +147,7 @@ export const listMilestones = memoizeSync(function listMilestones({ state = 'ope
  * @returns {Promise<Array<{ number: number, title: string, state: string, open_issues: number, closed_issues: number, due_on: string|null }>>}
  */
 export async function listMilestonesAsync({ state = 'open' } = {}) {
+  assertRepoConfigured();
   return execRESTAsync(`/repos/${REPO_OWNER}/${REPO_NAME}/milestones?state=${state}&per_page=100`);
 }
 
@@ -154,6 +178,7 @@ export function resolveMilestone(titleQuery) {
  * @returns {{ number: number, title: string, state: string }}
  */
 export function createMilestone({ title, description = '', dueOn } = {}) {
+  assertRepoConfigured();
   const args = [
     'api',
     `repos/${REPO_OWNER}/${REPO_NAME}/milestones`,
@@ -173,6 +198,7 @@ export function createMilestone({ title, description = '', dueOn } = {}) {
  * @param {number} milestoneNumber
  */
 export function setIssueMilestone(issueNumber, milestoneNumber) {
+  assertRepoConfigured();
   ghCli([
     'api',
     `repos/${REPO_OWNER}/${REPO_NAME}/issues/${issueNumber}`,

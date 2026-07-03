@@ -58,7 +58,7 @@ Estampa o núcleo (`prd/ears/tasks/status/decisions/context`) a partir de `prism
 - `--with-runbook` — cria também `runbook.md` (opcional: só features com deploy/flag/secret/cron)
 - `--overwrite` — regenera arquivos existentes · `--dry-run` — lista sem escrever
 
-Depois é só **preencher** o conteúdo. A convenção (núcleo obrigatório, enum de status) vive no bloco `specs` do `manage.config.json`; valide com `docs check conventions` e veja o painel com `docs check prds`.
+Depois é só **preencher** o conteúdo. A convenção (núcleo obrigatório, enum de status) vive no bloco `specs` do `.prismanage/config.json`; valide com `docs check conventions` e veja o painel com `docs check prds`.
 
 ## Issues GitHub automáticas (3 níveis)
 
@@ -81,7 +81,7 @@ prismanage github make issue --title "TG-03 — Ledger" --milestone 2 --body "..
 --dry-run             Preview sem chamar o gh
 ```
 
-Config em `manage.config.json` bloco `issues`: `labels` (mapa severity→label), `default_assignee`, `title_prefix`.
+Config em `.prismanage/config.json` bloco `issues`: `labels` (mapa severity→label), `default_assignee`, `title_prefix`.
 
 ### Sub-issues — `github sync subtasks`
 
@@ -174,7 +174,7 @@ prismanage github sync state N review --note "gates verdes; desvios: nenhum" --a
 prismanage github sync state N fix-1 --note "2 bugs encontrados" --actor pr-reviewer
 ```
 
-Override do mapa modelo via `manage.config.json`:
+Override do mapa modelo via `.prismanage/config.json`:
 ```json
 { "journal": { "actors": { "qa-bot": "gemini" } } }
 ```
@@ -273,13 +273,13 @@ Regras do modelo:
 - **Cada agente** (inclusive a sessão "principal") trabalha numa **worktree própria** com ref próprio (`agent/<nome>`) — nunca detached puro (commit sem ref vira dangling).
 - ⚠️ **Limite:** isto **não** impede tecnicamente um 2º CLI (ex.: Kimi, que não roda os hooks do Claude) de colidir se apontado pro **mesmo** dir. A barreira real continua sendo *1 worktree por CLI*; o master-fixo só remove a tentação de trabalhar no dir principal. Ver hooks em `.claude/hooks/` e o skill `prismanage-guard`.
 
-**Config** (em `manage.config.json`, bloco `agents`): `worktreesDir` (default `worktrees`), `integrationBranch` (default `master`), `branchPrefix` (default `agent/`). O dir `worktrees/` é gitignorado (paths locais da máquina).
+**Config** (em `.prismanage/config.json`, bloco `agents`): `worktreesDir` (default `worktrees`), `integrationBranch` (default `master`), `branchPrefix` (default `agent/`). O dir `worktrees/` é gitignorado (paths locais da máquina).
 
 ### Sincronização automática com o remoto (`git.autoSync`)
 
 Regra de ouro multi-agente: **auto-`fetch` sim, auto-`pull`/`checkout` no working dir principal jamais** — `fetch` só mexe em refs/object-store (seguro com árvore suja e compartilhada entre worktrees); `pull`/`checkout` no root é perigoso quando outra aba está editando.
 
-Governado pelo bloco `git` em `manage.config.json` (`autoSync` default `true`, `remote` default `origin`). Com `autoSync` ligado:
+Governado pelo bloco `git` em `.prismanage/config.json` (`autoSync` default `true`, `remote` default `origin`). Com `autoSync` ligado:
 - **`agent sync start`** faz `git fetch` e cria a worktree a partir de **`origin/<integrationBranch>`** (nasce atualizada, mesmo que o `master` local esteja velho). Desligue numa chamada com `--no-sync`, ou force uma base com `--base <ref>`.
 - **`github sync done`** troca o antigo `git checkout master && git pull` por `git fetch` + fast-forward **só se** você estiver em `master` com a árvore limpa; caso contrário, só sincroniza o remote-tracking sem tocar a working tree.
 
