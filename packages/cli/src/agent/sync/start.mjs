@@ -8,7 +8,7 @@
  */
 
 import { existsSync, writeFileSync, readFileSync, mkdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, isAbsolute, dirname } from 'node:path';
 import {
   agentConfig,
   validateName,
@@ -101,17 +101,26 @@ export default {
       // git rev-parse --git-path info/exclude na própria worktree retorna o
       // caminho correto independente da topologia (.git dir vs arquivo).
       // Cria info/ se não existir; operação idempotente.
-      const gitPathRes = git(['rev-parse', '--git-path', 'info/exclude'], { cwd: wtPath, allowFail: true });
-      const excludeFile = gitPathRes.ok && gitPathRes.stdout.trim()
-        ? join(wtPath, gitPathRes.stdout.trim())
+      // --git-path pode retornar caminho ABSOLUTO (comum no Windows/worktrees);
+      // join(wtPath, absoluto) gerava caminho inválido e o erro morria mudo
+      // (bug pego em verificação de campo pós-v0.4.0, issue #3).
+      const rawGitPath = git(['rev-parse', '--git-path', 'info/exclude'], { cwd: wtPath, allowFail: true });
+      const trimmed = rawGitPath.ok ? rawGitPath.stdout.trim() : '';
+      const excludeFile = trimmed
+        ? (isAbsolute(trimmed) ? trimmed : join(wtPath, trimmed))
         : join(paths.root, '.git', 'worktrees', name, 'info', 'exclude');
       const excludeEntry = '\n# worktree owner marker (local, nao commitar)\n.agent-owner\n';
+      let excludeNote;
       try {
-        const excludeDir = join(excludeFile, '..');
+        const excludeDir = dirname(excludeFile);
         if (!existsSync(excludeDir)) mkdirSync(excludeDir, { recursive: true });
         const existing = existsSync(excludeFile) ? readFileSync(excludeFile, 'utf-8') : '';
         if (!existing.includes('.agent-owner')) writeFileSync(excludeFile, existing + excludeEntry, 'utf-8');
-      } catch { /* best-effort */ }
+      } catch (err) {
+        // best-effort, mas NUNCA mudo: falha aparece no resultado do comando.
+        excludeNote = `aviso: exclude do .agent-owner falhou (${err.message})`;
+      }
+      if (excludeNote) log.warn(excludeNote);
       // Registra o nonce no disco da máquina criadora (~/.prismanage/sessions/<nonce>)
       claimSession(nonce);
     } catch { /* best-effort — não impede a criação da worktree */ }
