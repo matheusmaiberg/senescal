@@ -65,11 +65,13 @@ export function resolveMilestoneArg(args, { flagName = 'milestone', usageHint = 
  * @returns {{ issue?: object, meta?: object, fail?: object }}
  */
 export function requireIssueArg(args, commandLabel, { withBody = false } = {}) {
-  const ref = args.positional?.[0];
+  // Posicional OU --issue <n> (DX: consistente com --milestone dos outros comandos)
+  const flagRef = args.flags?.issue != null && args.flags.issue !== true ? String(args.flags.issue) : null;
+  const ref = args.positional?.[0] ?? flagRef;
   if (!ref) {
     return {
       fail: fail(
-        'Argumento obrigatório: número (#N) ou substring do título da issue',
+        'Argumento obrigatório: número (#N), substring do título ou --issue <n>',
         `Uso: prismanage github ${commandLabel} <#issue>`,
       ),
     };

@@ -8,7 +8,7 @@
  * Comando: prismanage github check ears [--milestone <n>]
  */
 
-import { listMilestoneIssues, parseEarsIds } from '../lib/github.mjs';
+import { listMilestoneIssues, expandEarsRanges } from '../lib/github.mjs';
 import { requireAuth, resolveMilestoneArg, fail, succeed } from '../lib/plugin-kit.mjs';
 import { ghCli } from '../lib/sh.mjs';
 import { REPO_OWNER, REPO_NAME } from '../lib/config.mjs';
@@ -39,7 +39,7 @@ export default {
     const milestone = JSON.parse(
       ghCli(['api', `repos/${REPO_OWNER}/${REPO_NAME}/milestones/${milestoneNumber}`]),
     );
-    const declared = parseEarsIds(milestone.description ?? '');
+    const declared = expandEarsRanges(milestone.description ?? '');
 
     if (declared.length === 0) {
       return fail(
@@ -57,7 +57,7 @@ export default {
     const declaredPrefixes = new Set(declared.map((id) => id.split('-')[0]));
 
     for (const issue of issues) {
-      for (const id of parseEarsIds(`${issue.title}\n${issue.body}`)) {
+      for (const id of expandEarsRanges(`${issue.title}\n${issue.body}`)) {
         if (coverage.has(id)) coverage.get(id).push(issue.number);
         else if (declaredPrefixes.has(id.split('-')[0])) {
           if (!undeclared.has(id)) undeclared.set(id, []);
