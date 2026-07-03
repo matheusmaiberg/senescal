@@ -57,6 +57,12 @@ Toda issue que você escreve tem EXATAMENTE estas seções:
                           roda `prismanage github check gates <n>` — ele NÃO escolhe comandos
 ```
 
+**Regra de cobertura dos gates (lição da pernoyt#19, 3 findings E que os gates não viram):**
+os gates devem cobrir os PONTOS DE INTEGRAÇÃO do que a issue cria, não só o diretório novo.
+Se a issue cria um adapter, o gate testa também o consumidor (rota/router/registry); se cria
+superfície HTTP, declara gate de teste de rota; se toca tipos compartilhados, o gate roda a
+suíte dos consumidores. Gate estreito = review paga fix cycle que a especificação evitaria.
+
 O formato é validado por CÓDIGO: `prismanage github check playbook <n>` (gate de erro).
 Depois de criar as issues, rode `prismanage github sync deps --milestone <n>` (converte
 "Depende de: #N" em dependências nativas do GitHub) e `prismanage github check ears

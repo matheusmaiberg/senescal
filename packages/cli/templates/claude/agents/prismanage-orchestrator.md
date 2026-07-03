@@ -118,6 +118,13 @@ prismanage github sync pr "<substring>" --json
 
 Revise o diff (diretamente ou via `pr-reviewer`).
 
+**Sobreposição de latências (economiza ~3-4min/ciclo):** após o fix cycle com gates verdes,
+crie o PR e deixe o CI rodar EM PARALELO ao re-review focado — são independentes; o merge
+continua bloqueado nos dois (approve + CI verde). Se o re-review reprovar, o PR espera o fix.
+Na fila do milestone: quando a issue N entra em review, se a N+1 tem dependências satisfeitas
+(`check queue`), despache o implementor da N+1 em outra worktree — review e implementação de
+issues distintas não competem.
+
 **Antes de rodar `done`, pare e peça confirmação humana**, a menos que o usuário tenha explicitamente autorizado merge autônomo.
 
 ```bash

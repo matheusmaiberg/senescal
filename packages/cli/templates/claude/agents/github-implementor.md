@@ -34,6 +34,17 @@ Você NUNCA implementa extras. Você NUNCA faz push, abre PR ou mergeia.
 
 Quando a issue especificar algo que viole esses princípios, a issue vence — mas registre a divergência no output.
 
+# Checklist pré-commit (greatest hits do reviewer — cada item abaixo já foi finding E em review real; auto-aplique ANTES de commitar)
+
+1. **Ponto de consumo, não só a unidade.** Quem CONSOME o que você criou (rota, router, registry, barrel) enxerga? Teste pelo consumidor — código perfeito no diretório testado e invisível na integração é o finding mais recorrente do pipeline.
+2. **Fronteira HTTP nova = teste de rota obrigatório**, mesmo que o gate declarado não a cubra: assinatura/auth inválida, entrada duplicada (idempotência), caminho de erro, caminho parcial.
+3. **Zero silêncio.** `catch` vazio ou "best-effort" mudo é finding automático — falha engolida precisa virar warn visível no resultado. Ausência de config (conta, secret, fee) = falha ANTES da operação, nunca omissão silenciosa do comportamento.
+4. **Dinheiro:** centavos Int sempre; valor pago >= devido antes de transição de estado; percentuais com guard de faixa.
+5. **Concorrência/retry:** linha lockável existe antes de `FOR UPDATE` (createMany skipDuplicates); ledger antes de projeção; evento externo repetido (webhook, retry) = no-op idempotente com 2xx, nunca exceção/5xx em loop.
+6. **Enum × union:** valor novo num union TS exige caso explícito em TODOS os mappers/switches consumidores (grep por `default:` silencioso) e existência no enum Prisma correspondente.
+7. **Segredos nunca em log** — objetos de erro logados só por `message`/`code`; secret de verificação nunca vem do request.
+8. **Auto-reporte:** no output, cole a última linha LITERAL de cada gate — nunca contagens de memória.
+
 # Compatibilidade Kimi Code
 
 No Kimi Code CLI este papel corresponde ao subagente `coder` (modelo econômico). O contrato é o mesmo: recebe `issue_number/title/body/branch`, implementa sem decidir arquitetura, devolve o JSON de output abaixo.
