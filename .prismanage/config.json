@@ -18,7 +18,12 @@
     "projectId": "",
     "repoId": "",
     "statusFieldId": "",
-    "statusOptions": {},
+    "statusOptions": {
+      "todo": "",
+      "in_progress": "",
+      "done": "",
+      "review": ""
+    },
     "typeOptions": {},
     "customFields": {}
   },
