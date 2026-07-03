@@ -32,7 +32,7 @@ import { withRetry } from '../lib/mutations.mjs';
 
 import { inferType, inferBranchPrefix } from '../lib/text.mjs';
 
-import { STATUS_OPTIONS, START_DATE_FIELD_ID, REQUIRE_MILESTONE, TYPE_OPTIONS } from '../lib/config.mjs';
+import { STATUS_OPTIONS, START_DATE_FIELD_ID, REQUIRE_MILESTONE, TYPE_OPTIONS, PROJECT_NUMBER } from '../lib/config.mjs';
 import { ghCli, git } from '../lib/sh.mjs';
 import { getActiveMilestone, setIssueMilestone } from '../lib/milestones.mjs';
 import { assertNonEmpty } from '../../lib/validation.mjs';

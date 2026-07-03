@@ -18,6 +18,7 @@ import {
   findPR,
   findIssue,
   findProjectItemForPR,
+  findProjectItemForIssue,
   moveToStatus,
   execGraphQLSubIssues,
 } from '../lib/github.mjs';
@@ -26,6 +27,7 @@ import { ghCli, getCurrentBranch, sh } from '../lib/sh.mjs';
 
 import { STATUS_OPTIONS } from '../lib/config.mjs';
 import { git, gitConfig } from '../../lib/git.mjs';
+import { parsePrNumber } from '../lib/sync-helpers.mjs';
 
 function getPRStatus(prNumber) {
   const raw = ghCli([
@@ -166,16 +168,53 @@ export default {
       }
     }
 
-    // Mover issue vinculada para Done
-    log.info('Movendo issue para "Done"...');
-    let issueNumber;
+    // Mover issue(s) vinculada(s) para Done — resolução determinística
+    log.info('Resolvendo issue(s) vinculada(s) ao PR...');
+    const issueNumbers = [];
     try {
-      const issue = findIssue(pr.title);
-      issueNumber = issue.number;
-      await moveToStatus(issue.itemId, STATUS_OPTIONS.done);
+      // (a) Fonte primária: closingIssuesReferences via gh pr view
+      const prData = JSON.parse(
+        ghCli(['pr', 'view', String(pr.number), '--json', 'closingIssuesReferences,headRefName'], { cwd: repoRoot }),
+      );
+      const closingRefs = prData.closingIssuesReferences ?? [];
+      for (const ref of closingRefs) {
+        if (ref.number) issueNumbers.push(ref.number);
+      }
+
+      // (b) Fallback: padrão issue-(\d+) no head ref da branch
+      if (issueNumbers.length === 0 && prData.headRefName) {
+        const m = prData.headRefName.match(/issue-(\d+)/i);
+        if (m) issueNumbers.push(Number(m[1]));
+      }
+
+      // (c) Último recurso: fuzzy por título (com warn explícito)
+      if (issueNumbers.length === 0) {
+        log.warn(
+          `Nenhuma issue encontrada via closingIssuesReferences nem pela branch — tentando fuzzy por título "${pr.title}" (último recurso)`,
+        );
+        try {
+          const fuzzy = findIssue(pr.title);
+          issueNumbers.push(fuzzy.number);
+        } catch (err) {
+          log.warn(`Fuzzy por título também falhou: ${err.message}`);
+        }
+      }
     } catch (err) {
-      log.warn(`Não foi possível mover issue para Done: ${err.message}`);
+      log.warn(`Erro ao resolver issues vinculadas: ${err.message}`);
     }
+
+    let firstIssueNumber;
+    for (const num of issueNumbers) {
+      try {
+        const item = findProjectItemForIssue(num);
+        await moveToStatus(item.itemId, STATUS_OPTIONS.done);
+        log.info(`Issue #${num} movida para Done`);
+        if (!firstIssueNumber) firstIssueNumber = num;
+      } catch (err) {
+        log.warn(`Não foi possível mover issue #${num} para Done: ${err.message}`);
+      }
+    }
+    const issueNumber = firstIssueNumber;
 
     // Mover PR para Done no projeto
     log.info('Movendo PR para "Done" no projeto...');
