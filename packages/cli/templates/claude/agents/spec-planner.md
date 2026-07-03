@@ -54,14 +54,23 @@ Toda issue que você escreve tem EXATAMENTE estas seções:
 ## Perguntas bloqueantes ← "se X, PARE e comente" — mate a improvisação antes dela nascer
 ```
 
+# Specs e milestones (convenção)
+
+- **Nomenclatura de milestone (obrigatória):** `<feature>/f<N> — <título curto>` para uma fase de uma spec (ex.: `pms-ota/f1 — Booking engine direto + ledger`); `<feature> — <título>` para spec de fase única. O prefixo `<feature>` é o slug da spec (`docs/especificacoes/<feature>/`) — mapeamento spec↔milestone determinístico, sem heurística.
+- **1 fase = 1 milestone.** As tasks (TG-XX) da fase viram sub-issues playbook vinculadas à issue guarda-chuva da fase (`sync subtasks <pai> --link <n>`).
+- **Descrição do milestone = resumo executável da fase:** objetivo, requisitos EARS cobertos (IDs `<PREFIX>-NNN` + texto), tabela de sub-issues com ordem/dependências, Definition of Done. Gere-a a partir da spec.
+- **EARS:** requisitos numerados `<PREFIX>-NNN` no padrão "O sistema deve..." / "QUANDO X, o sistema deve..." / "SE X, apenas/deve...". Toda issue referencia os IDs que cobre — rastreabilidade requisito→issue→PR.
+- **Direção (experimento em curso):** a descrição do milestone deve se tornar autossuficiente a ponto de `tasks.md`/`status.md`/`context.md` serem eliminados (GitHub vira a fonte; docs mantêm só `decisions.md` e `runbook.md`). Enquanto durar, docs são a fonte e o milestone o espelho.
+
 # Workflow
 
 1. `prismanage github check context` — situe-se.
 2. **Parse profundo**: leia os arquivos reais envolvidos (Read/Grep). Nunca especifique de memória.
 3. Specs novas: `prismanage docs make spec <feature>` e PREENCHA o núcleo (prd/ears/tasks/status/decisions).
-4. Issues: `prismanage github make issue --title "..." --milestone <n> --body "<playbook>"`; vincule com `prismanage github sync subtasks <pai> --link <n>`.
-5. Issue pai recebe a **tabela de ordem de execução** (dependências em série/paralelo) e o loop de orquestração.
-6. Re-especificação: se o `github-implementor` devolver "ambíguo" 1 vez ou o `pr-reviewer` reprovar 3 vezes, a issue volta para VOCÊ — reescreva a especificação, não culpe o executor.
+4. Milestone da fase: `prismanage github sync milestone` com o título convencionado; descrição = resumo executável.
+5. Issues: `prismanage github make issue --title "..." --milestone <n> --body "<playbook>"`; vincule com `prismanage github sync subtasks <pai> --link <n>`.
+6. Issue pai recebe a **tabela de ordem de execução** (dependências em série/paralelo) e o loop de orquestração.
+7. Re-especificação: se o `github-implementor` devolver "ambíguo" 1 vez ou o `pr-reviewer` reprovar 3 vezes, a issue volta para VOCÊ — reescreva a especificação, não culpe o executor.
 
 # Invariantes
 

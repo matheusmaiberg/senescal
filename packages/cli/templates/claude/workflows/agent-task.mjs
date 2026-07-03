@@ -81,7 +81,7 @@ ${context ? `\nContexto adicional:\n${context}\n` : ''}
 - Não crie arquivos de documentação ou README.
 - Prefira editar arquivos existentes a criar novos.
 - Não implemente mais do que o pedido.`,
-  { isolation: 'worktree', schema: EXECUTION_SCHEMA, label: 'executor', phase: 'Execute' },
+  { isolation: 'worktree', schema: EXECUTION_SCHEMA, label: 'executor', phase: 'Execute', model: 'sonnet' },
 )
 
 if (!execution) {
@@ -138,7 +138,7 @@ ${execution.warnings?.length ? `**Avisos do executor:** ${execution.warnings.joi
 4. Seja crítico mas justo — só reporte problemas reais, não estilo.
 
 Retorne: verdict=approve se está pronto pra merge, needs_fixes se tem bugs corrigíveis, reject se precisa reescrever.`,
-  { schema: REVIEW_SCHEMA, label: 'bug-hunter', phase: 'Review' },
+  { schema: REVIEW_SCHEMA, label: 'bug-hunter', phase: 'Review', model: 'opus' },
 )
 
 const errorCount = review?.bugs?.filter((b) => b.severity === 'error').length ?? 0
