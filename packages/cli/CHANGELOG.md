@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.3.0 — 2026-07-03
+
+### Features
+
+- **actors**: atores nos comentários + plugin sync review assinado (#4) (33899d6)
+
+### Fixes
+
+- **actors**: valida ator antes de efeitos colaterais + limite de body no review (#4 review c1) (c0df59a)
+
+### Outros
+
+- Merge feat/issue-4 — atores nos comentarios + sync review assinado (#4) (f5a56da)
+
 ## v0.2.0 — 2026-07-03
 
 ### Features
