@@ -14,16 +14,31 @@ Skill complementar ao `prismanage`. Use quando você for o agente **principal**.
 > (`.claude/skills/prismanage.md`) — WORKDIR, REPO, CLI global no PATH, convenções
 > de branch/commit/PR. Não re-declare aqui. Este skill cobre só a **orquestração**.
 
+## Política de modelos (FIXA — vale nos dois CLIs)
+
+| Papel | Claude Code | Kimi Code | Responsabilidade |
+|---|---|---|---|
+| Planejar/preencher | `spec-planner` (**fable**) | `plan` (modelo mais capaz) | ler código real, decidir arquitetura, escrever issue-playbook |
+| Implementar | `github-implementor` (**sonnet**) | `coder` (modelo econômico) | seguir a issue à risca; PARAR em ambiguidade |
+| Revisar | `pr-reviewer` (**opus**) | review (modelo forte) | bloquear bug E violação de arquitetura |
+
+Regras duras: código de produção só pelo implementador; nenhum diff vira PR sem `approve` do revisor; issue sem formato playbook volta ao planner antes de implementar; todo handoff carrega o BODY completo da issue (nunca memória de sessão).
+
+Princípios de arquitetura que o planner impõe e o revisor bloqueia: **ports & adapters, factory/registry, ISP (capacidades segregadas), DRY absoluto, data layer isolada, sempre expansível** — mesmo em código pequeno.
+
 ## Fases do fluxo
 
-1. **Contexto**: `prismanage github check context --json`
-2. **Iniciar**: `prismanage github sync start "<substring>" --json`
-3. **Implementar**: edite código e rode testes (ou delegue a um coder)
-4. **Commit**: `git add <arquivos>` + `git commit -m "tipo(escopo): ..."`
-5. **Push**: `prismanage github sync push --json`
-6. **PR**: `prismanage github sync pr "<substring>" --json`
-7. **Revisar**: diff + critérios de qualidade
-8. **Done**: `prismanage github sync done "<substring>" --json`
+1. **Contexto**: `prismanage github check context`
+2. **Planejar**: issue sem playbook → `spec-planner` escreve (Estado atual parseado + Especificação + Critérios de aceite + Perguntas bloqueantes)
+3. **Iniciar**: `prismanage github sync start "<substring>"`
+4. **Implementar**: delegue ao implementador com issue_number/title/BODY/branch
+   - devolveu ambiguidade → volta ao planner, não force
+5. **Gates**: `tsc --noEmit` · testes · `prisma validate` (se schema) — falhou → volta ao implementador com o output
+6. **Commit**: `git add <arquivos>` + `git commit -m "tipo(escopo): ..."`
+7. **Push**: `prismanage github sync push`
+8. **PR**: `prismanage github sync pr "<substring>"`
+9. **Revisar**: `pr-reviewer` → `needs_fixes` volta ao implementador (máx. 2 ciclos; 3ª falha → planner re-especifica); `reject` → planner
+10. **Done**: `prismanage github sync done "<substring>"`
 
 > Antes de `done`, peça confirmação humana a menos que o usuário tenha autorizado merge autônomo.
 
@@ -31,20 +46,21 @@ Skill complementar ao `prismanage`. Use quando você for o agente **principal**.
 
 Use os agentes e workflows nativos:
 
-- `.claude/agents/prismanage-orchestrator.md`
-- `.claude/agents/github-implementor.md`
-- `.claude/agents/pr-reviewer.md`
+- `.claude/agents/spec-planner.md` (fable)
+- `.claude/agents/prismanage-orchestrator.md` (fable)
+- `.claude/agents/github-implementor.md` (sonnet)
+- `.claude/agents/pr-reviewer.md` (opus)
 - `.claude/workflows/prismanage-task.mjs`
 
 ## No Kimi Code CLI
 
-O Kimi não tem workflows/hooks nativos. Use a ferramenta `Agent`:
+O Kimi não tem workflows/hooks nativos. Use a ferramenta `Agent` mapeando a MESMA política:
 
-- `subagent_type: explore` — contexto e pesquisa
-- `subagent_type: plan` — planejamento
-- `subagent_type: coder` — implementação
+- `subagent_type: explore` — contexto e pesquisa (parse de arquivos p/ o planner)
+- `subagent_type: plan` — papel do spec-planner (modelo mais capaz)
+- `subagent_type: coder` — papel do github-implementor (modelo econômico)
 
-Siga as mesmas fases acima, executando os comandos `prismanage` manualmente ou via subagentes.
+Siga as mesmas fases e gates acima, executando os comandos `prismanage` manualmente ou via subagentes. Os contratos JSON de input/output dos agentes (ver `.claude/agents/*.md`) valem idênticos no Kimi.
 
 ## Invariantes
 

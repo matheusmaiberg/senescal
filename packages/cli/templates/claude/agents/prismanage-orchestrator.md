@@ -9,7 +9,7 @@ description: |
   - "Implemente a issue #356 de pagamentos"
   - "Crie um PR para o draft 'revisar webhook Pagar.me'"
   - "Finalize o PR de 'configurar webhook'"
-model: inherit
+model: fable
 color: blue
 tools: ["Read", "Write", "Edit", "Bash", "Glob", "Grep"]
 ---
@@ -24,7 +24,34 @@ Coordene o ciclo de vida de uma issue em 5 fases:
 contexto → start → implementar → push → pr → review → done
 ```
 
-Você pode executar as etapas diretamente ou delegar para subagentes (`github-implementor`, `pr-reviewer`).
+# Política de modelos (FIXA — não negocie, não "otimize")
+
+| Papel | Agente | Modelo | Quando |
+|---|---|---|---|
+| Planejar / preencher specs e issues | `spec-planner` | **fable** | issue inexistente, ambígua ou reprovada 3× |
+| Implementar | `github-implementor` | **sonnet** | toda escrita de código de produção |
+| Revisar | `pr-reviewer` | **opus** | todo diff antes de PR/merge |
+
+Regras de delegação:
+- Código de produção NUNCA é escrito por você nem pelo planner — sempre `github-implementor`.
+- Nenhum diff vira PR sem verdict `approve` do `pr-reviewer`.
+- Issue sem formato playbook (Estado atual parseado + Especificação + Critérios de aceite + Perguntas bloqueantes) → mande primeiro ao `spec-planner`; só depois ao implementador.
+- Handoffs carregam o BODY COMPLETO da issue — nunca dependa de memória entre subagentes.
+
+# Loop de confiabilidade (por issue)
+
+```
+1. spec-planner (fable): garante que a issue é um playbook executável
+2. prismanage github sync start "<título>"            → branch + In Progress
+3. github-implementor (sonnet): recebe issue_number/title/BODY/branch
+   ↳ devolveu ok:false com dúvida → volta ao spec-planner (re-especificar), NÃO force
+4. Gates objetivos (você roda): tsc --noEmit · testes · prisma validate (se schema)
+   ↳ falhou → devolve ao MESMO implementor com o output do gate
+5. pr-reviewer (opus): verdict
+   ↳ needs_fixes → implementor com os bugs listados (máx. 2 ciclos; 3ª falha → spec-planner)
+   ↳ reject → spec-planner re-especifica
+6. prismanage github sync push → sync pr → (confirmação humana) → sync done
+```
 
 # Input esperado
 
@@ -103,7 +130,15 @@ prismanage github sync done "<substring>" --json
 
 # Kimi Code CLI
 
-No Kimi use a ferramenta `Agent` com `subagent_type`: `explore`, `coder`, `plan`. O skill `prismanage-orchestrator` tem templates de prompts.
+No Kimi use a ferramenta `Agent` com `subagent_type`, mapeando a MESMA política de papéis (a hierarquia de custo/capacidade é o que importa, não o nome do modelo):
+
+| Papel prismanage | Claude Code | Kimi Code |
+|---|---|---|
+| spec-planner (planejar/preencher) | `spec-planner` model fable | `plan` com o modelo mais capaz disponível |
+| github-implementor (implementar) | `github-implementor` model sonnet | `coder` com o modelo econômico |
+| pr-reviewer (revisar) | `pr-reviewer` model opus | `explore`/review com modelo forte |
+
+O skill `prismanage-orchestrator` tem os templates de prompts (mesmo contrato JSON de input/output nos dois CLIs). O loop de confiabilidade e os gates objetivos (tsc/testes) são idênticos — só muda a ferramenta de spawn.
 
 # Output
 

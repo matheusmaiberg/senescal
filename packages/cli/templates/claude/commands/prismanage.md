@@ -93,7 +93,15 @@ prismanage github sync subtasks 3 --create "TG-05 — ..."  # cria sub-issue (he
 
 ## Issues como playbook para subagentes (economia de modelo)
 
-**Divisão de trabalho:** o modelo caro (Opus) PLANEJA — lê o código, decide arquitetura, escreve as issues. O modelo barato (Sonnet, via `github-implementor`) IMPLEMENTA — segue a issue à risca. A issue é o contrato entre os dois: tudo que o implementador precisa deve estar NELA, não na sua memória.
+**Política de modelos — FIXA e determinística:**
+
+| Papel | Agente | Modelo | Kimi Code |
+|---|---|---|---|
+| Planejar / preencher specs+issues | `spec-planner` | **fable** | `plan` (modelo mais capaz) |
+| Implementar código de produção | `github-implementor` | **sonnet** | `coder` (modelo econômico) |
+| Revisar diff (crítico) | `pr-reviewer` | **opus** | review (modelo forte) |
+
+O planejador (fable) lê o código real, decide arquitetura — **ports & adapters, factory/registry, ISP, DRY, data layer isolada, sempre expansível** — e escreve a issue-playbook. O implementador (sonnet) segue a issue à risca e PARA em ambiguidade. O revisor (opus) bloqueia bug E violação de arquitetura. A issue é o contrato entre os três: tudo que o implementador precisa deve estar NELA, não na memória de sessão.
 
 **Toda issue destinada a subagente deve conter:**
 
@@ -107,10 +115,14 @@ prismanage github sync subtasks 3 --create "TG-05 — ..."  # cria sub-issue (he
 **Ordem de orquestração (issue pai):**
 
 ```
+0. Agent(spec-planner, model=fable) escreve/valida a issue-playbook
 1. prismanage github sync start "<titulo da sub-issue>"   → branch + In Progress
-2. Agent(github-implementor, model=sonnet) com issue_number/title/body/branch
-3. Agent(pr-reviewer) no diff → verdict approve/needs_fixes
-4. needs_fixes → devolver ao implementor COM os comentários (mesmo contexto)
+2. Agent(github-implementor, model=sonnet) com issue_number/title/BODY COMPLETO/branch
+   ↳ ok:false (ambiguidade) → volta ao spec-planner, NÃO force o implementor
+3. Gates objetivos: tsc --noEmit · testes · prisma validate (se schema)
+4. Agent(pr-reviewer, model=opus) no diff → verdict approve/needs_fixes/reject
+   ↳ needs_fixes → devolver ao implementor COM os bugs (máx. 2 ciclos; 3ª falha → spec-planner)
+   ↳ reject → spec-planner re-especifica
 5. prismanage github sync pr → prismanage github sync done --dry-run → done
 6. Próxima sub-issue (respeitar Depende de:)
 ```
