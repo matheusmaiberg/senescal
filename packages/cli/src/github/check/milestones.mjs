@@ -16,7 +16,7 @@
  */
 
 import { requireToken } from '../lib/github.mjs';
-import { listMilestones, getActiveMilestone } from '../lib/milestones.mjs';
+import { listMilestonesAsync, getActiveMilestone } from '../lib/milestones.mjs';
 
 export default {
   name: 'github-check-milestones',
@@ -38,7 +38,7 @@ export default {
 
     let milestones;
     try {
-      milestones = listMilestones({ state: showAll ? 'all' : 'open' });
+      milestones = await listMilestonesAsync({ state: showAll ? 'all' : 'open' });
     } catch (err) {
       return {
         ok: false,

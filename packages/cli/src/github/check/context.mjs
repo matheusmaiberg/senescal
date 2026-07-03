@@ -25,8 +25,9 @@
 import fsSync from 'node:fs';
 import nodePath from 'node:path';
 import { requireToken, listProjectItemsAsync } from '../lib/github.mjs';
-import { REPO_OWNER, REPO_NAME } from '../lib/config.mjs';
-import { getCurrentBranch, ghCliAsync } from '../lib/sh.mjs';
+import { REPO_OWNER, REPO_NAME, repoPath } from '../lib/config.mjs';
+import { getCurrentBranch } from '../lib/sh.mjs';
+import { execRESTAsync } from '../lib/transport/graphql.mjs';
 import { getActiveMilestone, getActiveMilestoneDocPath, listMilestonesAsync, resolveMilestoneDocPath, milestoneSlug } from '../lib/milestones.mjs';
 
 /**
@@ -120,21 +121,48 @@ export default {
     const repo = `${REPO_OWNER}/${REPO_NAME}`;
 
     const [prResult, boardResult, milestonesResult, ciRunsResult] = await Promise.allSettled([
+      // Item 2: gh pr list → REST /pulls?head=owner:branch (zero spawn)
       (async () => {
-        const prs = JSON.parse(
-          await ghCliAsync(['pr', 'list', '--head', branch, '--state', 'open', '--json', 'number,url,title,isDraft'])
+        const prs = await execRESTAsync(
+          `${repoPath('pulls')}?head=${REPO_OWNER}:${encodeURIComponent(branch)}&state=open&per_page=10`
         );
-        return prs[0] ?? null;
+        const raw = prs[0] ?? null;
+        if (!raw) return null;
+        // Normaliza shape REST → shape esperado pelo context (draft→isDraft, html_url→url)
+        return {
+          number: raw.number,
+          title: raw.title,
+          url: raw.html_url,
+          isDraft: raw.draft ?? false,
+        };
       })(),
       // listProjectItemsAsync usa getProjectIdAsync internamente — não bloqueia o event loop
       listProjectItemsAsync(),
       // listMilestonesAsync — variante async via fetch nativo (zero spawn)
       listMilestonesAsync({ state: 'all' }),
+      // Item 3: gh run list → REST /actions/runs?branch=... (zero spawn)
+      // paginate:false — o endpoint retorna envelope-objeto { total_count, workflow_runs:[...] };
+      // apenas a 1ª página é consumida (data[0].workflow_runs); páginas extras seriam
+      // round-trips sequenciais jogados fora — cortamos aqui para evitar latência desperdiçada.
       (async () => {
-        const runs = JSON.parse(
-          await ghCliAsync(['run', 'list', '--repo', repo, '--limit', '30', '--json', 'databaseId,conclusion,name,headBranch,url'], { timeout: 15000 })
+        const data = await execRESTAsync(
+          `${repoPath('actions', 'runs')}?branch=${encodeURIComponent(branch)}&per_page=30`,
+          { paginate: false }
         );
-        return runs.filter(r => r.conclusion === 'failure').slice(0, 3);
+        // REST retorna objeto { workflow_runs: [...] } envolvido por execRESTAsync como array
+        // execRESTAsync faz push do objeto inteiro (não é array de top-level), então extraímos
+        const runs = Array.isArray(data) && data[0]?.workflow_runs
+          ? data[0].workflow_runs
+          : (Array.isArray(data) ? data : []);
+        return runs
+          .filter(r => r.conclusion === 'failure')
+          .slice(0, 3)
+          .map(r => ({
+            name: r.name,
+            headBranch: r.head_branch,
+            url: r.html_url,
+            conclusion: r.conclusion,
+          }));
       })(),
     ]);
 
@@ -169,17 +197,11 @@ export default {
         milestoneActive = `#${activeMilestone.number} "${activeMilestone.title}"${stateTag}${progress}`;
         milestoneDoc = activeMilestoneDoc?.docPath ?? 'nenhum';
 
-        // Listar issues abertas do milestone via REST (best-effort)
+        // Listar issues abertas do milestone via REST (best-effort, zero spawn)
         try {
-          const issuesRaw = await ghCliAsync([
-            'api',
-            `repos/${repo}/issues`,
-            '-X', 'GET',
-            '-f', `milestone=${activeMilestone.number}`,
-            '-f', 'state=open',
-            '-f', 'per_page=100',
-          ]);
-          const issues = JSON.parse(issuesRaw);
+          const issues = await execRESTAsync(
+            `${repoPath('issues')}?milestone=${activeMilestone.number}&state=open&per_page=100`
+          );
           const numbers = issues.filter(i => !i.pull_request).map(i => i.number);
           issuesAbertas = numbers.length > 0 ? numbers.join(',') : 'nenhuma';
         } catch { /* best-effort */ }
@@ -230,13 +252,17 @@ export default {
     let ciErrors = [];
 
     await Promise.all([
-      // Reviews (só se houver PR)
+      // Item 4: gh pr view --json reviews,comments → 2 fetches REST paralelos (zero spawn)
       (async () => {
         if (!pr) return;
         try {
-          const data = JSON.parse(await ghCliAsync(['pr', 'view', String(pr.number), '--json', 'reviews,comments']));
-          const reviews = (data.reviews ?? []).filter(r => STATE_ICON[r.state] != null && r.body?.trim());
-          const comments = (data.comments ?? []).filter(c => c.body?.trim());
+          const [reviewsData, commentsData] = await Promise.all([
+            execRESTAsync(repoPath('pulls', pr.number, 'reviews')),
+            execRESTAsync(repoPath('issues', pr.number, 'comments')),
+          ]);
+          // REST reviews: { state, body, submitted_at, user } — normaliza para shape consumido
+          const reviews = (reviewsData ?? []).filter(r => STATE_ICON[r.state] != null && r.body?.trim());
+          const comments = (commentsData ?? []).filter(c => c.body?.trim());
           reviewCount = reviews.length + comments.length;
           hasChangesRequested = reviews.some(r => r.state === 'CHANGES_REQUESTED');
         } catch { /* best-effort */ }

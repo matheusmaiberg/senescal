@@ -21,7 +21,7 @@ import { join, relative } from 'node:path';
 import { ghCli } from './sh.mjs';
 import { execRESTAsync } from './transport/graphql.mjs';
 import { memoizeSync } from '#lib/cache';
-import { REPO_OWNER, REPO_NAME, requireRepo } from './config.mjs';
+import { REPO_OWNER, REPO_NAME, requireRepo, repoPath } from './config.mjs';
 import { loadManageConfig } from '#lib/manage-config';
 import { resolvePaths } from '../../_engine/root.mjs';
 
@@ -147,8 +147,7 @@ export const listMilestones = memoizeSync(function listMilestones({ state = 'ope
  * @returns {Promise<Array<{ number: number, title: string, state: string, open_issues: number, closed_issues: number, due_on: string|null }>>}
  */
 export async function listMilestonesAsync({ state = 'open' } = {}) {
-  assertRepoConfigured();
-  return execRESTAsync(`/repos/${REPO_OWNER}/${REPO_NAME}/milestones?state=${state}&per_page=100`);
+  return execRESTAsync(`${repoPath('milestones')}?state=${state}&per_page=100`);
 }
 
 /**

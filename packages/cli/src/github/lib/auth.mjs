@@ -6,6 +6,7 @@
  */
 
 import { ghCli, ghCliAsync } from './sh.mjs';
+import { loadManageConfig } from '#lib/manage-config';
 
 // ─── requireToken ─────────────────────────────────────────────────────────────
 
@@ -56,17 +57,31 @@ export function requireToken() {
 let _projectIdCache = null;
 
 /**
- * Resolve o node-id do GitHub Project pelo título via `gh project list`.
- * Cai no `fallback` se o lookup falhar (ex.: token sem scope read:project).
- * Cacheado por processo.
+ * Resolve o node-id do GitHub Project.
+ *
+ * Ordem de preferência:
+ *   1. Cache de processo (evita I/O repetido na mesma invocação)
+ *   2. `githubProject.projectId` do manage.config.json — retorna direto (zero spawn/fetch)
+ *   3. Lookup via `gh project list` — necessário apenas quando o config não tem o ID;
+ *      nesse caso emite fix_hint orientando a gravar o valor com `prismanage setup check github`.
  *
  * @param {string} owner    — login/org dona do projeto (ex.: 'my-org')
  * @param {string} title    — título exato do projeto (ex.: 'My Project')
- * @param {string} fallback — node-id configurado para usar se lookup falhar
+ * @param {string} fallback — node-id do env/config para usar quando não há lookup
  * @returns {string} node-id do ProjectV2
  */
 export function getProjectId(owner, title, fallback) {
   if (_projectIdCache) return _projectIdCache;
+
+  // Config-first: se já existe projectId no config, usa direto (zero spawn)
+  const cfg = loadManageConfig();
+  const configProjectId = cfg.githubProject?.projectId;
+  if (configProjectId) {
+    _projectIdCache = configProjectId;
+    return _projectIdCache;
+  }
+
+  // Sem ID no config — tenta descobrir via gh project list e avisa para gravar
   try {
     const out = ghCli(['project', 'list', '--owner', owner, '--format', 'json'], {
       timeout: 15000,
@@ -75,6 +90,11 @@ export function getProjectId(owner, title, fallback) {
     const match = projects.find((p) => p.title === title);
     if (match?.id) {
       _projectIdCache = match.id;
+      console.warn(
+        `[auth] projectId "${_projectIdCache}" descoberto via gh project list. ` +
+          'Grave em manage.config.json (githubProject.projectId) para eliminar este spawn:\n' +
+          '  prismanage setup check github',
+      );
       return _projectIdCache;
     }
     // Lookup não encontrou o projeto — avisa e usa fallback
@@ -97,8 +117,12 @@ export function getProjectId(owner, title, fallback) {
 
 /**
  * Variante assíncrona de getProjectId.
- * Permite iniciar o lookup de project list em paralelo com outros spawns
- * dentro de Promise.allSettled (evita serialização por spawnSync bloqueante).
+ *
+ * Mesma ordem de preferência da versão síncrona:
+ *   1. Cache de processo
+ *   2. Config-first (`githubProject.projectId`) — zero spawn/fetch
+ *   3. Lookup via `gh project list` com aviso de fix_hint
+ *
  * Compartilha o mesmo cache _projectIdCache que a versão síncrona.
  *
  * @param {string} owner
@@ -108,6 +132,16 @@ export function getProjectId(owner, title, fallback) {
  */
 export async function getProjectIdAsync(owner, title, fallback) {
   if (_projectIdCache) return _projectIdCache;
+
+  // Config-first: se já existe projectId no config, usa direto (zero spawn)
+  const cfg = loadManageConfig();
+  const configProjectId = cfg.githubProject?.projectId;
+  if (configProjectId) {
+    _projectIdCache = configProjectId;
+    return _projectIdCache;
+  }
+
+  // Sem ID no config — tenta descobrir via gh project list e avisa para gravar
   try {
     const out = await ghCliAsync(['project', 'list', '--owner', owner, '--format', 'json'], {
       timeout: 15000,
@@ -116,6 +150,11 @@ export async function getProjectIdAsync(owner, title, fallback) {
     const match = projects.find((p) => p.title === title);
     if (match?.id) {
       _projectIdCache = match.id;
+      console.warn(
+        `[auth] projectId "${_projectIdCache}" descoberto via gh project list. ` +
+          'Grave em manage.config.json (githubProject.projectId) para eliminar este spawn:\n' +
+          '  prismanage setup check github',
+      );
       return _projectIdCache;
     }
     console.warn(

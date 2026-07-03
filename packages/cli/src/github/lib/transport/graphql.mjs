@@ -217,10 +217,14 @@ export function execREST(path, opts = {}) {
  * Fallback para gh se fetch falhar.
  *
  * @param {string} path — ex: `/repos/owner/name/issues?milestone=1&per_page=100`
- * @param {{ method?: string, body?: string, headers?: Record<string,string> }} [opts]
+ * @param {{ method?: string, body?: string, headers?: Record<string,string>, paginate?: boolean }} [opts]
+ *   paginate (default: true) — quando false, busca apenas a primeira página.
+ *   Útil quando o endpoint retorna um envelope-objeto (ex.: /actions/runs) e o
+ *   caller só precisa da primeira página; evita round-trips sequenciais desnecessários.
  * @returns {Promise<Array<object>>}
  */
 export async function execRESTAsync(path, opts = {}) {
+  const paginate = opts.paginate !== false; // default true — preserva comportamento existente
   const auth = requireToken();
   if (auth.ok) {
     const method = opts.method ?? 'GET';
@@ -235,7 +239,12 @@ export async function execRESTAsync(path, opts = {}) {
     }
 
     const allItems = [];
-    let url = path.startsWith('http') ? path : `${REST_BASE}${path}`;
+    // Aceita path com ou sem barra inicial: repoPath() retorna `repos/...`
+    // (formato gh api) e os sites legados usam `/repos/...` — normalizar aqui
+    // evita URL colada (api.github.comrepos/...) em qualquer chamador.
+    let url = path.startsWith('http')
+      ? path
+      : `${REST_BASE}${path.startsWith('/') ? '' : '/'}${path}`;
 
     while (url) {
       const t0 = PROFILE ? Date.now() : 0;
@@ -270,7 +279,8 @@ export async function execRESTAsync(path, opts = {}) {
         allItems.push(page);
       }
 
-      // Seguir Link header para próxima página
+      // Seguir Link header para próxima página (somente se paginate=true)
+      if (!paginate) break;
       const linkHeader = resp.headers.get('Link') ?? '';
       const next = parseLinkNext(linkHeader);
       url = next;
