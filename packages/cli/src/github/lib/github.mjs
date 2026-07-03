@@ -140,6 +140,30 @@ export function addNativeBlockedBy(issueNumber, blockingIssueId) {
 
 export { withRetry, updateDraftIssueBody } from './mutations.mjs';
 
+// ─── Journal (diário de implementação por issue) ──────────────────────────────
+
+import {
+  appendJournalEntry as _appendJournalEntry,
+  renderJournalEntry,
+  hasJournalMarker,
+  isLastEntryDuplicate,
+  JOURNAL_MARKER,
+  JOURNAL_HEADER,
+} from './journal.mjs';
+
+export { renderJournalEntry, hasJournalMarker, isLastEntryDuplicate, JOURNAL_MARKER, JOURNAL_HEADER };
+
+/**
+ * Busca ou cria o comentário-diário de uma issue e acrescenta a entrada.
+ *
+ * @param {number} issueNumber
+ * @param {{ date: string, stage: string, text: string }} entry
+ * @returns {{ result: 'created'|'appended'|'skipped', commentId?: number, url?: string }}
+ */
+export function appendJournalEntry(issueNumber, entry) {
+  return _appendJournalEntry(REPO_OWNER, REPO_NAME, issueNumber, entry);
+}
+
 // ─── getProjectId ─────────────────────────────────────────────────────────────
 
 /**
