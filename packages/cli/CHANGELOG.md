@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.5.0 — 2026-07-03
+
+### Features
+
+- **sync-helpers**: adiciona parsePrNumber e normalizeStatus como helpers puros (#6) (364b802)
+
+### Fixes
+
+- **hooks,agent**: pre-push isenta deleções + chicken-and-egg; agent apaga dir (#6) (d1872b7)
+- **github**: corrige 5 bugs de sync/check (items 1-6 issue #6) (b1d5a28)
+- **templates**: pr-reviewer ganha Write — protocolo de arquivo do parecer exige criar review-c<N>.md (#3) (b3f79ab)
+
+### Outros
+
+- Merge feat/issue-6 — Kimi v2 CLI + bugs de campo (#6) (8c04dc3)
+
 ## v0.4.1 — 2026-07-03
 
 ### Fixes
