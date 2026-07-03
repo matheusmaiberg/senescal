@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import os from 'node:os';
 import path from 'node:path';
 import { sh, ghCli } from '../../github/lib/sh.mjs';
+import { runNpm } from './npm-exec.mjs';
 import { resolveNpmToken } from '../../lib/tokens.mjs';
 import { validateReadiness, resolveTagPrefix } from './ready.mjs';
 import { detectTarget, getTarget } from './registry.mjs';
@@ -23,7 +24,6 @@ import {
   prependChangelog,
 } from './conventional.mjs';
 
-const NPM = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 
 // ─── runReleasePipeline ───────────────────────────────────────────────────────
 
@@ -113,7 +113,7 @@ export async function runReleasePipeline(ctx, { channel, dir, targetSlug, versio
   } else {
     log.info('Executando testes…');
     try {
-      sh(NPM, ['test'], { cwd: dir, timeout: 300_000 });
+      runNpm(['test'], { cwd: dir, timeout: 300_000 });
       log.success('testes passaram');
     } catch (err) {
       const lines = err.message.split('\n');

@@ -9,10 +9,9 @@ import { existsSync, readFileSync, writeFileSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import os from 'node:os';
 import path from 'node:path';
-import { sh } from '../../../github/lib/sh.mjs';
+import { runNpm } from '../npm-exec.mjs';
 
 // Executável npm correto por plataforma
-const NPM = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 
 // ─── helpers internos ─────────────────────────────────────────────────────────
 
@@ -162,7 +161,7 @@ function build(dir, log) {
   }
 
   log.info('Executando npm run build…');
-  sh(NPM, ['run', 'build'], { cwd: dir, timeout: 120_000 });
+  runNpm(['run', 'build'], { cwd: dir, timeout: 120_000 });
   log.success('build concluído');
 }
 
@@ -205,7 +204,7 @@ function publish(dir, { version, channel, npmToken, dryRun, log }) {
     }
 
     log.info(`Publicando v${version} no canal "${channel}"${dryRun ? ' (dry-run)' : ''}…`);
-    sh(NPM, publishArgs, { cwd: dir, timeout: 120_000 });
+    runNpm(publishArgs, { cwd: dir, timeout: 120_000 });
 
     if (dryRun) {
       log.info('dry-run concluído — pacote NÃO publicado');
