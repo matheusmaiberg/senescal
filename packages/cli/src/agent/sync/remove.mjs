@@ -9,6 +9,7 @@
  */
 
 import { join } from 'node:path';
+import { rmSync, existsSync } from 'node:fs';
 import {
   validateName,
   branchExists,
@@ -75,7 +76,20 @@ export default {
     const nonce = readOwnerNonce(join(worktreePath(ctx, name)));
     if (nonce) revokeSession(nonce);
 
+    const wtPath = worktreePath(ctx, name);
     const done = teardownAgent(ctx, name, { deleteBranch: true, force: true });
+
+    // Apaga o diretório físico da worktree do disco (best-effort).
+    // `git worktree remove` pode deixar o diretório se houver node_modules ou locks.
+    if (existsSync(wtPath)) {
+      try {
+        rmSync(wtPath, { recursive: true, force: true });
+        done.push(`diretório removido do disco: ${wtPath}`);
+      } catch (err) {
+        done.push(`AVISO: diretório não removido do disco (${wtPath}): ${err.message}. Remova manualmente: rm -rf "${wtPath}"`);
+      }
+    }
+
     return { ok: true, message: `Agente "${name}" descartado.`, details: done };
   },
 };

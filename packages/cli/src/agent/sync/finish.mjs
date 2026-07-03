@@ -9,6 +9,7 @@
  */
 
 import { join } from 'node:path';
+import { rmSync, existsSync } from 'node:fs';
 import {
   validateName,
   branchExists,
@@ -96,7 +97,20 @@ export default {
 
     // Pós-merge a branch já está integrada com segurança → força a remoção
     // (o HEAD principal pode não ser a branch de integração, o que faria o -d falhar).
+    const wtPath = worktreePath(ctx, name);
     const done = teardownAgent(ctx, name, { deleteBranch: true, force: true });
+
+    // Apaga o diretório físico da worktree do disco (best-effort).
+    // `git worktree remove` pode deixar o diretório se houver node_modules ou locks.
+    if (existsSync(wtPath)) {
+      try {
+        rmSync(wtPath, { recursive: true, force: true });
+        done.push(`diretório removido do disco: ${wtPath}`);
+      } catch (err) {
+        done.push(`AVISO: diretório não removido do disco (${wtPath}): ${err.message}. Remova manualmente: rm -rf "${wtPath}"`);
+      }
+    }
+
     return {
       ok: true,
       message: `Agente "${name}" encerrado — integrado em ${r.integrationBranch} (${r.sha?.slice(0, 8)})`,
