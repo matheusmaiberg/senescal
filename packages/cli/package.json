@@ -1,6 +1,6 @@
 {
   "name": "prismanage",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "description": "prismanage CLI — pipeline determinístico de desenvolvimento com agentes: issues-playbook, gates declarados, filas por dependência e releases multi-target (GitHub como fonte única)",
   "type": "module",
   "license": "MIT",
