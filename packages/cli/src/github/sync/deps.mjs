@@ -10,16 +10,13 @@
  */
 
 import {
-  requireToken,
-  resolveIssueRef,
   listMilestoneIssues,
   getIssueState,
   getNativeBlockedBy,
   addNativeBlockedBy,
   parseDependsOn,
-  findIssueWithMetadata,
 } from '../lib/github.mjs';
-import { getActiveMilestone } from '../lib/milestones.mjs';
+import { requireAuth, requireIssueArg, resolveMilestoneArg } from '../lib/plugin-kit.mjs';
 
 export default {
   name: 'github-sync-deps',
@@ -36,34 +33,21 @@ export default {
     const { log, args } = ctx;
     const { dryRun } = args;
 
-    const auth = requireToken();
-    if (!auth.ok) {
-      return { ok: false, message: auth.error, fix_hint: 'Execute: gh auth login' };
-    }
+    const auth = requireAuth();
+    if (auth.fail) return auth.fail;
 
     // Alvos: issue única (positional) ou milestone inteiro
     let targets = [];
     let milestoneNumber = null;
 
     if (args.positional[0]) {
-      let issue;
-      try {
-        issue = resolveIssueRef(args.positional[0]);
-      } catch (err) {
-        return { ok: false, message: err.message };
-      }
-      const body = findIssueWithMetadata(issue.number).body ?? '';
-      targets = [{ number: issue.number, title: issue.title, body }];
+      const res = requireIssueArg(args, 'sync deps', { withBody: true });
+      if (res.fail) return res.fail;
+      targets = [{ number: res.issue.number, title: res.issue.title, body: res.meta.body ?? '' }];
     } else {
-      milestoneNumber = args.flags.milestone;
-      if (milestoneNumber == null || milestoneNumber === true) {
-        const active = getActiveMilestone();
-        if (!active) {
-          return { ok: false, message: 'Informe <#issue> ou --milestone <n>', fix_hint: 'Uso: prismanage github sync deps --milestone 2' };
-        }
-        milestoneNumber = active.number;
-      }
-      milestoneNumber = Number(milestoneNumber);
+      const ms = resolveMilestoneArg(args, { usageHint: 'prismanage github sync deps --milestone <n>' });
+      if (ms.fail) return ms.fail;
+      milestoneNumber = ms.number;
       log.info(`Lendo issues do milestone #${milestoneNumber}…`);
       targets = listMilestoneIssues(milestoneNumber, { state: 'all' });
     }

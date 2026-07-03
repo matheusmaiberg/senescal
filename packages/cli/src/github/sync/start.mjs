@@ -20,6 +20,9 @@ import {
   requireToken,
   findDraftIssue,
   findIssueByNumber,
+  findIssueWithMetadata,
+  resolveIssueRef,
+  setPipelineState,
   moveToStatus,
   setDate,
   setType,
@@ -36,9 +39,13 @@ import { assertNonEmpty } from '../../lib/validation.mjs';
 
 export default {
   name: 'github-sync-start',
-  description: 'Converte DraftIssue em Issue real, cria branch e move para In Progress',
+  description: 'Inicia trabalho: draft (título) vira issue real, ou issue existente (#N) ganha branch + estado',
   when: ['manual'],
   supports_dry_run: true,
+  usage: [
+    'prismanage github sync start "<substring do draft>"   # converte DraftIssue do board',
+    'prismanage github sync start 15                        # issue EXISTENTE: branch + pipeline:implementing',
+  ],
 
   async run(ctx) {
     const { log, paths, args } = ctx;
@@ -77,13 +84,93 @@ export default {
       }
     }
 
+    // ── Modo issue EXISTENTE: referência numérica (#15 / 15) ─────────────────
+    // Fluxo do pipeline playbook: a issue já existe (criada pelo spec-planner);
+    // aqui só derivamos a branch determinística e marcamos o estado. Operações
+    // de board são best-effort — issue fora do Projects não bloqueia o início.
+    if (/^#?\d+$/.test(String(titleQuery).trim())) {
+      let issue;
+      try {
+        issue = resolveIssueRef(titleQuery);
+      } catch (err) {
+        return { ok: false, message: err.message, fix_hint: 'Confirme o número da issue no repositório' };
+      }
+
+      const meta = findIssueWithMetadata(issue.number);
+      if (REQUIRE_MILESTONE && !meta.milestone) {
+        return {
+          ok: false,
+          message: `Issue #${issue.number} não tem milestone (REQUIRE_MILESTONE=true)`,
+          fix_hint: `Atribua: prismanage github make issue --milestone <n> (ou gh issue edit ${issue.number} --milestone "<título>")`,
+        };
+      }
+
+      const prefix = inferBranchPrefix(issue.title);
+      const branch = `${prefix}/issue-${issue.number}`;
+
+      if (dryRun) {
+        return {
+          ok: true,
+          dry_run: true,
+          message: `[dry-run] Iniciaria a issue existente #${issue.number}`,
+          details: [
+            `Issue: #${issue.number} — ${issue.title}`,
+            `Branch: ${branch} (criar ou checkout)`,
+            'Label: pipeline:implementing (exclusiva)',
+            issue.itemId ? 'Board: mover para In Progress' : 'Board: issue fora do Projects — pulado',
+          ],
+        };
+      }
+
+      log.info(`Criando branch: ${branch}`);
+      try {
+        git(['checkout', '-b', branch], { cwd: repoRoot });
+      } catch {
+        log.warn(`Branch ${branch} já existe, fazendo checkout`);
+        git(['checkout', branch], { cwd: repoRoot });
+      }
+
+      log.info('Marcando estado: pipeline:implementing');
+      try {
+        setPipelineState(issue.number, 'implementing');
+      } catch (err) {
+        log.warn(`Não foi possível setar a label de estado: ${err.message}`);
+      }
+
+      if (issue.itemId) {
+        try {
+          await moveToStatus(issue.itemId, STATUS_OPTIONS.in_progress);
+          log.info('Board: In Progress');
+        } catch (err) {
+          log.warn(`Board não atualizado (best-effort): ${err.message}`);
+        }
+      } else {
+        log.info('Issue fora do Projects — board pulado (best-effort)');
+      }
+
+      return {
+        ok: true,
+        message: `Issue #${issue.number} iniciada — branch ${branch}`,
+        issue_number: issue.number,
+        issue_url: issue.url,
+        branch,
+        details: [
+          `Issue: #${issue.number} — ${issue.title}`,
+          `Branch: ${branch}`,
+          `Milestone: ${meta.milestone ? `#${meta.milestone.number} "${meta.milestone.title}"` : '—'}`,
+        ],
+        next_command: `Agent(github-implementor, model=sonnet) com o body da #${issue.number} → prismanage github check gates ${issue.number}`,
+      };
+    }
+
+    // ── Modo draft (comportamento original) ──────────────────────────────────
     // 1. Encontrar draft issue
     log.info(`Buscando draft issue: "${titleQuery}"`);
     let draft;
     try {
       draft = findDraftIssue(titleQuery);
     } catch (err) {
-      return { ok: false, message: err.message, fix_hint: 'Verifique o título no GitHub Projects' };
+      return { ok: false, message: err.message, fix_hint: 'Verifique o título no GitHub Projects (para issue existente, use o número: sync start 15)' };
     }
     log.info(`Encontrado: "${draft.title}"`);
 

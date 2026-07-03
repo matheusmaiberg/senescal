@@ -36,9 +36,9 @@ const IGNORED_DIRS = new Set([
   'config',
 ]);
 
-// Actions válidas (o nome da pasta intermediária define o contrato)
-// Deve casar com DOMAIN_FIRST_ACTIONS em bin/prismanage.mjs
-const VALID_ACTIONS = new Set(['check', 'make', 'sync', 'run', 'list', 'create', 'guard']);
+// Actions válidas (o nome da pasta intermediária define o contrato).
+// Fonte única: _engine/actions.mjs (compartilhada com bin e tools/check/plugins).
+import { VALID_ACTIONS } from './actions.mjs';
 
 // ─── path safety ─────────────────────────────────────────────────────────────
 

@@ -15,7 +15,8 @@
  */
 
 import { spawnSync } from 'node:child_process';
-import { requireToken, resolveIssueRef, parseGatesBlock, findIssueWithMetadata } from '../lib/github.mjs';
+import { parseGatesBlock } from '../lib/github.mjs';
+import { requireAuth, requireIssueArg, fail, succeed } from '../lib/plugin-kit.mjs';
 
 const GATE_TIMEOUT_MS = 300_000; // tsc/testes podem demorar
 
@@ -48,52 +49,34 @@ export default {
 
   async run(ctx) {
     const { log, args, paths } = ctx;
-    const ref = args.positional[0];
     const listOnly = args.flags.list === true;
 
-    if (!ref) {
-      return { ok: false, message: 'Argumento obrigatório: número da issue', fix_hint: 'Uso: prismanage github check gates <#issue>' };
-    }
+    const auth = requireAuth();
+    if (auth.fail) return auth.fail;
 
-    const auth = requireToken();
-    if (!auth.ok) {
-      return { ok: false, message: auth.error, fix_hint: 'Execute: gh auth login' };
-    }
+    const res = requireIssueArg(args, 'check gates', { withBody: true });
+    if (res.fail) return res.fail;
+    const { issue, meta } = res;
 
-    let issue;
-    try {
-      issue = resolveIssueRef(ref);
-    } catch (err) {
-      return { ok: false, message: err.message };
-    }
-
-    const body = findIssueWithMetadata(issue.number).body ?? '';
-    const gates = parseGatesBlock(body);
+    const gates = parseGatesBlock(meta.body ?? '');
 
     if (gates.length === 0) {
-      return {
-        ok: false,
-        message: `Issue #${issue.number} não tem bloco \`\`\`gates`,
-        fix_hint: 'spec-planner deve declarar os gates na issue (uma linha por comando, read-only)',
-      };
+      return fail(
+        `Issue #${issue.number} não tem bloco \`\`\`gates`,
+        'spec-planner deve declarar os gates na issue (uma linha por comando, read-only)',
+      );
     }
 
     const forbidden = gates.filter((g) => FORBIDDEN.test(g));
     if (forbidden.length > 0) {
-      return {
-        ok: false,
-        message: `Gate com comando mutante proibido: ${forbidden.join(' · ')}`,
-        fix_hint: 'Gates devem ser read-only (tsc --noEmit, prisma validate, vitest run)',
-      };
+      return fail(
+        `Gate com comando mutante proibido: ${forbidden.join(' · ')}`,
+        'Gates devem ser read-only (tsc --noEmit, prisma validate, vitest run)',
+      );
     }
 
     if (listOnly) {
-      return {
-        ok: true,
-        message: `Issue #${issue.number}: ${gates.length} gate(s) declarados`,
-        gates,
-        details: gates,
-      };
+      return succeed(`Issue #${issue.number}: ${gates.length} gate(s) declarados`, { gates, details: gates });
     }
 
     const details = [];
@@ -102,24 +85,19 @@ export default {
       const r = runGate(command, paths.root);
       if (!r.ok) {
         const tail = r.out.split(/\r?\n/).slice(-15).join('\n');
-        return {
-          ok: false,
-          message: `Gate FALHOU (${idx + 1}/${gates.length}): ${command}`,
-          fix_hint: 'Corrija e rode novamente antes de commitar/abrir PR',
-          gates,
-          failed_gate: command,
-          details: [...details, `✗ ${command}`, tail],
-        };
+        return fail(
+          `Gate FALHOU (${idx + 1}/${gates.length}): ${command}`,
+          'Corrija e rode novamente antes de commitar/abrir PR',
+          { gates, failed_gate: command, details: [...details, `✗ ${command}`, tail] },
+        );
       }
       details.push(`✓ ${command}`);
     }
 
-    return {
-      ok: true,
-      message: `Todos os ${gates.length} gate(s) da issue #${issue.number} passaram`,
+    return succeed(`Todos os ${gates.length} gate(s) da issue #${issue.number} passaram`, {
       gates,
       details,
       next_command: `git add <arquivos> && git commit → prismanage github sync push → prismanage github sync pr`,
-    };
+    });
   },
 };

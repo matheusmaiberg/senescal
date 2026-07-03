@@ -27,6 +27,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from '../src/lib/args.mjs';
 import { red, green, yellow, blue, gray } from '../src/lib/colors.mjs';
 import { resolveProjectRoot } from '../src/_engine/root.mjs';
+import { VALID_ACTIONS } from '../src/_engine/actions.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -41,8 +42,8 @@ const CLI_NAME = 'prismanage';
 const VERSION = '0.0.1';
 const ENGINE_DIR = path.join(__dirname, '..', 'src', '_engine');
 
-// Actions que identificam roteamento domain-first (devem casar com VALID_ACTIONS em _engine/discover.mjs)
-const DOMAIN_FIRST_ACTIONS = new Set(['check', 'make', 'sync', 'run', 'list', 'create', 'guard']);
+// Actions que identificam roteamento domain-first — fonte única em _engine/actions.mjs
+const DOMAIN_FIRST_ACTIONS = VALID_ACTIONS;
 
 function logError(msg) { console.log(`${red('[ERROR]')} ${msg}`); }
 

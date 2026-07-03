@@ -73,7 +73,7 @@ Rode:
 prismanage github check context --json
 ```
 
-> Em subagentes ou quando o PATH não estiver garantido, use o caminho absoluto: `node "{{WORKDIR}}/prismanage/bin/prismanage.mjs" github check context --json`.
+> Em subagentes ou quando o PATH não estiver garantido, use o caminho absoluto: `prismanage github check context` (CLI global — npm i -g @prismanage/cli).
 
 Decida se é seguro trabalhar no dir principal ou se precisa de uma worktree isolada (`prismanage agent sync start <nome>`).
 

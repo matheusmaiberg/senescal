@@ -88,7 +88,7 @@ const discovery = await agent(
 
 1. Fila determinística (a ordem já vem resolvida pelo CLI — topological sort por dependências):
    \`\`\`
-   node "${WORKDIR}/prismanage/bin/prismanage.mjs" github check queue ${args?.milestone_number ? `--milestone ${args.milestone_number} ` : ''}--json
+   prismanage github check queue ${args?.milestone_number ? `--milestone ${args.milestone_number} ` : ''}--json
    \`\`\`
    De \`results[0]\`: extraia \`milestone_number\`, \`milestone_title\` e \`queue\` (array já ordenado; ignore issues com \`playbook_ok: false\` — reporte-as em vez de implementá-las).
 
@@ -128,7 +128,7 @@ especificação à risca; se for ambígua, retorne ok:false com a dúvida exata 
 
 VERIFICAÇÃO OBRIGATÓRIA (você não escolhe os comandos — eles estão declarados na issue):
 após implementar e ANTES de commitar, rode:
-  node "${WORKDIR}/prismanage/bin/prismanage.mjs" github check gates ${issue.number}
+  prismanage github check gates ${issue.number}
 Só finalize com ok:true se TODOS os gates passarem; se falhar, corrija e rode de novo.
 
 issue_number: ${issue.number}

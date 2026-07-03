@@ -10,8 +10,8 @@
  */
 
 import { discoverAll, discoverPlugin } from '../../_engine/discover.mjs';
+import { VALID_ACTIONS } from '../../_engine/actions.mjs';
 
-const VALID_ACTIONS = new Set(['check', 'make', 'run', 'sync', 'list']);
 const VALID_SEVERITY = new Set(['error', 'warn']);
 
 export default {

@@ -30,7 +30,7 @@ prismanage <domain> <action> <subcommand> [flags]
 Se precisar invocar explicitamente a versão do repositório (por exemplo, em subagentes ou quando o PATH não está garantido), use o caminho absoluto:
 
 ```bash
-node "{{WORKDIR}}/prismanage/bin/prismanage.mjs" <domain> <action> <subcommand> [flags]
+prismanage <domain> <action> <subcommand> [flags]   # CLI global (npm i -g @prismanage/cli)
 ```
 
 Use `--json` apenas quando for encadear a saída em outro comando (pipe) ou quando precisar de saída machine-readable.

@@ -115,6 +115,33 @@ export function topoSort(issues) {
   return { order, cycle: [...pending.keys()].sort((a, b) => a - b) };
 }
 
+/**
+ * Expande referências EARS com ranges: "PMS-010..014", "PMS-033..PMS-034",
+ * "PMS-003, PMS-012" → lista de IDs individuais.
+ * @param {string} text
+ * @returns {string[]} IDs únicos, ordenados
+ */
+export function expandEarsRanges(text) {
+  const ids = new Set();
+  const rangeRe = /\b([A-Z]{2,6})-(\d{3})\.\.(?:[A-Z]{2,6}-)?(\d{3})\b/g;
+  let rest = text ?? '';
+  let m;
+  while ((m = rangeRe.exec(rest)) !== null) {
+    const [, prefix, from, to] = m;
+    for (let i = Number(from); i <= Number(to); i++) {
+      ids.add(`${prefix}-${String(i).padStart(3, '0')}`);
+    }
+  }
+  rest = rest.replace(rangeRe, ' ');
+  for (const id of parseEarsIds(rest)) ids.add(id);
+  return [...ids].sort();
+}
+
+// ─── Estado do pipeline (labels exclusivas pipeline:*) ──────────────────────
+
+/** Estados válidos do pipeline por issue — retomável após crash de workflow. */
+export const PIPELINE_STATES = ['spec', 'ready', 'implementing', 'fix-1', 'fix-2', 'review', 'escalated'];
+
 // ─── REST (recebem owner/name — wrappers injetam config) ────────────────────
 
 /**
@@ -134,6 +161,8 @@ export function listMilestoneIssues(repoOwner, repoName, milestoneNumber, { stat
       body: i.body ?? '',
       state: i.state,
       id: i.id,
+      labels: (i.labels ?? []).map((l) => l.name),
+      pipelineState: (i.labels ?? []).map((l) => l.name).find((n) => n.startsWith('pipeline:'))?.slice('pipeline:'.length) ?? null,
       isUmbrella: (i.sub_issues_summary?.total ?? 0) > 0,
     }));
 }
@@ -168,4 +197,44 @@ export function addNativeBlockedBy(repoOwner, repoName, issueNumber, blockingIss
     '-X', 'POST',
     '-F', `issue_id=${blockingIssueId}`,
   ]);
+}
+
+/** Garante que a label existe no repo (idempotente — 422 "já existe" é ok). */
+export function ensureLabel(repoOwner, repoName, name, color = 'ededed') {
+  try {
+    ghCli([
+      'api', `repos/${repoOwner}/${repoName}/labels`,
+      '-X', 'POST', '-f', `name=${name}`, '-f', `color=${color}`,
+    ]);
+  } catch (err) {
+    if (!/already_exists|422/.test(err.message)) throw err;
+  }
+}
+
+/**
+ * Seta o estado do pipeline de uma issue como label EXCLUSIVA `pipeline:<state>`
+ * (remove as demais pipeline:*). Estado vive no GitHub → pipeline retomável.
+ * @returns {{ previous: string|null }}
+ */
+export function setPipelineState(repoOwner, repoName, issueNumber, state) {
+  const labelName = `pipeline:${state}`;
+  ensureLabel(repoOwner, repoName, labelName, '1d76db');
+
+  const raw = ghCli(['api', `repos/${repoOwner}/${repoName}/issues/${issueNumber}/labels`]);
+  const current = JSON.parse(raw).map((l) => l.name);
+  const previous = current.find((l) => l.startsWith('pipeline:')) ?? null;
+
+  for (const l of current.filter((l) => l.startsWith('pipeline:') && l !== labelName)) {
+    ghCli([
+      'api', `repos/${repoOwner}/${repoName}/issues/${issueNumber}/labels/${encodeURIComponent(l)}`,
+      '-X', 'DELETE',
+    ]);
+  }
+  if (!current.includes(labelName)) {
+    ghCli([
+      'api', `repos/${repoOwner}/${repoName}/issues/${issueNumber}/labels`,
+      '-X', 'POST', '-f', `labels[]=${labelName}`,
+    ]);
+  }
+  return { previous: previous === labelName ? null : previous };
 }

@@ -8,8 +8,8 @@
  * Comando: prismanage github check ears [--milestone <n>]
  */
 
-import { requireToken, listMilestoneIssues, parseEarsIds } from '../lib/github.mjs';
-import { getActiveMilestone } from '../lib/milestones.mjs';
+import { listMilestoneIssues, parseEarsIds } from '../lib/github.mjs';
+import { requireAuth, resolveMilestoneArg, fail, succeed } from '../lib/plugin-kit.mjs';
 import { ghCli } from '../lib/sh.mjs';
 import { REPO_OWNER, REPO_NAME } from '../lib/config.mjs';
 
@@ -27,20 +27,12 @@ export default {
   async run(ctx) {
     const { log, args } = ctx;
 
-    const auth = requireToken();
-    if (!auth.ok) {
-      return { ok: false, message: auth.error, fix_hint: 'Execute: gh auth login' };
-    }
+    const auth = requireAuth();
+    if (auth.fail) return auth.fail;
 
-    let milestoneNumber = args.flags.milestone;
-    if (milestoneNumber == null || milestoneNumber === true) {
-      const active = getActiveMilestone();
-      if (!active) {
-        return { ok: false, message: 'Nenhum milestone ativo e --milestone não informado', fix_hint: 'prismanage github check ears --milestone <n>' };
-      }
-      milestoneNumber = active.number;
-    }
-    milestoneNumber = Number(milestoneNumber);
+    const ms = resolveMilestoneArg(args, { usageHint: 'prismanage github check ears --milestone <n>' });
+    if (ms.fail) return ms.fail;
+    const milestoneNumber = ms.number;
 
     log.info(`Verificando EARS do milestone #${milestoneNumber}…`);
 
@@ -50,11 +42,10 @@ export default {
     const declared = parseEarsIds(milestone.description ?? '');
 
     if (declared.length === 0) {
-      return {
-        ok: false,
-        message: `Milestone #${milestoneNumber} não declara nenhum requisito EARS na descrição`,
-        fix_hint: 'spec-planner deve escrever a descrição executável (objetivo + EARS + DoD)',
-      };
+      return fail(
+        `Milestone #${milestoneNumber} não declara nenhum requisito EARS na descrição`,
+        'Gere com: prismanage github make milestone-from-spec <feature> --fase <N> --update ' + milestoneNumber,
+      );
     }
 
     const issues = listMilestoneIssues(milestoneNumber, { state: 'all' });
@@ -88,19 +79,16 @@ export default {
     ];
 
     if (uncovered.length > 0) {
-      return {
-        ok: false,
-        message: `${uncovered.length}/${declared.length} requisito(s) EARS sem issue: ${uncovered.join(', ')}`,
-        fix_hint: 'spec-planner cria as issues faltantes (ou remove o requisito da fase)',
-        details,
-      };
+      return fail(
+        `${uncovered.length}/${declared.length} requisito(s) EARS sem issue: ${uncovered.join(', ')}`,
+        'spec-planner cria as issues faltantes (ou remove o requisito da fase)',
+        { details },
+      );
     }
 
-    return {
-      ok: true,
-      message: `Cobertura EARS completa: ${declared.length}/${declared.length} requisitos com issue`,
+    return succeed(`Cobertura EARS completa: ${declared.length}/${declared.length} requisitos com issue`, {
       details,
       next_command: undeclared.size === 0 ? null : `revisar IDs fora da fase (${[...undeclared.keys()].join(', ')})`,
-    };
+    });
   },
 };

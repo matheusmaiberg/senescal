@@ -104,8 +104,10 @@ export {
   parseGatesBlock,
   validatePlaybook,
   parseEarsIds,
+  expandEarsRanges,
   topoSort,
   REQUIRED_PLAYBOOK_SECTIONS,
+  PIPELINE_STATES,
 } from './playbook.mjs';
 
 import {
@@ -113,7 +115,12 @@ import {
   getIssueState as _getIssueState,
   getNativeBlockedBy as _getNativeBlockedBy,
   addNativeBlockedBy as _addNativeBlockedBy,
+  setPipelineState as _setPipelineState,
 } from './playbook.mjs';
+
+export function setPipelineState(issueNumber, state) {
+  return _setPipelineState(REPO_OWNER, REPO_NAME, issueNumber, state);
+}
 
 export function listMilestoneIssues(milestoneNumber, opts) {
   return _listMilestoneIssues(REPO_OWNER, REPO_NAME, milestoneNumber, opts);

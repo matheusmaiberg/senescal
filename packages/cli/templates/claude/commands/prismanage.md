@@ -96,15 +96,19 @@ prismanage github sync subtasks 3 --create "TG-05 — ..."  # cria sub-issue (he
 Cada comando emite `→ próximo:` com o passo seguinte — **siga-o em vez de decidir**:
 
 ```bash
+prismanage setup check tokens                   # PREFLIGHT: valida gh + npm ANTES de operar (não perca tempo com auth quebrada)
 prismanage github check queue [--milestone N]   # fila topológica (deps nativas + "Depende de: #N");
-                                                # exclui guarda-chuva; aponta a próxima issue READY
+                                                # exclui guarda-chuva; mostra estado {pipeline:*}; aponta a próxima READY
 prismanage github check playbook <n>            # gate: a issue é executável? (seções + gates + milestone)
 prismanage github check gates <n>               # roda os comandos do bloco ```gates da issue (read-only)
+prismanage github sync start <n>                # issue EXISTENTE: branch <tipo>/issue-<n> + pipeline:implementing
+prismanage github sync state <n> <estado>       # estado como label exclusiva (spec|ready|implementing|fix-1|fix-2|review|escalated)
 prismanage github sync deps --milestone N       # "Depende de: #N" (texto) → dependências NATIVAS do GitHub
 prismanage github check ears [--milestone N]    # rastreabilidade: EARS da descrição do milestone ↔ issues
+prismanage github make milestone-from-spec <feature> --fase N --create   # milestone gerado da spec (parsing puro)
 ```
 
-Ciclo por issue: `queue` → `playbook` → implementar (sonnet) → `gates` → commit → `push` → `pr` → review (opus) → `done`. A dependência entre issues é objeto nativo do GitHub (blocked_by), não convenção de texto.
+Ciclo por issue: `queue` → `playbook` → `start <n>` → implementar (sonnet) → `gates` → commit → `push` → `pr` → review (opus) → `done`. A dependência entre issues é objeto nativo do GitHub (blocked_by), o estado é label `pipeline:*` (retomável após crash) e o milestone nasce da spec por parsing determinístico.
 
 ## Issues como playbook para subagentes (economia de modelo)
 

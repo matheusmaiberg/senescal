@@ -13,10 +13,11 @@ export const meta = {
 
 // args = { task: string, context?: string, draft_title?: string, issue_number?: number, dry_run?: boolean }
 
-// O CLI é invocado via `node` + caminho RELATIVO ao cwd (raiz do repo), evitando
-// tanto o hardcode de caminho absoluto quanto o shim `prismanage.cmd` do Windows
-// (que `spawn` sem shell não executa). Spawnar `node` (executável real) é portável.
-const PRISMANAGE_BIN = 'prismanage/bin/prismanage.mjs'
+// O CLI é invocado via `node` + entrypoint do pacote GLOBAL (npm i -g
+// @prismanage/cli), resolvido uma vez por `npm root -g`. Evita o shim
+// `prismanage.cmd` do Windows (que `spawn` sem shell não executa) e o
+// caminho vendorizado que não existe mais. Spawnar `node` é portável.
+let PRISMANAGE_ENTRY = null // resolvido lazy em runPrismanage()
 
 const IMPL_SCHEMA = {
   type: 'object',
@@ -109,7 +110,11 @@ function readPrNumber(data) {
 
 async function runPrismanage(args) {
   const dryFlag = dryRun ? ['--dry-run'] : []
-  const out = await sh('node', [PRISMANAGE_BIN, ...args, '--json', ...dryFlag])
+  if (!PRISMANAGE_ENTRY) {
+    const globalRoot = String(await sh('npm', ['root', '-g'])).trim()
+    PRISMANAGE_ENTRY = `${globalRoot}/@prismanage/cli/bin/prismanage.mjs`
+  }
+  const out = await sh('node', [PRISMANAGE_ENTRY, ...args, '--json', ...dryFlag])
   const parsed = safeJsonParse(out)
   if (!parsed) {
     throw new Error(`prismanage retornou output não-JSON: ${String(out).slice(0, 200)}`)

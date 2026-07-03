@@ -14,7 +14,6 @@
  */
 
 import {
-  requireToken,
   listMilestoneIssues,
   getIssueState,
   getNativeBlockedBy,
@@ -22,7 +21,7 @@ import {
   topoSort,
   validatePlaybook,
 } from '../lib/github.mjs';
-import { getActiveMilestone } from '../lib/milestones.mjs';
+import { requireAuth, resolveMilestoneArg } from '../lib/plugin-kit.mjs';
 
 export default {
   name: 'github-check-queue',
@@ -38,26 +37,13 @@ export default {
   async run(ctx) {
     const { log, args } = ctx;
 
-    const auth = requireToken();
-    if (!auth.ok) {
-      return { ok: false, message: auth.error, fix_hint: 'Execute: gh auth login' };
-    }
+    const auth = requireAuth();
+    if (auth.fail) return auth.fail;
 
-    let milestoneNumber = args.flags.milestone;
-    let milestoneTitle = null;
-    if (milestoneNumber == null || milestoneNumber === true) {
-      const active = getActiveMilestone();
-      if (!active) {
-        return {
-          ok: false,
-          message: 'Nenhum milestone ativo e --milestone não informado',
-          fix_hint: 'prismanage github check queue --milestone <n> (ou ative um: github sync milestone-activate)',
-        };
-      }
-      milestoneNumber = active.number;
-      milestoneTitle = active.title;
-    }
-    milestoneNumber = Number(milestoneNumber);
+    const ms = resolveMilestoneArg(args, { usageHint: 'prismanage github check queue --milestone <n>' });
+    if (ms.fail) return ms.fail;
+    const milestoneNumber = ms.number;
+    const milestoneTitle = ms.title;
 
     log.info(`Montando fila do milestone #${milestoneNumber}…`);
 
@@ -100,6 +86,7 @@ export default {
         number: i.number,
         title: i.title,
         body: i.body,
+        pipeline_state: i.pipelineState,
         depends_on: dependsOn,
         native_deps: native.map((d) => d.number),
         open_blockers: openBlockers,
@@ -137,9 +124,10 @@ export default {
 
     const details = queue.map((i) => {
       const deps = i.depends_on.length ? `deps: ${i.depends_on.map((d) => `#${d}`).join(',')}` : 'sem deps';
+      const state = i.pipeline_state ? ` {${i.pipeline_state}}` : '';
       const flag = !i.playbook_ok ? ` [playbook incompleto: ${i.playbook_missing.join('; ')}]`
                  : i.ready ? ' [READY]' : ` [bloqueada por ${i.open_blockers.map((d) => `#${d}`).join(',')}]`;
-      return `#${i.number} ${i.title} — ${deps}${flag}`;
+      return `#${i.number} ${i.title} — ${deps}${state}${flag}`;
     });
     if (umbrellas.length) details.push(`guarda-chuva ignoradas: ${umbrellas.map((u) => `#${u.number}`).join(', ')}`);
 

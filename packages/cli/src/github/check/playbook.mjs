@@ -7,8 +7,8 @@
  * Comando: prismanage github check playbook <#issue|numero>
  */
 
-import { requireToken, resolveIssueRef, validatePlaybook, parseDependsOn, parseGatesBlock } from '../lib/github.mjs';
-import { findIssueWithMetadata } from '../lib/github.mjs';
+import { validatePlaybook, parseDependsOn, parseGatesBlock } from '../lib/github.mjs';
+import { requireAuth, requireIssueArg, fail, succeed } from '../lib/plugin-kit.mjs';
 
 export default {
   name: 'github-check-playbook',
@@ -23,30 +23,15 @@ export default {
 
   async run(ctx) {
     const { log, args } = ctx;
-    const ref = args.positional[0];
 
-    if (!ref) {
-      return {
-        ok: false,
-        message: 'Argumento obrigatório: número ou título da issue',
-        fix_hint: 'Uso: prismanage github check playbook <#issue>',
-      };
-    }
+    const auth = requireAuth();
+    if (auth.fail) return auth.fail;
 
-    const auth = requireToken();
-    if (!auth.ok) {
-      return { ok: false, message: auth.error, fix_hint: 'Execute: gh auth login' };
-    }
+    const res = requireIssueArg(args, 'check playbook', { withBody: true });
+    if (res.fail) return res.fail;
+    const { issue, meta } = res;
 
-    log.info(`Validando playbook de "${ref}"…`);
-    let issue;
-    try {
-      issue = resolveIssueRef(ref);
-    } catch (err) {
-      return { ok: false, message: err.message };
-    }
-
-    const meta = findIssueWithMetadata(issue.number);
+    log.info(`Validando playbook da #${issue.number}…`);
     const body = meta.body ?? '';
     const result = validatePlaybook(body);
     const gates = parseGatesBlock(body);
@@ -63,22 +48,19 @@ export default {
     if (!meta.milestone) problems.push('milestone ausente');
 
     if (problems.length > 0) {
-      return {
-        ok: false,
-        message: `Issue #${issue.number} NÃO é um playbook executável — falta: ${problems.join('; ')}`,
-        fix_hint: 'Envie ao spec-planner (fable) para completar antes de implementar',
-        details,
-      };
+      return fail(
+        `Issue #${issue.number} NÃO é um playbook executável — falta: ${problems.join('; ')}`,
+        'Envie ao spec-planner (fable) para completar antes de implementar',
+        { details },
+      );
     }
 
-    return {
-      ok: true,
-      message: `Issue #${issue.number} é um playbook executável (${gates.length} gate(s))`,
+    return succeed(`Issue #${issue.number} é um playbook executável (${gates.length} gate(s))`, {
       issue_number: issue.number,
       gates,
       depends_on: deps,
       details,
-      next_command: `Agent(github-implementor, model=sonnet) com o body da #${issue.number} → depois: prismanage github check gates ${issue.number}`,
-    };
+      next_command: `prismanage github sync start ${issue.number} → Agent(github-implementor, model=sonnet) → prismanage github check gates ${issue.number}`,
+    });
   },
 };
