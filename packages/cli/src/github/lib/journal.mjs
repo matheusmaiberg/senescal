@@ -25,11 +25,20 @@ export const JOURNAL_HEADER = '## 📓 Diário de implementação';
 /**
  * Renderiza uma entrada do diário no formato canônico.
  *
- * @param {{ date: string, stage: string, text: string }} entry
- * @returns {string}  ex: "### 2026-07-03 · implementing\ntexto da nota\n"
+ * Quando `actor` está presente, o heading ganha um 3º segmento:
+ *   `### <date> · <stage> · <ator renderizado>`
+ * Sem `actor`, o formato é byte-idêntico ao v0.2.0:
+ *   `### <date> · <stage>`
+ *
+ * @param {{ date: string, stage: string, text: string, actor?: string }} entry
+ *   actor: string renderizado (ex: "implementor · sonnet") — já resolvido pelo chamador
+ * @returns {string}
  */
-export function renderJournalEntry({ date, stage, text }) {
-  return `### ${date} · ${stage}\n${text}\n`;
+export function renderJournalEntry({ date, stage, text, actor }) {
+  const heading = actor
+    ? `### ${date} · ${stage} · ${actor}`
+    : `### ${date} · ${stage}`;
+  return `${heading}\n${text}\n`;
 }
 
 /**
@@ -59,7 +68,7 @@ export function hasJournalMarker(body) {
  * @param {string} text      — texto a comparar
  * @returns {boolean}
  */
-export function isLastEntryDuplicate(body, stage, text) {
+export function isLastEntryDuplicate(body, stage, text, actor) {
   if (!body) return false;
 
   const parts = body
@@ -68,9 +77,22 @@ export function isLastEntryDuplicate(body, stage, text) {
   if (parts.length === 0) return false;
 
   const last = parts[parts.length - 1];
+  // Heading aceita 2 segmentos (v0.2.0) OU 3 segmentos (com ator):
+  //   ### YYYY-MM-DD · <stage>
+  //   ### YYYY-MM-DD · <stage> · <ator renderizado>
   const m = /^### \d{4}-\d{2}-\d{2} · (.+?)\n([\s\S]*)$/.exec(last.trim());
   if (!m) return false;
-  return m[1].trim() === stage && m[2].trim() === text.trim();
+
+  // m[1] pode ser "stage" ou "stage · ator renderizado"
+  const headingRest = m[1].trim();
+  const dotIdx = headingRest.indexOf(' · ');
+  const parsedStage = dotIdx === -1 ? headingRest : headingRest.slice(0, dotIdx);
+  const parsedActor = dotIdx === -1 ? undefined : headingRest.slice(dotIdx + 3);
+
+  if (parsedStage !== stage) return false;
+  // Se actor fornecido, deve coincidir; se ausente em ambos, ignora
+  if (actor !== undefined && parsedActor !== actor) return false;
+  return m[2].trim() === text.trim();
 }
 
 // ─── Helpers puros de paginação e validação ───────────────────────────────────
@@ -110,12 +132,14 @@ export function checkJournalBodyLength(newBody) {
  * Usa --paginate + --slurp para evitar JSON inválido com >30 comentários
  * (--paginate sozinho concatena arrays: `[...][...]`, inválido).
  *
+ * Exportada para reuso em outros módulos de review (DRY).
+ *
  * @param {string} repoOwner
  * @param {string} repoName
  * @param {number} issueNumber
  * @returns {Array<{ id: number, body: string, user: { login: string } }>}
  */
-function listIssueComments(repoOwner, repoName, issueNumber) {
+export function listIssueComments(repoOwner, repoName, issueNumber) {
   // --paginate + --slurp: envolve as páginas num array externo (JSON válido)
   const raw = ghCli([
     'api',
@@ -129,7 +153,7 @@ function listIssueComments(repoOwner, repoName, issueNumber) {
 }
 
 /**
- * Cria um novo comentário-diário na issue.
+ * Cria um novo comentário-diário na issue — delega para createIssueComment (DRY).
  *
  * @param {string} repoOwner
  * @param {string} repoName
@@ -139,6 +163,21 @@ function listIssueComments(repoOwner, repoName, issueNumber) {
  */
 function createJournalComment(repoOwner, repoName, issueNumber, entryText) {
   const body = `${JOURNAL_HEADER}\n${JOURNAL_MARKER}\n\n${entryText}`;
+  return createIssueComment(repoOwner, repoName, issueNumber, body);
+}
+
+/**
+ * Cria um comentário qualquer na issue (corpo arbitrário).
+ *
+ * Exportada para reuso em módulos de review (DRY).
+ *
+ * @param {string} repoOwner
+ * @param {string} repoName
+ * @param {number} issueNumber
+ * @param {string} body — corpo completo do comentário
+ * @returns {{ id: number, html_url: string }}
+ */
+export function createIssueComment(repoOwner, repoName, issueNumber, body) {
   const raw = ghCli([
     'api',
     `repos/${repoOwner}/${repoName}/issues/${issueNumber}/comments`,
@@ -149,7 +188,9 @@ function createJournalComment(repoOwner, repoName, issueNumber, entryText) {
 }
 
 /**
- * Atualiza um comentário-diário existente (append de nova entrada).
+ * Atualiza um comentário existente (PATCH — substitui o body).
+ *
+ * Exportada para reuso em módulos de review (DRY).
  *
  * @param {string} repoOwner
  * @param {string} repoName
@@ -157,7 +198,7 @@ function createJournalComment(repoOwner, repoName, issueNumber, entryText) {
  * @param {string} newBody — body completo atualizado
  * @returns {{ id: number, html_url: string }}
  */
-function patchJournalComment(repoOwner, repoName, commentId, newBody) {
+export function patchIssueComment(repoOwner, repoName, commentId, newBody) {
   const raw = ghCli([
     'api',
     `repos/${repoOwner}/${repoName}/issues/comments/${commentId}`,
@@ -167,20 +208,26 @@ function patchJournalComment(repoOwner, repoName, commentId, newBody) {
   return JSON.parse(raw);
 }
 
+/** Atualiza um comentário-diário existente — delega para patchIssueComment (DRY). */
+function patchJournalComment(repoOwner, repoName, commentId, newBody) {
+  return patchIssueComment(repoOwner, repoName, commentId, newBody);
+}
+
 /**
  * Busca ou cria o comentário-diário de uma issue e acrescenta a entrada.
  *
  * Comportamento:
  * - Busca comentário com `JOURNAL_MARKER` na issue, filtrando também pelo
  *   login do usuário autenticado (parâmetro `login`).
- * - Se a última entrada já for idêntica (stage + text) → retorna `skipped`.
+ * - Se a última entrada já for idêntica (stage + actor + text) → retorna `skipped`.
  * - Se encontrou → PATCH com body atual + nova entrada.
  * - Se não encontrou → POST com header + marker + entrada.
  *
  * @param {string} repoOwner
  * @param {string} repoName
  * @param {number} issueNumber
- * @param {{ date: string, stage: string, text: string }} entry
+ * @param {{ date: string, stage: string, text: string, actor?: string }} entry
+ *   actor: string renderizado opcional (ex: "implementor · sonnet")
  * @param {string} login — login do usuário autenticado (injetado pela facade)
  * @returns {{ result: 'created'|'appended'|'skipped', commentId?: number, url?: string }}
  */
@@ -191,7 +238,7 @@ export function appendJournalEntry(repoOwner, repoName, issueNumber, entry, logi
   const existing = comments.find((c) => hasJournalMarker(c.body) && c.user?.login === login);
 
   if (existing) {
-    if (isLastEntryDuplicate(existing.body, entry.stage, entry.text)) {
+    if (isLastEntryDuplicate(existing.body, entry.stage, entry.text, entry.actor)) {
       return { result: 'skipped', commentId: existing.id };
     }
     const newBody = `${existing.body.trimEnd()}\n\n${entryText}`;

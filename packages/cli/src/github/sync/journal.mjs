@@ -2,13 +2,15 @@
  * github/sync/journal.mjs — Entrada avulsa no diário de implementação da issue
  *
  * Comando: prismanage github sync journal <#issue> --stage <estado> --text "<texto>"
- *            [--to-decisions <feature>]
+ *            [--actor <papel>] [--to-decisions <feature>]
  *
  * Flags obrigatórias:
  *   --stage <s>       Estado associado à entrada (ex.: implementing, review)
  *   --text "<...>"    Texto da nota
  *
- * Flag opcional:
+ * Flags opcionais:
+ *   --actor <papel>   Papel do ator (ex.: implementor, orquestrador). Default: "orquestrador".
+ *                     Lança erro fail-loud se o papel for desconhecido.
  *   --to-decisions <feature>  Espelha a entrada em docs/especificacoes/<feature>/decisions.md
  *                             no projeto do usuário (cwd). Falha suave se não existir.
  */
@@ -16,7 +18,7 @@
 import fsSync from 'node:fs';
 import nodePath from 'node:path';
 import { requireAuth, requireIssueArg, fail, succeed } from '../lib/plugin-kit.mjs';
-import { appendJournalEntry } from '../lib/github.mjs';
+import { appendJournalEntry, renderActor } from '../lib/github.mjs';
 
 export default {
   name: 'github-sync-journal',
@@ -54,12 +56,21 @@ export default {
       );
     }
 
+    // ─── Ator opcional (fail-loud se papel inválido) ──────────────────────────
+    const actorRole = args.flags.actor ?? 'orquestrador';
+    let actorLabel;
+    try {
+      actorLabel = renderActor(actorRole);
+    } catch (err) {
+      return fail(err.message, 'Use um papel válido: spec-planner, implementor, pr-reviewer, orquestrador, humano');
+    }
+
     const date = new Date().toISOString().slice(0, 10);
     const feature = args.flags['to-decisions'] ?? null;
 
     if (args.dryRun) {
       const lines = [
-        `dry-run: diário #${issue.number} [${date} · ${stage}]`,
+        `dry-run: diário #${issue.number} [${date} · ${stage} · ${actorLabel}]`,
         `  "${text}"`,
       ];
       if (feature) {
@@ -68,11 +79,11 @@ export default {
       return succeed(lines[0], { result: 'dry-run', details: lines });
     }
 
-    log.info(`Atualizando diário da issue #${issue.number} [${date} · ${stage}]...`);
+    log.info(`Atualizando diário da issue #${issue.number} [${date} · ${stage} · ${actorLabel}]...`);
 
     let journalResult;
     try {
-      journalResult = appendJournalEntry(issue.number, { date, stage, text });
+      journalResult = appendJournalEntry(issue.number, { date, stage, text, actor: actorLabel });
     } catch (err) {
       return fail(
         `Falha ao atualizar diário da issue #${issue.number}: ${err.message}`,
