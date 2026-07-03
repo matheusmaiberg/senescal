@@ -10,7 +10,7 @@ description: |
   - Revisar diff da branch refactor/issue-356 antes do merge
 model: opus
 color: purple
-tools: ["Read", "Grep", "Glob", "Edit", "Bash"]
+tools: ["Read", "Grep", "Glob", "Edit", "Write", "Bash"]
 ---
 
 # Papel
