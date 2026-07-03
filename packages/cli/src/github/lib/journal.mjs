@@ -6,9 +6,10 @@
  * existente (append), nunca recriadas.
  *
  * Camada 2: recebe owner/repo como parâmetros — NÃO importa config.mjs.
- * Camada 3 (github.mjs) injeta owner/repo e re-exporta as funções.
+ * Camada 3 (github.mjs) injeta owner/repo/login e re-exporta as funções.
  *
- * Funções puras (sem rede): renderJournalEntry, hasJournalMarker, isLastEntryDuplicate
+ * Funções puras (sem rede): renderJournalEntry, hasJournalMarker, isLastEntryDuplicate,
+ *                            parsePaginatedSlurp, checkJournalBodyLength
  * Funções com rede: appendJournalEntry
  */
 
@@ -45,6 +46,9 @@ export function hasJournalMarker(body) {
  * Usada para idempotência: evita duplicar entradas quando o mesmo comando
  * é chamado duas vezes sem mudança de estado.
  *
+ * Implementação por blocos: split em \n\n+ garante que texto contendo
+ * `### YYYY-MM-DD · fake` dentro de uma entrada não engane a checagem.
+ *
  * @param {string} body      — body atual do comentário-diário
  * @param {string} stage     — estado a comparar
  * @param {string} text      — texto a comparar
@@ -53,31 +57,53 @@ export function hasJournalMarker(body) {
 export function isLastEntryDuplicate(body, stage, text) {
   if (!body) return false;
 
-  // Localiza todos os headings de entrada (### YYYY-MM-DD · <stage>)
-  const headingRe = /^### \d{4}-\d{2}-\d{2} · .+$/gm;
-  const matches = [...body.matchAll(headingRe)];
-  if (matches.length === 0) return false;
+  // Corpo = header+marker seguido de blocos separados por linha em branco.
+  // Última entrada = último bloco que começa com um heading de entrada.
+  const blocks = body.split(/\n\n+/).map((b) => b.trim()).filter(Boolean);
+  const entryRe = /^### \d{4}-\d{2}-\d{2} · (.+?)\n([\s\S]*)$/;
+  for (let i = blocks.length - 1; i >= 0; i--) {
+    const m = entryRe.exec(blocks[i]);
+    if (m) return m[1].trim() === stage && m[2].trim() === text.trim();
+  }
+  return false;
+}
 
-  const lastMatch = matches[matches.length - 1];
-  const lastIndex = lastMatch.index;
-  const bodyAfterHeading = body.slice(lastIndex + lastMatch[0].length).trimStart();
+// ─── Helpers puros de paginação e validação ───────────────────────────────────
 
-  // Extrai o texto até o próximo heading ou fim do body
-  const nextHeadingMatch = /^### /m.exec(bodyAfterHeading);
-  const lastText = nextHeadingMatch
-    ? bodyAfterHeading.slice(0, nextHeadingMatch.index).trim()
-    : bodyAfterHeading.trim();
+/**
+ * Faz parse do output de `gh api --paginate --slurp`.
+ * `--slurp` envolve as páginas num array externo: Array<Array<item>>.
+ * Esta função faz JSON.parse + flat para retornar Array<item>.
+ *
+ * @param {string} raw — stdout de ghCli com --paginate --slurp
+ * @returns {Array<object>}
+ */
+export function parsePaginatedSlurp(raw) {
+  const pages = JSON.parse(raw); // Array<Array<item>>
+  return pages.flat();
+}
 
-  // Compara stage (extraído do heading) e text
-  const lastHeadingStage = lastMatch[0].replace(/^### \d{4}-\d{2}-\d{2} · /, '').trim();
-  return lastHeadingStage === stage && lastText === text.trim();
+/**
+ * Verifica se o body resultante de um append ultrapassa o limite de 65536 chars
+ * do comentário do GitHub. Lança Error se ultrapassar.
+ *
+ * @param {string} newBody — body completo após append
+ * @throws {Error} se newBody.length > 65536
+ */
+export function checkJournalBodyLength(newBody) {
+  if (newBody.length > 65536) {
+    throw new Error(
+      'Diário atingiu o limite de 65536 caracteres do comentário do GitHub; rotacione ou arquive o comentário-diário.',
+    );
+  }
 }
 
 // ─── Funções com rede ─────────────────────────────────────────────────────────
 
 /**
  * Lista comentários de uma issue paginando via ghCli.
- * Retorna array de { id, body } de comentários do usuário autenticado.
+ * Usa --paginate + --slurp para evitar JSON inválido com >30 comentários
+ * (--paginate sozinho concatena arrays: `[...][...]`, inválido).
  *
  * @param {string} repoOwner
  * @param {string} repoName
@@ -85,14 +111,16 @@ export function isLastEntryDuplicate(body, stage, text) {
  * @returns {Array<{ id: number, body: string, user: { login: string } }>}
  */
 function listIssueComments(repoOwner, repoName, issueNumber) {
-  // --paginate concatena páginas como array JSON válido
+  // --paginate + --slurp: envolve as páginas num array externo (JSON válido)
   const raw = ghCli([
     'api',
     `repos/${repoOwner}/${repoName}/issues/${issueNumber}/comments`,
+    '-f', 'per_page=100',
     '--paginate',
+    '--slurp',
     '-X', 'GET',
   ]);
-  return JSON.parse(raw);
+  return parsePaginatedSlurp(raw);
 }
 
 /**
@@ -138,7 +166,8 @@ function patchJournalComment(repoOwner, repoName, commentId, newBody) {
  * Busca ou cria o comentário-diário de uma issue e acrescenta a entrada.
  *
  * Comportamento:
- * - Busca comentário com `JOURNAL_MARKER` na issue.
+ * - Busca comentário com `JOURNAL_MARKER` na issue, filtrando também pelo
+ *   login do usuário autenticado (parâmetro `login`).
  * - Se a última entrada já for idêntica (stage + text) → retorna `skipped`.
  * - Se encontrou → PATCH com body atual + nova entrada.
  * - Se não encontrou → POST com header + marker + entrada.
@@ -147,19 +176,21 @@ function patchJournalComment(repoOwner, repoName, commentId, newBody) {
  * @param {string} repoName
  * @param {number} issueNumber
  * @param {{ date: string, stage: string, text: string }} entry
+ * @param {string} login — login do usuário autenticado (injetado pela facade)
  * @returns {{ result: 'created'|'appended'|'skipped', commentId?: number, url?: string }}
  */
-export function appendJournalEntry(repoOwner, repoName, issueNumber, entry) {
+export function appendJournalEntry(repoOwner, repoName, issueNumber, entry, login) {
   const entryText = renderJournalEntry(entry);
 
   const comments = listIssueComments(repoOwner, repoName, issueNumber);
-  const existing = comments.find((c) => hasJournalMarker(c.body));
+  const existing = comments.find((c) => hasJournalMarker(c.body) && c.user?.login === login);
 
   if (existing) {
     if (isLastEntryDuplicate(existing.body, entry.stage, entry.text)) {
       return { result: 'skipped', commentId: existing.id };
     }
     const newBody = `${existing.body.trimEnd()}\n\n${entryText}`;
+    checkJournalBodyLength(newBody);
     const updated = patchJournalComment(repoOwner, repoName, existing.id, newBody);
     return { result: 'appended', commentId: updated.id, url: updated.html_url };
   }

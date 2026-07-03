@@ -12,6 +12,8 @@ import {
   renderJournalEntry,
   hasJournalMarker,
   isLastEntryDuplicate,
+  parsePaginatedSlurp,
+  checkJournalBodyLength,
   JOURNAL_MARKER,
   JOURNAL_HEADER,
 } from '../src/github/lib/journal.mjs';
@@ -117,4 +119,63 @@ test('JOURNAL_MARKER é o valor esperado', () => {
 
 test('JOURNAL_HEADER é o valor esperado', () => {
   assert.equal(JOURNAL_HEADER, '## 📓 Diário de implementação');
+});
+
+// ─── parsePaginatedSlurp (E1) ─────────────────────────────────────────────────
+
+test('parsePaginatedSlurp: páginas múltiplas são achatadas em array único', () => {
+  const fixture = JSON.stringify([[{ id: 1 }, { id: 2 }], [{ id: 3 }]]);
+  const result = parsePaginatedSlurp(fixture);
+  assert.deepEqual(result, [{ id: 1 }, { id: 2 }, { id: 3 }]);
+});
+
+test('parsePaginatedSlurp: página única retorna array simples', () => {
+  const fixture = JSON.stringify([[{ id: 1 }]]);
+  const result = parsePaginatedSlurp(fixture);
+  assert.deepEqual(result, [{ id: 1 }]);
+});
+
+test('parsePaginatedSlurp: zero páginas retorna array vazio', () => {
+  const fixture = JSON.stringify([]);
+  const result = parsePaginatedSlurp(fixture);
+  assert.deepEqual(result, []);
+});
+
+// ─── isLastEntryDuplicate: texto contendo heading não engana (W2) ─────────────
+
+test('isLastEntryDuplicate: texto com heading interno não engana a checagem', () => {
+  // A entrada real é "implementing" com texto simples.
+  // Dentro do texto há uma linha que parece heading de entrada — não deve confundir.
+  const bodyWithFakeHeading = [
+    JOURNAL_HEADER,
+    JOURNAL_MARKER,
+    '',
+    '### 2026-07-01 · spec',
+    'planejado',
+    '',
+    '### 2026-07-02 · implementing',
+    'veja decisão:\n### 2026-07-02 · fake\nesto é apenas texto, não heading de entrada',
+    '',
+  ].join('\n');
+
+  // O stage "implementing" com o texto real deve ser detectado corretamente
+  assert.equal(
+    isLastEntryDuplicate(bodyWithFakeHeading, 'implementing', 'veja decisão:\n### 2026-07-02 · fake\nesto é apenas texto, não heading de entrada'),
+    true,
+  );
+  // "fake" não deve ser considerado a última entrada
+  assert.equal(isLastEntryDuplicate(bodyWithFakeHeading, 'fake', 'esto é apenas texto, não heading de entrada'), false);
+});
+
+// ─── checkJournalBodyLength (W3) ─────────────────────────────────────────────
+
+test('checkJournalBodyLength: não lança para body dentro do limite', () => {
+  assert.doesNotThrow(() => checkJournalBodyLength('a'.repeat(65536)));
+});
+
+test('checkJournalBodyLength: lança Error para body acima de 65536 chars', () => {
+  assert.throws(
+    () => checkJournalBodyLength('a'.repeat(65537)),
+    /65536/,
+  );
 });

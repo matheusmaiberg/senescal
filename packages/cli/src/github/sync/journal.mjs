@@ -70,7 +70,15 @@ export default {
 
     log.info(`Atualizando diário da issue #${issue.number} [${date} · ${stage}]...`);
 
-    const journalResult = appendJournalEntry(issue.number, { date, stage, text });
+    let journalResult;
+    try {
+      journalResult = appendJournalEntry(issue.number, { date, stage, text });
+    } catch (err) {
+      return fail(
+        `Falha ao atualizar diário da issue #${issue.number}: ${err.message}`,
+        'Verifique sua autenticação (gh auth status) e o número da issue.',
+      );
+    }
 
     const details = [];
 
