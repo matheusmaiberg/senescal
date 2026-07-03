@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.2.0 — 2026-07-03
+
+### Features
+
+- **journal**: diário incremental de implementação por issue (#2) (6cfad57)
+
+### Fixes
+
+- **journal**: fronteira de entrada por heading precedido de linha em branco (#2 review c2) (5d1cff2)
+- **journal**: aplicar correções do review c1 (#2 review c1) (078b4d8)
+- **cli**: import de readFileSync no bin (--version mostrava 0.0.0 via fallback) (18d119e)
+
+### Outros
+
+- Merge feat/issue-2 — sync journal: diario incremental de decisoes na issue (#2) (2edf698)
+
 ## v0.1.1 — 2026-07-03
 
 ### Fixes
