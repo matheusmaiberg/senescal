@@ -141,9 +141,11 @@ export async function execGraphQLAsync(query, variables = {}, opts = {}) {
     if (PROFILE) profileFetchRecord(`graphql ${query.trimStart().slice(0, 30).replace(/\s+/g, ' ')}`, Date.now() - t0);
 
     if (!resp.ok) {
-      // HTTP error: loga e usa fallback
-      warnFallback(`HTTP ${resp.status}`);
-      return execGraphQLFallbackAsync(query, variables, opts);
+      // Erro HTTP de aplicação (4xx/5xx): lança direto, sem fallback.
+      // Fallback gh é reservado para falha de REDE (catch abaixo).
+      let detail = '';
+      try { detail = await resp.text(); } catch { /* ignore */ }
+      throw new Error(`GraphQL HTTP ${resp.status}: ${detail.slice(0, 200)}`);
     }
 
     const data = await resp.json();
@@ -246,8 +248,11 @@ export async function execRESTAsync(path, opts = {}) {
         if (PROFILE) profileFetchRecord(`rest ${method} ${path.slice(0, 40)}`, Date.now() - t0);
 
         if (!resp.ok) {
-          warnFallback(`HTTP ${resp.status} em ${path}`);
-          return execRESTFallbackAsync(path, opts);
+          // Erro HTTP de aplicação (4xx/5xx): lança direto, sem fallback.
+          // Fallback gh é reservado para falha de REDE (catch abaixo).
+          let detail = '';
+          try { detail = await resp.text(); } catch { /* ignore */ }
+          throw new Error(`REST HTTP ${resp.status} em ${path}: ${detail.slice(0, 200)}`);
         }
 
         const page = await resp.json();
