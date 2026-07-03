@@ -234,6 +234,8 @@ step('🔍 console.log de debug (staged)...', () => {
   const tsFiles = STAGED
     .filter(f => f.endsWith('.ts') || f.endsWith('.tsx'))
     .filter(f => !['logger.ts', 'logger.tsx', 'debug.ts'].includes(path.basename(f)))
+    // Código vendorizado/congelado como referência não é código vivo do app
+    .filter(f => !f.includes('api-reference/') && !f.includes('/vendor/'))
     .map(f => ({ rel: f, abs: path.join(ROOT, f) }))
     .filter(f => fs.existsSync(f.abs));
   for (const f of tsFiles) {

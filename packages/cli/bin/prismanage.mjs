@@ -39,7 +39,17 @@ const __dirname = path.dirname(__filename);
 process.env.PRISMANAGE_ROOT = process.env.PRISMANAGE_ROOT || resolveProjectRoot();
 
 const CLI_NAME = 'prismanage';
-const VERSION = '0.0.1';
+// Versão lida do package.json (fonte única — o release bump atualiza lá).
+const VERSION = (() => {
+  try {
+    const pkg = JSON.parse(
+      readFileSync(path.join(__dirname, '..', 'package.json'), 'utf-8'),
+    );
+    return pkg.version ?? '0.0.0';
+  } catch {
+    return '0.0.0';
+  }
+})();
 const ENGINE_DIR = path.join(__dirname, '..', 'src', '_engine');
 
 // Actions que identificam roteamento domain-first — fonte única em _engine/actions.mjs
