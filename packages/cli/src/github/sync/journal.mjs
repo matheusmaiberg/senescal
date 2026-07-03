@@ -65,7 +65,9 @@ export default {
       return fail(err.message, 'Use um papel válido: spec-planner, implementor, pr-reviewer, orquestrador, humano');
     }
 
-    const date = new Date().toISOString().slice(0, 10);
+    const iso = new Date().toISOString();
+    const date = iso.slice(0, 10);
+    const time = iso.slice(11, 16);
     const feature = args.flags['to-decisions'] ?? null;
 
     if (args.dryRun) {
@@ -83,7 +85,7 @@ export default {
 
     let journalResult;
     try {
-      journalResult = appendJournalEntry(issue.number, { date, stage, text, actor: actorLabel });
+      journalResult = appendJournalEntry(issue.number, { date, time, stage, text, actor: actorLabel });
     } catch (err) {
       return fail(
         `Falha ao atualizar diário da issue #${issue.number}: ${err.message}`,

@@ -7,7 +7,7 @@
  * agent/<nome>, sem atropelar o working dir principal nem outros agentes.
  */
 
-import { existsSync, writeFileSync, readFileSync } from 'node:fs';
+import { existsSync, writeFileSync, readFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   agentConfig,
@@ -97,12 +97,18 @@ export default {
     try {
       const ownerFile = join(wtPath, '.agent-owner');
       writeFileSync(ownerFile, JSON.stringify({ name, task, branch, nonce, createdAt: new Date().toISOString() }, null, 2), 'utf-8');
-      // Exclui do tracking via .git/worktrees/<nome>/info/exclude no repo principal.
-      // Em worktrees, .git é um ARQUIVO (não dir) — o exclude real fica em
-      // <root>/.git/worktrees/<nome>/info/exclude.
-      const excludeFile = join(paths.root, '.git', 'worktrees', name, 'info', 'exclude');
+      // Exclui do tracking via o exclude local da worktree.
+      // git rev-parse --git-path info/exclude na própria worktree retorna o
+      // caminho correto independente da topologia (.git dir vs arquivo).
+      // Cria info/ se não existir; operação idempotente.
+      const gitPathRes = git(['rev-parse', '--git-path', 'info/exclude'], { cwd: wtPath, allowFail: true });
+      const excludeFile = gitPathRes.ok && gitPathRes.stdout.trim()
+        ? join(wtPath, gitPathRes.stdout.trim())
+        : join(paths.root, '.git', 'worktrees', name, 'info', 'exclude');
       const excludeEntry = '\n# worktree owner marker (local, nao commitar)\n.agent-owner\n';
       try {
+        const excludeDir = join(excludeFile, '..');
+        if (!existsSync(excludeDir)) mkdirSync(excludeDir, { recursive: true });
         const existing = existsSync(excludeFile) ? readFileSync(excludeFile, 'utf-8') : '';
         if (!existing.includes('.agent-owner')) writeFileSync(excludeFile, existing + excludeEntry, 'utf-8');
       } catch { /* best-effort */ }

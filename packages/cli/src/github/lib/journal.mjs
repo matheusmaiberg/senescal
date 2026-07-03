@@ -20,24 +20,39 @@ import { ghCli } from './sh.mjs';
 export const JOURNAL_MARKER = '<!-- prismanage:journal -->';
 export const JOURNAL_HEADER = '## 📓 Diário de implementação';
 
+// ─── Regex de heading (4 formatos: com/sem hora × com/sem ator) ───────────────
+//
+// v0.2.0/v0.3.0 sem hora: ### YYYY-MM-DD · <stage>[ · <ator>]
+// v0.3.0+ com hora:       ### YYYY-MM-DD HH:MM · <stage>[ · <ator>]
+//
+// Fronteira de segmentação e regex de parse devem aceitar os 4 formatos.
+
+const HEADING_BOUNDARY_RE = /(?<=\n\n)(?=### \d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})? · )/;
+const HEADING_FILTER_RE   = /^### \d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})? · /;
+const HEADING_PARSE_RE    = /^### \d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})? · (.+?)\n([\s\S]*)$/;
+
 // ─── Funções puras (testáveis sem rede) ──────────────────────────────────────
 
 /**
  * Renderiza uma entrada do diário no formato canônico.
  *
- * Quando `actor` está presente, o heading ganha um 3º segmento:
- *   `### <date> · <stage> · <ator renderizado>`
- * Sem `actor`, o formato é byte-idêntico ao v0.2.0:
- *   `### <date> · <stage>`
+ * Quando `time` está presente (HH:MM, UTC), o heading inclui hora:
+ *   `### <date> <time> · <stage>[ · <ator renderizado>]`
+ * Sem `time`, o formato é byte-idêntico ao v0.2.0/v0.3.0:
+ *   `### <date> · <stage>[ · <ator renderizado>]`
  *
- * @param {{ date: string, stage: string, text: string, actor?: string }} entry
+ * Quando `actor` está presente, o heading ganha um 3º segmento.
+ *
+ * @param {{ date: string, stage: string, text: string, time?: string, actor?: string }} entry
+ *   time:  string HH:MM (UTC) — opcional; sem ele, formato legado byte-idêntico
  *   actor: string renderizado (ex: "implementor · sonnet") — já resolvido pelo chamador
  * @returns {string}
  */
-export function renderJournalEntry({ date, stage, text, actor }) {
+export function renderJournalEntry({ date, stage, text, time, actor }) {
+  const dateTime = time ? `${date} ${time}` : date;
   const heading = actor
-    ? `### ${date} · ${stage} · ${actor}`
-    : `### ${date} · ${stage}`;
+    ? `### ${dateTime} · ${stage} · ${actor}`
+    : `### ${dateTime} · ${stage}`;
   return `${heading}\n${text}\n`;
 }
 
@@ -63,24 +78,30 @@ export function hasJournalMarker(body) {
  * ainda divide — pior caso é dup não detectada (entrada repetida), nunca
  * skip indevido.
  *
+ * Aceita os 4 formatos de heading (com/sem hora × com/sem ator):
+ *   ### YYYY-MM-DD · <stage>
+ *   ### YYYY-MM-DD · <stage> · <ator>
+ *   ### YYYY-MM-DD HH:MM · <stage>
+ *   ### YYYY-MM-DD HH:MM · <stage> · <ator>
+ *
  * @param {string} body      — body atual do comentário-diário
  * @param {string} stage     — estado a comparar
  * @param {string} text      — texto a comparar
+ * @param {string} [actor]   — ator renderizado a comparar (opcional)
  * @returns {boolean}
  */
 export function isLastEntryDuplicate(body, stage, text, actor) {
   if (!body) return false;
 
   const parts = body
-    .split(/(?<=\n\n)(?=### \d{4}-\d{2}-\d{2} · )/)
-    .filter((p) => /^### \d{4}-\d{2}-\d{2} · /.test(p));
+    .split(HEADING_BOUNDARY_RE)
+    .filter((p) => HEADING_FILTER_RE.test(p));
   if (parts.length === 0) return false;
 
   const last = parts[parts.length - 1];
-  // Heading aceita 2 segmentos (v0.2.0) OU 3 segmentos (com ator):
-  //   ### YYYY-MM-DD · <stage>
-  //   ### YYYY-MM-DD · <stage> · <ator renderizado>
-  const m = /^### \d{4}-\d{2}-\d{2} · (.+?)\n([\s\S]*)$/.exec(last.trim());
+  // Heading aceita 2 segmentos (v0.2.0/v0.3.0) OU 3 segmentos (com ator),
+  // com hora opcional: ### YYYY-MM-DD[ HH:MM] · <stage>[ · <ator>]
+  const m = HEADING_PARSE_RE.exec(last.trim());
   if (!m) return false;
 
   // m[1] pode ser "stage" ou "stage · ator renderizado"
@@ -226,7 +247,8 @@ function patchJournalComment(repoOwner, repoName, commentId, newBody) {
  * @param {string} repoOwner
  * @param {string} repoName
  * @param {number} issueNumber
- * @param {{ date: string, stage: string, text: string, actor?: string }} entry
+ * @param {{ date: string, stage: string, text: string, time?: string, actor?: string }} entry
+ *   time:  string HH:MM (UTC) opcional
  *   actor: string renderizado opcional (ex: "implementor · sonnet")
  * @param {string} login — login do usuário autenticado (injetado pela facade)
  * @returns {{ result: 'created'|'appended'|'skipped', commentId?: number, url?: string }}

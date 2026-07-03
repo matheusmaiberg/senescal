@@ -5,10 +5,16 @@
  *            --verdict <approve|needs_fixes|reject>
  *            --cycle <n>
  *            --body-file <caminho>
+ *            [--append]
  *
  * Posta um comentário standalone com header assinado + findings completos do reviewer.
  * Idempotente por ciclo: se o marker `<!-- prismanage:review c<n> -->` já existe,
  * faz PATCH (re-review), nunca duplica.
+ *
+ * Flag --append (gap #3a):
+ *   Quando o marker do ciclo já existe, --append concatena o novo body ao
+ *   comentário existente (`\n\n---\n\n<novo body>`) e atualiza o verdict no
+ *   header. Sem --append, comportamento atual (PATCH total) mantido.
  *
  * Próximo passo condicional:
  *   needs_fixes → sugere despachar fixer apontando para a URL do comentário
@@ -38,6 +44,30 @@ function reviewMarker(cycle) {
   return `<!-- prismanage:review c${cycle} -->`;
 }
 
+/**
+ * Monta o header de review canônico.
+ * @param {number} cycleNum
+ * @param {string} verdict
+ * @returns {string}
+ */
+function reviewHeader(cycleNum, verdict) {
+  return `## 🔍 Review c${cycleNum} — pr-reviewer · opus — ${verdict}`;
+}
+
+/**
+ * Substitui o verdict no header de um body de review existente.
+ * O header está sempre na primeira linha do comentário.
+ * @param {string} existingBody
+ * @param {number} cycleNum
+ * @param {string} newVerdict
+ * @returns {string}
+ */
+function replaceVerdictInHeader(existingBody, cycleNum, newVerdict) {
+  const headerRe = /^## 🔍 Review c\d+ — pr-reviewer · opus — \w+/;
+  const newHeader = reviewHeader(cycleNum, newVerdict);
+  return existingBody.replace(headerRe, newHeader);
+}
+
 // ─── Plugin ───────────────────────────────────────────────────────────────────
 
 export default {
@@ -48,6 +78,7 @@ export default {
   usage: [
     'prismanage github sync review 15 --verdict approve --cycle 1 --body-file review-c1.md',
     'prismanage github sync review 15 --verdict needs_fixes --cycle 1 --body-file review-c1.md',
+    'prismanage github sync review 15 --verdict approve --cycle 2 --body-file review-c2.md --append',
   ],
 
   async run(ctx) {
@@ -64,6 +95,7 @@ export default {
     const verdict = args.flags.verdict;
     const cycle   = args.flags.cycle;
     const bodyFile = args.flags['body-file'];
+    const appendMode = args.flags.append === true;
 
     if (!verdict) {
       return fail(
@@ -110,36 +142,27 @@ export default {
       );
     }
 
-    // ─── Montar body do comentário ────────────────────────────────────────────
+    // ─── Montar body do comentário (novo) ────────────────────────────────────
     const marker = reviewMarker(cycleNum);
-    const header = `## 🔍 Review c${cycleNum} — pr-reviewer · opus — ${verdict}`;
-    const commentBody = `${header}\n${marker}\n\n${findings.trim()}\n`;
-
-    // Limite de 65536 chars vale para QUALQUER comentário (review #4 E2).
-    try {
-      checkJournalBodyLength(commentBody);
-    } catch (err) {
-      return fail(
-        err.message,
-        'Reduza o tamanho do arquivo --body-file ou divida o review em seções.',
-      );
-    }
+    const header = reviewHeader(cycleNum, verdict);
+    const newCommentBody = `${header}\n${marker}\n\n${findings.trim()}\n`;
 
     // ─── dry-run ──────────────────────────────────────────────────────────────
     if (args.dryRun) {
       return succeed(
-        `dry-run: review c${cycleNum} na issue #${issue.number} [${verdict}]`,
+        `dry-run: review c${cycleNum} na issue #${issue.number} [${verdict}]${appendMode ? ' (--append)' : ''}`,
         {
           result: 'dry-run',
           verdict,
           cycle: cycleNum,
           marker,
-          preview: commentBody.slice(0, 200) + (commentBody.length > 200 ? '…' : ''),
+          append: appendMode,
+          preview: newCommentBody.slice(0, 200) + (newCommentBody.length > 200 ? '…' : ''),
         },
       );
     }
 
-    log.info(`Postando review c${cycleNum} na issue #${issue.number} [${verdict}]...`);
+    log.info(`Postando review c${cycleNum} na issue #${issue.number} [${verdict}]${appendMode ? ' (--append)' : ''}...`);
 
     // ─── Buscar comentário existente do mesmo ciclo ───────────────────────────
     let existing;
@@ -157,15 +180,33 @@ export default {
     let action;
     try {
       if (existing) {
-        // PATCH — re-review substitui o body completo
-        commentResult = patchIssueComment(existing.id, commentBody);
-        action = 'atualizado';
+        let updatedBody;
+        if (appendMode) {
+          // --append: concatena novo body ao existente, atualiza verdict no header
+          const withNewVerdict = replaceVerdictInHeader(existing.body, cycleNum, verdict);
+          const appended = `${withNewVerdict.trimEnd()}\n\n---\n\n${findings.trim()}\n`;
+          checkJournalBodyLength(appended);
+          updatedBody = appended;
+        } else {
+          // PATCH total — re-review substitui o body completo
+          checkJournalBodyLength(newCommentBody);
+          updatedBody = newCommentBody;
+        }
+        commentResult = patchIssueComment(existing.id, updatedBody);
+        action = appendMode ? 'acrescentado' : 'atualizado';
       } else {
         // POST — primeiro review deste ciclo
-        commentResult = createIssueComment(issue.number, commentBody);
+        checkJournalBodyLength(newCommentBody);
+        commentResult = createIssueComment(issue.number, newCommentBody);
         action = 'criado';
       }
     } catch (err) {
+      if (err.message && err.message.includes('65536')) {
+        return fail(
+          err.message,
+          'Reduza o tamanho do arquivo --body-file ou divida o review em seções.',
+        );
+      }
       return fail(
         `Falha ao ${existing ? 'atualizar' : 'criar'} comentário de review: ${err.message}`,
         'Verifique sua autenticação (gh auth status).',
@@ -192,6 +233,7 @@ export default {
         verdict,
         cycle: cycleNum,
         result: action,
+        append: appendMode,
         comment_id: commentResult.id,
         url,
         next_command,

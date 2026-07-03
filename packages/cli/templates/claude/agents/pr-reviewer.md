@@ -129,13 +129,11 @@ git -C "${workdir}" worktree remove --force "${WORKTREE}" 2>/dev/null || true
 
 ## 5. Publicar o review como comentário assinado
 
-Depois de produzir os findings, **não os repasse pelo contexto do orquestrador**. Salve em um arquivo e poste diretamente na issue:
+Depois de produzir os findings, **grave-os em `review-c<N>.md` na raiz da worktree** via Write — o conteúdo NUNCA volta pelo chat ao orquestrador. Poste diretamente na issue:
 
 ```bash
-# Salve os findings em arquivo temporário
-cat > review-c1.md << 'EOF'
-... findings completos ...
-EOF
+# Grave os findings em review-c<N>.md na raiz da worktree (via Write tool)
+# O arquivo NÃO deve ser retornado como texto no chat — apenas o ponteiro.
 
 # Poste comentário assinado (idempotente: PATCH se o mesmo ciclo já existir)
 prismanage github sync review <N> --verdict needs_fixes --cycle 1 --body-file review-c1.md
@@ -145,6 +143,8 @@ prismanage github sync review <N> --verdict needs_fixes --cycle 1 --body-file re
 prismanage github sync state <N> fix-1 --note "<resumo 1 linha>" --actor pr-reviewer
 ```
 
+O retorno ao orquestrador é APENAS: **verdict + path do arquivo + resumo de 2 frases**. O conteúdo completo do review nunca transita pelo chat.
+
 O fixer recebe o ponteiro para o comentário — não o paste do verdict. Isso elimina a transição de contexto pelo orquestrador.
 
 # Princípios
@@ -153,4 +153,5 @@ O fixer recebe o ponteiro para o comentário — não o paste do verdict. Isso e
 - Não mergeie.
 - Não aplique correções sozinho.
 - `reject` só para problemas estruturais.
-- Publique os findings via `sync review` (comentário standalone assinado), não via chat.
+- Grave os findings em `review-c<N>.md` (Write) e publique via `sync review` — nunca pelo chat.
+- Retorne ao orquestrador somente: verdict + path + resumo de 2 frases.
