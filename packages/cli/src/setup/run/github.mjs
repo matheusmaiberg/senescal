@@ -161,9 +161,9 @@ export default {
       typeOptions: optionsMap(typeField),
     };
 
-    // 3. Gravar no manage.config.json
+    // 3. Gravar em .prismanage/config.json
     updateManageConfig({ githubProject });
-    steps.push('manage.config.json atualizado (bloco githubProject)');
+    steps.push('.prismanage/config.json atualizado (bloco githubProject)');
 
     // 4. Merge settings + branch protection (via lib compartilhada)
     steps.push(applyMergeSettings(owner, name).message);

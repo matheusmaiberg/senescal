@@ -12,7 +12,7 @@
  * Read-only — não modifica nada.
  */
 
-import { REPO_OWNER, REPO_NAME } from '../lib/config.mjs';
+import { repoPath } from '../lib/config.mjs';
 import { requireToken } from '../lib/github.mjs';
 import { getCurrentBranch, ghCli } from '../lib/sh.mjs';
 
@@ -100,7 +100,7 @@ export default {
     if (verbose) {
       try {
         inlineComments = JSON.parse(
-          ghCli(['api', `repos/${REPO_OWNER}/${REPO_NAME}/pulls/${pr.number}/comments`, '--paginate'], { timeout: 15000 })
+          ghCli(['api', repoPath('pulls', pr.number, 'comments'), '--paginate'], { timeout: 15000 })
         );
       } catch { /* best-effort */ }
     }

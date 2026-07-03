@@ -19,8 +19,15 @@ import fsSync from 'node:fs';
 import os from 'node:os';
 import nodePath from 'node:path';
 
+import { fileURLToPath } from 'node:url';
+
 import { resolveProjectRoot, resetProjectRootCache } from '../src/_engine/root.mjs';
 import { loadManageConfig, invalidateManageConfig } from '../src/lib/manage-config.mjs';
+
+// Raiz do repositório (2 níveis acima de packages/cli/test/).
+// packages/cli/test/config-resolution.test.mjs → packages/cli/test → packages/cli → packages → repo-root
+const TEST_FILE_DIR = nodePath.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = nodePath.resolve(TEST_FILE_DIR, '..', '..', '..');
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -34,6 +41,13 @@ function writeCanonical(dir, obj = {}) {
   const prismanageDir = nodePath.join(dir, '.prismanage');
   fsSync.mkdirSync(prismanageDir, { recursive: true });
   fsSync.writeFileSync(nodePath.join(prismanageDir, 'config.json'), JSON.stringify(obj), 'utf8');
+}
+
+/** Cria .prismanage/config.local.json no dir dado. */
+function writeLocal(dir, obj = {}) {
+  const prismanageDir = nodePath.join(dir, '.prismanage');
+  fsSync.mkdirSync(prismanageDir, { recursive: true });
+  fsSync.writeFileSync(nodePath.join(prismanageDir, 'config.local.json'), JSON.stringify(obj), 'utf8');
 }
 
 /** Cria manage.config.json (legado) no dir dado. */
@@ -230,29 +244,33 @@ test('config-resolution: (e.2) _root legado = dir do manage.config.json', () => 
 // O repo do CLI tem .prismanage/config.json com owner=matheusmaiberg name=prismanage.ai.
 // Estes testes validam que o CLI consegue se auto-hospedar (os 4 testes ambientais
 // da issue #3 que falhavam porque o repo não tinha config).
+//
+// NOTA: os testes setam PRISMANAGE_ROOT=REPO_ROOT para simular o comportamento
+// do bin (que seta PRISMANAGE_ROOT antes de qualquer import), evitando que o
+// walk-up pare no manage.config.json de packages/cli (template de dev, owner=OWNER).
 
-test('config-resolution: (f.1) auto-hospedagem — repo do CLI tem config real (sem PRISMANAGE_ROOT)', () => {
-  // Usa resolução padrão (sem env override) — o walk-up deve achar .prismanage/config.json
-  // a partir do diretório do pacote.
-  withIsolatedEnv(undefined, () => {
+test('config-resolution: (f.1) auto-hospedagem — repo do CLI tem config real com owner/name preenchidos', () => {
+  // Usa REPO_ROOT como PRISMANAGE_ROOT — mesmo que o bin faz em produção.
+  withIsolatedEnv(REPO_ROOT, () => {
     const cfg = loadManageConfig();
-    // Se achou config (não vazio), verifica a estrutura mínima esperada
-    if (cfg.repo) {
-      assert.ok(typeof cfg.repo.owner === 'string' && cfg.repo.owner.length > 0,
-        'auto-hospedagem: repo.owner deve estar preenchido');
-      assert.ok(typeof cfg.repo.name === 'string' && cfg.repo.name.length > 0,
-        'auto-hospedagem: repo.name deve estar preenchido');
-    }
     // _root sempre definido
     assert.ok(typeof cfg._root === 'string' && nodePath.isAbsolute(cfg._root),
       'auto-hospedagem: _root deve ser caminho absoluto');
+    // A config do CLI DEVE ter repo.owner e repo.name reais (não placeholder, não vazio)
+    assert.ok(cfg.repo && typeof cfg.repo === 'object',
+      'auto-hospedagem: cfg.repo deve existir (o CLI tem .prismanage/config.json)');
+    assert.equal(cfg.repo.owner, 'matheusmaiberg',
+      'auto-hospedagem: repo.owner deve ser "matheusmaiberg"');
+    assert.equal(cfg.repo.name, 'prismanage.ai',
+      'auto-hospedagem: repo.name deve ser "prismanage.ai"');
   });
 });
 
-test('config-resolution: (f.2) auto-hospedagem — owner/name não vazios (evita /repos///)', () => {
-  withIsolatedEnv(undefined, () => {
+test('config-resolution: (f.2) auto-hospedagem — owner/name não são placeholder nem vazio', () => {
+  withIsolatedEnv(REPO_ROOT, () => {
     const cfg = loadManageConfig();
-    if (!cfg.repo) return; // sem config = fail-soft já testado
+    // Assere INCONDICIONALMENTE — a config real do CLI existe.
+    assert.ok(cfg.repo, 'cfg.repo deve existir no repo do CLI');
     const owner = cfg.repo.owner ?? '';
     const name  = cfg.repo.name  ?? '';
     assert.ok(owner !== '' && owner !== 'OWNER' && owner !== 'SEU-OWNER',
@@ -263,46 +281,149 @@ test('config-resolution: (f.2) auto-hospedagem — owner/name não vazios (evita
 });
 
 test('config-resolution: (f.3) auto-hospedagem — resolveProjectRoot() acha o root do monorepo', () => {
-  withIsolatedEnv(undefined, () => {
+  withIsolatedEnv(REPO_ROOT, () => {
     let root;
     assert.doesNotThrow(() => { root = resolveProjectRoot({ force: true }); });
     assert.ok(typeof root === 'string' && nodePath.isAbsolute(root),
       'resolveProjectRoot deve retornar caminho absoluto');
-    // O root deve conter .prismanage/config.json ou manage.config.json
+    // O root DEVE conter .prismanage/config.json (a auto-hospedagem depende disso)
     const hasCanonical = fsSync.existsSync(nodePath.join(root, '.prismanage', 'config.json'));
-    const hasLegacy    = fsSync.existsSync(nodePath.join(root, 'manage.config.json'));
-    assert.ok(hasCanonical || hasLegacy,
-      `root "${root}" deve conter .prismanage/config.json ou manage.config.json`);
+    assert.ok(hasCanonical,
+      `root "${root}" deve conter .prismanage/config.json (auto-hospedagem do CLI)`);
   });
 });
 
-test('config-resolution: (f.4) auto-hospedagem — config canônico é priorizado sobre legado no repo do CLI', () => {
-  withIsolatedEnv(undefined, () => {
+test('config-resolution: (f.4) auto-hospedagem — canônico carregado; owner=matheusmaiberg name=prismanage.ai', () => {
+  withIsolatedEnv(REPO_ROOT, () => {
     const root = resolveProjectRoot({ force: true });
+    // O canônico deve existir no repo do CLI.
     const hasCanonical = fsSync.existsSync(nodePath.join(root, '.prismanage', 'config.json'));
-    // Se o canônico existe, não deve haver também o legado na mesma raiz (seria duplicidade)
-    if (hasCanonical) {
-      const hasLegacyAtSameRoot = fsSync.existsSync(nodePath.join(root, 'manage.config.json'));
-      if (hasLegacyAtSameRoot) {
-        // Ambos existem: canônico deve vencer (já testado em (d)) — verifica que o config carregado
-        // vem do canônico
-        const cfg = loadManageConfig();
-        // Canônico do CLI repo tem owner=matheusmaiberg
-        assert.equal(cfg.repo?.owner, 'matheusmaiberg',
-          'quando canônico existe, deve carregar do canônico e não do legado');
-      } else {
-        // Só o canônico — cenário ideal
-        assert.ok(true, 'apenas o canônico existe no repo do CLI (estado ideal)');
-      }
-    } else {
-      // Sem canônico ainda — ok, mas registra que a auto-hospedagem depende da config criada
-      assert.ok(hasLegacyAtSameRoot(root) || true,
-        'sem canônico, o legado deve existir para os 4 testes passarem');
-    }
+    assert.ok(hasCanonical, `repo do CLI deve ter .prismanage/config.json (root: ${root})`);
+    // E os dados reais devem ser carregados corretamente.
+    const cfg = loadManageConfig();
+    assert.equal(cfg.repo?.owner, 'matheusmaiberg',
+      'quando canônico existe, deve carregar owner=matheusmaiberg');
+    assert.equal(cfg.repo?.name, 'prismanage.ai',
+      'quando canônico existe, deve carregar name=prismanage.ai');
   });
 });
 
-// Helper local para o teste f.4
-function hasLegacyAtSameRoot(root) {
-  return fsSync.existsSync(nodePath.join(root, 'manage.config.json'));
-}
+// ── (g) config.local.json — merge profundo determinístico ────────────────────
+
+test('config-resolution: (g.1) local — objeto aninhado mescla recursivamente com base', () => {
+  const dir = tmpDir('cfg-local-merge-obj-');
+  try {
+    writeCanonical(dir, {
+      repo: { owner: 'team-owner', name: 'team-repo' },
+      agents: { worktreesDir: 'worktrees', integrationBranch: 'master' },
+    });
+    writeLocal(dir, {
+      agents: { integrationBranch: 'feat/local-test' },
+    });
+
+    withIsolatedEnv(dir, () => {
+      const cfg = loadManageConfig();
+      // repo vem da base (não tocado pelo local)
+      assert.equal(cfg.repo?.owner, 'team-owner', 'repo.owner da base deve ser preservado');
+      assert.equal(cfg.repo?.name, 'team-repo', 'repo.name da base deve ser preservado');
+      // agents mescla: worktreesDir da base, integrationBranch do local
+      assert.equal(cfg.agents?.worktreesDir, 'worktrees', 'agents.worktreesDir da base deve ser preservado');
+      assert.equal(cfg.agents?.integrationBranch, 'feat/local-test', 'agents.integrationBranch do local deve vencer');
+    });
+  } finally {
+    fsSync.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('config-resolution: (g.2) local — array substitui (nunca concatena)', () => {
+  const dir = tmpDir('cfg-local-array-');
+  try {
+    writeCanonical(dir, { locales: ['pt-br', 'en'], site: { name: 'Base' } });
+    writeLocal(dir, { locales: ['en-us'] });
+
+    withIsolatedEnv(dir, () => {
+      const cfg = loadManageConfig();
+      assert.deepEqual(cfg.locales, ['en-us'], 'array do local deve SUBSTITUIR (não concatenar) o da base');
+      assert.equal(cfg.site?.name, 'Base', 'campo não tocado pelo local deve ser preservado');
+    });
+  } finally {
+    fsSync.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('config-resolution: (g.3) local — escalar substitui escalar da base', () => {
+  const dir = tmpDir('cfg-local-scalar-');
+  try {
+    writeCanonical(dir, { baseUrl: 'https://prod.example.com', repo: { owner: 'team', name: 'repo' } });
+    writeLocal(dir, { baseUrl: 'http://localhost:3000' });
+
+    withIsolatedEnv(dir, () => {
+      const cfg = loadManageConfig();
+      assert.equal(cfg.baseUrl, 'http://localhost:3000', 'escalar do local deve substituir o da base');
+      assert.equal(cfg.repo?.owner, 'team', 'campo não tocado deve ser preservado');
+    });
+  } finally {
+    fsSync.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('config-resolution: (g.4) apenas local (sem base) — funciona com warn', () => {
+  const dir = tmpDir('cfg-local-only-');
+  try {
+    // Cria só o local, sem config.json
+    writeLocal(dir, { repo: { owner: 'local-only', name: 'my-fork' } });
+
+    withIsolatedEnv(dir, () => {
+      const warnings = [];
+      const origWarn = console.warn;
+      console.warn = (...a) => warnings.push(a.join(' '));
+      try {
+        let cfg;
+        assert.doesNotThrow(() => { cfg = loadManageConfig(); }, 'deve não lançar quando só o local existe');
+        assert.equal(cfg.repo?.owner, 'local-only', 'repo.owner do local deve estar presente');
+        assert.equal(cfg.repo?.name, 'my-fork', 'repo.name do local deve estar presente');
+        // Deve emitir warn sobre base ausente
+        const warned = warnings.some(w => /config\.local/i.test(w) || /config base/i.test(w) || /sem config base/i.test(w));
+        assert.ok(warned, 'deve emitir warn "config.local sem config base"');
+      } finally {
+        console.warn = origWarn;
+      }
+    });
+  } finally {
+    fsSync.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('config-resolution: (g.5) apenas base (sem local) — comportamento idêntico ao anterior', () => {
+  const dir = tmpDir('cfg-base-only-');
+  try {
+    writeCanonical(dir, { repo: { owner: 'base-only', name: 'base-repo' }, baseUrl: 'https://base.example.com' });
+
+    withIsolatedEnv(dir, () => {
+      const cfg = loadManageConfig();
+      assert.equal(cfg.repo?.owner, 'base-only', 'owner da base sem local');
+      assert.equal(cfg.baseUrl, 'https://base.example.com', 'baseUrl da base sem local');
+    });
+  } finally {
+    fsSync.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('config-resolution: (g.6) _root sempre derivado da base, nunca do local', () => {
+  const dir = tmpDir('cfg-root-local-');
+  try {
+    writeCanonical(dir, { repo: { owner: 'a', name: 'b' } });
+    writeLocal(dir, { agents: { worktreesDir: '/tmp/local' } });
+
+    withIsolatedEnv(dir, () => {
+      const cfg = loadManageConfig();
+      assert.equal(
+        nodePath.resolve(cfg._root),
+        nodePath.resolve(dir),
+        '_root deve ser o dir do projeto (pai de .prismanage/), não sobrescrito pelo local'
+      );
+    });
+  } finally {
+    fsSync.rmSync(dir, { recursive: true, force: true });
+  }
+});

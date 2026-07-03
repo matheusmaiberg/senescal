@@ -56,6 +56,32 @@ export function requireRepo(key, value) {
   return value;
 }
 
+/**
+ * Guard fail-loud: owner e name DEVEM estar preenchidos antes de construir
+ * qualquer URL REST. Evita requests silenciosos para /repos///...
+ * Lanca com mensagem clara e instrucao de correcao.
+ *
+ * Chame no inicio de qualquer funcao que monte /repos/${OWNER}/${NAME}/.
+ * Alternativa DRY: use repoPath(...segments) que aplica o guard e monta a URL.
+ */
+export function assertRepoConfigured() {
+  requireRepo('owner', REPO_OWNER);
+  requireRepo('name',  REPO_NAME);
+}
+
+/**
+ * Monta um path REST relativo para o repo, aplicando o guard automaticamente.
+ * Exemplo: repoPath('issues', 123) → 'repos/owner/name/issues/123'
+ *
+ * @param {...(string|number)} segments — segmentos do path após /repos/<owner>/<name>/
+ * @returns {string}
+ */
+export function repoPath(...segments) {
+  assertRepoConfigured();
+  const base = `repos/${REPO_OWNER}/${REPO_NAME}`;
+  return segments.length > 0 ? `${base}/${segments.join('/')}` : base;
+}
+
 // ─── Repo / Projeto ──────────────────────────────────────────────────────────
 //
 // Valores CRUS (env > config). Podem ser '' quando o config e um template ainda

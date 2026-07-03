@@ -20,7 +20,7 @@ import { expandEarsRanges, listMilestoneIssues, parseDependsOn } from '../lib/gi
 import { requireAuth, fail, succeed } from '../lib/plugin-kit.mjs';
 import { createMilestone } from '../lib/milestones.mjs';
 import { ghCli } from '../lib/sh.mjs';
-import { REPO_OWNER, REPO_NAME } from '../lib/config.mjs';
+import { repoPath } from '../lib/config.mjs';
 
 // ─── parsing puro ────────────────────────────────────────────────────────────
 
@@ -159,7 +159,7 @@ export default {
     if (updateNumber) {
       log.info(`Atualizando milestone #${updateNumber}…`);
       ghCli([
-        'api', `repos/${REPO_OWNER}/${REPO_NAME}/milestones/${updateNumber}`,
+        'api', repoPath('milestones', updateNumber),
         '-X', 'PATCH', '-f', `title=${title}`, '-f', `description=${description}`,
       ]);
       return succeed(`Milestone #${updateNumber} atualizado: "${title}" (${earsIds.length} EARS)`, {

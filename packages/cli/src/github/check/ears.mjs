@@ -11,7 +11,7 @@
 import { listMilestoneIssues, expandEarsRanges } from '../lib/github.mjs';
 import { requireAuth, resolveMilestoneArg, fail, succeed } from '../lib/plugin-kit.mjs';
 import { ghCli } from '../lib/sh.mjs';
-import { REPO_OWNER, REPO_NAME } from '../lib/config.mjs';
+import { repoPath } from '../lib/config.mjs';
 
 export default {
   name: 'github-check-ears',
@@ -37,7 +37,7 @@ export default {
     log.info(`Verificando EARS do milestone #${milestoneNumber}…`);
 
     const milestone = JSON.parse(
-      ghCli(['api', `repos/${REPO_OWNER}/${REPO_NAME}/milestones/${milestoneNumber}`]),
+      ghCli(['api', repoPath('milestones', milestoneNumber)]),
     );
     const declared = expandEarsRanges(milestone.description ?? '');
 

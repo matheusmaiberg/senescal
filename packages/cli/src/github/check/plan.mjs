@@ -17,7 +17,7 @@ import fsSync from 'node:fs';
 import nodePath from 'node:path';
 
 import { requireToken } from '../lib/github.mjs';
-import { REPO_OWNER, REPO_NAME } from '../lib/config.mjs';
+import { repoPath } from '../lib/config.mjs';
 import { ghCli } from '../lib/sh.mjs';
 import { getActiveMilestone, listMilestones } from '../lib/milestones.mjs';
 import { specsConfig, findFeatureDirs } from '#lib/specs';
@@ -48,7 +48,7 @@ function extractWikilinks(raw) {
 function getMilestoneIssues(number, state) {
   const raw = ghCli([
     'api',
-    `repos/${REPO_OWNER}/${REPO_NAME}/issues`,
+    repoPath('issues'),
     '-X', 'GET',
     '-f', `milestone=${number}`,
     '-f', `state=${state}`,
@@ -60,7 +60,7 @@ function getMilestoneIssues(number, state) {
 function getMilestonePRs(number) {
   const raw = ghCli([
     'api',
-    `repos/${REPO_OWNER}/${REPO_NAME}/issues`,
+    repoPath('issues'),
     '-X', 'GET',
     '-f', `milestone=${number}`,
     '-f', 'state=open',

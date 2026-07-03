@@ -184,6 +184,7 @@ function isGitTracked(cwd, file) {
  * Ajusta o .gitignore do projeto:
  *   - Remove ".milestone-active.json" se existir
  *   - Adiciona ".prismanage/milestone-active.json" se não existir
+ *   - Adiciona ".prismanage/config.local.json" se não existir (overrides por máquina)
  *   - Garante que ".prismanage/config.json" NÃO está ignorado
  *
  * @param {string} gitignorePath
@@ -221,7 +222,14 @@ function updateGitignore(gitignorePath, steps, log) {
     changed = true;
   }
 
-  // 3. Verificar se ".prismanage/config.json" ou ".prismanage/" está ignorado (erro se estiver)
+  // 3. Adicionar ".prismanage/config.local.json" se ainda não estiver (overrides por máquina)
+  const hasLocalConfig = filtered.some(l => l.replace(/#.*$/, '').trim() === '.prismanage/config.local.json');
+  if (!hasLocalConfig) {
+    filtered.push('', '# Config local por máquina/dev — NÃO versionado (overrides de config.json)', '.prismanage/config.local.json');
+    changed = true;
+  }
+
+  // 4. Verificar se ".prismanage/config.json" ou ".prismanage/" está ignorado (erro se estiver)
   const ignoredPrismanage = filtered.some(l => {
     const t = l.replace(/#.*$/, '').trim();
     return t === '.prismanage/' || t === '.prismanage' || t === '.prismanage/config.json';
