@@ -24,16 +24,20 @@ import { REPO_OWNER, REPO_NAME } from '../lib/config.mjs';
 
 // ─── parsing puro ────────────────────────────────────────────────────────────
 
-/** Seção "## FASE <N> — <título>" do tasks.md até o próximo "## ". */
+/** Seção "## FASE <N> — <título>[ · EARS: ...]" do tasks.md até o próximo "## ". */
 export function parseFaseSection(tasksContent, faseNumber) {
   const re = new RegExp(`^##\\s+FASE\\s+${faseNumber}\\s+—\\s+(.+)$`, 'im');
   const m = re.exec(tasksContent);
   if (!m) return null;
-  const title = m[1].replace(/\s*\([^)]*\)\s*$/, '').trim(); // remove "(em andamento)" etc.
+  const title = m[1]
+    .split('·')[0]                       // corta anotações "· EARS: ..." do heading
+    .replace(/\s*\([^)]*\)\s*$/, '')     // remove "(em andamento)" etc.
+    .trim();
   const start = m.index + m[0].length;
   const next = tasksContent.slice(start).search(/^##\s+/m);
   const body = next === -1 ? tasksContent.slice(start) : tasksContent.slice(start, start + next);
-  return { title, body };
+  // EARS podem estar anotados no próprio heading ("· EARS: X..Y") — inclui a linha.
+  return { title, body: `${m[1]}\n${body}` };
 }
 
 /** Mapa ID → texto do ears.md (linhas "**PMS-001** — texto"). */

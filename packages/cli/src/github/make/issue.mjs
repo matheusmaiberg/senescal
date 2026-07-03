@@ -19,9 +19,9 @@ import { writeFileSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { requireToken } from '../lib/github.mjs';
-import { sh } from '../lib/sh.mjs';
-import { REPO_OWNER, REPO_NAME } from '../lib/config.mjs';
+import { requireToken, addItemToProject, moveToStatus, findProjectItemForIssue } from '../lib/github.mjs';
+import { ghCli, sh } from '../lib/sh.mjs';
+import { REPO_OWNER, REPO_NAME, STATUS_OPTIONS } from '../lib/config.mjs';
 import { listMilestones, resolveMilestone, setIssueMilestone } from '../lib/milestones.mjs';
 import { issuesConfig, issueBody } from '../../lib/issues.mjs';
 import { assertNonEmpty } from '../../lib/validation.mjs';
@@ -197,12 +197,30 @@ export default {
         }
       }
 
+      // ─── Board: best-effort add + move to Todo ────────────────────────────
+      const details = milestoneNote ? [milestoneNote] : [];
+      let boardNote;
+      try {
+        const nodeId = JSON.parse(
+          ghCli(['issue', 'view', String(number), '--json', 'id'], { cwd: paths.root }),
+        ).id;
+        const addResult = await addItemToProject(nodeId);
+        const itemId = addResult.data?.itemId ?? null;
+        if (itemId && STATUS_OPTIONS.todo) {
+          await moveToStatus(itemId, STATUS_OPTIONS.todo);
+        }
+        boardNote = 'Board: adicionada em Todo';
+      } catch (err) {
+        boardNote = `Board: aviso — ${err.message}`;
+      }
+      details.push(boardNote);
+
       return {
         ok: true,
         number,
         url,
         message: `Issue #${number} criada: ${url}`,
-        details: milestoneNote ? [milestoneNote] : [],
+        details,
       };
     } finally {
       if (tmpWritten) {

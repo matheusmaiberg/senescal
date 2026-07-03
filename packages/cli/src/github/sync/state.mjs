@@ -10,8 +10,27 @@
  * (issue fechada = done implícito — não há label para isso)
  */
 
-import { setPipelineState, PIPELINE_STATES } from '../lib/github.mjs';
+import {
+  setPipelineState,
+  PIPELINE_STATES,
+  findProjectItemForIssue,
+  addItemToProject,
+  moveToStatus,
+} from '../lib/github.mjs';
+import { ghCli } from '../lib/sh.mjs';
+import { STATUS_OPTIONS } from '../lib/config.mjs';
 import { requireAuth, requireIssueArg, fail, succeed } from '../lib/plugin-kit.mjs';
+
+// Mapa pipeline-state → board status key
+const BOARD_STATUS_MAP = {
+  spec:          'todo',
+  ready:         'todo',
+  escalated:     'todo',
+  implementing:  'in_progress',
+  'fix-1':       'in_progress',
+  'fix-2':       'in_progress',
+  review:        'review',
+};
 
 const NEXT_BY_STATE = {
   spec: 'spec-planner (fable) completa a issue → prismanage github sync state <n> ready',
@@ -57,6 +76,33 @@ export default {
     log.info(`#${issue.number} → pipeline:${state}`);
     const { previous } = setPipelineState(issue.number, String(state));
 
+    // ─── Board: best-effort mirror ────────────────────────────────────────────
+    const boardStatusKey = BOARD_STATUS_MAP[state] ?? null;
+    let boardNote;
+    try {
+      let itemId;
+      try {
+        const found = findProjectItemForIssue(issue.number);
+        itemId = found.itemId;
+      } catch {
+        // Issue não está no board ainda — adiciona primeiro
+        const nodeId = JSON.parse(
+          ghCli(['issue', 'view', String(issue.number), '--json', 'id'], { cwd: ctx.paths.root }),
+        ).id;
+        const addResult = await addItemToProject(nodeId);
+        itemId = addResult.data?.itemId ?? null;
+      }
+      const optionId = boardStatusKey ? STATUS_OPTIONS[boardStatusKey] : null;
+      if (itemId && optionId) {
+        await moveToStatus(itemId, optionId);
+        boardNote = `Board: movida para ${boardStatusKey}`;
+      } else {
+        boardNote = itemId ? `Board: status "${boardStatusKey}" não configurado em STATUS_OPTIONS` : 'Board: não foi possível obter itemId';
+      }
+    } catch (err) {
+      boardNote = `Board: aviso — ${err.message}`;
+    }
+
     return succeed(
       `#${issue.number}: ${previous ?? '(sem estado)'} → pipeline:${state}`,
       {
@@ -64,6 +110,7 @@ export default {
         state: String(state),
         previous,
         next_command: NEXT_BY_STATE[state]?.replaceAll('<n>', String(issue.number)) ?? null,
+        details: [boardNote],
       },
     );
   },
