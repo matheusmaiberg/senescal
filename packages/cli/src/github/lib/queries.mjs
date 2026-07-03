@@ -16,12 +16,17 @@ import { ghCli } from './sh.mjs';
  * Percorre TODAS as paginas do ProjectV2.items e retorna o array achatado de
  * nos crus.
  *
- * @param {string} projectId       — node-id do ProjectV2
- * @param {string} contentFragment — fragmento(s) inline para o campo `content`
- * @param {string} [extraItemFields] — campos adicionais no no além de `id` e `content`
- * @returns {Array<object>} nos crus (cada no tem ao menos `id` e `content`)
+ * Suporta early-exit via callback `onPage(nodes) => boolean`:
+ * quando retorna `true`, a paginação para imediatamente.
+ * Callers de busca por número usam isso para parar na 1ª ocorrência.
+ *
+ * @param {string} projectId         — node-id do ProjectV2
+ * @param {string} contentFragment   — fragmento(s) inline para o campo `content`
+ * @param {string} [extraItemFields] — campos adicionais no nó além de `id` e `content`
+ * @param {(nodes: object[]) => boolean} [onPage] — callback por página; true = stop
+ * @returns {Array<object>} nós crus (cada nó tem ao menos `id` e `content`)
  */
-function fetchAllProjectItems(projectId, contentFragment, extraItemFields = '') {
+function fetchAllProjectItems(projectId, contentFragment, extraItemFields = '', onPage = null) {
   const query = `
     query($projectId: ID!, $after: String) {
       node(id: $projectId) {
@@ -46,6 +51,7 @@ function fetchAllProjectItems(projectId, contentFragment, extraItemFields = '') 
     const nodes = data?.data?.node?.items?.nodes ?? [];
     const pageInfo = data?.data?.node?.items?.pageInfo ?? {};
     allItems.push(...nodes);
+    if (onPage && onPage(nodes)) break; // early-exit
     after = pageInfo.hasNextPage ? pageInfo.endCursor : null;
   } while (after);
 
@@ -115,16 +121,25 @@ export function findIssue(projectId, titleQuery) {
  * @throws se nao encontrado
  */
 export function findIssueByNumber(projectId, issueNumber) {
-  const items = fetchAllProjectItems(projectId, '... on Issue { id number title url }');
+  let found = null;
+  fetchAllProjectItems(
+    projectId,
+    '... on Issue { id number title url }',
+    '',
+    (nodes) => {
+      for (const item of nodes) {
+        if (item.content?.number === issueNumber) {
+          found = item;
+          return true; // early-exit
+        }
+      }
+      return false;
+    },
+  );
 
-  for (const item of items) {
-    const issue = item.content;
-    if (issue?.number === issueNumber) {
-      return { itemId: item.id, issueId: issue.id, number: issue.number, title: issue.title, url: issue.url };
-    }
-  }
-
-  throw new Error(`Issue #${issueNumber} nao encontrada no projeto`);
+  if (!found) throw new Error(`Issue #${issueNumber} nao encontrada no projeto`);
+  const issue = found.content;
+  return { itemId: found.id, issueId: issue.id, number: issue.number, title: issue.title, url: issue.url };
 }
 
 // ─── findRepoIssueByNumber ───────────────────────────────────────────────────
@@ -156,6 +171,53 @@ export function findRepoIssueByNumber(repoOwner, repoName, issueNumber) {
   const issue = data?.data?.repository?.issue;
   if (!issue) throw new Error(`Issue #${issueNumber} nao encontrada em ${repoOwner}/${repoName}`);
   return { itemId: null, issueId: issue.id, number: issue.number, title: issue.title, url: issue.url };
+}
+
+// ─── batchGetIssueStates ─────────────────────────────────────────────────────
+
+/**
+ * Busca o estado (open|closed) de múltiplas issues numa única query aliased.
+ *
+ * Usado pelo check/queue para resolver bloqueadores fora do milestone sem
+ * N spawns seriais. Query aliased: `i15: issue(number:15){state}`.
+ *
+ * @param {string} repoOwner
+ * @param {string} repoName
+ * @param {number[]} issueNumbers — números das issues a consultar
+ * @returns {Map<number, string>} mapa número → state ('open'|'closed'|'unknown')
+ */
+export function batchGetIssueStates(repoOwner, repoName, issueNumbers) {
+  const result = new Map();
+  if (issueNumbers.length === 0) return result;
+
+  // Monta query com aliases: i15: issue(number:15){state}
+  const fields = issueNumbers
+    .map((n) => `i${n}: issue(number: ${n}) { state }`)
+    .join('\n      ');
+  const query = `
+    query($owner: String!, $name: String!) {
+      repository(owner: $owner, name: $name) {
+        ${fields}
+      }
+    }
+  `;
+
+  let data;
+  try {
+    data = execGraphQL(query, { owner: repoOwner, name: repoName });
+  } catch (err) {
+    // Falha total: todos ficam como unknown
+    process.stderr.write(`[queue] batchGetIssueStates falhou: ${err.message}\n`);
+    for (const n of issueNumbers) result.set(n, 'unknown');
+    return result;
+  }
+
+  const repo = data?.data?.repository ?? {};
+  for (const n of issueNumbers) {
+    const alias = `i${n}`;
+    result.set(n, repo[alias]?.state ?? 'unknown');
+  }
+  return result;
 }
 
 // ─── findRepoIssueByTitle ────────────────────────────────────────────────────
@@ -280,16 +342,25 @@ export function findProjectItemForPR(projectId, prNumber) {
  * @throws se nao encontrado
  */
 export function findProjectItemForIssue(projectId, issueNumber) {
-  const items = fetchAllProjectItems(projectId, '... on Issue { id number title url }');
+  let found = null;
+  fetchAllProjectItems(
+    projectId,
+    '... on Issue { id number title url }',
+    '',
+    (nodes) => {
+      for (const item of nodes) {
+        if (item.content?.number === issueNumber) {
+          found = item;
+          return true; // early-exit
+        }
+      }
+      return false;
+    },
+  );
 
-  for (const item of items) {
-    const issue = item.content;
-    if (issue?.number === issueNumber) {
-      return { itemId: item.id, issueId: issue.id, number: issue.number, title: issue.title, url: issue.url };
-    }
-  }
-
-  throw new Error(`Issue #${issueNumber} nao encontrada no projeto`);
+  if (!found) throw new Error(`Issue #${issueNumber} nao encontrada no projeto`);
+  const issue = found.content;
+  return { itemId: found.id, issueId: issue.id, number: issue.number, title: issue.title, url: issue.url };
 }
 
 // ─── findIssueWithMetadata ───────────────────────────────────────────────────
@@ -387,6 +458,52 @@ export function findIssueProjectItem(repoOwner, repoName, issueNumber, projectId
   };
 }
 
+// ─── findIssueOrDraftByTitle ─────────────────────────────────────────────────
+
+/**
+ * Busca DraftIssue ou Issue no projeto pelo título — UMA única varredura do board.
+ *
+ * Usa `__typename` + fragments inline para distinguir os tipos na mesma query,
+ * cortando de 2 varreduras completas para 1 (ganho de 50% em sync start por título).
+ *
+ * @param {string} projectId   — node-id do ProjectV2
+ * @param {string} titleQuery  — substring do título (case-insensitive)
+ * @returns {{ type: 'draft', itemId, draftId, title, body }
+ *          |{ type: 'issue', itemId, issueId, number, title, url }}
+ * @throws se nenhum encontrado ou ambíguo
+ */
+export function findIssueOrDraftByTitle(projectId, titleQuery) {
+  const items = fetchAllProjectItems(
+    projectId,
+    `__typename
+     ... on DraftIssue { id title body }
+     ... on Issue { id number title url }`,
+  );
+
+  const lower = titleQuery.toLowerCase();
+  const matches = [];
+
+  for (const item of items) {
+    const c = item.content;
+    if (!c?.title?.toLowerCase().includes(lower)) continue;
+
+    if (c.__typename === 'DraftIssue') {
+      matches.push({ type: 'draft', itemId: item.id, draftId: c.id, title: c.title, body: c.body });
+    } else if (c.__typename === 'Issue') {
+      matches.push({ type: 'issue', itemId: item.id, issueId: c.id, number: c.number, title: c.title, url: c.url });
+    }
+  }
+
+  if (matches.length === 0) {
+    throw new Error(`Nenhum DraftIssue ou Issue encontrado com título "${titleQuery}"`);
+  }
+  if (matches.length > 1) {
+    const list = matches.slice(0, 3).map((m) => `"${m.title}"`).join(', ');
+    throw new Error(`Ambíguo: ${matches.length} itens com "${titleQuery}" (${list}) — use título mais específico`);
+  }
+  return matches[0];
+}
+
 // ─── listProjectItems ────────────────────────────────────────────────────────
 
 /**
@@ -399,12 +516,10 @@ export function listProjectItems(projectId) {
   const rawItems = fetchAllProjectItems(
     projectId,
     '... on DraftIssue { title } ... on Issue { title number }',
-    `fieldValues(first: 20) {
-      nodes {
-        ... on ProjectV2ItemFieldSingleSelectValue {
-          field { ... on ProjectV2FieldCommon { name } }
-          name
-        }
+    // fieldValueByName reduz payload vs fieldValues(first:20) + filtro no cliente
+    `fieldValueByName(name: "Status") {
+      ... on ProjectV2ItemFieldSingleSelectValue {
+        name
       }
     }`,
   );
@@ -414,8 +529,7 @@ export function listProjectItems(projectId) {
     const content = item.content;
     if (!content?.title) continue;
 
-    const statusNode = item.fieldValues?.nodes?.find(fv => fv?.field?.name === 'Status');
-    const status = statusNode?.name ?? 'Sem status';
+    const status = item.fieldValueByName?.name ?? 'Sem status';
 
     items.push({
       title: content.title,
@@ -431,12 +545,14 @@ export function listProjectItems(projectId) {
 
 /**
  * Percorre todas as paginas do ProjectV2.items de forma assincrona.
+ * Suporta early-exit via callback `onPage(nodes) => boolean`.
  * @param {string} projectId
  * @param {string} contentFragment
  * @param {string} [extraItemFields]
+ * @param {(nodes: object[]) => boolean} [onPage]
  * @returns {Promise<Array<object>>}
  */
-async function fetchAllProjectItemsAsync(projectId, contentFragment, extraItemFields = '') {
+async function fetchAllProjectItemsAsync(projectId, contentFragment, extraItemFields = '', onPage = null) {
   const query = `
     query($projectId: ID!, $after: String) {
       node(id: $projectId) {
@@ -461,6 +577,7 @@ async function fetchAllProjectItemsAsync(projectId, contentFragment, extraItemFi
     const nodes = data?.data?.node?.items?.nodes ?? [];
     const pageInfo = data?.data?.node?.items?.pageInfo ?? {};
     allItems.push(...nodes);
+    if (onPage && onPage(nodes)) break; // early-exit
     after = pageInfo.hasNextPage ? pageInfo.endCursor : null;
   } while (after);
 
@@ -476,12 +593,10 @@ export async function listProjectItemsAsync(projectId) {
   const rawItems = await fetchAllProjectItemsAsync(
     projectId,
     '... on DraftIssue { title } ... on Issue { title number }',
-    `fieldValues(first: 20) {
-      nodes {
-        ... on ProjectV2ItemFieldSingleSelectValue {
-          field { ... on ProjectV2FieldCommon { name } }
-          name
-        }
+    // fieldValueByName reduz payload vs fieldValues(first:20) + filtro no cliente
+    `fieldValueByName(name: "Status") {
+      ... on ProjectV2ItemFieldSingleSelectValue {
+        name
       }
     }`,
   );
@@ -491,8 +606,7 @@ export async function listProjectItemsAsync(projectId) {
     const content = item.content;
     if (!content?.title) continue;
 
-    const statusNode = item.fieldValues?.nodes?.find(fv => fv?.field?.name === 'Status');
-    const status = statusNode?.name ?? 'Sem status';
+    const status = item.fieldValueByName?.name ?? 'Sem status';
 
     items.push({
       title: content.title,

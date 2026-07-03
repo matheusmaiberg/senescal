@@ -27,7 +27,7 @@ import nodePath from 'node:path';
 import { requireToken, listProjectItemsAsync } from '../lib/github.mjs';
 import { REPO_OWNER, REPO_NAME } from '../lib/config.mjs';
 import { getCurrentBranch, ghCliAsync } from '../lib/sh.mjs';
-import { getActiveMilestone, getActiveMilestoneDocPath, listMilestones, listMilestonesAsync, resolveMilestoneDocPath, milestoneSlug } from '../lib/milestones.mjs';
+import { getActiveMilestone, getActiveMilestoneDocPath, listMilestonesAsync, resolveMilestoneDocPath, milestoneSlug } from '../lib/milestones.mjs';
 
 /**
  * Retorna o caminho relativo docs/milestones/<arquivo>.md para o milestone ativo.
@@ -122,13 +122,13 @@ export default {
     const [prResult, boardResult, milestonesResult, ciRunsResult] = await Promise.allSettled([
       (async () => {
         const prs = JSON.parse(
-          await ghCliAsync(['pr', 'list', '--head', branch, '--state', 'open', '--json', 'number,url,title,isDraft,reviewDecision'])
+          await ghCliAsync(['pr', 'list', '--head', branch, '--state', 'open', '--json', 'number,url,title,isDraft'])
         );
         return prs[0] ?? null;
       })(),
       // listProjectItemsAsync usa getProjectIdAsync internamente — não bloqueia o event loop
       listProjectItemsAsync(),
-      // listMilestonesAsync — variante async para overlap real com os outros spawns
+      // listMilestonesAsync — variante async via fetch nativo (zero spawn)
       listMilestonesAsync({ state: 'all' }),
       (async () => {
         const runs = JSON.parse(

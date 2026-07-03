@@ -80,6 +80,8 @@ import {
   findProjectItemForIssue as _findProjectItemForIssue,
   findIssueProjectItem as _findIssueProjectItem,
   findIssueWithMetadata as _findIssueWithMetadata,
+  findIssueOrDraftByTitle as _findIssueOrDraftByTitle,
+  batchGetIssueStates as _batchGetIssueStates,
   listProjectItems as _listProjectItems,
   listProjectItemsAsync as _listProjectItemsAsync,
 } from './queries.mjs';
@@ -94,7 +96,7 @@ import {
   setNumberField as _setNumberField,
 } from './mutations.mjs';
 
-export { execGraphQL, execGraphQLSubIssues } from './transport/graphql.mjs';
+export { execGraphQL, execGraphQLSubIssues, execGraphQLAsync, execREST, execRESTAsync, parseLinkNext } from './transport/graphql.mjs';
 
 export { requireToken } from './auth.mjs';
 
@@ -147,6 +149,17 @@ export function getNativeBlockedByAsync(issueNumber) {
 
 export function addNativeBlockedBy(issueNumber, blockingIssueId) {
   return _addNativeBlockedBy(REPO_OWNER, REPO_NAME, issueNumber, blockingIssueId);
+}
+
+/**
+ * Busca estado de múltiplas issues em uma única query GraphQL aliased.
+ * Usado pelo check/queue para resolver bloqueadores fora do milestone sem N spawns.
+ *
+ * @param {number[]} issueNumbers
+ * @returns {Map<number, string>} número → 'open'|'closed'|'unknown'
+ */
+export function batchGetIssueStates(issueNumbers) {
+  return _batchGetIssueStates(REPO_OWNER, REPO_NAME, issueNumbers);
 }
 
 export { withRetry, updateDraftIssueBody } from './mutations.mjs';
@@ -337,11 +350,20 @@ export function resolveIssueRef(ref) {
 
   if (/^\d+$/.test(numeric)) {
     const number = Number(numeric);
-    try {
-      return { ...findIssueByNumber(number), source: 'project' };
-    } catch {
-      return { ..._findRepoIssueByNumber(REPO_OWNER, REPO_NAME, number), source: 'repo' };
+    // findIssueProjectItem: 1 query (caminho reverso) em vez de 2 tentativas
+    // (paginar board + fallback repo). Retorna itemId=null se não está no board.
+    const found = _findIssueProjectItem(REPO_OWNER, REPO_NAME, number, getProjectId());
+    if (!found) {
+      throw new Error(`Issue #${number} não encontrada em ${REPO_OWNER}/${REPO_NAME}`);
     }
+    return {
+      itemId: found.itemId,
+      issueId: found.issueId,
+      number: found.number,
+      title: found.title,
+      url: found.url,
+      source: found.itemId ? 'project' : 'repo',
+    };
   }
 
   try {
@@ -452,27 +474,18 @@ export const listProjectItemsAsync = memoizeAsync(async function listProjectItem
 // ─── resolveIssueOrDraft ──────────────────────────────────────────────────────
 
 /**
- * Tenta encontrar um DraftIssue primeiro; se não achar, tenta Issue real.
+ * Tenta encontrar um DraftIssue ou Issue pelo título — 1 varredura do board.
+ *
+ * Usa `findIssueOrDraftByTitle` (query única com __typename) em vez de 2
+ * varreduras separadas (DraftIssue + Issue). Ganho de 50% no sync start por título.
  *
  * @param {string} titleQuery — substring do título
  * @returns {{ type: 'draft', itemId, draftId, title, body }
  *          |{ type: 'issue', itemId, issueId, number, title, url }}
- * @throws se nenhum dos dois for encontrado
+ * @throws se nenhum dos dois for encontrado ou ambíguo
  */
 export function resolveIssueOrDraft(titleQuery) {
-  try {
-    const draft = findDraftIssue(titleQuery);
-    return { type: 'draft', ...draft };
-  } catch {
-    // Não era DraftIssue — tenta Issue real
-  }
-
-  try {
-    const issue = findIssue(titleQuery);
-    return { type: 'issue', ...issue };
-  } catch {
-    throw new Error(`Nenhum DraftIssue ou Issue encontrado com título "${titleQuery}"`);
-  }
+  return _findIssueOrDraftByTitle(getProjectId(), titleQuery);
 }
 
 // ─── Mutations de escrita — com projectId/fieldId injetados de config.mjs ─────

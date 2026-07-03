@@ -18,7 +18,7 @@ import {
   findPR,
   findIssue,
   findProjectItemForPR,
-  findProjectItemForIssue,
+  ensureProjectItemForIssue,
   moveToStatus,
   execGraphQLSubIssues,
 } from '../lib/github.mjs';
@@ -206,7 +206,7 @@ export default {
     let firstIssueNumber;
     for (const num of issueNumbers) {
       try {
-        const item = findProjectItemForIssue(num);
+        const item = await ensureProjectItemForIssue(num);
         await moveToStatus(item.itemId, STATUS_OPTIONS.done);
         log.info(`Issue #${num} movida para Done`);
         if (!firstIssueNumber) firstIssueNumber = num;

@@ -19,7 +19,7 @@ import { writeFileSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { requireToken, addItemToProject, moveToStatus, findProjectItemForIssue } from '../lib/github.mjs';
+import { requireToken, addItemToProject, moveToStatus } from '../lib/github.mjs';
 import { ghCli, sh } from '../lib/sh.mjs';
 import { REPO_OWNER, REPO_NAME, STATUS_OPTIONS } from '../lib/config.mjs';
 import { listMilestones, resolveMilestone, setIssueMilestone } from '../lib/milestones.mjs';

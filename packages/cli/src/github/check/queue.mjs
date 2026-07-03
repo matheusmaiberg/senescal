@@ -15,7 +15,7 @@
 
 import {
   listMilestoneIssues,
-  getIssueState,
+  batchGetIssueStates,
   getNativeBlockedByAsync,
   parseDependsOn,
   topoSort,
@@ -62,24 +62,32 @@ export default {
       };
     }
 
-    // Dependências: nativas ∪ texto. Estado dos bloqueadores fora da lista é
-    // buscado individualmente (cache local por número).
+    // Pré-popular cache com os estados das issues do milestone (já conhecidos).
     const stateCache = new Map(all.map((i) => [i.number, i.state]));
-    const stateOf = (n) => {
-      if (!stateCache.has(n)) {
-        try {
-          stateCache.set(n, getIssueState(n).state);
-        } catch {
-          stateCache.set(n, 'unknown');
-        }
-      }
-      return stateCache.get(n);
-    };
 
-    // Paraleliza os lookups de dependências nativas (N spawns seriais → 1 round-trip).
+    // Paraleliza os lookups de dependências nativas (N spawns seriais → 1 round-trip via fetch).
     const nativeDepsResults = await Promise.all(
       workItems.map((i) => getNativeBlockedByAsync(i.number).catch(() => [])),
     );
+
+    // Coletar todos os números de bloqueadores fora do milestone para batch fetch.
+    const unknownNumbers = new Set();
+    for (let idx = 0; idx < workItems.length; idx++) {
+      const native = nativeDepsResults[idx];
+      const textDeps = parseDependsOn(workItems[idx].body);
+      const allDeps = [...new Set([...native.map((d) => d.number), ...textDeps])];
+      for (const n of allDeps) {
+        if (!stateCache.has(n)) unknownNumbers.add(n);
+      }
+    }
+
+    // Batch: 1 query aliased para todos os bloqueadores desconhecidos.
+    if (unknownNumbers.size > 0) {
+      const batchResult = batchGetIssueStates([...unknownNumbers]);
+      for (const [n, state] of batchResult) stateCache.set(n, state);
+    }
+
+    const stateOf = (n) => stateCache.get(n) ?? 'unknown';
 
     const enriched = workItems.map((i, idx) => {
       const native = nativeDepsResults[idx];

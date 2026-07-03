@@ -15,7 +15,7 @@
 
 import {
   requireToken,
-  findIssueByNumber,
+  ensureProjectItemForIssue,
   moveToStatus,
 } from '../lib/github.mjs';
 import { REPO_OWNER, PROJECT_NUMBER, STATUS_OPTIONS } from '../lib/config.mjs';
@@ -93,7 +93,9 @@ export default {
 
     let issueData;
     try {
-      issueData = findIssueByNumber(issueNumber);
+      // ensureProjectItemForIssue usa o caminho reverso (1 query) em vez de paginar
+      // o board inteiro. Se a issue não estiver no board, adiciona via mutation.
+      issueData = await ensureProjectItemForIssue(issueNumber);
     } catch (err) {
       log.warn(`Issue #${issueNumber} não encontrada no projeto: ${err.message}`);
       steps.push(`⚠ Issue #${issueNumber} não encontrada no projeto`);

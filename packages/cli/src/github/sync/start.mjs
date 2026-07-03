@@ -19,16 +19,14 @@ import { join } from 'node:path';
 import {
   requireToken,
   findDraftIssue,
-  findIssueByNumber,
+  ensureProjectItemForIssue,
   findIssueWithMetadata,
   resolveIssueRef,
   setPipelineState,
   moveToStatus,
   setDate,
   setType,
-  addItemToProject,
 } from '../lib/github.mjs';
-import { withRetry } from '../lib/mutations.mjs';
 
 import { inferType, inferBranchPrefix } from '../lib/text.mjs';
 
@@ -237,45 +235,18 @@ export default {
       }
     }
 
-    // 3. Buscar node-id da issue para adicionar ao projeto via GraphQL
-    log.info('Obtendo node-id da issue...');
-    let issueNodeId;
-    try {
-      issueNodeId = JSON.parse(ghCli(['issue', 'view', String(issueNumber), '--json', 'id'], { cwd: repoRoot })).id;
-    } catch (err) {
-      log.warn(`Não foi possível obter node-id da issue: ${err.message}`);
-    }
-
-    // 4. Adicionar ao projeto
-    log.info('Adicionando ao projeto...');
-    let projectItemId;
-    if (issueNodeId) {
-      try {
-        const addResult = await addItemToProject(issueNodeId);
-        projectItemId = addResult.data?.itemId ?? null;
-      } catch (err) {
-        log.warn(`Não foi possível adicionar issue ao projeto: ${err.message}`);
-      }
-    }
-
-    // 5. Buscar item no projeto com retry (aguarda propagação GraphQL)
-    log.info('Buscando item no projeto...');
+    // 3+4+5. Garantir issue no board via caminho reverso (1 query) + add se necessário
+    // ensureProjectItemForIssue usa repository.issue(N).projectItems — sem paginar
+    // o board inteiro e sem retry de propagação (caminho repo, não board).
+    log.info('Garantindo issue no projeto...');
     let issueData;
     try {
-      issueData = await withRetry(
-        () => findIssueByNumber(Number(issueNumber)),
-        {
-          maxAttempts: 5,
-          initialDelayMs: 1000,
-          shouldRetry: (err) => err.message.includes('não encontrado'),
-          onRetry: (n, ms) => log.warn(`Aguardando propagação GraphQL (tentativa ${n}, ${ms}ms)...`),
-        },
-      );
+      issueData = await ensureProjectItemForIssue(Number(issueNumber));
     } catch (err) {
-      return { ok: false, message: `Issue criada mas não encontrada no projeto: ${err.message}`, fix_hint: 'Adicione manualmente ao projeto e mova para In Progress' };
+      return { ok: false, message: `Issue criada mas não pôde ser adicionada ao projeto: ${err.message}`, fix_hint: 'Adicione manualmente ao projeto e mova para In Progress' };
     }
 
-    const itemId = projectItemId ?? issueData.itemId;
+    const itemId = issueData.itemId;
 
     log.info('Movendo para "In Progress"...');
     await moveToStatus(itemId, STATUS_OPTIONS.in_progress);

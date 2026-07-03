@@ -145,15 +145,26 @@ export const PIPELINE_STATES = ['spec', 'ready', 'implementing', 'fix-1', 'fix-2
 // ─── REST (recebem owner/name — wrappers injetam config) ────────────────────
 
 /**
- * Lista issues de um milestone via REST (inclui body e sub_issues_summary; PRs são filtrados).
- * @returns {Array<{ number, title, body, state, id, isUmbrella: boolean }>}
+ * Lista issues de um milestone via REST com paginação completa.
+ *
+ * Usa `--paginate --slurp` para cobrir milestones com mais de 100 issues:
+ * `--paginate` segue o header Link automaticamente; `--slurp` agrupa todas as
+ * páginas (cada uma um array) num array de arrays, que achatamos com flat().
+ *
+ * @returns {Array<{ number, title, body, state, id, labels, pipelineState, isUmbrella: boolean }>}
  */
 export function listMilestoneIssues(repoOwner, repoName, milestoneNumber, { state = 'open' } = {}) {
   const raw = ghCli([
     'api',
     `repos/${repoOwner}/${repoName}/issues?milestone=${milestoneNumber}&state=${state}&per_page=100`,
+    '--paginate',
+    '--slurp',
   ]);
-  return JSON.parse(raw)
+  // --slurp produz um array de páginas (cada página é um array de issues).
+  // flat(1) achata para um único array de issues.
+  const pages = JSON.parse(raw);
+  const all = Array.isArray(pages[0]) ? pages.flat(1) : pages;
+  return all
     .filter((i) => !i.pull_request)
     .map((i) => ({
       number: i.number,
