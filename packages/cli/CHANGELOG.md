@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.1.1 — 2026-07-03
+
+### Fixes
+
+- **github**: check ears expande ranges (PMS-001..003) + --issue como alias do posicional (auditoria Kimi #2, #4) (9228424)
+- **cli**: --version le do package.json; console-check ignora codigo vendorizado (api-reference/, vendor/) (0b4b1ed)
+
 ## v0.1.0 — 2026-07-03
 
 ### Features
