@@ -1,9 +1,12 @@
 #!/usr/bin/env node
 /**
- * Verifica se o commit está vinculado a uma task do GitHub Project.
+ * Verifica se o commit está vinculado a trabalho rastreado no GitHub.
  *
- * Regra: toda branch feat/*, fix/*, docs/*, etc. DEVE ter um item
- * correspondente no GitHub Project (config: manage.config.json → githubProject).
+ * Regra: toda branch feat/*, fix/*, docs/*, etc. DEVE estar vinculada, em
+ * ordem de precedência (determinístico, barato primeiro):
+ *   1. branch `<tipo>/issue-<N>` com issue real no repositório
+ *   2. PR aberto para a branch
+ *   3. item no GitHub Project com título parecido (legado, fuzzy)
  */
 const { spawnSync } = require("child_process");
 const { defaultLogger: log } = require("./lib/logger.cjs");
@@ -29,6 +32,32 @@ function slugFromBranch(branch) {
     }
   }
   return branch.replace(/-/g, " ");
+}
+
+/** 1º gate: branch issue-<N> → a issue existe no repositório? (1 chamada REST) */
+function findRepoIssueFromBranch(branch) {
+  const m = String(branch).match(/[/-]issue-(\d+)(?:[-_]|$)/i);
+  if (!m) return null;
+  const result = spawnSync("gh", ["issue", "view", m[1], "--json", "number,title"], {
+    encoding: "utf-8", shell: false, timeout: 10000,
+  });
+  if (result.status !== 0) return null;
+  try {
+    const issue = JSON.parse(result.stdout);
+    return { title: issue.title, number: issue.number, via: "issue da branch" };
+  } catch { return null; }
+}
+
+/** 2º gate: existe PR aberto para a branch? (1 chamada) */
+function findOpenPrForBranch(branch) {
+  const result = spawnSync("gh", ["pr", "list", "--head", branch, "--state", "open", "--json", "number,title"], {
+    encoding: "utf-8", shell: false, timeout: 10000,
+  });
+  if (result.status !== 0) return null;
+  try {
+    const pr = JSON.parse(result.stdout)[0];
+    return pr ? { title: pr.title, number: pr.number, via: "PR aberto" } : null;
+  } catch { return null; }
 }
 
 function findItemInProject(slug) {
@@ -106,34 +135,31 @@ function main() {
     process.exit(0);
   }
 
-  const slug = slugFromBranch(branch);
-  const item = findItemInProject(slug);
+  // Ordem de precedência: determinístico e barato primeiro, fuzzy por último.
+  const linked =
+    findRepoIssueFromBranch(branch) ||
+    findOpenPrForBranch(branch) ||
+    findItemInProject(slugFromBranch(branch));
 
-  if (item) {
-    log.success(`Vinculado ao GitHub Project: "${item.title}"${item.number ? ` (#${item.number})` : ""}`);
+  if (linked) {
+    const via = linked.via || "GitHub Project";
+    log.success(`Vinculado (${via}): "${linked.title}"${linked.number ? ` (#${linked.number})` : ""}`);
     process.exit(0);
   }
 
-  log.error("COMMIT BLOQUEADO — Task não encontrada no GitHub Project");
+  log.error("COMMIT BLOQUEADO — trabalho não rastreado no GitHub");
   log.info(`Branch:  ${branch}`);
-  log.info(`Slug:    ${slug}`);
-  log.info("Toda alteração deve estar vinculada a uma task no quadro.");
+  log.info("Aceito como vínculo: branch <tipo>/issue-<N> · PR aberto · item no Project.");
   log.info("");
   log.info("O que fazer:");
   log.info("");
-  log.info("1. Se a task NÃO existe no quadro:");
-  log.info('   node prismanage/bin/prismanage.mjs github create "prefix: descricao" \\');
-  log.info("     --type <Type> --priority <Priority> --size <Size>");
+  log.info("1. Issue existe? Inicie por ela (branch determinística):");
+  log.info("   prismanage github sync start <numero-da-issue>");
   log.info("");
-  log.info("2. Se a task EXISTE mas o título é diferente:");
-  log.info('   node prismanage/bin/prismanage.mjs github start "substring do titulo"');
-  log.info("   # Isso cria a branch correta e converte draft → issue");
+  log.info("2. Issue não existe? Crie a issue-playbook primeiro:");
+  log.info('   prismanage github make issue --title "..." --milestone <n>');
   log.info("");
-  log.info("3. Se é uma subtask:");
-  log.info('   node prismanage/bin/prismanage.mjs github subtask "titulo do pai" \\');
-  log.info('     --title "sub: descricao"');
-  log.info("");
-  log.info("4. Para pular esta verificação (não recomendado):");
+  log.info("3. Para pular esta verificação (não recomendado):");
   log.info("   git commit --no-verify");
   log.info("");
 

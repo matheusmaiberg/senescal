@@ -28,7 +28,11 @@ function isBuildSkip() {
   }
 }
 
-function run(cmd, cwd = APP_DIR) {
+// Layout-agnóstico: usa <app>/ quando existe (layout app/+prismanage/),
+// senão a raiz do projeto (layout src/ na raiz).
+const RUN_DIR = fs.existsSync(APP_DIR) ? APP_DIR : ROOT;
+
+function run(cmd, cwd = RUN_DIR) {
   log.info(`> ${cmd}`);
   try {
     execSync(cmd, { cwd, stdio: 'inherit' });
@@ -165,76 +169,131 @@ function checkMarkdownLocation() {
 
 checkMarkdownLocation();
 
-// Valida convenções de documentos (severity: warn — educa, não bloqueia)
-log.info('📋 Verificando convenções de documentos...');
-try {
-  const manageScript = path.join(P.scripts, 'bin', 'prismanage.mjs');
-  execSync(`node "${manageScript}" docs check conventions`, { stdio: 'inherit' });
-} catch {
-  // severity: warn — não bloqueia o commit, apenas educa
-}
+// ─────────────────────────────────────────────────────────────────────────────
+// Runner desacoplado: cada verificação é um step independente que COLETA
+// falhas em vez de matar o commit na primeira. O desenvolvedor/agente vê
+// TODOS os problemas de uma vez (uma rodada de correção, não N retries).
+// Build (caro) só roda se os steps baratos passaram E há código staged.
+// ─────────────────────────────────────────────────────────────────────────────
 
-// Verifica vínculo com GitHub Project
-log.info('🔗 Verificando vínculo com GitHub Project...');
-try {
-  execSync('node "' + __dirname + '/check-project-link.cjs"', { stdio: 'inherit' });
-} catch (err) {
-  process.exit(1);
-}
-
-// Verifica paths dos scripts npm (se package.json foi modificado)
-log.info('🔧 Verificando paths dos scripts...');
-try {
-  execSync('node "' + __dirname + '/check-scripts-path.cjs"', { stdio: 'inherit' });
-} catch (err) {
-  process.exit(1);
-}
-
-// Verifica console.log de debug
-log.info('🔍 Verificando console.log de debug...');
-const srcDir = path.join(P.app, 'src');
-function checkConsoleLog(dir) {
-  for (const f of fs.readdirSync(dir)) {
-    const p = path.join(dir, f);
-    if (fs.statSync(p).isDirectory()) {
-      checkConsoleLog(p);
-    } else if (p.endsWith('.ts') || p.endsWith('.tsx')) {
-      // Logger/debug utilitários são permitidos usar console.log
-      const basename = path.basename(p);
-      if (basename === 'logger.ts' || basename === 'logger.tsx' || basename === 'debug.ts') {
-        continue;
-      }
-      const content = fs.readFileSync(p, 'utf8');
-      const lines = content.split('\n');
-      for (let i = 0; i < lines.length; i++) {
-        const line = lines[i];
-        if (line.includes('console.log') && !line.includes('// eslint-disable') && !line.includes('logger')) {
-          log.error(`console.log encontrado em ${p}:${i + 1}`);
-          log.error(`   ${line.trim()}`);
-          process.exit(1);
-        }
-      }
-    }
+function stagedFiles() {
+  try {
+    return execSync('git diff --cached --name-only --diff-filter=ACMR', { encoding: 'utf-8' })
+      .trim().split('\n').filter(Boolean);
+  } catch {
+    return [];
   }
 }
 
-checkConsoleLog(srcDir);
+const STAGED = stagedFiles();
+const failures = [];
 
-// Formata arquivos staged com Prettier
-log.info('🎨 Formatando arquivos staged com Prettier...');
-try {
-  execSync('npx lint-staged', { cwd: APP_DIR, stdio: 'inherit' });
-} catch (err) {
-  log.error('Prettier encontrou erros de formatação.');
+function step(name, fn) {
+  log.info(name);
+  try {
+    const errors = fn() || [];
+    if (errors.length) failures.push({ name, errors });
+  } catch (err) {
+    failures.push({ name, errors: [err.message.split('\n')[0]] });
+  }
+}
+
+// 📋 Convenções de documentos (severity: warn — educa, não bloqueia)
+step('📋 Convenções de documentos...', () => {
+  try {
+    const manageScript = path.join(P.scripts, 'bin', 'prismanage.mjs');
+    execSync(`node "${manageScript}" docs check conventions`, { stdio: 'inherit' });
+  } catch { /* warn-only */ }
+  return [];
+});
+
+// 🔗 Vínculo com GitHub (issue da branch, PR aberto ou Project)
+step('🔗 Vínculo com GitHub...', () => {
+  try {
+    execSync('node "' + __dirname + '/check-project-link.cjs"', { stdio: 'inherit' });
+    return [];
+  } catch {
+    return ['trabalho não rastreado no GitHub (detalhes acima)'];
+  }
+});
+
+// 🔧 Paths dos scripts npm
+step('🔧 Paths dos scripts...', () => {
+  try {
+    execSync('node "' + __dirname + '/check-scripts-path.cjs"', { stdio: 'inherit' });
+    return [];
+  } catch {
+    return ['paths de scripts inválidos (detalhes acima)'];
+  }
+});
+
+// 🔍 console.log de debug — SÓ nos arquivos STAGED (débito pré-existente é
+// caso p/ lint/CI, não p/ bloquear commits alheios). Reporta TODAS as ocorrências.
+step('🔍 console.log de debug (staged)...', () => {
+  const errors = [];
+  const tsFiles = STAGED
+    .filter(f => f.endsWith('.ts') || f.endsWith('.tsx'))
+    .filter(f => !['logger.ts', 'logger.tsx', 'debug.ts'].includes(path.basename(f)))
+    .map(f => ({ rel: f, abs: path.join(ROOT, f) }))
+    .filter(f => fs.existsSync(f.abs));
+  for (const f of tsFiles) {
+    const lines = fs.readFileSync(f.abs, 'utf8').split('\n');
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      if (line.includes('console.log') && !line.includes('// eslint-disable') && !line.includes('logger')) {
+        errors.push(`${f.rel}:${i + 1} — ${line.trim()}`);
+      }
+    }
+  }
+  return errors;
+});
+
+// 🎨 Prettier via lint-staged (só se o projeto configura)
+step('🎨 Formatação (lint-staged)...', () => {
+  const appPkgPath = fs.existsSync(path.join(APP_DIR, 'package.json'))
+    ? path.join(APP_DIR, 'package.json')
+    : path.join(ROOT, 'package.json');
+  const appPkg = fs.existsSync(appPkgPath) ? JSON.parse(fs.readFileSync(appPkgPath, 'utf8')) : {};
+  const lintStagedDir = path.dirname(appPkgPath);
+  const configured = appPkg['lint-staged']
+    || fs.existsSync(path.join(lintStagedDir, '.lintstagedrc'))
+    || fs.existsSync(path.join(lintStagedDir, '.lintstagedrc.json'));
+  if (!configured) {
+    log.info('   lint-staged não configurado — pulado');
+    return [];
+  }
+  try {
+    execSync('npx lint-staged', { cwd: lintStagedDir, stdio: 'inherit' });
+    return [];
+  } catch {
+    return ['Prettier encontrou erros de formatação (detalhes acima)'];
+  }
+});
+
+// ── Relatório único ──────────────────────────────────────────────────────────
+if (failures.length > 0) {
+  log.error('');
+  log.error('═══════════════════════════════════════════════════════════════');
+  log.error(`  COMMIT BLOQUEADO — ${failures.length} verificação(ões) falharam:`);
+  log.error('═══════════════════════════════════════════════════════════════');
+  for (const f of failures) {
+    log.error(`  ✗ ${f.name.replace(/\.\.\.$/, '')}`);
+    for (const e of f.errors) log.error(`      • ${e}`);
+  }
+  log.error('');
+  log.error('Corrija tudo de uma vez e commite novamente.');
   process.exit(1);
 }
 
-// TODO: Reativar lint quando os 75 erros preexistentes forem corrigidos
-// run('pnpm lint');
+// 🏗️ Build (caro, por último, só quando o commit toca CÓDIGO do app).
+// Gate invertido: em vez de listar o que NÃO precisa de build, listamos o
+// que precisa — determinístico p/ qualquer layout.
+const CODE_PREFIXES = ['src/', 'app/', 'prisma/', 'worker/', 'functions/', 'pages/', 'components/', 'lib/'];
+const CODE_FILES = ['package.json', 'pnpm-lock.yaml', 'package-lock.json', 'next.config.js', 'next.config.mjs', 'tsconfig.json', 'tailwind.config.ts', 'wrangler.toml', 'wrangler.jsonc'];
+const touchesCode = STAGED.some(f => CODE_PREFIXES.some(p => f.startsWith(p)) || CODE_FILES.includes(f));
 
-// Roda build para garantir que nao quebra (skip para pastas de conteúdo puro)
-if (isBuildSkip()) {
-  log.info('⚡ Somente docs/public/.claude alterados — build pulado');
+if (!touchesCode) {
+  log.info('⚡ Nenhum arquivo de código staged — build pulado');
 } else {
   run('pnpm build');
 }

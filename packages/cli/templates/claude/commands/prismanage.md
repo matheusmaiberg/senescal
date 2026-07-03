@@ -14,10 +14,12 @@ Se a saída terminar com `Dica: ...` após um `✗` → explique a dica e propon
 ## Início de sessão — SEMPRE faça isso primeiro
 
 ```bash
-prismanage github check context
+prismanage setup check tokens      # credenciais ok? (falhe aqui, não no meio da operação)
+prismanage github check context    # branch, PR, task, reviews, build
+prismanage github check queue      # próxima issue READY do milestone ativo (siga o "→ próximo:")
 ```
 
-Retorna em uma chamada: branch atual, PR aberto, task In Progress, reviews pendentes, build age. Use para orientar o próximo passo.
+Três chamadas baratas e você sabe exatamente onde está e qual o próximo passo — sem redescobrir nada.
 
 ## Descoberta de comandos — SEMPRE faça isso quando não souber o subcommand
 
