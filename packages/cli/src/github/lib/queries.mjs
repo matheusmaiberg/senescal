@@ -127,6 +127,83 @@ export function findIssueByNumber(projectId, issueNumber) {
   throw new Error(`Issue #${issueNumber} nao encontrada no projeto`);
 }
 
+// ─── findRepoIssueByNumber ───────────────────────────────────────────────────
+
+/**
+ * Busca uma issue direto no repositorio pelo numero exato — independe do
+ * Projects board. Deterministico: uma unica query, sem paginacao.
+ *
+ * @param {string} repoOwner    — dono do repositorio
+ * @param {string} repoName     — nome do repositorio
+ * @param {number} issueNumber  — numero da issue
+ * @returns {{ itemId: null, issueId, number, title, url }}
+ * @throws se nao encontrada
+ */
+export function findRepoIssueByNumber(repoOwner, repoName, issueNumber) {
+  const query = `
+    query($owner: String!, $name: String!, $number: Int!) {
+      repository(owner: $owner, name: $name) {
+        issue(number: $number) { id number title url }
+      }
+    }
+  `;
+  let data;
+  try {
+    data = execGraphQL(query, { owner: repoOwner, name: repoName, number: issueNumber });
+  } catch {
+    throw new Error(`Issue #${issueNumber} nao encontrada em ${repoOwner}/${repoName}`);
+  }
+  const issue = data?.data?.repository?.issue;
+  if (!issue) throw new Error(`Issue #${issueNumber} nao encontrada em ${repoOwner}/${repoName}`);
+  return { itemId: null, issueId: issue.id, number: issue.number, title: issue.title, url: issue.url };
+}
+
+// ─── findRepoIssueByTitle ────────────────────────────────────────────────────
+
+/**
+ * Busca uma issue ABERTA no repositorio por substring do titulo — independe
+ * do Projects board. Mesmo padrao de paginacao/ambiguidade do findPR.
+ *
+ * @param {string} repoOwner   — dono do repositorio
+ * @param {string} repoName    — nome do repositorio
+ * @param {string} titleQuery  — substring do titulo (case-insensitive)
+ * @returns {{ itemId: null, issueId, number, title, url }}
+ * @throws se nenhuma ou multiplas encontradas
+ */
+export function findRepoIssueByTitle(repoOwner, repoName, titleQuery) {
+  const query = `
+    query($owner: String!, $name: String!, $after: String) {
+      repository(owner: $owner, name: $name) {
+        issues(first: 100, after: $after, states: OPEN, orderBy: {field: UPDATED_AT, direction: DESC}) {
+          nodes { id number title url }
+          pageInfo { hasNextPage endCursor }
+        }
+      }
+    }
+  `;
+
+  const matches = [];
+  let after = null;
+  do {
+    const data = execGraphQL(query, { owner: repoOwner, name: repoName, after });
+    const page = data?.data?.repository?.issues;
+    for (const issue of page?.nodes ?? []) {
+      if (issue.title.toLowerCase().includes(titleQuery.toLowerCase())) {
+        matches.push(issue);
+      }
+    }
+    after = page?.pageInfo?.hasNextPage ? page.pageInfo.endCursor : null;
+  } while (after && matches.length <= 1); // continua ate achar 2+ ou acabar
+
+  if (matches.length === 0) throw new Error(`Issue aberta "${titleQuery}" nao encontrada no repositorio`);
+  if (matches.length > 1) {
+    const list = matches.slice(0, 5).map((m) => `#${m.number}`).join(', ');
+    throw new Error(`Ambiguo: ${matches.length} issues abertas com "${titleQuery}" (${list}) — use o numero (#N)`);
+  }
+  const issue = matches[0];
+  return { itemId: null, issueId: issue.id, number: issue.number, title: issue.title, url: issue.url };
+}
+
 // ─── findPR ──────────────────────────────────────────────────────────────────
 
 /**

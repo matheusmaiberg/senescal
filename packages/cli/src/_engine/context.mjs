@@ -6,34 +6,29 @@
  */
 
 import { resolveProjectRoot, resolvePaths } from './root.mjs';
+import { red, green, yellow, blue, gray } from '../lib/colors.mjs';
 
 // ─── logger ──────────────────────────────────────────────────────────────────
-
-const RESET  = '\x1b[0m';
-const BLUE   = '\x1b[34m';
-const YELLOW = '\x1b[33m';
-const RED    = '\x1b[31m';
-const GRAY   = '\x1b[90m';
-const GREEN  = '\x1b[32m';
+// Cores só em TTY interativo (lib/colors.mjs) — em pipe (agente/CI) sai texto puro.
 
 function makeLogger(jsonMode = false) {
   return {
     info:  (msg, ...args) => {
-      if (!jsonMode) console.log(`${BLUE}[INFO ]${RESET} ${msg}`, ...args);
+      if (!jsonMode) console.log(`${blue('[INFO ]')} ${msg}`, ...args);
     },
     warn:  (msg, ...args) => {
-      if (!jsonMode) console.warn(`${YELLOW}[WARN ]${RESET} ${msg}`, ...args);
+      if (!jsonMode) console.warn(`${yellow('[WARN ]')} ${msg}`, ...args);
     },
     error: (msg, ...args) => {
-      if (!jsonMode) console.error(`${RED}[ERROR]${RESET} ${msg}`, ...args);
+      if (!jsonMode) console.error(`${red('[ERROR]')} ${msg}`, ...args);
     },
     debug: (msg, ...args) => {
       if (!jsonMode && process.env.PRISMANAGE_DEBUG) {
-        console.log(`${GRAY}[DEBUG]${RESET} ${msg}`, ...args);
+        console.log(`${gray('[DEBUG]')} ${msg}`, ...args);
       }
     },
     success: (msg, ...args) => {
-      if (!jsonMode) console.log(`${GREEN}[ OK  ]${RESET} ${msg}`, ...args);
+      if (!jsonMode) console.log(`${green('[ OK  ]')} ${msg}`, ...args);
     },
   };
 }

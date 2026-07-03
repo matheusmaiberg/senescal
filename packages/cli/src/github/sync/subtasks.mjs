@@ -1,9 +1,13 @@
 /**
  * github/sync/subtasks.mjs — Gerencia sub-issues de uma issue
  *
- * Comando: prismanage github sync subtasks <titulo>
- *          prismanage github sync subtasks <titulo> --create <titulo-sub>
- *          prismanage github sync subtasks <titulo> --link <numero>
+ * Comando: prismanage github sync subtasks <#issue|titulo>
+ *          prismanage github sync subtasks <#issue|titulo> --create <titulo-sub>
+ *          prismanage github sync subtasks <#issue|titulo> --link <numero>
+ *
+ * A issue pai aceita número (`15`, `#15`) ou substring do título. A resolução
+ * é determinística: número → repositório direto; título → Projects board com
+ * fallback para issues abertas do repo (issues fora do board também funcionam).
  *
  * Flags:
  *   --create, -c  Criar nova sub-issue com este título
@@ -15,8 +19,7 @@
 
 import {
   requireToken,
-  findIssue,
-  findIssueByNumber,
+  resolveIssueRef,
   findIssueWithMetadata,
   addItemToProject,
   moveToStatus,
@@ -28,9 +31,14 @@ import { sh } from '../lib/sh.mjs';
 
 export default {
   name: 'github-sync-subtasks',
-  description: 'Lista, cria ou vincula sub-issues de uma issue',
+  description: 'Lista, cria ou vincula sub-issues de uma issue (aceita #número ou título)',
   when: ['manual'],
   supports_dry_run: true,
+  usage: [
+    'prismanage github sync subtasks <#issue|titulo>                     # lista sub-issues',
+    'prismanage github sync subtasks <#issue|titulo> --create "<titulo>" # cria sub-issue',
+    'prismanage github sync subtasks <#issue|titulo> --link <numero>     # vincula existente',
+  ],
 
   async run(ctx) {
     const { log, args } = ctx;
@@ -43,8 +51,8 @@ export default {
     if (!titleQuery) {
       return {
         ok: false,
-        message: 'Argumento obrigatório: substring do título da issue',
-        fix_hint: 'Uso: prismanage github sync subtasks <titulo> [--create <titulo>] [--link <numero>]',
+        message: 'Argumento obrigatório: número (#N) ou substring do título da issue',
+        fix_hint: 'Uso: prismanage github sync subtasks <#issue|titulo> [--create <titulo>] [--link <numero>]',
       };
     }
 
@@ -53,13 +61,13 @@ export default {
       return { ok: false, message: auth.error, fix_hint: 'Execute: gh auth login' };
     }
 
-    // Encontrar issue pai
+    // Encontrar issue pai (número → repo direto; título → board com fallback repo)
     log.info(`Buscando issue: "${titleQuery}"`);
     let issue;
     try {
-      issue = findIssue(titleQuery);
+      issue = resolveIssueRef(titleQuery);
     } catch (err) {
-      return { ok: false, message: err.message, fix_hint: 'Verifique o título no GitHub' };
+      return { ok: false, message: err.message, fix_hint: 'Use o número da issue (#N) para busca exata' };
     }
     log.info(`Encontrada: #${issue.number} — "${issue.title}"`);
 
@@ -167,7 +175,7 @@ export default {
       log.info(`Buscando issue #${linkNumber}...`);
       let subIssue;
       try {
-        subIssue = findIssueByNumber(Number(linkNumber));
+        subIssue = resolveIssueRef(linkNumber);
       } catch (err) {
         return { ok: false, message: err.message };
       }

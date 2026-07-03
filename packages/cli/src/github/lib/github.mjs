@@ -73,6 +73,8 @@ import {
   findDraftIssue as _findDraftIssue,
   findIssue as _findIssue,
   findIssueByNumber as _findIssueByNumber,
+  findRepoIssueByNumber as _findRepoIssueByNumber,
+  findRepoIssueByTitle as _findRepoIssueByTitle,
   findPR as _findPR,
   findProjectItemForPR as _findProjectItemForPR,
   findProjectItemForIssue as _findProjectItemForIssue,
@@ -137,6 +139,39 @@ export function findIssue(titleQuery) {
  */
 export function findIssueByNumber(issueNumber) {
   return _findIssueByNumber(getProjectId(), issueNumber);
+}
+
+/**
+ * Resolve uma referência de issue de forma determinística:
+ *   - `"15"` ou `"#15"` → busca por número direto no repositório (uma query)
+ *   - substring de título → tenta o Projects board; fallback: issues abertas do repo
+ *
+ * O board tem precedência no caso de título porque fornece `itemId` (necessário
+ * para mover status no projeto), mas issues fora do board também são resolvidas
+ * (`itemId: null`, `source: 'repo'`).
+ *
+ * @param {string|number} ref — número (`15`, `"#15"`) ou substring do título
+ * @returns {{ itemId: string|null, issueId, number, title, url, source: 'project'|'repo' }}
+ * @throws se não encontrada (ou ambígua, no caso de título)
+ */
+export function resolveIssueRef(ref) {
+  const raw = String(ref).trim();
+  const numeric = raw.replace(/^#/, '');
+
+  if (/^\d+$/.test(numeric)) {
+    const number = Number(numeric);
+    try {
+      return { ...findIssueByNumber(number), source: 'project' };
+    } catch {
+      return { ..._findRepoIssueByNumber(REPO_OWNER, REPO_NAME, number), source: 'repo' };
+    }
+  }
+
+  try {
+    return { ...findIssue(raw), source: 'project' };
+  } catch {
+    return { ..._findRepoIssueByTitle(REPO_OWNER, REPO_NAME, raw), source: 'repo' };
+  }
 }
 
 /**

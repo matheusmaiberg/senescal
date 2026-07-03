@@ -11,6 +11,7 @@
  *   --severity <error|warn|info>  Para mapeamento de label (default: 'warn')
  *   --labels <l1,l2>       Labels explícitas (merged com severity-mapped)
  *   --assignee <user>      Override de default_assignee do config
+ *   --milestone <n|texto>  Milestone por número (#N) ou substring do título
  *   --dry-run              Imprime o que seria criado, sem chamar gh
  */
 
@@ -21,6 +22,7 @@ import { join } from 'node:path';
 import { requireToken } from '../lib/github.mjs';
 import { sh } from '../lib/sh.mjs';
 import { REPO_OWNER, REPO_NAME } from '../lib/config.mjs';
+import { listMilestones, resolveMilestone, setIssueMilestone } from '../lib/milestones.mjs';
 import { issuesConfig, issueBody } from '../../lib/issues.mjs';
 import { assertNonEmpty } from '../../lib/validation.mjs';
 
@@ -29,6 +31,11 @@ export default {
   description: 'Cria uma issue GitHub rica a partir de flags ou resultado de check plugin',
   when: ['manual'],
   supports_dry_run: true,
+  usage: [
+    'prismanage github make issue --title "Bug: X" [--severity error|warn|info]',
+    'prismanage github make issue --title "..." --body "..." --milestone <n|titulo>',
+    'prismanage github make issue --title "..." --labels l1,l2 --assignee user --dry-run',
+  ],
 
   async run(ctx) {
     const { paths, args } = ctx;
@@ -64,6 +71,28 @@ export default {
 
     // ─── Assignee ──────────────────────────────────────────────────────────────
     const assignee = flags.assignee ?? iCfg.default_assignee ?? '';
+
+    // ─── Milestone (opcional) ──────────────────────────────────────────────────
+    // Resolvido ANTES da criação: milestone inválido falha rápido, sem criar
+    // issue órfã. Aceita número ("2", "#2") ou substring do título.
+    let milestone = null;
+    if (flags.milestone != null && flags.milestone !== true) {
+      const mRef = String(flags.milestone).trim().replace(/^#/, '');
+      try {
+        if (/^\d+$/.test(mRef)) {
+          milestone = listMilestones({ state: 'all' }).find((m) => m.number === Number(mRef)) ?? null;
+          if (!milestone) throw new Error(`Milestone #${mRef} não existe no repositório`);
+        } else {
+          milestone = resolveMilestone(mRef);
+        }
+      } catch (err) {
+        return {
+          ok: false,
+          message: err.message,
+          fix_hint: 'Liste os milestones: prismanage github check milestones',
+        };
+      }
+    }
 
     // ─── Título final ──────────────────────────────────────────────────────────
     const prefix = iCfg.title_prefix ?? '';
@@ -110,6 +139,7 @@ export default {
         '--body-file <tmp>',
         ...labelArgs,
         ...assigneeArgs,
+        ...(milestone ? [`+ milestone #${milestone.number} "${milestone.title}"`] : []),
       ].join(' ');
 
       const bodyPreview = body.split('\n').slice(0, 3).join(' | ');
@@ -155,11 +185,24 @@ export default {
 
       const number = parseInt(url.split('/').pop(), 10);
 
+      // Milestone via PATCH REST (gh issue create --milestone exige título exato;
+      // o PATCH por número é determinístico).
+      let milestoneNote = null;
+      if (milestone) {
+        try {
+          setIssueMilestone(number, milestone.number);
+          milestoneNote = `Milestone: #${milestone.number} "${milestone.title}"`;
+        } catch (err) {
+          milestoneNote = `AVISO: issue criada, mas falhou ao setar milestone: ${err.message}`;
+        }
+      }
+
       return {
         ok: true,
         number,
         url,
         message: `Issue #${number} criada: ${url}`,
+        details: milestoneNote ? [milestoneNote] : [],
       };
     } finally {
       if (tmpWritten) {

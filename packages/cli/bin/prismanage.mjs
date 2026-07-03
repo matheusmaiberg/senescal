@@ -25,6 +25,7 @@ import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from '../src/lib/args.mjs';
+import { red, green, yellow, blue, gray } from '../src/lib/colors.mjs';
 import { resolveProjectRoot } from '../src/_engine/root.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -43,7 +44,54 @@ const ENGINE_DIR = path.join(__dirname, '..', 'src', '_engine');
 // Actions que identificam roteamento domain-first (devem casar com VALID_ACTIONS em _engine/discover.mjs)
 const DOMAIN_FIRST_ACTIONS = new Set(['check', 'make', 'sync', 'run', 'list', 'create', 'guard']);
 
-function logError(msg) { console.log(`\x1b[31m[ERROR]\x1b[0m ${msg}`); }
+function logError(msg) { console.log(`${red('[ERROR]')} ${msg}`); }
+
+const statusIconFor = (status) =>
+  status === 'ok' ? green('✓') : status === 'warn' ? yellow('⚠') : red('✗');
+
+/**
+ * Ajuda de um plugin específico: `prismanage <domain> <action> <sub> --help`.
+ * Imprime metadados (description, usage, dry-run) SEM executar o run().
+ */
+async function printPluginHelp(domain, action, subcommand) {
+  const { discoverPlugin } = await import(
+    pathToFileURL(path.join(ENGINE_DIR, 'discover.mjs')).href
+  );
+  const plugin = await discoverPlugin(domain, action, subcommand);
+  if (!plugin) {
+    logError(`Plugin não encontrado: ${domain} ${action} ${subcommand}`);
+    process.exitCode = 1;
+    return;
+  }
+  console.log(`${blue(`${domain} ${action} ${subcommand}`)} — ${plugin.description ?? ''}`);
+  const usage = Array.isArray(plugin.usage) ? plugin.usage : plugin.usage ? [plugin.usage] : [];
+  if (usage.length) {
+    console.log('\nUso:');
+    for (const u of usage) console.log(`  ${u}`);
+  }
+  const extras = [];
+  if (plugin.supports_dry_run) extras.push('--dry-run');
+  extras.push('--json', '--verbose');
+  console.log(`\nFlags globais: ${extras.join(', ')}`);
+}
+
+/**
+ * Lista os subcommands de um domain/action (usado quando o subcommand falta).
+ */
+async function printSubcommandList(domain, action) {
+  const { discoverAll } = await import(
+    pathToFileURL(path.join(ENGINE_DIR, 'discover.mjs')).href
+  );
+  const plugins = (await discoverAll()).filter((p) => p.domain === domain && p.action === action);
+  if (!plugins.length) {
+    console.log(`(nenhum subcommand em ${domain} ${action})`);
+    return;
+  }
+  console.log(`Subcommands de ${blue(`${domain} ${action}`)}:`);
+  for (const p of plugins) {
+    console.log(`  ${p.subcommand.padEnd(22)} ${gray(p.description ?? '')}`);
+  }
+}
 
 function createGlobalHelp() {
   const lines = [
@@ -149,13 +197,13 @@ async function run(argv) {
       console.log(JSON.stringify(result, null, pretty ? 2 : undefined));
     } else {
       const g = result.git;
-      const clean = g.clean ? '\x1b[32mclean\x1b[0m' : `\x1b[33m${g.staged}staged ${g.modified}mod ${g.untracked}untracked\x1b[0m`;
-      console.log(`\x1b[34mbranch\x1b[0m  ${g.branch}  ${g.ahead ? `↑${g.ahead}` : ''}${g.behind ? `↓${g.behind}` : ''}`);
-      console.log(`\x1b[34mgit\x1b[0m     ${clean}`);
-      console.log(`\x1b[34mcommit\x1b[0m  ${g.last_commit}`);
+      const clean = g.clean ? green('clean') : yellow(`${g.staged}staged ${g.modified}mod ${g.untracked}untracked`);
+      console.log(`${blue('branch')}  ${g.branch}  ${g.ahead ? `↑${g.ahead}` : ''}${g.behind ? `↓${g.behind}` : ''}`);
+      console.log(`${blue('git')}     ${clean}`);
+      console.log(`${blue('commit')}  ${g.last_commit}`);
       if (result.wrangler) {
         console.log('');
-        console.log(`\x1b[34mwrangler\x1b[0m  project: ${result.wrangler.project || '—'} · env ativo: ${result.wrangler.active_environment || '—'}`);
+        console.log(`${blue('wrangler')}  project: ${result.wrangler.project || '—'} · env ativo: ${result.wrangler.active_environment || '—'}`);
         for (const e of result.wrangler.environments || []) {
           const marker = e.active ? '→' : ' ';
           console.log(`  ${marker} ${e.name.padEnd(10)} ${e.url}`);
@@ -163,18 +211,18 @@ async function run(argv) {
       }
       if (result.milestone) {
         console.log('');
-        console.log(`\x1b[34mmilestone\x1b[0m #${result.milestone.number} ${result.milestone.title} \x1b[90m(${result.milestone.state})\x1b[0m`);
+        console.log(`${blue('milestone')} #${result.milestone.number} ${result.milestone.title} ${gray(`(${result.milestone.state})`)}`);
         if (result.milestone.docPath) {
-          console.log(`  \x1b[90mdoc: ${result.milestone.docPath}\x1b[0m`);
+          console.log(`  ${gray(`doc: ${result.milestone.docPath}`)}`);
         }
       }
       console.log('');
       for (const [domain, counts] of Object.entries(result.plugins)) {
         const parts = Object.entries(counts).filter(([,n]) => n > 0).map(([a,n]) => `${a}:${n}`).join(' ');
-        console.log(`  \x1b[90m${domain.padEnd(12)}\x1b[0m ${parts}`);
+        console.log(`  ${gray(domain.padEnd(12))} ${parts}`);
       }
       if (result.next_action) {
-        console.log(`\n\x1b[33m→\x1b[0m ${result.next_action}`);
+        console.log(`\n${yellow('→')} ${result.next_action}`);
       }
     }
     return;
@@ -197,31 +245,25 @@ async function run(argv) {
       const pretty = argv.includes('--pretty');
       console.log(JSON.stringify(result, null, pretty ? 2 : undefined));
     } else {
-      const statusIcon = result.status === 'ok' ? '\x1b[32m✓\x1b[0m'
-                       : result.status === 'warn' ? '\x1b[33m⚠\x1b[0m'
-                       : '\x1b[31m✗\x1b[0m';
-      console.log(`${statusIcon} ${result.message} \x1b[90m(${result.duration_ms}ms)\x1b[0m`);
+      console.log(`${statusIconFor(result.status)} ${result.message} ${gray(`(${result.duration_ms}ms)`)}`);
       for (const r of result.results) {
-        const icon = r.status === 'ok' ? '\x1b[32m✓\x1b[0m'
-                   : r.status === 'warn' ? '\x1b[33m⚠\x1b[0m'
-                   : '\x1b[31m✗\x1b[0m';
-        console.log(`  ${icon} ${r.message}`);
+        console.log(`  ${statusIconFor(r.status)} ${r.message}`);
         if (r.details && r.details.length && verbose) {
           for (const d of r.details) {
             if (d === '') {
               console.log('');
               continue;
             }
-            console.log(`    \x1b[90m• ${d}\x1b[0m`);
+            console.log(`    ${gray(`• ${d}`)}`);
           }
         }
-        if (r.fix_hint) console.log(`    \x1b[33mDica: ${r.fix_hint}\x1b[0m`);
+        if (r.fix_hint) console.log(`    ${yellow(`Dica: ${r.fix_hint}`)}`);
       }
       if (result.milestone) {
         console.log('');
-        console.log(`\x1b[34mmilestone\x1b[0m #${result.milestone.number} ${result.milestone.title} \x1b[90m(${result.milestone.state})\x1b[0m`);
+        console.log(`${blue('milestone')} #${result.milestone.number} ${result.milestone.title} ${gray(`(${result.milestone.state})`)}`);
         if (result.milestone.docPath) {
-          console.log(`  \x1b[90mdoc: ${result.milestone.docPath}\x1b[0m`);
+          console.log(`  ${gray(`doc: ${result.milestone.docPath}`)}`);
         }
       }
     }
@@ -237,11 +279,17 @@ async function run(argv) {
     const action     = arg1;
     const subcommand = arg2;
 
-    if (!subcommand) {
-      logError(`Falta subcomando: prismanage ${domain} ${action} <subcommand>`);
-      console.log(`\nExemplo: prismanage ${domain} ${action} frontmatter\n`);
-      console.log(`Use prismanage list ${domain} para ver comandos disponíveis.\n`);
-      process.exitCode = 1;
+    // `prismanage github sync` ou `prismanage github sync --help`:
+    // lista os subcommands disponíveis em vez de só reclamar.
+    if (!subcommand || subcommand.startsWith('-')) {
+      await printSubcommandList(domain, action);
+      process.exitCode = subcommand && !['--help', '-h'].includes(subcommand) ? 1 : 0;
+      return;
+    }
+
+    // `prismanage <domain> <action> <sub> --help`: ajuda do plugin, sem executar.
+    if (rest.includes('--help') || rest.includes('-h')) {
+      await printPluginHelp(domain, action, subcommand);
       return;
     }
 
@@ -259,13 +307,11 @@ async function run(argv) {
       console.log(JSON.stringify(result, null, pretty ? 2 : undefined));
     } else {
       // Output human-readable resumido
-      const statusIcon = result.status === 'ok' ? '\x1b[32m✓\x1b[0m'
-                       : result.status === 'warn' ? '\x1b[33m⚠\x1b[0m'
-                       : '\x1b[31m✗\x1b[0m';
+      const statusIcon = statusIconFor(result.status);
 
       for (const r of result.results) {
         const msg = r.message || (r.ok ? 'Ok' : 'Falhou');
-        console.log(`${statusIcon} ${msg} \x1b[90m(${result.duration_ms}ms)\x1b[0m`);
+        console.log(`${statusIcon} ${msg} ${gray(`(${result.duration_ms}ms)`)}`);
 
         if (r.details && r.details.length > 0) {
           for (const d of r.details) {
@@ -273,24 +319,24 @@ async function run(argv) {
               console.log('');
               continue;
             }
-            console.log(`  \x1b[90m• ${d}\x1b[0m`);
+            console.log(`  ${gray(`• ${d}`)}`);
           }
         }
 
         if (r.fix_hint) {
-          console.log(`  \x1b[33mDica: ${r.fix_hint}\x1b[0m`);
+          console.log(`  ${yellow(`Dica: ${r.fix_hint}`)}`);
         }
       }
 
       if (result.open_questions && result.open_questions.length > 0) {
-        console.log('\n\x1b[33m[ATENÇÃO] Questões em aberto:\x1b[0m');
+        console.log(`\n${yellow('[ATENÇÃO] Questões em aberto:')}`);
         for (const q of result.open_questions) {
           console.log(`  ? ${q}`);
         }
       }
 
       if (result.unexpected) {
-        console.log('\n\x1b[31m[ATENÇÃO] Erro inesperado capturado pelo engine.\x1b[0m');
+        console.log(`\n${red('[ATENÇÃO] Erro inesperado capturado pelo engine.')}`);
         console.log('Reporte ao mantenedor antes de tomar ação corretiva.');
       }
     }
