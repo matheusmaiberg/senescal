@@ -27,8 +27,8 @@ import {
   TYPE_FIELD_ID,
 } from './config.mjs';
 
-import { execGraphQL, execGraphQLSubIssues } from './transport/graphql.mjs';
-export { execGraphQL, execGraphQLSubIssues };
+import { execGraphQL, execGraphQLSubIssues, execGraphQLAsync, execREST, execRESTAsync, parseLinkNext } from './transport/graphql.mjs';
+export { execGraphQL, execGraphQLSubIssues, execGraphQLAsync, execREST, execRESTAsync, parseLinkNext };
 
 import {
   findDraftIssue as _findDraftIssue,

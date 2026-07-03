@@ -94,7 +94,7 @@ import {
   setNumberField as _setNumberField,
 } from './mutations.mjs';
 
-export { execGraphQL, execGraphQLSubIssues } from './transport/graphql.mjs';
+export { execGraphQL, execGraphQLSubIssues, execGraphQLAsync, execREST, execRESTAsync, parseLinkNext } from './transport/graphql.mjs';
 
 export { requireToken } from './auth.mjs';
 

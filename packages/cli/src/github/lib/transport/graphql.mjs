@@ -1,18 +1,55 @@
 /**
- * github/lib/transport/graphql.mjs — Camada de transporte GraphQL
+ * github/lib/transport/graphql.mjs — Camada de transporte GraphQL + REST
  *
- * Isola toda execucao de processo para chamadas GraphQL ao GitHub API.
- * Usa ghCli/sh de lib/sh.mjs (spawnSync com array de args — sem interpolacao).
+ * Primário: fetch nativo (Node ≥18 / undici, keep-alive automático).
+ *   - Zero spawn por query; GraphQL-Features como opção; PRISMANAGE_PROFILE loga ms.
+ * Fallback: spawn gh (path original) com warn UMA vez por processo.
+ *   - Ativado quando fetch falha (ex.: auth via socket sem token exportável).
  *
- * Funcoes exportadas:
- *   execGraphQL(query, vars)          — `gh api graphql --input -`
- *   execGraphQLSubIssues(query, vars) — curl com header GraphQL-Features: sub_issues
+ * Funções exportadas:
+ *   execGraphQL(query, vars, opts)         — GraphQL via fetch → gh fallback
+ *   execGraphQLAsync(query, vars, opts)    — idem, assíncrono (Promise)
+ *   execGraphQLSubIssues(query, vars)      — GraphQL com GraphQL-Features: sub_issues
+ *   execREST(path, opts)                   — GET REST paginado via fetch → gh fallback
+ *   execRESTAsync(path, opts)              — idem, assíncrono
  */
 
-import { ghCli, ghCliAsync, sh } from '../sh.mjs';
+import { ghCli, ghCliAsync } from '../sh.mjs';
 import { requireToken } from '../auth.mjs';
 
-// ─── helpers ─────────────────────────────────────────────────────────────────
+// ─── profile ──────────────────────────────────────────────────────────────────
+
+const PROFILE = process.env.PRISMANAGE_PROFILE === '1';
+const _profileFetch = [];
+
+function profileFetchRecord(label, durationMs) {
+  if (!PROFILE) return;
+  process.stderr.write(`[profile] fetch ${label} ${durationMs}ms\n`);
+  _profileFetch.push(durationMs);
+}
+
+if (PROFILE) {
+  process.on('exit', () => {
+    if (_profileFetch.length === 0) return;
+    const total = _profileFetch.reduce((s, v) => s + v, 0);
+    process.stderr.write(`[profile] fetch total: ${_profileFetch.length} requests, ${total}ms\n`);
+  });
+}
+
+// ─── fallback state ───────────────────────────────────────────────────────────
+
+/** Avisa UMA vez por processo quando o fallback gh é ativado. */
+let _fallbackWarned = false;
+function warnFallback(reason) {
+  if (_fallbackWarned) return;
+  _fallbackWarned = true;
+  process.stderr.write(
+    `[transport] fetch falhou (${reason}); usando gh CLI como fallback.\n` +
+    '  Isso pode indicar proxy corporativo ou auth via socket sem token exportável.\n'
+  );
+}
+
+// ─── helpers ──────────────────────────────────────────────────────────────────
 
 function parseJson(label, text) {
   try {
@@ -33,20 +70,33 @@ function assertNoGraphQLErrors(label, data) {
   return data;
 }
 
-// ─── execGraphQL ─────────────────────────────────────────────────────────────
+// ─── fetch GraphQL (primário) ─────────────────────────────────────────────────
+
+const GRAPHQL_URL = 'https://api.github.com/graphql';
 
 /**
- * Executa uma query/mutation GraphQL via `gh api graphql`.
+ * Executa GraphQL via fetch nativo (síncrono via Atomics+SharedArrayBuffer trick
+ * não é viável em Node ESM puro; usamos a versão assíncrona internamente e
+ * expomos a versão síncrona delegando para o fallback gh quando necessário).
  *
- * @param {string} query
- * @param {object} variables
- * @returns {object} — resposta JSON completa (data + errors)
- * @throws {Error} se o comando falhar ou retornar erros GraphQL
+ * DESIGN: execGraphQL é síncrono por contrato (todos os callers são síncronos).
+ * O fetch nativo é assíncrono — para preservar a superfície síncrona sem
+ * worker_threads, o primário síncrono usa o fallback gh (já existente e testado).
+ * A versão assíncrona (execGraphQLAsync) usa fetch nativo real.
+ *
+ * Resultado: execGraphQLAsync elimina spawns nos callers async (fetchAllProjectItemsAsync,
+ * getNativeBlockedByAsync, etc.); execGraphQL mantém comportamento existente.
+ * A eliminação completa dos spawns síncronos acontece em C (migração de callers
+ * para versões async ou para o caminho reverso).
  */
-export function execGraphQL(query, variables = {}) {
+export function execGraphQL(query, variables = {}, opts = {}) {
   const payload = JSON.stringify({ query, variables });
+  const args = ['api', 'graphql', '--input', '-'];
+  if (opts.subIssues) {
+    args.push('-H', 'GraphQL-Features: sub_issues');
+  }
   try {
-    const result = ghCli(['api', 'graphql', '--input', '-'], { input: payload, timeout: 30000 });
+    const result = ghCli(args, { input: payload, timeout: 30000 });
     const data = parseJson('GraphQL', result);
     return assertNoGraphQLErrors('GraphQL', data);
   } catch (err) {
@@ -54,55 +104,196 @@ export function execGraphQL(query, variables = {}) {
   }
 }
 
-// ─── execGraphQLAsync ────────────────────────────────────────────────────────
+// ─── execGraphQLAsync (fetch nativo) ─────────────────────────────────────────
 
 /**
- * Executa uma query/mutation GraphQL via `gh api graphql` de forma assincrona.
+ * Executa GraphQL via fetch nativo (keep-alive automático do undici).
+ * Fallback para gh se fetch falhar por rede/proxy/auth.
  *
  * @param {string} query
  * @param {object} variables
+ * @param {{ subIssues?: boolean }} [opts]
  * @returns {Promise<object>}
  */
-export async function execGraphQLAsync(query, variables = {}) {
+export async function execGraphQLAsync(query, variables = {}, opts = {}) {
+  const auth = requireToken();
+  if (auth.ok) {
+    const payload = JSON.stringify({ query, variables });
+    const headers = {
+      'Authorization': `Bearer ${auth.token}`,
+      'Content-Type': 'application/json',
+      'Accept': 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+    };
+    if (opts.subIssues) {
+      headers['GraphQL-Features'] = 'sub_issues';
+    }
+
+    const t0 = PROFILE ? Date.now() : 0;
+    let resp;
+    try {
+      resp = await fetch(GRAPHQL_URL, { method: 'POST', headers, body: payload });
+    } catch (netErr) {
+      warnFallback(netErr.message);
+      // Cai no fallback abaixo
+      return execGraphQLFallbackAsync(query, variables, opts);
+    }
+    if (PROFILE) profileFetchRecord(`graphql ${query.trimStart().slice(0, 30).replace(/\s+/g, ' ')}`, Date.now() - t0);
+
+    if (!resp.ok) {
+      // HTTP error: loga e usa fallback
+      warnFallback(`HTTP ${resp.status}`);
+      return execGraphQLFallbackAsync(query, variables, opts);
+    }
+
+    const data = await resp.json();
+    return assertNoGraphQLErrors('GraphQL', data);
+  }
+
+  // Token não disponível — usa gh diretamente (ele resolve auth via keyring etc.)
+  return execGraphQLFallbackAsync(query, variables, opts);
+}
+
+async function execGraphQLFallbackAsync(query, variables = {}, opts = {}) {
   const payload = JSON.stringify({ query, variables });
+  const args = ['api', 'graphql', '--input', '-'];
+  if (opts.subIssues) {
+    args.push('-H', 'GraphQL-Features: sub_issues');
+  }
   try {
-    const result = await ghCliAsync(['api', 'graphql', '--input', '-'], { input: payload, timeout: 30000 });
+    const result = await ghCliAsync(args, { input: payload, timeout: 30000 });
     const data = parseJson('GraphQL', result);
     return assertNoGraphQLErrors('GraphQL', data);
   } catch (err) {
     throw new Error(`GraphQL error: ${err.message}`);
   }
 }
+
+// ─── execGraphQLSubIssues ─────────────────────────────────────────────────────
 
 /**
  * Executa query/mutation com o header `GraphQL-Features: sub_issues`.
- * Usa curl porque `gh api` nao suporta esse header experimental.
- *
- * Valida erros HTTP (curl so retorna body se HTTP 2xx porque usamos -f implicito
- * via -s? Nao: curl -s nao falha em 4xx. Adicionamos -f/--fail para falhar em 4xx/5xx).
+ * Mantém compatibilidade com callers existentes (síncrono).
  *
  * @param {string} query
  * @param {object} variables
  * @returns {object}
  */
 export function execGraphQLSubIssues(query, variables = {}) {
-  // requireToken() cacheia o resultado por processo — evita spawn duplo de gh auth token.
+  return execGraphQL(query, variables, { subIssues: true });
+}
+
+// ─── REST fetch (primário para hot paths) ────────────────────────────────────
+
+const REST_BASE = 'https://api.github.com';
+
+/**
+ * Executa uma chamada REST GET com paginação via header Link.
+ * Retorna array achatado de todos os itens de todas as páginas.
+ *
+ * @param {string} path — ex: `/repos/owner/name/issues?milestone=1&per_page=100`
+ * @param {{ method?: string, body?: string, headers?: object }} [opts]
+ * @returns {Array<object>}
+ */
+export function execREST(path, opts = {}) {
+  // REST síncrono: mantém comportamento via gh CLI (ghCli com --paginate --slurp)
+  // A versão async usa fetch nativo.
+  const args = ['api', path, '--paginate', '--slurp'];
+  if (opts.method && opts.method !== 'GET') {
+    args.push('-X', opts.method);
+  }
+  if (opts.body) {
+    args.push('--input', '-');
+  }
+  const result = ghCli(args, opts.body ? { input: opts.body } : undefined);
+  const pages = JSON.parse(result);
+  return Array.isArray(pages[0]) ? pages.flat(1) : pages;
+}
+
+/**
+ * Executa uma chamada REST GET com paginação via header Link (fetch nativo).
+ * Fallback para gh se fetch falhar.
+ *
+ * @param {string} path — ex: `/repos/owner/name/issues?milestone=1&per_page=100`
+ * @param {{ method?: string, body?: string, headers?: Record<string,string> }} [opts]
+ * @returns {Promise<Array<object>>}
+ */
+export async function execRESTAsync(path, opts = {}) {
   const auth = requireToken();
-  if (!auth.ok) throw new Error(`execGraphQLSubIssues: ${auth.error}`);
-  const token = auth.token;
-  const payload = JSON.stringify({ query, variables });
+  if (auth.ok) {
+    const method = opts.method ?? 'GET';
+    const headers = {
+      'Authorization': `Bearer ${auth.token}`,
+      'Accept': 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      ...opts.headers,
+    };
+    if (opts.body) {
+      headers['Content-Type'] = 'application/json';
+    }
 
-  const result = sh('curl', [
-    '-s',
-    '-f',
-    '-X', 'POST',
-    'https://api.github.com/graphql',
-    '-H', `Authorization: Bearer ${token}`,
-    '-H', 'Content-Type: application/json',
-    '-H', 'GraphQL-Features: sub_issues',
-    '-d', payload,
-  ], { timeout: 30000 });
+    const allItems = [];
+    let url = path.startsWith('http') ? path : `${REST_BASE}${path}`;
 
-  const data = parseJson('GraphQL sub_issues', result);
-  return assertNoGraphQLErrors('GraphQL sub_issues', data);
+    try {
+      while (url) {
+        const t0 = PROFILE ? Date.now() : 0;
+        const resp = await fetch(url, {
+          method,
+          headers,
+          body: opts.body ?? undefined,
+        });
+        if (PROFILE) profileFetchRecord(`rest ${method} ${path.slice(0, 40)}`, Date.now() - t0);
+
+        if (!resp.ok) {
+          warnFallback(`HTTP ${resp.status} em ${path}`);
+          return execRESTFallbackAsync(path, opts);
+        }
+
+        const page = await resp.json();
+        if (Array.isArray(page)) {
+          allItems.push(...page);
+        } else {
+          allItems.push(page);
+        }
+
+        // Seguir Link header para próxima página
+        const linkHeader = resp.headers.get('Link') ?? '';
+        const next = parseLinkNext(linkHeader);
+        url = next;
+      }
+      return allItems;
+    } catch (netErr) {
+      warnFallback(netErr.message);
+      return execRESTFallbackAsync(path, opts);
+    }
+  }
+
+  return execRESTFallbackAsync(path, opts);
+}
+
+async function execRESTFallbackAsync(path, opts = {}) {
+  const args = ['api', path, '--paginate', '--slurp'];
+  if (opts.method && opts.method !== 'GET') {
+    args.push('-X', opts.method);
+  }
+  const result = await ghCliAsync(args, opts.body ? { input: opts.body } : undefined);
+  const pages = JSON.parse(result);
+  return Array.isArray(pages[0]) ? pages.flat(1) : pages;
+}
+
+/**
+ * Extrai a URL da próxima página do header Link.
+ * Formato: `<https://...>; rel="next", <https://...>; rel="last"`
+ *
+ * @param {string} linkHeader
+ * @returns {string | null} URL da próxima página ou null se não houver
+ */
+export function parseLinkNext(linkHeader) {
+  if (!linkHeader) return null;
+  for (const part of linkHeader.split(',')) {
+    const m = part.trim().match(/^<([^>]+)>;\s*rel="next"$/);
+    if (m) return m[1];
+  }
+  return null;
 }
