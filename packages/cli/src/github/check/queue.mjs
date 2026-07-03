@@ -16,7 +16,7 @@
 import {
   listMilestoneIssues,
   getIssueState,
-  getNativeBlockedBy,
+  getNativeBlockedByAsync,
   parseDependsOn,
   topoSort,
   validatePlaybook,
@@ -76,8 +76,13 @@ export default {
       return stateCache.get(n);
     };
 
-    const enriched = workItems.map((i) => {
-      const native = getNativeBlockedBy(i.number);
+    // Paraleliza os lookups de dependências nativas (N spawns seriais → 1 round-trip).
+    const nativeDepsResults = await Promise.all(
+      workItems.map((i) => getNativeBlockedByAsync(i.number).catch(() => [])),
+    );
+
+    const enriched = workItems.map((i, idx) => {
+      const native = nativeDepsResults[idx];
       const textDeps = parseDependsOn(i.body);
       const dependsOn = [...new Set([...native.map((d) => d.number), ...textDeps])].sort((a, b) => a - b);
       const openBlockers = dependsOn.filter((d) => stateOf(d) === 'open');

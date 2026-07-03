@@ -114,6 +114,7 @@ import {
   listMilestoneIssues as _listMilestoneIssues,
   getIssueState as _getIssueState,
   getNativeBlockedBy as _getNativeBlockedBy,
+  getNativeBlockedByAsync as _getNativeBlockedByAsync,
   addNativeBlockedBy as _addNativeBlockedBy,
   setPipelineState as _setPipelineState,
 } from './playbook.mjs';
@@ -132,6 +133,15 @@ export function getIssueState(issueNumber) {
 
 export function getNativeBlockedBy(issueNumber) {
   return _getNativeBlockedBy(REPO_OWNER, REPO_NAME, issueNumber);
+}
+
+/**
+ * Versão assíncrona — permite paralelismo via Promise.all em check queue.
+ * @param {number} issueNumber
+ * @returns {Promise<Array<{ number: number, state: string }>>}
+ */
+export function getNativeBlockedByAsync(issueNumber) {
+  return _getNativeBlockedByAsync(REPO_OWNER, REPO_NAME, issueNumber);
 }
 
 export function addNativeBlockedBy(issueNumber, blockingIssueId) {
