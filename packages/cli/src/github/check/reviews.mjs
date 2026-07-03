@@ -14,7 +14,8 @@
 
 import { REPO_OWNER, REPO_NAME } from '../lib/config.mjs';
 import { requireToken } from '../lib/github.mjs';
-import { getCurrentBranch, ghCli } from '../lib/sh.mjs';
+import { getCurrentBranch } from '../lib/sh.mjs';
+import { execRESTAsync } from '../lib/transport/graphql.mjs';
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
 
@@ -55,53 +56,75 @@ export default {
     let pr;
 
     if (prNumber) {
-      // Busca direta por número
+      // Busca direta por número via REST (zero spawn)
       log.info(`Buscando PR #${prNumber}...`);
       try {
-        const data = JSON.parse(ghCli(['pr', 'view', String(prNumber), '--json', 'number,url,title,headRefName']));
-        pr = data;
+        const data = await execRESTAsync(`/repos/${REPO_OWNER}/${REPO_NAME}/pulls/${prNumber}`);
+        // execRESTAsync retorna array; pull individual é objeto único empacotado no array
+        const raw = Array.isArray(data) ? data[0] : data;
+        if (!raw || !raw.number) {
+          return { ok: false, message: `PR #${prNumber} não encontrado`, fix_hint: `Verifique: gh pr view ${prNumber}` };
+        }
+        pr = { number: raw.number, title: raw.title, url: raw.html_url };
       } catch {
         return { ok: false, message: `PR #${prNumber} não encontrado`, fix_hint: `Verifique: gh pr view ${prNumber}` };
       }
     } else {
-      // Busca pelo PR aberto da branch atual
+      // Busca pelo PR aberto da branch atual via REST (zero spawn)
       const branch = getCurrentBranch(paths.root);
-      let prs;
       try {
-        prs = JSON.parse(ghCli(['pr', 'list', '--head', branch, '--state', 'open', '--json', 'number,url,title']));
+        const prs = await execRESTAsync(
+          `/repos/${REPO_OWNER}/${REPO_NAME}/pulls?head=${REPO_OWNER}:${branch}&state=open&per_page=10`
+        );
+        if (!prs.length) {
+          return { ok: true, message: `Branch "${branch}" sem PR aberto` };
+        }
+        const raw = prs[0];
+        pr = { number: raw.number, title: raw.title, url: raw.html_url };
       } catch {
         return { ok: false, message: 'Falha ao consultar PRs', fix_hint: 'Verifique: gh auth status' };
       }
-      if (!prs.length) {
-        return { ok: true, message: `Branch "${branch}" sem PR aberto` };
-      }
-      pr = prs[0];
     }
 
     log.info(`Buscando reviews do PR #${pr.number}...`);
 
-    // 2. Reviews (approve / request-changes / comment com corpo)
-    let reviewData;
+    // 2. Reviews + comments em paralelo via REST (zero spawn)
+    // REST /pulls/{n}/reviews  → [{ state, body, submitted_at, user: { login } }]
+    // REST /issues/{n}/comments → [{ body, user: { login } }]
+    let rawReviews = [];
+    let rawComments = [];
     try {
-      reviewData = JSON.parse(ghCli(['pr', 'view', String(pr.number), '--json', 'reviews,comments']));
+      [rawReviews, rawComments] = await Promise.all([
+        execRESTAsync(`/repos/${REPO_OWNER}/${REPO_NAME}/pulls/${pr.number}/reviews`),
+        execRESTAsync(`/repos/${REPO_OWNER}/${REPO_NAME}/issues/${pr.number}/comments`),
+      ]);
     } catch {
       return { ok: false, message: `Falha ao buscar reviews do PR #${pr.number}` };
     }
 
-    const reviews = (reviewData.reviews ?? [])
+    // REST usa user.login; normaliza para o shape de exibição (author.login compatível)
+    const reviews = rawReviews
+      .map(r => ({ state: r.state, body: r.body, submittedAt: r.submitted_at, author: { login: r.user?.login ?? '' } }))
       .filter(r => STATE_ICON[r.state] !== null && r.body?.trim())
       .sort((a, b) => new Date(a.submittedAt) - new Date(b.submittedAt));
 
-    const prComments = (reviewData.comments ?? [])
+    const prComments = rawComments
+      .map(c => ({ body: c.body, author: { login: c.user?.login ?? '' } }))
       .filter(c => c.body?.trim());
 
-    // 3. Comentários inline de código (só em --verbose)
+    // 3. Comentários inline de código (só em --verbose) via REST (zero spawn)
     let inlineComments = [];
     if (verbose) {
       try {
-        inlineComments = JSON.parse(
-          ghCli(['api', `repos/${REPO_OWNER}/${REPO_NAME}/pulls/${pr.number}/comments`, '--paginate'], { timeout: 15000 })
+        const raw = await execRESTAsync(
+          `/repos/${REPO_OWNER}/${REPO_NAME}/pulls/${pr.number}/comments`
         );
+        inlineComments = raw.map(c => ({
+          user: { login: c.user?.login ?? '' },
+          body: c.body,
+          path: c.path,
+          line: c.line ?? c.original_line,
+        }));
       } catch { /* best-effort */ }
     }
 
