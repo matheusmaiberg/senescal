@@ -272,6 +272,16 @@ step('🎨 Formatação (lint-staged)...', () => {
   }
 });
 
+// 🔒 Secrets — nunca exibe valores, so indica arquivo/linha/tipo
+step('🔒 Secrets (envs e tokens)...', () => {
+  try {
+    execSync('node "' + __dirname + '/check-secrets.cjs"', { stdio: 'inherit' });
+    return [];
+  } catch {
+    return ['possivel vazamento de secrets (detalhes acima)'];
+  }
+});
+
 // ── Relatório único ──────────────────────────────────────────────────────────
 if (failures.length > 0) {
   log.error('');

@@ -6,11 +6,46 @@
  */
 
 import { spawn, spawnSync } from 'node:child_process';
+import nodePath from 'node:path';
 
 const DEFAULT_TIMEOUT_MS = 60_000;
 
 function shellEnv() {
   return { ...process.env, LC_ALL: 'C', LANG: 'C', LANGUAGE: 'C' };
+}
+
+const WIN_SHELL_COMMANDS = new Set([
+  'pnpm', 'pnpx', 'npm', 'npx', 'yarn', 'corepack', 'bun', 'wrangler',
+]);
+
+/**
+ * Node.js 24+ no Windows bloqueia spawn direto de .cmd/.bat (EINVAL).
+ * Esta funcao envolve comandos shell conhecidos com `cmd /c`, garantindo
+ * resolucao via PATH sem expor o processo a shell injection (argumentos
+ * continuam separados; cmd /c os repassa).
+ *
+ * @param {string} program
+ * @param {string[]} args
+ * @returns {{ program: string, args: string[], shell: boolean }}
+ */
+function resolveSpawn(program, args) {
+  if (process.platform !== 'win32') return { program, args, shell: false };
+
+  const ext = nodePath.extname(program).toLowerCase();
+  const base = nodePath.basename(program, ext).toLowerCase();
+
+  const needsCmd =
+    WIN_SHELL_COMMANDS.has(base) ||
+    WIN_SHELL_COMMANDS.has(program.toLowerCase()) ||
+    ext === '.cmd' ||
+    ext === '.bat' ||
+    ext === '.ps1';
+
+  if (needsCmd) {
+    return { program: 'cmd', args: ['/c', program, ...args], shell: false };
+  }
+
+  return { program, args, shell: false };
 }
 
 /**
@@ -23,7 +58,8 @@ function shellEnv() {
  */
 export function run(program, args, opts = {}) {
   const { cwd, timeout = DEFAULT_TIMEOUT_MS, input, stdio = ['pipe', 'pipe', 'pipe'] } = opts;
-  const result = spawnSync(program, args, {
+  const { program: resolvedProgram, args: resolvedArgs } = resolveSpawn(program, args);
+  const result = spawnSync(resolvedProgram, resolvedArgs, {
     cwd,
     encoding: 'utf-8',
     timeout,
@@ -79,8 +115,9 @@ export function runOut(program, args, opts = {}) {
  */
 export function runAsync(program, args, opts = {}) {
   const { cwd, timeout = DEFAULT_TIMEOUT_MS, input } = opts;
+  const { program: resolvedProgram, args: resolvedArgs } = resolveSpawn(program, args);
   return new Promise((resolve) => {
-    const child = spawn(program, args, {
+    const child = spawn(resolvedProgram, resolvedArgs, {
       cwd,
       timeout,
       stdio: ['pipe', 'pipe', 'pipe'],
