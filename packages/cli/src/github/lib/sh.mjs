@@ -51,8 +51,14 @@ if (PROFILE) {
 
 // ─── shell env ────────────────────────────────────────────────────────────────
 
-function shellEnv() {
-  return { ...process.env, LC_ALL: 'C', LANG: 'C', LANGUAGE: 'C' };
+/**
+ * @param {NodeJS.ProcessEnv} [extra] — sobrescreve/adiciona vars só no processo filho
+ *   (ex.: GH_TOKEN de uma persona). Nunca toca process.env do processo pai nem a
+ *   sessão `gh auth login` salva. `extra` ausente é no-op — comportamento idêntico
+ *   ao anterior (spread de `undefined` não adiciona chaves).
+ */
+function shellEnv(extra) {
+  return { ...process.env, LC_ALL: 'C', LANG: 'C', LANGUAGE: 'C', ...extra };
 }
 
 // ─── sh ───────────────────────────────────────────────────────────────────────
@@ -63,12 +69,12 @@ function shellEnv() {
  *
  * @param {string}   program            — executavel (ex.: 'git', 'gh', 'curl')
  * @param {string[]} args               — argumentos como array; nunca interpolacao
- * @param {{ cwd?: string, timeout?: number, input?: string }} [opts]
+ * @param {{ cwd?: string, timeout?: number, input?: string, env?: NodeJS.ProcessEnv }} [opts]
  * @returns {string}                    — stdout trimado
  * @throws {Error}                      — se o processo retornar status != 0
  */
 export function sh(program, args, opts = {}) {
-  const { cwd, timeout = DEFAULT_TIMEOUT_MS, input } = opts;
+  const { cwd, timeout = DEFAULT_TIMEOUT_MS, input, env } = opts;
   const t0 = PROFILE ? Date.now() : 0;
   const result = spawnSync(program, args, {
     encoding: 'utf-8',
@@ -76,7 +82,7 @@ export function sh(program, args, opts = {}) {
     timeout,
     input,
     stdio: ['pipe', 'pipe', 'pipe'],
-    env: shellEnv(),
+    env: shellEnv(env),
   });
   if (PROFILE) profileRecord(program, args, Date.now() - t0);
 
@@ -105,7 +111,7 @@ export function sh(program, args, opts = {}) {
  * Wrapper tipado para git.
  *
  * @param {string[]} args
- * @param {{ cwd?: string, timeout?: number }} [opts]
+ * @param {{ cwd?: string, timeout?: number, env?: NodeJS.ProcessEnv }} [opts]
  * @returns {string}
  */
 export const git = (args, opts) => sh('git', args, opts);
@@ -117,7 +123,7 @@ export const git = (args, opts) => sh('git', args, opts);
  * Nomeado ghCli para evitar colisao com o modulo graphql que exporta getProjectId etc.
  *
  * @param {string[]} args
- * @param {{ cwd?: string, timeout?: number }} [opts]
+ * @param {{ cwd?: string, timeout?: number, env?: NodeJS.ProcessEnv }} [opts]
  * @returns {string}
  */
 export const ghCli = (args, opts) => sh('gh', args, opts);
@@ -143,18 +149,18 @@ export const getCurrentBranch = memoizeSync(function getCurrentBranch(repoRoot) 
  *
  * @param {string}   program
  * @param {string[]} args
- * @param {{ cwd?: string, timeout?: number, input?: string }} [opts]
+ * @param {{ cwd?: string, timeout?: number, input?: string, env?: NodeJS.ProcessEnv }} [opts]
  * @returns {Promise<string>}
  */
 export function shAsync(program, args, opts = {}) {
-  const { cwd, timeout = DEFAULT_TIMEOUT_MS, input } = opts;
+  const { cwd, timeout = DEFAULT_TIMEOUT_MS, input, env } = opts;
   const t0 = PROFILE ? Date.now() : 0;
   return new Promise((resolve, reject) => {
     const child = spawn(program, args, {
       cwd,
       timeout,
       stdio: ['pipe', 'pipe', 'pipe'],
-      env: shellEnv(),
+      env: shellEnv(env),
     });
 
     let stdout = '';
@@ -203,7 +209,7 @@ export function shAsync(program, args, opts = {}) {
 /**
  * Wrapper assincrono para git.
  * @param {string[]} args
- * @param {{ cwd?: string, timeout?: number }} [opts]
+ * @param {{ cwd?: string, timeout?: number, env?: NodeJS.ProcessEnv }} [opts]
  * @returns {Promise<string>}
  */
 export const gitAsync = (args, opts) => shAsync('git', args, opts);
@@ -211,7 +217,7 @@ export const gitAsync = (args, opts) => shAsync('git', args, opts);
 /**
  * Wrapper assincrono para gh (GitHub CLI).
  * @param {string[]} args
- * @param {{ cwd?: string, timeout?: number, input?: string }} [opts]
+ * @param {{ cwd?: string, timeout?: number, input?: string, env?: NodeJS.ProcessEnv }} [opts]
  * @returns {Promise<string>}
  */
 export const ghCliAsync = (args, opts) => shAsync('gh', args, opts);
