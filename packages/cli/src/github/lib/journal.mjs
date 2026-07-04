@@ -158,9 +158,11 @@ export function checkJournalBodyLength(newBody) {
  * @param {string} repoOwner
  * @param {string} repoName
  * @param {number} issueNumber
+ * @param {{ env?: NodeJS.ProcessEnv }} [shOpts] — override de identidade (ex.: GH_TOKEN de
+ *   uma persona), repassado a ghCli(). Omitido = comportamento de hoje (sessão do dono).
  * @returns {Array<{ id: number, body: string, user: { login: string } }>}
  */
-export function listIssueComments(repoOwner, repoName, issueNumber) {
+export function listIssueComments(repoOwner, repoName, issueNumber, shOpts = {}) {
   // --paginate + --slurp: envolve as páginas num array externo (JSON válido)
   const raw = ghCli([
     'api',
@@ -169,7 +171,7 @@ export function listIssueComments(repoOwner, repoName, issueNumber) {
     '--paginate',
     '--slurp',
     '-X', 'GET',
-  ]);
+  ], shOpts);
   return parsePaginatedSlurp(raw);
 }
 
@@ -196,15 +198,17 @@ function createJournalComment(repoOwner, repoName, issueNumber, entryText) {
  * @param {string} repoName
  * @param {number} issueNumber
  * @param {string} body — corpo completo do comentário
+ * @param {{ env?: NodeJS.ProcessEnv }} [shOpts] — override de identidade (ex.: GH_TOKEN de
+ *   uma persona), repassado a ghCli(). Omitido = comportamento de hoje (sessão do dono).
  * @returns {{ id: number, html_url: string }}
  */
-export function createIssueComment(repoOwner, repoName, issueNumber, body) {
+export function createIssueComment(repoOwner, repoName, issueNumber, body, shOpts = {}) {
   const raw = ghCli([
     'api',
     `repos/${repoOwner}/${repoName}/issues/${issueNumber}/comments`,
     '-X', 'POST',
     '-f', `body=${body}`,
-  ]);
+  ], shOpts);
   return JSON.parse(raw);
 }
 
@@ -217,15 +221,17 @@ export function createIssueComment(repoOwner, repoName, issueNumber, body) {
  * @param {string} repoName
  * @param {number} commentId
  * @param {string} newBody — body completo atualizado
+ * @param {{ env?: NodeJS.ProcessEnv }} [shOpts] — override de identidade (ex.: GH_TOKEN de
+ *   uma persona), repassado a ghCli(). Omitido = comportamento de hoje (sessão do dono).
  * @returns {{ id: number, html_url: string }}
  */
-export function patchIssueComment(repoOwner, repoName, commentId, newBody) {
+export function patchIssueComment(repoOwner, repoName, commentId, newBody, shOpts = {}) {
   const raw = ghCli([
     'api',
     `repos/${repoOwner}/${repoName}/issues/comments/${commentId}`,
     '-X', 'PATCH',
     '-f', `body=${newBody}`,
-  ]);
+  ], shOpts);
   return JSON.parse(raw);
 }
 
