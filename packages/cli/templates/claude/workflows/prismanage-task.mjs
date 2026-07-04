@@ -3,6 +3,7 @@ export const meta = {
   description: 'Orquestra o ciclo completo de uma issue usando prismanage: start → implement → push → pr → review → done',
   phases: [
     { title: 'Start', detail: 'Inicia issue e branch via prismanage github sync start' },
+    { title: 'Classify', detail: 'Escolhe o papel de implementor (roster) — no-op se só houver o papel legado único' },
     { title: 'Implement', detail: 'Agente implementador codifica e commita na branch' },
     { title: 'Push', detail: 'Push seguro via prismanage github sync push' },
     { title: 'PR', detail: 'Abre PR via prismanage github sync pr' },
@@ -171,13 +172,60 @@ if (dryRun) {
   log('[dry-run] Nenhuma ação destrutiva será executada além do start')
 }
 
+// ── Phase 1.5: Classify ──────────────────────────────────────────────────────
+//
+// Descobre DINAMICAMENTE quais papéis de implementor existem via
+// `agent check roster --role-group implementor` — sem hardcodar quantidade
+// nem nomes aqui. Sem agents.personas configurado (ou com só 1 papel), roster
+// retorna 0/1 item: cai no papel legado único, ZERO chamada extra de agent()
+// — comportamento idêntico ao anterior a esta fase existir.
+
+phase('Classify')
+
+let implementorRole = 'implementor' // fallback legado
+let personaPreamble = 'Você é o github-implementor.' // literal de sempre, sem persona
+
+const rosterResult = await runPrismanage(['agent', 'check', 'roster', '--role-group', 'implementor'])
+const implementorRoles = firstResult(rosterResult)?.roster ?? []
+
+if (implementorRoles.length === 1) {
+  implementorRole = implementorRoles[0].role
+} else if (implementorRoles.length > 1) {
+  log(`Classificando issue entre ${implementorRoles.length} papéis de implementor...`)
+  const CLASSIFY_SCHEMA = {
+    type: 'object',
+    required: ['role'],
+    properties: { role: { type: 'string', enum: implementorRoles.map(r => r.role) } },
+  }
+  const classification = await agent(
+    `Classifique a issue abaixo em UM destes papéis: ${implementorRoles.map(r => r.role).join(', ')}.
+Título: ${issueTitle}
+Contexto: ${context}
+Responda só com o "role" mais adequado ao TIPO de trabalho que a issue pede.`,
+    { schema: CLASSIFY_SCHEMA, label: 'classifier', phase: 'Classify' },
+  )
+  implementorRole = classification?.role ?? implementorRoles[0].role
+}
+
+log(`Papel de implementor: ${implementorRole}`)
+
+const personaResult = await runPrismanage(['agent', 'check', 'persona', implementorRole])
+const personaData = firstResult(personaResult)
+
+if (personaData?.has_persona) {
+  const persona = personaData.persona
+  personaPreamble = `Você é ${persona.name}${persona.title ? `, ${persona.title}` : ''}.${persona.voice ? ` Voz: ${persona.voice}.` : ''}
+Ao commitar, identifique-se como esta persona (sem tocar a config global do git):
+  git -c user.name="${persona.name}" -c user.email="${persona.email}" commit -m "tipo(escopo): descrição breve"`
+}
+
 // ── Phase 2: Implement ───────────────────────────────────────────────────────
 
 phase('Implement')
-log('Delegando implementação para github-implementor...')
+log(`Delegando implementação para ${implementorRole}...`)
 
 const impl = await agent(
-  `Você é o github-implementor.
+  `${personaPreamble}
 
 Missão: ${task}
 Contexto: ${context}
@@ -193,7 +241,7 @@ Siga seu checklist com estas regras adicionais:
 6. Retorne ok=true com branch, commits, files_changed e, se possível, um resumo.
 
 NUNCA use git push, gh pr create ou prismanage done.`,
-  { schema: IMPL_SCHEMA, label: 'implementor', phase: 'Implement' },
+  { schema: IMPL_SCHEMA, label: implementorRole, phase: 'Implement' },
 )
 
 if (!impl || !impl.ok) {

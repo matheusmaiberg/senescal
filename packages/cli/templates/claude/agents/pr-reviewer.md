@@ -41,6 +41,18 @@ No Kimi Code CLI este papel corresponde ao subagente de revisão com o modelo ma
 
 # Workflow de execução
 
+## 0. Identidade (persona, se configurada)
+
+Antes de revisar:
+
+```bash
+prismanage agent check persona pr-reviewer --json
+```
+
+Se `has_persona: true`: adote `persona.voice` no tom dos findings — o `--role`
+default de `sync review` já é `pr-reviewer`, então nada muda na invocação do
+passo 5, a persona é resolvida automaticamente pelo CLI.
+
 ## 1. Obter o diff
 
 Use o path absoluto do repo:

@@ -3,6 +3,7 @@ export const meta = {
   description: 'Descobre issues abertas do milestone ativo e implementa cada uma em série: sonnet implementa, opus revisa, com loop de fix',
   phases: [
     { title: 'Discover', detail: 'Busca milestone ativo + issues abertas', model: 'sonnet' },
+    { title: 'Classify', detail: 'Escolhe o papel de implementor por issue (roster) — no-op se só houver o papel legado único' },
     { title: 'Implement', detail: 'github-implementor (sonnet) — uma issue por vez, em série', model: 'sonnet' },
     { title: 'Review', detail: 'pr-reviewer (opus) — verdict + até 2 ciclos de fix', model: 'opus' },
   ],
@@ -18,6 +19,30 @@ export const meta = {
 const REPO = '{{REPO}}'
 const WORKDIR = '{{WORKDIR}}'
 const MAX_FIX_CYCLES = 2
+
+// ── prismanage helper (mesmo padrão de prismanage-task.mjs) ─────────────────────
+
+let PRISMANAGE_ENTRY = null // resolvido lazy, uma vez
+
+function safeJsonParse(raw) {
+  if (!raw) return null
+  try { return JSON.parse(raw) } catch { return null }
+}
+
+function firstResult(payload) {
+  return payload?.results?.[0] || payload
+}
+
+async function runPrismanage(args) {
+  if (!PRISMANAGE_ENTRY) {
+    const globalRoot = String(await sh('npm', ['root', '-g'])).trim()
+    PRISMANAGE_ENTRY = `${globalRoot}/@prismanage/cli/bin/prismanage.mjs`
+  }
+  const out = await sh('node', [PRISMANAGE_ENTRY, ...args, '--json'])
+  const parsed = safeJsonParse(out)
+  if (!parsed) throw new Error(`prismanage retornou output não-JSON: ${String(out).slice(0, 200)}`)
+  return parsed
+}
 
 const DISCOVERY_SCHEMA = {
   type: 'object',
@@ -115,6 +140,19 @@ if (discovery.issues.length === 0) {
 log(`Milestone #${discovery.milestone_number} "${discovery.milestone_title}" — ${discovery.issues.length} issue(s), em série`)
 log(`Ordem: ${discovery.issues.map(i => `#${i.number}`).join(' → ')}`)
 
+// ── Phase 1.5: Classify (roster buscado 1x fora do loop) ────────────────────
+
+phase('Classify')
+
+// Descoberta DINÂMICA de papéis de implementor — sem hardcodar quantidade/nomes.
+// Sem agents.personas configurado (ou com só 1 papel), roster retorna 0/1 item:
+// cada issue cai no papel legado único, ZERO chamada extra de classificação por
+// issue — comportamento idêntico ao anterior a esta fase existir.
+const rosterResult = await runPrismanage(['agent', 'check', 'roster', '--role-group', 'implementor'])
+const implementorRoles = firstResult(rosterResult)?.roster ?? []
+
+phase('Implement')
+
 // ── Phase 2+3: Implement (sonnet) → Review (opus) por issue, EM SÉRIE ────────
 
 const results = []
@@ -122,8 +160,43 @@ const results = []
 for (const issue of discovery.issues) {
   log(`— Issue #${issue.number}: implementando…`)
 
+  // Classificação por issue (só roda se houver >1 papel configurado).
+  let implementorRole = 'implementor'
+  let claudeAgentType = 'github-implementor'
+  if (implementorRoles.length === 1) {
+    implementorRole = implementorRoles[0].role
+    claudeAgentType = implementorRoles[0].claude_agent
+  } else if (implementorRoles.length > 1) {
+    const CLASSIFY_SCHEMA = {
+      type: 'object',
+      required: ['role'],
+      properties: { role: { type: 'string', enum: implementorRoles.map(r => r.role) } },
+    }
+    const classification = await agent(
+      `Classifique a issue abaixo em UM destes papéis: ${implementorRoles.map(r => r.role).join(', ')}.
+Título: ${issue.title}
+Corpo: ${issue.body}
+Responda só com o "role" mais adequado ao TIPO de trabalho que a issue pede.`,
+      { schema: CLASSIFY_SCHEMA, label: `classifier-${issue.number}`, phase: 'Classify' },
+    )
+    implementorRole = classification?.role ?? implementorRoles[0].role
+    claudeAgentType = implementorRoles.find(r => r.role === implementorRole)?.claude_agent ?? 'github-implementor'
+  }
+
+  // Persona (se configurada) — preamble é só um REFORÇO explícito: o próprio
+  // subagente (Passo 0 do seu .md) também se auto-identifica via Bash, mas
+  // pode não saber qual dos vários papéis está representando nesta invocação
+  // específica quando há mais de um — por isso o role é sempre dito aqui.
+  const personaResult = await runPrismanage(['agent', 'check', 'persona', implementorRole])
+  const personaData = firstResult(personaResult)
+  const personaNote = personaData?.has_persona
+    ? `Identidade desta invocação: você é ${personaData.persona.name}${personaData.persona.title ? `, ${personaData.persona.title}` : ''}.${personaData.persona.voice ? ` Voz: ${personaData.persona.voice}.` : ''} Para o Passo 0 (identidade), use o papel "${implementorRole}" (não o literal do seu arquivo de definição): \`prismanage agent check persona ${implementorRole} --json\`. Commite com \`git -c user.name="${personaData.persona.name}" -c user.email="${personaData.persona.email}"\`.`
+    : `Papel desta invocação: "${implementorRole}" (sem persona configurada — identidade padrão).`
+
   let impl = await agent(
-    `Implemente a issue abaixo no repositório ${REPO}. O body é o contrato — siga a
+    `${personaNote}
+
+Implemente a issue abaixo no repositório ${REPO}. O body é o contrato — siga a
 especificação à risca; se for ambígua, retorne ok:false com a dúvida exata (NÃO improvise).
 
 VERIFICAÇÃO OBRIGATÓRIA (você não escolhe os comandos — eles estão declarados na issue):
@@ -136,7 +209,7 @@ title: ${issue.title}
 milestone_title: ${discovery.milestone_title}
 body:
 ${issue.body}`,
-    { agentType: 'github-implementor', model: 'sonnet', schema: IMPL_SCHEMA, label: `implementor-${issue.number}`, phase: 'Implement' },
+    { agentType: claudeAgentType, model: 'sonnet', schema: IMPL_SCHEMA, label: `${implementorRole}-${issue.number}`, phase: 'Implement' },
   )
 
   if (!impl?.ok) {
@@ -169,7 +242,9 @@ ${issue.body}`,
     if (verdict === 'reject' || cycle === MAX_FIX_CYCLES) break
 
     impl = await agent(
-      `Corrija os problemas apontados pela revisão na branch ${impl.branch} (issue #${issue.number}).
+      `${personaNote}
+
+Corrija os problemas apontados pela revisão na branch ${impl.branch} (issue #${issue.number}).
 NÃO reimplemente do zero; corrija exatamente os itens listados e commite.
 
 Bugs a corrigir:
@@ -177,7 +252,7 @@ ${JSON.stringify(errors, null, 2)}
 
 Issue original (contrato):
 ${issue.body}`,
-      { agentType: 'github-implementor', model: 'sonnet', schema: IMPL_SCHEMA, label: `fix-${issue.number}-c${cycle}`, phase: 'Implement' },
+      { agentType: claudeAgentType, model: 'sonnet', schema: IMPL_SCHEMA, label: `fix-${implementorRole}-${issue.number}-c${cycle}`, phase: 'Implement' },
     )
     if (!impl?.ok) { verdict = 'reject'; break }
   }

@@ -63,6 +63,24 @@ No Kimi Code CLI este papel corresponde ao subagente `coder` (modelo econômico)
 
 # Checklist de execução
 
+## Passo 0 — Identidade (persona, se configurada)
+
+Antes de tocar em qualquer arquivo:
+
+```bash
+prismanage agent check persona implementor --json
+```
+
+Se `has_persona: true`: adote `persona.voice` no tom de commits/comentários e
+commite com a identidade dela (sem tocar a config global do git):
+
+```bash
+git -C "{{WORKDIR}}" -c user.name="<persona.name>" -c user.email="<persona.email>" commit -m "..."
+```
+
+Se `has_persona: false`: prossiga normalmente — identidade padrão (sessão
+`gh auth login`/git config do dono), nenhuma mudança de comportamento.
+
 ## Passo 1 — Checkout da branch
 
 A branch já foi criada pelo orquestrador. Apenas faça checkout:

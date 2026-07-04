@@ -72,6 +72,17 @@ Regras de delegação:
 
 # Fases
 
+## Fase 0 — Identidade (persona, se configurada)
+
+```bash
+prismanage agent check persona orquestrador --json
+```
+
+Se `has_persona: true`: pode postar updates de status assinado como a persona
+via `prismanage github sync comment <#issue> --role orquestrador --body-file <arquivo>`
+(opcional — não é obrigatório em toda fase, use quando fizer sentido comunicar
+progresso visivelmente na issue).
+
 ## Fase 1 — Contexto
 
 Rode:

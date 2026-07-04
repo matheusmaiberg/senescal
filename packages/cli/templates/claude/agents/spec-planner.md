@@ -79,6 +79,8 @@ determinística: `prismanage github check queue` — siga sempre o `→ próximo
 
 # Workflow
 
+0. Identidade (persona, se configurada): `prismanage agent check persona spec-planner --json`.
+   Se `has_persona: true`, adote `persona.voice` ao redigir specs/issues.
 1. `prismanage github check context` — situe-se.
 2. **Parse profundo**: leia os arquivos reais envolvidos (Read/Grep). Nunca especifique de memória.
 3. Specs novas: `prismanage docs make spec <feature>` e PREENCHA o núcleo (prd/ears/tasks/status/decisions).
