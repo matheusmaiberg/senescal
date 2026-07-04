@@ -13,7 +13,15 @@ const { execFileSync } = require('child_process');
 
 // hooks/lib/ → hooks/ → packageRoot
 const PACKAGE_ROOT = path.resolve(__dirname, '..', '..');
-const CONFIG_FILENAME = 'manage.config.json';
+// Layout canônico v0.7.0 (.prismanage/) com fallback legado. Espelha o
+// resolver ESM (src/lib/manage-config.mjs) — a duplicata CJS ficou para trás
+// quando #10/#43 migraram a config, quebrando TODO commit (hook lia o arquivo
+// legado ausente → {} → requireProj lançava).
+const CONFIG_CANONICAL = path.join('.prismanage', 'config.json');
+const CONFIG_LOCAL = path.join('.prismanage', 'config.local.json');
+const CONFIG_LEGACY = 'manage.config.json';
+// Marcadores de raiz (qualquer um identifica um projeto prismanage).
+const CONFIG_MARKERS = [CONFIG_CANONICAL, CONFIG_LEGACY];
 
 const DEFAULT_PATHS = Object.freeze({
   app:     'app',
@@ -34,10 +42,32 @@ function isAbsExisting(p) {
 function findConfigUpwards(start) {
   let dir = path.resolve(start);
   for (;;) {
-    if (fs.existsSync(path.join(dir, CONFIG_FILENAME))) return dir;
+    if (CONFIG_MARKERS.some((m) => fs.existsSync(path.join(dir, m)))) return dir;
     const parent = path.dirname(dir);
     if (parent === dir) return null;
     dir = parent;
+  }
+}
+
+/** Merge profundo raso (objetos aninhados mesclam; arrays/escalares substituem). */
+function deepMerge(base, over) {
+  if (!over || typeof over !== 'object' || Array.isArray(over)) return over ?? base;
+  const out = Array.isArray(base) ? [] : Object.assign({}, base);
+  for (const k of Object.keys(over)) {
+    const b = base ? base[k] : undefined;
+    const o = over[k];
+    out[k] = (b && typeof b === 'object' && !Array.isArray(b) && o && typeof o === 'object' && !Array.isArray(o))
+      ? deepMerge(b, o)
+      : o;
+  }
+  return out;
+}
+
+function readJsonOrNull(file) {
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    return null;
   }
 }
 
@@ -73,14 +103,19 @@ function resolveProjectRoot(opts) {
   return _rootCache;
 }
 
-/** Loader TOLERANTE do manage.config.json (defaults mínimos se ausente). */
+/**
+ * Loader TOLERANTE da config (defaults mínimos se ausente).
+ * Resolução (espelha o resolver ESM): .prismanage/config.json → legado
+ * manage.config.json → {}. Merge de .prismanage/config.local.json (overrides
+ * por máquina) sobre a base. fail-soft: hooks não devem quebrar por falta de config.
+ */
 function loadConfigTolerant(root) {
-  try {
-    const raw = fs.readFileSync(path.join(root, CONFIG_FILENAME), 'utf8');
-    return JSON.parse(raw);
-  } catch {
-    return {}; // fail-soft: hooks não devem quebrar por falta de config
-  }
+  const base =
+    readJsonOrNull(path.join(root, CONFIG_CANONICAL)) ??
+    readJsonOrNull(path.join(root, CONFIG_LEGACY)) ??
+    {};
+  const local = readJsonOrNull(path.join(root, CONFIG_LOCAL));
+  return local ? deepMerge(base, local) : base;
 }
 
 function resolvePaths(root, cfg) {
