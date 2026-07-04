@@ -8,7 +8,7 @@
  * Comando: prismanage setup check tokens
  */
 
-import { checkGh, checkNpm } from '../../lib/tokens.mjs';
+import { checkGh, checkNpm, checkPersonaTokens } from '../../lib/tokens.mjs';
 
 export default {
   name: 'setup-check-tokens',
@@ -22,7 +22,7 @@ export default {
     const { log, paths } = ctx;
 
     log.info('Validando credenciais…');
-    const results = [checkGh(), checkNpm(paths.root)];
+    const results = [checkGh(), checkNpm(paths.root), ...checkPersonaTokens()];
 
     const details = results.map((r) => `${r.ok ? '✓' : r.optional ? '·' : '✗'} ${r.name}: ${r.detail}${r.fix ? ` — fix: ${r.fix}` : ''}`);
     const broken = results.filter((r) => !r.ok && !r.optional);

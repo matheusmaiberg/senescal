@@ -10,6 +10,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { requireToken } from '../github/lib/auth.mjs';
 import { sh, ghCli } from '../github/lib/sh.mjs';
+import { resolvePersonas } from '../github/lib/github.mjs';
 
 /** Parser determinístico de .env (KEY=VALUE, sem expansão; # comenta). */
 export function readDotEnv(root) {
@@ -37,6 +38,44 @@ export function checkGh() {
   } catch (err) {
     return { name: 'gh', ok: false, detail: `token presente mas inválido: ${err.message.split('\n')[0]}`, fix: 'gh auth refresh' };
   }
+}
+
+/**
+ * Valida os tokens (env vars) das personas configuradas em agents.personas.
+ * Sem nenhuma persona configurada, retorna um único item `optional:true` (o
+ * projeto opera em single-identity, comportamento de hoje — não é um erro).
+ *
+ * @returns {Array<{name: string, ok: boolean, detail: string, fix?: string|null, optional?: boolean}>}
+ */
+export function checkPersonaTokens() {
+  const personas = resolvePersonas();
+  const roles = Object.keys(personas);
+
+  if (roles.length === 0) {
+    return [{
+      name: 'personas', ok: true,
+      detail: 'agents.personas não configurado (comportamento single-identity)',
+      optional: true,
+    }];
+  }
+
+  return roles.map((role) => {
+    const persona = personas[role];
+    const missingFields = ['name', 'githubLogin', 'tokenEnv'].filter((k) => !persona?.[k]);
+    if (missingFields.length > 0) {
+      return {
+        name: `persona:${role}`, ok: false,
+        detail: `faltam campos: ${missingFields.join(', ')}`,
+        fix: 'preencha agents.personas no manage.config.json',
+      };
+    }
+    const has = !!process.env[persona.tokenEnv];
+    return {
+      name: `persona:${role}`, ok: has,
+      detail: has ? `${persona.tokenEnv} presente (${persona.name})` : `${persona.tokenEnv} ausente`,
+      fix: has ? null : `defina ${persona.tokenEnv} no .env ou nos secrets de CI`,
+    };
+  });
 }
 
 export function checkNpm(root, { optional = true } = {}) {
