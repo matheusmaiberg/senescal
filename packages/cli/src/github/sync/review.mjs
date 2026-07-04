@@ -5,11 +5,17 @@
  *            --verdict <approve|needs_fixes|reject>
  *            --cycle <n>
  *            --body-file <caminho>
+ *            [--role <role>]
  *            [--append]
  *
  * Posta um comentário standalone com header assinado + findings completos do reviewer.
  * Idempotente por ciclo: se o marker `<!-- prismanage:review c<n> -->` já existe,
  * faz PATCH (re-review), nunca duplica.
+ *
+ * --role <role> (default 'pr-reviewer'): resolve a assinatura/identidade via
+ * resolveCommentIdentity() — persona configurada (agents.personas) posta com
+ * o nome/conta real dela; sem persona, comportamento idêntico a hoje
+ * (renderActor(role), sessão gh auth login do dono).
  *
  * Flag --append (gap #3a):
  *   Quando o marker do ciclo já existe, --append concatena o novo body ao
@@ -29,18 +35,22 @@ import {
   createIssueComment,
   patchIssueComment,
   checkJournalBodyLength,
+  resolveCommentIdentity,
 } from '../lib/github.mjs';
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
 const VALID_VERDICTS = ['approve', 'needs_fixes', 'reject'];
+const DEFAULT_ROLE = 'pr-reviewer';
 
 /**
  * Gera o marker HTML de review para um dado ciclo.
+ * Exportada (junto às demais funções puras abaixo) para teste direto, sem
+ * precisar mockar auth/rede — mesmo padrão de github/lib/journal.mjs.
  * @param {number} cycle
  * @returns {string}
  */
-function reviewMarker(cycle) {
+export function reviewMarker(cycle) {
   return `<!-- prismanage:review c${cycle} -->`;
 }
 
@@ -48,24 +58,33 @@ function reviewMarker(cycle) {
  * Monta o header de review canônico.
  * @param {number} cycleNum
  * @param {string} verdict
+ * @param {string} signature — assinatura resolvida (renderActor(role) ou nome real da persona)
  * @returns {string}
  */
-function reviewHeader(cycleNum, verdict) {
-  return `## 🔍 Review c${cycleNum} — pr-reviewer · opus — ${verdict}`;
+export function reviewHeader(cycleNum, verdict, signature) {
+  return `## 🔍 Review c${cycleNum} — ${signature} — ${verdict}`;
 }
 
+// Casa QUALQUER assinatura (superset estrito da versão anterior, que só casava
+// o literal fixo "pr-reviewer · opus"). Comentários já postados no formato
+// antigo continuam casando — `(.+)` cobre esse caso particular. Zero migração
+// de dados necessária. O verdict (enum fechado) ancora a extremidade direita.
+export const HEADER_RE = /^## 🔍 Review c(\d+) — (.+) — (approve|needs_fixes|reject)\b/;
+
 /**
- * Substitui o verdict no header de um body de review existente.
+ * Substitui o verdict no header de um body de review existente, preservando
+ * a assinatura original (persona pode mudar entre ciclos; não força re-escrita).
  * O header está sempre na primeira linha do comentário.
  * @param {string} existingBody
  * @param {number} cycleNum
  * @param {string} newVerdict
  * @returns {string}
  */
-function replaceVerdictInHeader(existingBody, cycleNum, newVerdict) {
-  const headerRe = /^## 🔍 Review c\d+ — pr-reviewer · opus — \w+/;
-  const newHeader = reviewHeader(cycleNum, newVerdict);
-  return existingBody.replace(headerRe, newHeader);
+export function replaceVerdictInHeader(existingBody, cycleNum, newVerdict) {
+  const m = existingBody.match(HEADER_RE);
+  if (!m) return existingBody; // nunca deveria acontecer — HEADER_RE é superset da anterior
+  const [, , signature] = m;
+  return existingBody.replace(HEADER_RE, reviewHeader(cycleNum, newVerdict, signature));
 }
 
 // ─── Plugin ───────────────────────────────────────────────────────────────────
@@ -79,6 +98,7 @@ export default {
     'prismanage github sync review 15 --verdict approve --cycle 1 --body-file review-c1.md',
     'prismanage github sync review 15 --verdict needs_fixes --cycle 1 --body-file review-c1.md',
     'prismanage github sync review 15 --verdict approve --cycle 2 --body-file review-c2.md --append',
+    'prismanage github sync review 15 --verdict approve --cycle 1 --body-file r.md --role content-reviewer',
   ],
 
   async run(ctx) {
@@ -96,6 +116,7 @@ export default {
     const cycle   = args.flags.cycle;
     const bodyFile = args.flags['body-file'];
     const appendMode = args.flags.append === true;
+    const role = args.flags.role ?? DEFAULT_ROLE;
 
     if (!verdict) {
       return fail(
@@ -142,9 +163,17 @@ export default {
       );
     }
 
+    // ─── Resolver identidade (persona configurada ou ator genérico) ───────────
+    let signature, shOpts;
+    try {
+      ({ signature, shOpts } = resolveCommentIdentity(role));
+    } catch (err) {
+      return fail(err.message, `Verifique agents.personas["${role}"] e a env var do token no manage.config.json.`);
+    }
+
     // ─── Montar body do comentário (novo) ────────────────────────────────────
     const marker = reviewMarker(cycleNum);
-    const header = reviewHeader(cycleNum, verdict);
+    const header = reviewHeader(cycleNum, verdict, signature);
     const newCommentBody = `${header}\n${marker}\n\n${findings.trim()}\n`;
 
     // ─── dry-run ──────────────────────────────────────────────────────────────
@@ -167,7 +196,7 @@ export default {
     // ─── Buscar comentário existente do mesmo ciclo ───────────────────────────
     let existing;
     try {
-      const comments = listIssueComments(issue.number);
+      const comments = listIssueComments(issue.number, { shOpts });
       existing = comments.find((c) => typeof c.body === 'string' && c.body.includes(marker));
     } catch (err) {
       return fail(
@@ -192,12 +221,12 @@ export default {
           checkJournalBodyLength(newCommentBody);
           updatedBody = newCommentBody;
         }
-        commentResult = patchIssueComment(existing.id, updatedBody);
+        commentResult = patchIssueComment(existing.id, updatedBody, { shOpts });
         action = appendMode ? 'acrescentado' : 'atualizado';
       } else {
         // POST — primeiro review deste ciclo
         checkJournalBodyLength(newCommentBody);
-        commentResult = createIssueComment(issue.number, newCommentBody);
+        commentResult = createIssueComment(issue.number, newCommentBody, { shOpts });
         action = 'criado';
       }
     } catch (err) {
@@ -236,6 +265,8 @@ export default {
         append: appendMode,
         comment_id: commentResult.id,
         url,
+        role,
+        signature,
         next_command,
       },
     );
