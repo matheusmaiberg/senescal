@@ -195,6 +195,95 @@ export function renderActor(role) {
   return _renderActor(role, resolveActors());
 }
 
+// ─── Personas (mapa papel→identidade real, com override de config) ────────────
+//
+// Análogo a Actors acima, mas para identidade GitHub REALISTA (nome, cargo,
+// voz, conta própria) em vez do rótulo técnico "papel · modelo". O núcleo nunca
+// conhece nomes reais — PERSONAS_DEFAULT é sempre {} (ver lib/personas.mjs).
+// Sem persona configurada para um papel, todo resolver aqui cai no
+// comportamento equivalente de Actors (renderActor) ou em `null`/token ausente
+// — isso é o que garante backward-compat total com projetos que não usam persona.
+
+import {
+  PERSONAS_DEFAULT as _PERSONAS_DEFAULT,
+  getPersona as _getPersona,
+  renderPersonaLabel as _renderPersonaLabel,
+  validatePersona,
+} from '#lib/personas';
+
+export { PERSONAS_DEFAULT, validatePersona } from '#lib/personas';
+
+/**
+ * Mapa de personas efetivo: PERSONAS_DEFAULT ({}) mesclado com `agents.personas`
+ * do manage.config.json. Análogo a resolveActors().
+ * @returns {Readonly<Record<string, object>>}
+ */
+export function resolvePersonas() {
+  const cfg = loadManageConfig();
+  const overrides = cfg.agents?.personas ?? {};
+  return Object.freeze({ ..._PERSONAS_DEFAULT, ...overrides });
+}
+
+/**
+ * @param {string} role
+ * @returns {object|null}
+ */
+export function getPersonaForRole(role) {
+  return _getPersona(role, resolvePersonas());
+}
+
+/**
+ * "Nome (Cargo)" da persona do papel, ou `null` se não configurada — o caller
+ * decide o fallback (tipicamente renderActor(role)).
+ * @param {string} role
+ * @returns {string|null}
+ */
+export function renderPersonaLabel(role) {
+  return _renderPersonaLabel(role, resolvePersonas());
+}
+
+/**
+ * Resolve o token PAT da persona de um papel via env var (nunca lido de config).
+ * `null` = sem persona configurada para o papel — o caller deve usar
+ * requireToken() (comportamento de hoje, identidade única do `gh auth login`).
+ *
+ * @param {string} role
+ * @returns {string|null}
+ * @throws {Error} se a persona existe mas a env var está vazia/ausente — fail-loud:
+ *   evita postar silenciosamente com a identidade do dono quando a intenção era
+ *   postar como a persona.
+ */
+export function resolvePersonaToken(role) {
+  const persona = getPersonaForRole(role);
+  if (!persona) return null;
+  validatePersona(role, persona);
+  const token = process.env[persona.tokenEnv];
+  if (!token) {
+    throw new Error(
+      `Persona "${role}" (${persona.name}) configurada, mas a env var "${persona.tokenEnv}" ` +
+      `está vazia/ausente. Defina-a antes de postar como esta persona.`,
+    );
+  }
+  return token;
+}
+
+/**
+ * Resolve tudo que um plugin de comentário precisa pra "postar como <role>":
+ * assinatura textual (nome real ou rótulo técnico) + opts de spawn com override
+ * de identidade (GH_TOKEN só no processo filho, via sh()/ghCli()).
+ *
+ * Sem persona configurada: signature = renderActor(role) e shOpts = {} —
+ * comportamento idêntico a hoje (posta com a sessão `gh auth login` do dono).
+ *
+ * @param {string} role
+ * @returns {{ signature: string, shOpts: { env?: { GH_TOKEN: string } } }}
+ */
+export function resolveCommentIdentity(role) {
+  const signature = renderPersonaLabel(role) ?? renderActor(role);
+  const token = resolvePersonaToken(role);
+  return { signature, shOpts: token ? { env: { GH_TOKEN: token } } : {} };
+}
+
 // ─── Journal (diário de implementação por issue) ──────────────────────────────
 
 import {
@@ -253,30 +342,34 @@ export function appendJournalEntry(issueNumber, entry) {
 /**
  * Lista comentários de uma issue (wrapper de camada 3 com repo injetado).
  * @param {number} issueNumber
+ * @param {{ shOpts?: { env?: NodeJS.ProcessEnv } }} [opts] — shOpts = override de
+ *   identidade (ex.: resolveCommentIdentity(role).shOpts). Omitido = sessão de hoje.
  * @returns {Array<{ id: number, body: string, user: { login: string } }>}
  */
-export function listIssueComments(issueNumber) {
-  return _listIssueComments(REPO_OWNER, REPO_NAME, issueNumber);
+export function listIssueComments(issueNumber, opts = {}) {
+  return _listIssueComments(REPO_OWNER, REPO_NAME, issueNumber, opts.shOpts ?? {});
 }
 
 /**
  * Cria um comentário standalone em uma issue (wrapper de camada 3 com repo injetado).
  * @param {number} issueNumber
  * @param {string} body
+ * @param {{ shOpts?: { env?: NodeJS.ProcessEnv } }} [opts]
  * @returns {{ id: number, html_url: string }}
  */
-export function createIssueComment(issueNumber, body) {
-  return _createIssueComment(REPO_OWNER, REPO_NAME, issueNumber, body);
+export function createIssueComment(issueNumber, body, opts = {}) {
+  return _createIssueComment(REPO_OWNER, REPO_NAME, issueNumber, body, opts.shOpts ?? {});
 }
 
 /**
  * Atualiza (PATCH) um comentário existente (wrapper de camada 3 com repo injetado).
  * @param {number} commentId
  * @param {string} newBody
+ * @param {{ shOpts?: { env?: NodeJS.ProcessEnv } }} [opts]
  * @returns {{ id: number, html_url: string }}
  */
-export function patchIssueComment(commentId, newBody) {
-  return _patchIssueComment(REPO_OWNER, REPO_NAME, commentId, newBody);
+export function patchIssueComment(commentId, newBody, opts = {}) {
+  return _patchIssueComment(REPO_OWNER, REPO_NAME, commentId, newBody, opts.shOpts ?? {});
 }
 
 // ─── getProjectId ─────────────────────────────────────────────────────────────
