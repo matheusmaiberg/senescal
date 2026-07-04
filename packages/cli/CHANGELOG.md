@@ -1,5 +1,31 @@
 # Changelog
 
+## v0.8.0 — 2026-07-04
+
+### Features
+
+- **cli**: sh/shAsync aceitam opts.env — base p/ identidade por persona (4bfd84e)
+- **cli**: sistema de personas — mapa papel→identidade real, config-driven (782e63d)
+- **cli**: thread opts.shOpts em createIssueComment/patchIssueComment/listIssueComments (fdd04bf)
+- **cli**: github sync review — header genérico + --role (persona) (21bccc3)
+- **cli**: github sync comment — plugin genérico de "postar como persona" (cdd95f7)
+- **cli**: agent check persona/roster — leitura de identidade em runtime (04634c1)
+- **cli**: diagnóstico de personas — checkPersonaTokens() + setup check personas (aa5a47b)
+- **cli**: templates .claude — Passo 0 (identidade) nos 4 agentes + fase Classify nas workflows (6940ce2)
+
+### Docs
+
+- **cli**: documenta o schema agents.personas no template de config (9a1dd09)
+
+### Resumo
+
+Cada agente do pipeline (orquestrador, implementor, revisor) pode ter uma
+identidade GitHub própria (nome, cargo, voz, conta real) configurada via
+`agents.personas` no manage.config.json do projeto consumidor — o núcleo
+nunca contém nomes reais nem credenciais. Backward-compat total: sem
+`agents.personas` configurado, tudo se comporta exatamente como antes
+(identidade única da sessão `gh auth login`, header de review inalterado).
+
 ## v0.7.0 — 2026-07-03
 
 ### Features
