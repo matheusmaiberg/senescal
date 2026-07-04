@@ -144,6 +144,12 @@ const SECRET_PATTERNS = [
       const url = m[2];
       try {
         const parsed = new URL(url);
+        // Host local nunca e secret de producao vazado: docker-compose/dev
+        // usam user:pass dummy (ex.: pernoyt:pernoyt@localhost). Nao flagar —
+        // caso contrario o hook bloqueia .env.example legitimo e vira
+        // --no-verify habitual (guardrail que grita lobo e desligada).
+        const localHosts = ['localhost', '127.0.0.1', '0.0.0.0', '::1', 'host.docker.internal'];
+        if (localHosts.includes(parsed.hostname)) return false;
         const pass = parsed.password;
         if (!pass || pass.length < 2) return false;
         const lower = pass.toLowerCase();
