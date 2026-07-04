@@ -66,7 +66,7 @@ ${context ? `\nContexto adicional:\n${context}\n` : ''}
 1. Implemente a tarefa completamente no codebase atual (você está em uma worktree isolada).
 2. Após implementar, rode verificações:
    - TypeScript: \`cd app && npx tsc -b --noEmit 2>&1 | tail -20\` (se tocar arquivos TS/TSX)
-   - Lint: \`cd scripts && node bin/prismanage.mjs --list --json > /dev/null && echo ok\`
+   - Lint: \`cd scripts && node bin/prismanage.mjs --list > /dev/null && echo ok\`
 3. Faça git add dos arquivos modificados e commite:
    \`\`\`
    git add <arquivo1> <arquivo2> ...

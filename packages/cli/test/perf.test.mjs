@@ -38,7 +38,7 @@ function run(args) {
 }
 
 test(`perf: prismanage list completa em < ${THRESHOLDS.list}ms`, () => {
-  const { duration, status, stderr } = run(['list', '--json']);
+  const { duration, status, stderr } = run(['list']);
   assert.equal(status, 0, `list falhou: ${stderr}`);
   assert.ok(
     duration < THRESHOLDS.list,

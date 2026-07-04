@@ -33,7 +33,7 @@ Se precisar invocar explicitamente a versão do repositório (por exemplo, em su
 prismanage <domain> <action> <subcommand> [flags]   # CLI global (npm i -g @prismanage/cli)
 ```
 
-Use `--json` apenas quando for encadear a saída em outro comando (pipe) ou quando precisar de saída machine-readable.
+Use `--json` apenas quando for encadear a saída em outro comando (pipe) ou quando precisar de saída machine-readable. Exceção: `prismanage list` não tem `--json` — seu formato compacto já é pensado para IA e sai sem ANSI fora de um TTY.
 
 ## Início de sessão obrigatório
 
@@ -54,16 +54,13 @@ Retorna em uma chamada: branch atual, PR aberto, task In Progress, reviews pende
 prismanage github check context
 
 # Listar todos os plugins disponíveis
-prismanage --list
+prismanage list
 
-# Filtrar por domínio (ex: github) — aqui --json é necessário para o pipe
-prismanage --list --json | node -e "
-  const d=require('fs').readFileSync(0,'utf8');
-  const j=JSON.parse(d);
-  j.commands.filter(c=>c.domain==='github').forEach(c=>
-    console.log(c.domain+'/'+c.action+'/'+c.subcommand,'—',c.description)
-  );
-"
+# Filtrar por domínio (ex: github) — já sai agrupado, com descrição, sem ANSI fora de TTY
+prismanage list github
+
+# Modo roteador: só os endereços domain/action/subcommand, um por linha
+prismanage list --names
 ```
 
 ### Checks

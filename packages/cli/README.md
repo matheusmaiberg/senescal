@@ -38,7 +38,8 @@ Actions válidas: `check`, `make`, `run`, `sync`, `list`, `create`, `guard`.
 ```bash
 # Descobrir comandos
 prismanage list                      # lista todos os plugins (alias: --list)
-prismanage list github --json        # filtra por domain, saída machine-readable
+prismanage list github               # filtra por domain
+prismanage list --names              # só domain/action/subcommand, um por linha (roteador)
 
 # Estado e orquestração
 prismanage status                    # git + contagem de plugins por domain
@@ -52,7 +53,10 @@ prismanage content check frontmatter
 prismanage build run full
 ```
 
-> Em automação/IA, sempre use `--json` — saída estruturada, sem ruído ANSI.
+> Em automação/IA, use `--json` nos comandos que o suportam (ex.: `status`,
+> `check`) — saída estruturada, sem ruído ANSI. O `list` é a exceção: não tem
+> `--json`; seu formato compacto (`prismanage list` ou `--names`) já sai sem
+> ANSI quando a saída não é um TTY, e é o formato pensado para IA consumir.
 
 ## Configuração
 
