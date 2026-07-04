@@ -126,8 +126,8 @@ test('profile: sem a env, stderr não contém linhas [profile]', () => {
   assert.equal(profileLines.length, 0, `encontrou linhas [profile] sem a env: ${profileLines.join('\n')}`);
 });
 
-test('profile: stdout byte-idêntico com e sem a env para prismanage list --json', () => {
-  const { stdout: withProfile } = runProfile(['list', '--json']);
-  const { stdout: withoutProfile } = runNormal(['list', '--json']);
+test('profile: stdout byte-idêntico com e sem a env para prismanage list', () => {
+  const { stdout: withProfile } = runProfile(['list']);
+  const { stdout: withoutProfile } = runNormal(['list']);
   assert.equal(withProfile, withoutProfile, 'stdout deve ser byte-idêntico');
 });

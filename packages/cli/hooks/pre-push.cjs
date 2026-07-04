@@ -12,6 +12,7 @@
 const { spawnSync } = require("child_process");
 const fs = require("fs");
 const path = require("path");
+const { pathToFileURL } = require("url");
 const { defaultLogger: log } = require("./lib/logger.cjs");
 const { execSync } = require("child_process");
 
@@ -108,7 +109,7 @@ function branchHasOpenIssue(branch) {
   return result.stdout.trim().toUpperCase() === "OPEN";
 }
 
-function main() {
+async function main() {
   // (a) Deleções: stdin com local_sha zerado → exit 0 imediatamente
   if (isPushDeletionOnly()) {
     process.exit(0);
@@ -177,7 +178,7 @@ function main() {
   log.info(`   ${prs[0].url}`);
 
   // Rodar plugins com when: ["pre-push"] (warns informativos, não bloqueiam)
-  runPrePushPlugins();
+  await runPrePushPlugins();
 
   // Mostrar reviews via prismanage --json (output limpo, sem ANSI)
   showReviews();
@@ -185,13 +186,14 @@ function main() {
   process.exit(0);
 }
 
-function runPrePushPlugins() {
+async function runPrePushPlugins() {
   try {
-    // Descobrir plugins com when: ["pre-push"]
-    const listResult = spawnSync("node", [prismanage, "--list", "--json"], { encoding: "utf-8", timeout: 10000 });
-    if (listResult.status !== 0 || !listResult.stdout.trim()) return;
-
-    const { commands } = JSON.parse(listResult.stdout);
+    // Descobrir plugins com when: ["pre-push"] — usa listPlugins() direto
+    // (função interna do engine, estável para consumo programático) em vez
+    // do CLI, já que `prismanage list` não expõe mais --json.
+    const listMjsUrl = pathToFileURL(path.join(__dirname, "../src/_engine/list.mjs")).href;
+    const { listPlugins } = await import(listMjsUrl);
+    const { commands } = await listPlugins();
     const plugins = (commands || []).filter(c => Array.isArray(c.when) && c.when.includes("pre-push"));
     if (!plugins.length) return;
 
@@ -249,4 +251,7 @@ function showReviews() {
   }
 }
 
-main();
+main().catch((err) => {
+  log.error(`pre-push falhou inesperadamente: ${err && err.message ? err.message : err}`);
+  process.exit(1);
+});

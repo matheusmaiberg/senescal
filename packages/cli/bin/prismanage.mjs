@@ -9,14 +9,14 @@
  * Não há registro manual. Actions válidas: check, make, sync, run, list.
  *
  * Comandos meta:
- *   prismanage list [domain] [--json]            → _engine/list.mjs (alias: --list)
+ *   prismanage list [domain] [--names] [-v]      → _engine/list.mjs (alias: --list)
  *   prismanage status [--json] [--pretty]        → _engine/status.mjs
  *   prismanage check <domain> [--json] [-v]      → _engine/orchestrator.mjs (roda todos os check/ do domain)
  *   prismanage --help | --version
  *
  * Uso:
  *   node prismanage/bin/prismanage.mjs <domain> <action> <subcommand> [opções]
- *   node prismanage/bin/prismanage.mjs list [domain] [--json]
+ *   node prismanage/bin/prismanage.mjs list [domain] [--names]
  *   node prismanage/bin/prismanage.mjs github sync start "feat: algo"
  *   node prismanage/bin/prismanage.mjs content check frontmatter
  */
@@ -117,7 +117,7 @@ function createGlobalHelp() {
     '',
     'Descoberta de comandos:',
     '  prismanage list [domain]          Lista os plugins disponíveis (alias: --list)',
-    '  prismanage list [domain] --json   Output machine-readable (onde necessario)',
+    '  prismanage list --names           Só domain/action/subcommand, um por linha',
     '',
     'Comandos meta:',
     '  prismanage status [--json]        Estado do git + contagem de plugins',
@@ -130,7 +130,8 @@ function createGlobalHelp() {
     '',
     'Exemplos:',
     '  prismanage list',
-    '  prismanage list github --json',
+    '  prismanage list --names',
+    '  prismanage list github',
     '  prismanage github sync start "feat: algo"',
     '  prismanage content check frontmatter',
     '  prismanage agent guard here',
@@ -187,11 +188,10 @@ async function run(argv) {
     const flags = parseArgs(argv.slice(1));
     const domainFilter = flags.positional[0] || null;
     const actionFilter = flags.flags.action || null;
-    const jsonMode     = flags.flags.json === true;
-    const prettyMode   = flags.flags.pretty === true;
+    const namesMode    = flags.flags.names === true;
     const verboseMode  = flags.flags.verbose === true || flags.flags.v === true;
 
-    await printList({ domain: domainFilter, action: actionFilter, json: jsonMode, pretty: prettyMode, verbose: verboseMode });
+    await printList({ domain: domainFilter, action: actionFilter, names: namesMode, verbose: verboseMode });
     return;
   }
 

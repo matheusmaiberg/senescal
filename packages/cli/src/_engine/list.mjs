@@ -1,7 +1,7 @@
 /**
  * _engine/list.mjs — Lista todos os plugins disponíveis.
  *
- * Usado por `prismanage --list [domain] [--json]`.
+ * Usado por `prismanage list [domain] [--names] [--verbose]` (alias: --list).
  */
 
 import { discoverAll } from './discover.mjs';
@@ -47,19 +47,21 @@ export async function listPlugins({ domain, action } = {}) {
 // ─── printList ────────────────────────────────────────────────────────────────
 
 /**
- * Imprime a lista de plugins no stdout.
- * Usa JSON se --json, formato tabular legível caso contrário.
+ * Imprime a lista de plugins no stdout, em formato token-eficiente para
+ * consumo por IA (sem JSON — use `listPlugins()` diretamente se precisar de
+ * dados estruturados em código).
  *
- * @param {{ domain?: string, action?: string, json?: boolean }} [opts]
+ * Dois modos:
+ * - `names: true`  → só `domain/action/subcommand`, um por linha (roteador).
+ * - default        → compacto, agrupado por domínio, com descrição inline.
+ *
+ * Cores ANSI só quando stdout é um TTY — em pipe (o caso comum para IA),
+ * a saída sai limpa, sem códigos de escape.
+ *
+ * @param {{ domain?: string, action?: string, names?: boolean, verbose?: boolean }} [opts]
  */
-export async function printList({ domain, action, json = false, pretty = false, verbose = false } = {}) {
+export async function printList({ domain, action, names = false, verbose = false } = {}) {
   const result = await listPlugins({ domain, action });
-
-  if (json) {
-    console.log(JSON.stringify(result, null, pretty ? 2 : undefined));
-    return;
-  }
-
   const { commands } = result;
 
   if (commands.length === 0) {
@@ -68,27 +70,42 @@ export async function printList({ domain, action, json = false, pretty = false, 
     return;
   }
 
-  const RESET  = '\x1b[0m';
-  const BOLD   = '\x1b[1m';
-  const CYAN   = '\x1b[36m';
-  const YELLOW = '\x1b[33m';
-  const GRAY   = '\x1b[90m';
+  // Ordenação determinística (domain, action, subcommand) — cache-friendly.
+  const sorted = [...commands].sort((a, b) =>
+    a.domain.localeCompare(b.domain)
+    || a.action.localeCompare(b.action)
+    || a.subcommand.localeCompare(b.subcommand),
+  );
 
-  console.log(`\n${BOLD}Plugins disponíveis (${commands.length}):${RESET}\n`);
-
-  for (const cmd of commands) {
-    const cmdStr = `prismanage ${cmd.domain} ${cmd.action} ${cmd.subcommand}`;
-    const sevTag = cmd.severity ? ` [${cmd.severity}]` : '';
-    const errTag = cmd.load_error ? ` ${YELLOW}⚠ load_error${RESET}` : '';
-    console.log(`  ${CYAN}${cmdStr}${RESET}${YELLOW}${sevTag}${RESET}${errTag}`);
-    if (cmd.description) {
-      console.log(`  ${GRAY}${cmd.description}${RESET}`);
+  // Modo roteador: só os endereços, sem ruído — um por linha.
+  if (names) {
+    for (const cmd of sorted) {
+      console.log(`${cmd.domain}/${cmd.action}/${cmd.subcommand}`);
     }
-    // Em verbose, mostra a causa do erro de carregamento (antes engolida).
-    if (verbose && cmd.load_error && cmd.load_error_message) {
-      console.log(`  ${YELLOW}↳ ${cmd.load_error_message}${RESET}`);
-    }
+    return;
   }
 
-  console.log('');
+  const tty    = process.stdout.isTTY;
+  const RESET  = tty ? '\x1b[0m'  : '';
+  const BOLD   = tty ? '\x1b[1m'  : '';
+  const CYAN   = tty ? '\x1b[36m' : '';
+  const YELLOW = tty ? '\x1b[33m' : '';
+  const GRAY   = tty ? '\x1b[90m' : '';
+
+  console.log(`${BOLD}Plugins (${sorted.length}):${RESET}`);
+
+  let currentDomain = null;
+  for (const cmd of sorted) {
+    if (cmd.domain !== currentDomain) {
+      currentDomain = cmd.domain;
+      console.log(`${CYAN}${currentDomain}/${RESET}`);
+    }
+    const desc   = cmd.description ? ` ${GRAY}— ${cmd.description}${RESET}` : '';
+    const errTag = cmd.load_error ? ` ${YELLOW}[load_error]${RESET}` : '';
+    console.log(`  ${cmd.action}/${cmd.subcommand}${desc}${errTag}`);
+    // Em verbose, mostra a causa do erro de carregamento (antes engolida).
+    if (verbose && cmd.load_error && cmd.load_error_message) {
+      console.log(`    ${GRAY}${cmd.load_error_message}${RESET}`);
+    }
+  }
 }
