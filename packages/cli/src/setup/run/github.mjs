@@ -57,6 +57,11 @@ export default {
   async run(ctx) {
     const { log, config, args } = ctx;
     const { dryRun } = args;
+    // Checks obrigatórios da branch protection são POR REPO (config); vazio = só
+    // PR + sem push direto. --skip-protection cria o Project sem tocar na proteção
+    // (útil em repo CLI/lib em desenvolvimento ativo com commits diretos).
+    const skipProtection = args.flags?.['skip-protection'] === true;
+    const requiredChecks = config.setup?.requiredChecks ?? [];
     const repo = config.repo ?? {};
     const owner = repo.owner;
     const name = repo.name;
@@ -123,7 +128,11 @@ export default {
         return lines.join('\n');
       });
       steps.push(applyMergeSettings(owner, name, { dryRun: true }).message);
-      steps.push(applyBranchProtection(owner, name, PROTECTED_BRANCH, { dryRun: true }).message);
+      steps.push(
+        skipProtection
+          ? '[dry-run] branch protection: PULADA (--skip-protection)'
+          : applyBranchProtection(owner, name, PROTECTED_BRANCH, { dryRun: true, checks: requiredChecks }).message,
+      );
       steps.push(
         `📋 Configure as ${PROJECT_VIEWS.length} views manualmente em:\n` +
         `   ${projectUrl}\n\n` +
@@ -167,7 +176,11 @@ export default {
 
     // 4. Merge settings + branch protection (via lib compartilhada)
     steps.push(applyMergeSettings(owner, name).message);
-    steps.push(applyBranchProtection(owner, name, PROTECTED_BRANCH).message);
+    steps.push(
+      skipProtection
+        ? 'Branch protection: PULADA (--skip-protection — rode `setup create github-branch-protection` quando quiser)'
+        : applyBranchProtection(owner, name, PROTECTED_BRANCH, { checks: requiredChecks }).message,
+    );
 
     // 6. Views — API não suporta criação; guiar o usuário e abrir no browser
     const projectUrl = `https://github.com/orgs/${owner}/projects/${project.number}`;

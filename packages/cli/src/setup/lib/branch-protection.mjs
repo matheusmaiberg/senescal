@@ -11,7 +11,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ghCli } from '../../github/lib/sh.mjs';
 
-export const REQUIRED_CHECKS = ['Cloudflare Pages'];
+// Checks obrigatórios são POR REPO (config `setup.requiredChecks`), NÃO hardcoded:
+// um repo CLI/lib não tem "Cloudflare Pages" — forçar isso trava o master (check
+// que nunca roda + enforce_admins). Default vazio = PR + sem push direto, sem
+// status check obrigatório. O consumidor passa os checks reais do config.
+export const REQUIRED_CHECKS = [];
 export const PROTECTED_BRANCH = 'master';
 
 /**
@@ -41,15 +45,18 @@ export function applyMergeSettings(owner, name, { dryRun = false } = {}) {
  * Exige PR + checks passando + bloqueia push direto.
  * @returns {{ ok: boolean, message: string }}
  */
-export function applyBranchProtection(owner, name, branch = PROTECTED_BRANCH, { dryRun = false } = {}) {
+export function applyBranchProtection(owner, name, branch = PROTECTED_BRANCH, { dryRun = false, checks = REQUIRED_CHECKS } = {}) {
+  const label = checks.length ? checks.join(', ') : 'sem checks obrigatórios';
   if (dryRun) {
     return {
       ok: true,
-      message: `[dry-run] PUT branches/${branch}/protection: PR + ${REQUIRED_CHECKS.join(', ')} + sem push direto`,
+      message: `[dry-run] PUT branches/${branch}/protection: PR + ${label} + sem push direto`,
     };
   }
   const payload = {
-    required_status_checks: { strict: true, contexts: REQUIRED_CHECKS },
+    // Sem checks configurados ⇒ null (não exige status check inexistente que
+    // travaria o merge com enforce_admins). Com checks ⇒ exige-os (strict).
+    required_status_checks: checks.length ? { strict: true, contexts: checks } : null,
     enforce_admins: true,
     required_pull_request_reviews: { required_approving_review_count: 0, dismiss_stale_reviews: false },
     restrictions: null,
@@ -65,7 +72,7 @@ export function applyBranchProtection(owner, name, branch = PROTECTED_BRANCH, { 
       '--method', 'PUT',
       '--input', tmpFile,
     ], { timeout: 20000 });
-    return { ok: true, message: `Branch protection em '${branch}': PR + ${REQUIRED_CHECKS.join(', ')} + push direto bloqueado` };
+    return { ok: true, message: `Branch protection em '${branch}': PR + ${label} + push direto bloqueado` };
   } catch {
     return { ok: false, message: '⚠ Branch protection: falhou (GitHub Free em repo privado requer upgrade)' };
   } finally {
