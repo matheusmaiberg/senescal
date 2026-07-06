@@ -46,10 +46,13 @@ async function runPrismanage(args) {
 
 const DISCOVERY_SCHEMA = {
   type: 'object',
-  required: ['milestone_number', 'milestone_title', 'issues'],
+  required: ['milestone_number', 'milestone_title', 'issues', 'dirty_files'],
   properties: {
     milestone_number: { type: 'number' },
     milestone_title: { type: 'string' },
+    // Guarda anti-colisão: working dir compartilhado deve estar LIMPO antes de
+    // implementar em série. Sujo ⇒ outra sessão/contexto pode estar escrevendo aqui.
+    dirty_files: { type: 'array', items: { type: 'string' } },
     issues: {
       type: 'array',
       items: {
@@ -111,6 +114,8 @@ log('Buscando milestone ativo e issues abertas…')
 const discovery = await agent(
   `Você é um executor de comandos — NÃO tome nenhuma decisão. Execute e retorne.
 
+0. Guarda anti-colisão — rode \`git status --porcelain\` no working dir. Retorne CADA linha (arquivo alterado/não-rastreado) no array \`dirty_files\`. Se estiver limpo, \`dirty_files: []\`. NÃO tente limpar nada.
+
 1. Fila determinística (a ordem já vem resolvida pelo CLI — topological sort por dependências):
    \`\`\`
    prismanage github check queue ${args?.milestone_number ? `--milestone ${args.milestone_number} ` : ''}--json
@@ -130,6 +135,19 @@ const discovery = await agent(
 if (!discovery) {
   log('Discovery falhou ou foi cancelado')
   return { status: 'failed', reason: 'discovery_failed' }
+}
+
+// Guarda anti-colisão: este workflow implementa em SÉRIE no working dir COMPARTILHADO.
+// Se a árvore está suja, outra sessão/contexto pode estar escrevendo aqui — os
+// implementadores fariam `git add` por cima do trabalho alheio. Aborta (não é seu).
+if (discovery.dirty_files?.length) {
+  log(`ABORTADO: working dir sujo (${discovery.dirty_files.length} arquivo(s)) — risco de colisão multi-sessão.`)
+  return {
+    status: 'aborted',
+    reason: 'dirty_working_dir',
+    dirty_files: discovery.dirty_files,
+    hint: 'Commite/stashe o trabalho existente, OU rode este workflow numa worktree dedicada (git worktree add worktrees/<nome> origin/master). 1 escritor por dir.',
+  }
 }
 
 if (discovery.issues.length === 0) {
