@@ -28,6 +28,7 @@ import {
 } from '../lib/worktree.mjs';
 import { freshBaseRef } from '../../lib/git.mjs';
 import { generateNonce, claimSession } from '../lib/session.mjs';
+import { provisionNodeModules } from '../lib/node-modules-link.mjs';
 
 // ─── helpers de install ───────────────────────────────────────────────────────
 
@@ -160,6 +161,7 @@ export default {
     const explicitBase = typeof flags.base === 'string' ? flags.base : null;
     const doInstall = flags.install === true;
     const noEnv = flags['no-env'] === true;
+    const noNodeModules = flags['no-node-modules'] === true;
 
     if (branchExists(ctx, branch)) {
       return {
@@ -252,6 +254,22 @@ export default {
           log.warn(`aviso: falha ao copiar .env (${err.message})`);
           extraDetails.push(`AVISO: .env não copiado (${err.message})`);
         }
+      }
+    }
+
+    // ── Link de node_modules (best-effort, default ativo; --no-node-modules desliga) ──
+    // Worktree nasce sem node_modules (gitignored) → tsc -b/vitest/pre-commit
+    // falham. Junction (Windows) / symlink de dir (Unix) apontando pro
+    // node_modules do dir principal: alternativa LEVE ao --install (pnpm completo).
+    // Pulado quando --install (que cria node_modules real na worktree).
+    if (!noNodeModules && !doInstall) {
+      const nm = provisionNodeModules(paths.root, wtPath);
+      if (nm.linked.length) {
+        extraDetails.push(`node_modules linkado (junction/symlink): ${nm.linked.map((d) => d || '(raiz)').join(', ')}`);
+      }
+      for (const f of nm.failed) {
+        log.warn(`aviso: link de node_modules "${f.rel || '(raiz)'}" falhou (${f.error})`);
+        extraDetails.push(`AVISO: node_modules "${f.rel || '(raiz)'}" não linkado (${f.error})`);
       }
     }
 
