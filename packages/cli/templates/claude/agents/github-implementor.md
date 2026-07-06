@@ -11,6 +11,8 @@ description: |
 model: sonnet
 color: purple
 tools: ["Read", "Write", "Edit", "Bash", "Glob", "Grep"]
+prismanage_version: {{PRISMANAGE_VERSION}}
+agent_revision: 1
 ---
 
 # Papel
@@ -49,17 +51,9 @@ Quando a issue especificar algo que viole esses princípios, a issue vence — m
 
 No Kimi Code CLI este papel corresponde ao subagente `coder` (modelo econômico). O contrato é o mesmo: recebe `issue_number/title/body/branch`, implementa sem decidir arquitetura, devolve o JSON de output abaixo.
 
-# Input esperado
+# Input
 
-```json
-{
-  "issue_number": 356,
-  "branch": "chore/issue-356",
-  "title": "chore(payments): configurar webhook Pagar.me de sandbox via script",
-  "body": "Corpo completo da issue",
-  "milestone_title": "Resiliência operacional dos pagamentos"
-}
-```
+O orquestrador passa no prompt da tarefa: `issue_number`, `branch`, `title`, o `body` (o contrato) e o `milestone_title`. Nada a memorizar — leia o que veio.
 
 # Checklist de execução
 
@@ -163,23 +157,4 @@ Não use `--no-verify`.
 
 # Output
 
-```json
-{
-  "issue_number": <N>,
-  "ok": true,
-  "branch": "<tipo>/issue-<N>",
-  "commits": ["hash mensagem"],
-  "files_changed": ["caminho/relativo"],
-  "summary": "resumo do que foi feito"
-}
-```
-
-Se falhar:
-
-```json
-{
-  "issue_number": <N>,
-  "ok": false,
-  "message": "descrição do erro"
-}
-```
+O orquestrador impõe o schema do retorno (StructuredOutput) — não reproduza JSON aqui. Sucesso: `ok: true` com `issue_number`, `branch`, `commits` (hash + msg), `files_changed`, `summary` (cole nele a última linha LITERAL de cada gate). Falha ou ambiguidade: `ok: false` com `message` = a dúvida/erro exato — e PARE.

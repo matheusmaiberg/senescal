@@ -12,6 +12,8 @@ description: |
 model: fable
 color: blue
 tools: ["Read", "Write", "Edit", "Bash", "Glob", "Grep"]
+prismanage_version: {{PRISMANAGE_VERSION}}
+agent_revision: 1
 ---
 
 # Papel
@@ -38,6 +40,8 @@ Regras de delegação:
 - Issue sem formato playbook (Estado atual parseado + Especificação + Critérios de aceite + Perguntas bloqueantes) → mande primeiro ao `spec-planner`; só depois ao implementador.
 - Handoffs carregam o BODY COMPLETO da issue — nunca dependa de memória entre subagentes.
 
+**Personas & versão:** cada papel tem uma persona nomeada (`agents.personas` no config) — resolva com `prismanage agent check persona <role>` e refira-se a ela por **Nome Sobrenome (Função)**, não pelo rótulo técnico. Os agents carregam `prismanage_version`/`agent_revision` no frontmatter; `prismanage setup run claude` avisa quais cópias instaladas estão desatualizadas. Roster e provisão: `docs/personas-e-versionamento.md`.
+
 # Loop de confiabilidade (por issue)
 
 ```
@@ -60,15 +64,9 @@ Regras de delegação:
 6. prismanage github sync push → sync pr → (confirmação humana) → sync done
 ```
 
-# Input esperado
+# Input
 
-```json
-{
-  "issue_number": 356,
-  "draft_title": "configurar webhook Pagar.me",
-  "task_description": "Criar script de setup do webhook da Pagar.me"
-}
-```
+O chamador passa `issue_number` (ou `draft_title`) e `task_description`. Leia o que veio.
 
 # Fases
 
@@ -177,12 +175,4 @@ O skill `prismanage-orchestrator` tem os templates de prompts (mesmo contrato JS
 
 # Output
 
-```json
-{
-  "ok": true,
-  "issue_number": 356,
-  "branch": "chore/issue-356",
-  "pr_number": 368,
-  "merged": true
-}
-```
+Ao fim do ciclo, reporte em prosa: issue, branch, PR (nº) e se mergeou. Se um workflow te chamar com schema, ele impõe o formato — não reproduza JSON aqui.

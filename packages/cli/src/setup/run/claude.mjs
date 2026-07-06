@@ -31,6 +31,12 @@ import { loadManageConfig } from '#lib/manage-config';
 const TEMPLATES_DIR = nodePath.join(PACKAGE_ROOT, 'templates', 'claude');
 const SETTINGS_SNIPPET = 'settings.snippet.json';
 
+/** Versão do pacote — carimbada no frontmatter dos agents ({{PRISMANAGE_VERSION}})
+ *  para detecção de staleness (instalado × template) no re-install. */
+const PRISMANAGE_VERSION = JSON.parse(
+  fsSync.readFileSync(nodePath.join(PACKAGE_ROOT, 'package.json'), 'utf8'),
+).version;
+
 /** Lista recursiva de arquivos (relativos a `dir`). */
 function listFiles(dir, base = dir, acc = []) {
   for (const entry of fsSync.readdirSync(dir, { withFileTypes: true })) {
@@ -47,7 +53,17 @@ function applyTokens(content, subs) {
     .replace(/\{\{WORKDIR\}\}/g, subs.WORKDIR)
     .replace(/\{\{REPO\}\}/g, subs.REPO)
     .replace(/\{\{OWNER\}\}/g, subs.OWNER)
-    .replace(/\{\{REPO_NAME\}\}/g, subs.REPO_NAME);
+    .replace(/\{\{REPO_NAME\}\}/g, subs.REPO_NAME)
+    .replace(/\{\{PRISMANAGE_VERSION\}\}/g, subs.PRISMANAGE_VERSION);
+}
+
+/** Extrai {version, revision} do frontmatter de um recurso versionado (agent).
+ *  `null` se o recurso não declara versão. */
+function frontmatterVersion(content) {
+  const version = content.match(/^prismanage_version:\s*(.+)$/m)?.[1]?.trim();
+  if (!version) return null;
+  const rev = content.match(/^agent_revision:\s*(\d+)/m)?.[1];
+  return { version, revision: rev ? Number(rev) : 1 };
 }
 
 /** Todos os `command` de hook dentro de um bloco de evento (p/ dedupe). */
@@ -107,6 +123,7 @@ export default {
       REPO: owner && name ? `${owner}/${name}` : '',
       OWNER: owner,
       REPO_NAME: name,
+      PRISMANAGE_VERSION,
     };
 
     const warnings = [];
@@ -117,11 +134,23 @@ export default {
     const files = listFiles(TEMPLATES_DIR).filter(f => f !== SETTINGS_SNIPPET);
     const created = [];
     const skipped = [];
+    const stale = []; // recursos versionados (agents) instalados fora de data vs o template
 
     for (const rel of files) {
       const dst = nodePath.join(paths.root, '.claude', rel);
       const exists = fsSync.existsSync(dst);
-      if (exists && !overwrite) { skipped.push(rel); continue; }
+      if (exists && !overwrite) {
+        skipped.push(rel);
+        // Staleness: só recursos versionados (agents). Compara instalado × template.
+        const tplV = frontmatterVersion(fsSync.readFileSync(nodePath.join(TEMPLATES_DIR, rel), 'utf8'));
+        if (tplV) {
+          const instV = frontmatterVersion(fsSync.readFileSync(dst, 'utf8'));
+          const want = `${subs.PRISMANAGE_VERSION}#${tplV.revision}`;
+          const have = instV ? `${instV.version}#${instV.revision}` : 'sem-versão';
+          if (have !== want) stale.push(`${rel} (${have} → ${want})`);
+        }
+        continue;
+      }
       if (dryRun) { created.push(rel + (exists ? ' (sobrescreveria)' : '')); continue; }
       const content = applyTokens(fsSync.readFileSync(nodePath.join(TEMPLATES_DIR, rel), 'utf8'), subs);
       fsSync.mkdirSync(nodePath.dirname(dst), { recursive: true });
@@ -156,10 +185,13 @@ export default {
       ok: true,
       dry_run: dryRun,
       message: `${prefix}${created.length} arquivo(s) ${dryRun ? 'seriam criados' : 'criados'}, ${skipped.length} pulado(s); ${settingsMsg}`,
-      fix_hint: skipped.length && !overwrite ? 'use --overwrite para sobrescrever os pulados' : (warnings[0] || null),
+      fix_hint: stale.length
+        ? `${stale.length} agent(s) desatualizado(s) vs a versão ${subs.PRISMANAGE_VERSION} do CLI — rode com --overwrite para atualizar`
+        : (skipped.length && !overwrite ? 'use --overwrite para sobrescrever os pulados' : (warnings[0] || null)),
       details: [
         ...(created.length ? [`criados: ${created.join(', ')}`] : []),
         ...(skipped.length ? [`pulados (já existem): ${skipped.join(', ')}`] : []),
+        ...(stale.length ? [`⚠️ desatualizados (instalado ≠ template): ${stale.join(', ')}`] : []),
         settingsMsg,
         `substituições: WORKDIR=${subs.WORKDIR}, REPO=${subs.REPO || '(vazio)'}`,
         'lembrete: os recursos invocam prismanage/bin/prismanage.mjs — garanta o CLI vendorizado em prismanage/',

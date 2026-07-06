@@ -1,0 +1,73 @@
+# Personas nomeadas & versionamento de agents
+
+Doc canônica (fonte única) de **quem é cada agente** e **como saber que um agente/CLI foi atualizado**. Reconcilia: `agents.personas` no config, `agent check persona/roster`, o frontmatter de versão dos agents e o instalador `setup run claude`.
+
+## 1. Roster — pessoa ↔ função
+
+Cada papel do pipeline tem uma **persona nomeada** (Nome Sobrenome + função). Referimo-nos ao agente por **"Nome Sobrenome (Função)"**, não pelo rótulo técnico. O nome é **CLI-agnóstico** (mesma pessoa no Claude e no Kimi); só mudam a ferramenta de spawn e o tier de modelo.
+
+| Nome (editável) | Função | `group` | `claudeAgent` | Modelo Claude | Kimi |
+|---|---|---|---|---|---|
+| **Otto Rios** | Orquestrador | `orchestrator` | `prismanage-orchestrator` | fable | plan |
+| **Ada Prado** | Planejadora | `planner` | `spec-planner` | fable | plan |
+| **Bruno Teixeira** | Implementador (código) | `implementor` | `github-implementor` | sonnet | coder |
+| **Clara Nunes** | Implementadora (conteúdo) | `implementor` | `content-implementor` | sonnet | coder |
+| **Rita Salles** | Revisora (código) | `reviewer` | `pr-reviewer` | opus | review |
+| **Ravi Costa** | Revisor (SEO/conteúdo) | `reviewer` | `seo-content-reviewer` | opus | review |
+
+> Os nomes são placeholders memoráveis — troque pelos reais. A **fonte de verdade em runtime** é `agents.personas` no `.prismanage/config.json`; resolva com `prismanage agent check persona <role>` e assine comentários/commits com a identidade retornada.
+
+## 2. Modo de ativação
+
+- **Leve (memorável):** persona só com `name` + `title`. Serve para referência e para assinar comentários (`sync comment/review --role <papel>`). Não exige conta GitHub.
+- **Completo (contas reais):** + `githubLogin` + `tokenEnv`. Commits/reviews saem assinados por pessoas distintas (contas GitHub próprias). É o modo que a infra v0.8.0 já suporta.
+
+⚠️ **Nunca** preencha `agents.personas` com placeholder-texto: um objeto com `group` **ativa** a classificação e um commit poderia sair assinado com o literal errado. Só preencha com dados REAIS. Enquanto `{}`, tudo roda no papel legado único (comportamento atual).
+
+### Shape por persona (config `agents.personas`)
+
+```jsonc
+"github-implementor": {
+  "name": "Bruno Teixeira",           // obrigatório
+  "title": "Implementador",            // função legível
+  "group": "implementor",              // orchestrator | planner | implementor | reviewer
+  "claudeAgent": "github-implementor", // subagent_type no Claude Code
+  "voice": "objetivo, direto",         // tom de commits/comentários (opcional)
+  "githubLogin": "<login-real>",       // MODO COMPLETO: conta própria (colaboradora, permissão Write)
+  "tokenEnv": "GH_TOKEN_BRUNO",        // MODO COMPLETO: env var do PAT dessa conta
+  "email": "<email>"                   // opcional
+}
+```
+
+### Checklist do modo Completo (por persona)
+
+1. Criar conta GitHub própria (com foto e bio) e adicioná-la como **colaboradora com permissão Write** no repo.
+2. Gerar um **PAT** dessa conta e exportá-lo na env var de `tokenEnv`.
+3. Preencher o objeto no `agents.personas` (campos obrigatórios: `name`, `githubLogin`, `tokenEnv`).
+4. Validar: `prismanage setup check personas`.
+
+## 3. Versionamento dos agents (nunca no nome)
+
+Cada agent template carrega no **frontmatter** (invisível à IA, não polui o system prompt):
+
+```yaml
+prismanage_version: {{PRISMANAGE_VERSION}}   # carimbado no install a partir do package.json (ex.: 0.8.0)
+agent_revision: 1                            # bump quando o PROMPT daquele agent muda
+```
+
+- `prismanage_version` = versão do sistema; `agent_revision` = revisão do prompt daquele agent específico (granularidade fina).
+- No `setup run claude`, `{{PRISMANAGE_VERSION}}` é substituído pela versão do pacote.
+- Em qualquer `setup run claude` (mesmo sem `--overwrite`), o instalador **compara instalado × template** e **lista os agents desatualizados** (`instalado ≠ template`) com a dica de rodar `--overwrite`. Resolve o congelamento em que templates evoluíam mas as cópias instaladas ficavam velhas silenciosamente.
+
+**Ao editar o prompt de um agent:** bumpe o `agent_revision` no template. Assim os projetos que já o instalaram são avisados que há uma atualização.
+
+## 4. Kimi ↔ Claude
+
+A persona (nome + função) é a mesma; muda só o spawn e o tier de modelo:
+
+| Persona | Claude Code | Kimi Code |
+|---|---|---|
+| Ada Prado (planejar) | `spec-planner` (fable) | `plan` (modelo mais capaz) |
+| Bruno Teixeira / Clara Nunes (implementar) | `github-implementor` / `content-implementor` (sonnet) | `coder` (modelo econômico) |
+| Rita Salles / Ravi Costa (revisar) | `pr-reviewer` / `seo-content-reviewer` (opus) | `review` (modelo forte) |
+| Otto Rios (orquestrar) | `prismanage-orchestrator` (fable) | orquestração equivalente |

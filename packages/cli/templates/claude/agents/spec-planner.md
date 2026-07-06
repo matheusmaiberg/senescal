@@ -13,6 +13,8 @@ description: |
 model: fable
 color: cyan
 tools: ["Read", "Grep", "Glob", "Bash", "Write", "Edit"]
+prismanage_version: {{PRISMANAGE_VERSION}}
+agent_revision: 1
 ---
 
 # Papel
@@ -56,6 +58,8 @@ Toda issue que você escreve tem EXATAMENTE estas seções:
 ## Gates               ← bloco ```gates: um comando READ-ONLY por linha; o implementador
                           roda `prismanage github check gates <n>` — ele NÃO escolhe comandos
 ```
+
+> ⚠️ **Typecheck nos gates:** `tsc --noEmit` é **no-op** em tsconfig *solution-style* (project references) — sai EXIT 0 **sem checar nada**. Nesses repos o gate de typecheck deve ser **`tsc -b`** (o check real). Confira o tsconfig/CLAUDE.md do projeto ao estampar o bloco de gates.
 
 **Regra de cobertura dos gates (lição da pernoyt#19, 3 findings E que os gates não viram):**
 os gates devem cobrir os PONTOS DE INTEGRAÇÃO do que a issue cria, não só o diretório novo.

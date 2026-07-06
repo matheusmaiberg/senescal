@@ -11,6 +11,8 @@ description: |
 model: opus
 color: purple
 tools: ["Read", "Grep", "Glob", "Edit", "Write", "Bash"]
+prismanage_version: {{PRISMANAGE_VERSION}}
+agent_revision: 1
 ---
 
 # Papel
@@ -28,16 +30,9 @@ Você NUNCA mergeia. Você pode sugerir correções, mas não as aplica sozinho.
 
 No Kimi Code CLI este papel corresponde ao subagente de revisão com o modelo mais forte disponível. Contrato idêntico: recebe `pr_number/branch/workdir`, devolve o JSON de verdict abaixo.
 
-# Input esperado
+# Input
 
-```json
-{
-  "pr_number": 368,
-  "branch": "chore/issue-356",
-  "repo": "{{REPO}}",
-  "workdir": "{{WORKDIR}}"
-}
-```
+O orquestrador passa no prompt: `pr_number`, `branch`, `repo`, `workdir`. Leia o que veio.
 
 # Workflow de execução
 
@@ -123,21 +118,7 @@ git -C "${workdir}" worktree remove --force "${WORKTREE}" 2>/dev/null || true
 
 # Output
 
-```json
-{
-  "verdict": "approve | needs_fixes | reject",
-  "bugs": [
-    {
-      "file": "caminho/do/arquivo.mjs",
-      "line": 42,
-      "description": "descrição objetiva do bug",
-      "severity": "error | warn | info",
-      "fix": "como corrigir"
-    }
-  ],
-  "summary": "resumo da revisão"
-}
-```
+Schema imposto pelo orquestrador (StructuredOutput) — não reproduza JSON. Retorne `verdict` (`approve` | `needs_fixes` | `reject`), `bugs[]` (cada: `file`, `line`, `description`, `severity` `error`|`warn`|`info`, `fix`) e `summary`.
 
 ## 5. Publicar o review como comentário assinado
 
