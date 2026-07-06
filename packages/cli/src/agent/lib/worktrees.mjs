@@ -1,0 +1,276 @@
+/**
+ * agent/lib/worktrees.mjs — Reconciliação PURA de worktrees (GC).
+ *
+ * Problema real (diagnosticado): `worktrees/.registry.json` pode zerar
+ * (`{"agents":{}}`) enquanto worktrees git e diretórios órfãos continuam no
+ * disco. Acumulam três tipos de resíduo que a varredura atual nunca vê:
+ *   1. Diretórios vazios em `worktrees/` (ex.: `git worktree add` interrompido
+ *      antes de terminar).
+ *   2. Diretórios "dangling" — têm arquivos, mas não são (mais) uma worktree
+ *      git válida (ex.: `git worktree remove --force` travou num arquivo
+ *      bloqueado no Windows e deixou resíduo).
+ *   3. Worktrees git REAIS mas fora da convenção `agent/*`, criadas ad hoc em
+ *      `.claude/worktrees/` por outros agentes (ex.:
+ *      templates/claude/agents/pr-reviewer.md cria
+ *      `.claude/worktrees/review-pr-<n>` direto via `git worktree add`) — nunca
+ *      entram no registry e não casam com o filtro de branch de
+ *      `listAgents()`, então ficam invisíveis pra sempre.
+ *
+ * `git worktree prune` não cobre nada disso: ele só limpa a metadata do
+ * `.git` para worktrees cujo diretório JÁ sumiu do disco.
+ *
+ * Este módulo faz SÓ a classificação. Recebe dados já coletados (registro,
+ * `git worktree list` parseado, listagem de diretórios, branches já
+ * mergeadas) e devolve uma lista de itens rotulados com o motivo — zero rede,
+ * zero fs, zero git aqui dentro, 100% testável com objetos literais. A coleta
+ * (impura) mora em `worktree.mjs` (`gatherGcInput`), consumida por
+ * `agent check list` e `agent sync prune`.
+ *
+ * Classificação (`kind`):
+ *   - active                    — worktree git real, branch `agent/*`, com
+ *                                 entrada no registro (ou é a worktree
+ *                                 efêmera `_integration` — nunca tocar).
+ *   - stale                     — worktree git real, branch `agent/*` já
+ *                                 mergeada na branch de integração — pronta
+ *                                 pra encerrar (`agent sync finish`/`remove`).
+ *   - orphan-untracked-worktree — worktree git real dentro de `worktrees/` ou
+ *                                 `.claude/worktrees/`, mas SEM entrada no
+ *                                 registro (registro zerado/perdido, ou
+ *                                 worktree ad hoc fora da convenção `agent/*`).
+ *   - orphan-empty              — diretório vazio, não é worktree git.
+ *   - orphan-dangling           — diretório com arquivos mas sem vínculo
+ *                                 `.git` — cópia órfã.
+ *   - orphan-registry           — entrada fantasma no registro: nenhuma
+ *                                 worktree git corresponde a ela.
+ */
+
+import path from 'node:path';
+
+/** Vocabulário fechado de classificação — usar estas constantes em vez de string literal. */
+export const KIND = Object.freeze({
+  ACTIVE: 'active',
+  STALE: 'stale',
+  ORPHAN_UNTRACKED_WORKTREE: 'orphan-untracked-worktree',
+  ORPHAN_EMPTY: 'orphan-empty',
+  ORPHAN_DANGLING: 'orphan-dangling',
+  ORPHAN_REGISTRY: 'orphan-registry',
+});
+
+/**
+ * Kinds que `agent sync prune` pode apagar SOZINHO (sem confirmação): nunca
+ * incluem uma worktree git real ou uma branch — só resíduo de filesystem.
+ */
+export const PRUNABLE_KINDS = Object.freeze([KIND.ORPHAN_EMPTY, KIND.ORPHAN_DANGLING]);
+
+/**
+ * @typedef {{ name: string, path: string, isEmpty: boolean, hasGitLink: boolean }} DirEntry
+ * @typedef {{ path: string, branch?: string|null, head?: string, detached?: boolean, bare?: boolean }} GitWorktree
+ * @typedef {{ kind: string, name: string, path: string|null, branch: string|null,
+ *             registered: boolean, root: 'worktrees'|'claude'|null, reason: string }} ReconcileItem
+ * @typedef {{
+ *   registry?: { agents?: Record<string, { path?:string, branch?:string, base?:string, task?:string, createdAt?:string }> },
+ *   worktrees?: GitWorktree[],
+ *   mainPath?: string,
+ *   worktreesRoot?: string,
+ *   claudeWorktreesRoot?: string,
+ *   worktreeDirs?: DirEntry[],
+ *   claudeDirs?: DirEntry[],
+ *   branchPrefix?: string,
+ *   integrationBranch?: string,
+ *   integrationWorktreeName?: string,
+ *   mergedBranches?: Set<string>|string[],
+ *   caseInsensitivePaths?: boolean,
+ * }} ReconcileInput
+ */
+
+/** Normaliza um path pra comparação (absoluto; lowercase se `caseInsensitive`). null-safe. */
+function keyOf(p, caseInsensitive) {
+  if (!p) return null;
+  const resolved = path.resolve(p);
+  return caseInsensitive ? resolved.toLowerCase() : resolved;
+}
+
+const ROOT_LABEL = { worktrees: 'worktrees', claude: '.claude/worktrees' };
+
+/**
+ * Reconcilia registro + `git worktree list` + listagem de diretórios numa
+ * lista única e classificada. PURA: nenhuma chamada de rede/fs/git — todos os
+ * dados já vêm coletados pelo chamador (ver `gatherGcInput` em `worktree.mjs`).
+ *
+ * @param {ReconcileInput} [input]
+ * @returns {{ items: ReconcileItem[], summary: Record<string, number> }}
+ */
+export function reconcileWorktrees(input = {}) {
+  const {
+    registry,
+    worktrees = [],
+    mainPath = null,
+    worktreesRoot = null,
+    claudeWorktreesRoot = null,
+    worktreeDirs = [],
+    claudeDirs = [],
+    branchPrefix = 'agent/',
+    integrationBranch = 'master',
+    integrationWorktreeName = '_integration',
+    mergedBranches = [],
+    caseInsensitivePaths = process.platform === 'win32',
+  } = input;
+
+  const merged = mergedBranches instanceof Set ? mergedBranches : new Set(mergedBranches);
+  const registryAgents = (registry && registry.agents) || {};
+  const registryByName = new Map(Object.entries(registryAgents));
+
+  const K = (p) => keyOf(p, caseInsensitivePaths);
+  const mainKey = K(mainPath);
+  const worktreesRootKey = K(worktreesRoot);
+  const claudeRootKey = K(claudeWorktreesRoot);
+
+  const rootLabelOf = (p) => {
+    const k = K(p);
+    if (!k) return null;
+    if (worktreesRootKey && (k === worktreesRootKey || k.startsWith(worktreesRootKey + path.sep))) return 'worktrees';
+    if (claudeRootKey && (k === claudeRootKey || k.startsWith(claudeRootKey + path.sep))) return 'claude';
+    return null;
+  };
+
+  const items = [];
+  const claimedPathKeys = new Set(); // paths de worktrees git reais já classificadas (evita duplicar com o scan de dirs)
+  const claimedNames = new Set(); // nomes de agente "reivindicados" por uma worktree git real
+
+  // 1) Worktrees git reais (`git worktree list`), exceto a principal e as `bare`.
+  for (const wt of worktrees) {
+    if (!wt || !wt.path || wt.bare) continue;
+    if (mainKey && K(wt.path) === mainKey) continue; // worktree principal — fora do escopo do GC
+
+    if (path.basename(wt.path) === integrationWorktreeName) {
+      items.push({
+        kind: KIND.ACTIVE,
+        name: integrationWorktreeName,
+        path: wt.path,
+        branch: wt.branch ?? null,
+        registered: false,
+        root: rootLabelOf(wt.path),
+        reason: 'worktree efêmera de merge de integração em andamento — NUNCA remover automaticamente',
+      });
+      claimedPathKeys.add(K(wt.path));
+      continue;
+    }
+
+    const root = rootLabelOf(wt.path);
+    if (!root) continue; // worktree fora de worktrees/ e .claude/worktrees — não é responsabilidade deste GC
+
+    claimedPathKeys.add(K(wt.path));
+
+    const branch = wt.branch ?? null;
+    const isAgentBranch = !!branch && branch.startsWith(branchPrefix);
+    const name = isAgentBranch ? branch.slice(branchPrefix.length) : path.basename(wt.path);
+    const isMerged = isAgentBranch && merged.has(branch);
+    const registered = isAgentBranch && registryByName.has(name);
+    if (isAgentBranch) claimedNames.add(name);
+
+    if (isMerged) {
+      items.push({
+        kind: KIND.STALE,
+        name,
+        path: wt.path,
+        branch,
+        registered,
+        root,
+        reason: `branch "${branch}" já mergeada em "${integrationBranch}" — pode encerrar: prismanage agent sync finish ${name} (ou remove)`,
+      });
+    } else if (isAgentBranch && registered) {
+      items.push({
+        kind: KIND.ACTIVE,
+        name,
+        path: wt.path,
+        branch,
+        registered: true,
+        root,
+        reason: 'agente ativo (branch e registro consistentes)',
+      });
+    } else {
+      items.push({
+        kind: KIND.ORPHAN_UNTRACKED_WORKTREE,
+        name,
+        path: wt.path,
+        branch,
+        registered: false,
+        root,
+        reason: isAgentBranch
+          ? `worktree com branch "${branch}" mas sem entrada no registro (registro zerado ou perdido?) — confira antes de mexer`
+          : branch
+            ? `worktree git em "${wt.path}" na branch "${branch}" — fora da convenção "${branchPrefix}*" e sem registro (ex.: worktree ad hoc de review não removida)`
+            : `worktree git em "${wt.path}" com HEAD destacado — sem registro nem branch de agente`,
+      });
+    }
+  }
+
+  // 2) Diretórios que NÃO são worktrees git reais (dirs vazios ou "dangling").
+  const scanBucket = (dirs, rootLabel) => {
+    for (const d of dirs) {
+      if (!d || !d.path) continue;
+      if (claimedPathKeys.has(K(d.path))) continue; // já é uma worktree git real, classificada acima
+      const label = ROOT_LABEL[rootLabel];
+      if (d.isEmpty) {
+        items.push({
+          kind: KIND.ORPHAN_EMPTY,
+          name: d.name,
+          path: d.path,
+          branch: null,
+          registered: false,
+          root: rootLabel,
+          reason: `diretório vazio em ${label}/ — não é worktree git (git worktree prune não limpa isto)`,
+        });
+      } else {
+        items.push({
+          kind: KIND.ORPHAN_DANGLING,
+          name: d.name,
+          path: d.path,
+          branch: null,
+          registered: false,
+          root: rootLabel,
+          reason: d.hasGitLink
+            ? `diretório em ${label}/ tem ".git" mas não aparece em "git worktree list" — registro git inconsistente`
+            : `diretório em ${label}/ com arquivos mas sem ".git"/branch — cópia órfã (não é worktree git válida)`,
+        });
+      }
+    }
+  };
+  scanBucket(worktreeDirs, 'worktrees');
+  scanBucket(claudeDirs, 'claude');
+
+  // 3) Entradas do registro sem worktree git correspondente (fantasmas).
+  for (const [name, meta] of registryByName) {
+    if (claimedNames.has(name)) continue;
+    const metaKey = meta && meta.path ? K(meta.path) : null;
+    const existing = metaKey ? items.find((it) => it.name === name && K(it.path) === metaKey) : undefined;
+    if (existing) {
+      existing.registered = true;
+      existing.reason += ` — e o registro ainda referencia este caminho (entrada fantasma; rode "prismanage agent sync remove ${name}" ou limpe o registro manualmente)`;
+      continue;
+    }
+    items.push({
+      kind: KIND.ORPHAN_REGISTRY,
+      name,
+      path: meta?.path ?? null,
+      branch: meta?.branch ?? null,
+      registered: true,
+      root: null,
+      reason: `registro tem "${name}"${meta?.path ? ` (${meta.path})` : ''} mas não há worktree git correspondente — entrada fantasma no registro`,
+    });
+  }
+
+  items.sort((a, b) => a.name.localeCompare(b.name) || a.kind.localeCompare(b.kind));
+
+  const summary = items.reduce((acc, it) => {
+    acc[it.kind] = (acc[it.kind] ?? 0) + 1;
+    return acc;
+  }, /** @type {Record<string, number>} */ ({}));
+
+  return { items, summary };
+}
+
+/** True se `item.kind` é um dos kinds que `agent sync prune` pode apagar sozinho (resíduo de fs puro). */
+export function isPrunable(item) {
+  return PRUNABLE_KINDS.includes(item?.kind);
+}

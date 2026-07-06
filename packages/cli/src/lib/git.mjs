@@ -11,6 +11,7 @@
  */
 
 import { spawnSync } from 'node:child_process';
+import nodePath from 'node:path';
 
 const GIT_DEFAULTS = { autoSync: true, remote: 'origin' };
 const DEFAULT_TIMEOUT_MS = 30_000;
@@ -183,4 +184,62 @@ export function freshBaseRef(ctx, ref, { cwd, force = false, log } = {}) {
 export function findRepoRoot(cwd) {
   const res = git(['rev-parse', '--show-toplevel'], { cwd, allowFail: true });
   return res.ok ? res.stdout : null;
+}
+
+// ─── worktrees ──────────────────────────────────────────────────────────────
+// Compartilhado entre os dominios `agent` (worktrees por agente) e `github`
+// (deteccao de colisao: branch de issue ja com checkout numa worktree) —
+// fonte unica do parsing de `git worktree list --porcelain`.
+
+/**
+ * Parseia `git worktree list --porcelain` em [{ path, head, branch?, detached?, bare? }].
+ * Inclui a worktree PRINCIPAL (1a entrada). Nunca lanca — repo ausente/sem
+ * worktrees devolve [].
+ * @param {string} cwd — diretorio do repo
+ * @returns {Array<{ path: string, head?: string, branch?: string, detached?: boolean, bare?: boolean }>}
+ */
+export function listWorktrees(cwd) {
+  const out = git(['worktree', 'list', '--porcelain'], { cwd, allowFail: true }).stdout;
+  const result = [];
+  for (const block of out.split(/\n\n+/)) {
+    const wt = {};
+    for (const line of block.split('\n')) {
+      if (line.startsWith('worktree ')) wt.path = line.slice(9);
+      else if (line.startsWith('HEAD ')) wt.head = line.slice(5);
+      else if (line.startsWith('branch ')) wt.branch = line.slice(7).replace(/^refs\/heads\//, '');
+      else if (line === 'detached') wt.detached = true;
+      else if (line === 'bare') wt.bare = true;
+    }
+    if (wt.path) result.push(wt);
+  }
+  return result;
+}
+
+/**
+ * True se `branch` esta com checkout em alguma worktree do repo em `cwd`
+ * (opcionalmente exceto `exceptPath`).
+ * @param {string} cwd
+ * @param {string} branch
+ * @param {string|null} [exceptPath]
+ * @returns {boolean}
+ */
+export function isBranchCheckedOut(cwd, branch, exceptPath = null) {
+  return listWorktrees(cwd).some(
+    (w) => w.branch === branch && (!exceptPath || nodePath.resolve(w.path) !== nodePath.resolve(exceptPath)),
+  );
+}
+
+/**
+ * Encontra a worktree (se houver) que tem `branch` com checkout no repo em `cwd`.
+ * Usado para evitar colisao (git recusa a mesma branch em 2 worktrees) antes de
+ * tentar um `git checkout`/`checkout -b` — ex.: `github sync start` quando a
+ * branch da issue ja foi aberta via `agent sync start`.
+ * @param {string} cwd
+ * @param {string|null|undefined} branch
+ * @returns {{ path: string, branch: string } | null}
+ */
+export function findWorktreeForBranch(cwd, branch) {
+  if (!branch) return null;
+  const wt = listWorktrees(cwd).find((w) => w.branch === branch);
+  return wt ? { path: wt.path, branch: wt.branch } : null;
 }

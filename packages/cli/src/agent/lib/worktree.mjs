@@ -13,7 +13,12 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { git } from '../../lib/git.mjs';
+import {
+  git,
+  listWorktrees as sharedListWorktrees,
+  isBranchCheckedOut as sharedIsBranchCheckedOut,
+} from '../../lib/git.mjs';
+import { reconcileWorktrees } from './worktrees.mjs';
 
 // ── Config (lê o bloco `agents` de manage.config.json, com defaults) ─────────
 
@@ -56,6 +61,16 @@ export function integrationPath(ctx) {
 export function branchName(ctx, name) {
   return agentConfig(ctx).branchPrefix + name;
 }
+/**
+ * Raiz das worktrees ad hoc criadas por agentes de review/inspeção fora do
+ * fluxo `agent sync start` (ex.: templates/claude/agents/pr-reviewer.md cria
+ * `${workdir}/.claude/worktrees/review-pr-<n>` diretamente com `git worktree
+ * add`). Nunca aparecem no registry nem casam com `branchPrefix` — por isso
+ * `listAgents()` nunca as vê. Varrida pelo GC (`gatherGcInput`/`agent sync prune`).
+ */
+export function claudeWorktreesRoot(ctx) {
+  return path.join(ctx.paths.root, '.claude', 'worktrees');
+}
 
 // ── Wrapper de git: fonte unica em lib/git.mjs (sem shell, seguro no Windows) ─
 // Re-exportado para nao quebrar os imports existentes (`import { git } from
@@ -91,30 +106,19 @@ export function registryDelete(ctx, name) {
 }
 
 // ── Leitura de worktrees ─────────────────────────────────────────────────────
+// O parsing de `git worktree list --porcelain` mora em #lib/git (compartilhado
+// com o dominio `github` — deteccao de colisao de branch/worktree). Aqui ficam
+// só wrappers ctx-based, pra nao quebrar os imports existentes dos plugins de
+// `agent` (mesmo padrao do re-export de `git` acima).
 
 /** Parseia `git worktree list --porcelain` em [{ path, head, branch?, detached? }]. */
 export function listWorktrees(ctx) {
-  const out = git(['worktree', 'list', '--porcelain'], { cwd: ctx.paths.root, allowFail: true }).stdout;
-  const result = [];
-  for (const block of out.split(/\n\n+/)) {
-    const wt = {};
-    for (const line of block.split('\n')) {
-      if (line.startsWith('worktree ')) wt.path = line.slice(9);
-      else if (line.startsWith('HEAD ')) wt.head = line.slice(5);
-      else if (line.startsWith('branch ')) wt.branch = line.slice(7).replace(/^refs\/heads\//, '');
-      else if (line === 'detached') wt.detached = true;
-      else if (line === 'bare') wt.bare = true;
-    }
-    if (wt.path) result.push(wt);
-  }
-  return result;
+  return sharedListWorktrees(ctx.paths.root);
 }
 
 /** True se `branch` está com checkout em alguma worktree (opcionalmente exceto `exceptPath`). */
 export function isBranchCheckedOut(ctx, branch, exceptPath = null) {
-  return listWorktrees(ctx).some(
-    (w) => w.branch === branch && (!exceptPath || path.resolve(w.path) !== path.resolve(exceptPath)),
-  );
+  return sharedIsBranchCheckedOut(ctx.paths.root, branch, exceptPath);
 }
 
 export function branchExists(ctx, branch) {
@@ -333,4 +337,107 @@ export function teardownAgent(ctx, name, { deleteBranch = true, force = false } 
   registryDelete(ctx, name);
   done.push('registry atualizado');
   return done;
+}
+
+// ── GC / reconciliação (agent check list, agent sync prune) ─────────────────
+// Coleta (impura: fs + git) dos dados que `reconcileWorktrees` (função PURA,
+// em ./worktrees.mjs) classifica em active/stale/orphan-*. Ver ali o porquê:
+// registry pode zerar enquanto worktrees git e dirs órfãos ficam no disco, e
+// `git worktree prune` não cobre "diretório existe mas não é worktree".
+
+/**
+ * Varre um diretório (ex.: worktreesRoot() ou claudeWorktreesRoot()) e devolve,
+ * para cada SUBDIRETÓRIO direto, um resumo factual (sem julgamento): se está
+ * vazio e se tem vínculo `.git` — dado bruto para `reconcileWorktrees`.
+ * Nunca lança: diretório ausente ou ilegível devolve [].
+ * @param {string} dir
+ * @returns {Array<{ name: string, path: string, isEmpty: boolean, hasGitLink: boolean }>}
+ */
+export function scanWorktreeCandidateDirs(dir) {
+  let entries;
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  const out = [];
+  for (const e of entries) {
+    if (!e.isDirectory() && !e.isSymbolicLink()) continue; // ignora .registry.json e outros arquivos soltos
+    const p = path.join(dir, e.name);
+    let inner = [];
+    try {
+      inner = fs.readdirSync(p);
+    } catch {
+      // Entrada não-listável (ex.: symlink quebrado) — trata como vazia/sem .git.
+    }
+    out.push({
+      name: e.name,
+      path: p,
+      isEmpty: inner.length === 0,
+      hasGitLink: inner.includes('.git'),
+    });
+  }
+  return out;
+}
+
+/**
+ * Coleta TODOS os dados (registro + git worktree list + dirs em worktrees/ e
+ * .claude/worktrees/ + branches já mergeadas) que `reconcileWorktrees` precisa
+ * pra classificar. Único ponto com side-effects (fs/git) desta reconciliação —
+ * o consumido (`reconcileWorktrees`) é 100% puro/testável.
+ * @param {object} ctx
+ * @returns {import('./worktrees.mjs').ReconcileInput}
+ */
+export function gatherGcInput(ctx) {
+  const cfg = agentConfig(ctx);
+  const root = ctx.paths.root;
+  const wtRoot = worktreesRoot(ctx);
+  const claudeRoot = claudeWorktreesRoot(ctx);
+
+  const registry = readRegistry(ctx);
+  const worktrees = listWorktrees(ctx);
+
+  // Branches de agente (das worktrees reais, exceto a efêmera de integração)
+  // já ABSORVIDAS na branch de integração — candidatas a encerrar.
+  // `merge-base --is-ancestor` SOZINHO não basta: é reflexivo (uma branch fresca,
+  // com 0 commits próprios, "é ancestral" da integração assim que ela avança por
+  // QUALQUER motivo). O sinal que distingue "trabalho merged" de "branch fresca/
+  // tracking": o tip de uma branch merged via `--no-ff` (política do repo: merge
+  // normal, nunca squash) entra como 2º pai do merge e NÃO fica na linha de
+  // first-parent da integração; o de uma branch fresca É um commit da própria
+  // linha de master. Então: is-ancestor E tip FORA do first-parent da integração.
+  const mergedBranches = new Set();
+  const firstParents = (() => {
+    const r = git(['rev-list', '--first-parent', cfg.integrationBranch], { cwd: root, allowFail: true });
+    return new Set(r.ok ? r.stdout.split('\n').map((s) => s.trim()).filter(Boolean) : []);
+  })();
+  for (const wt of worktrees) {
+    if (!wt.branch || !wt.branch.startsWith(cfg.branchPrefix)) continue;
+    const isAncestor = git(['merge-base', '--is-ancestor', wt.branch, cfg.integrationBranch], {
+      cwd: root,
+      allowFail: true,
+    }).ok;
+    if (!isAncestor) continue;
+    const tip = git(['rev-parse', wt.branch], { cwd: root, allowFail: true });
+    if (tip.ok && !firstParents.has(tip.stdout.trim())) mergedBranches.add(wt.branch);
+  }
+
+  return {
+    registry,
+    worktrees,
+    mainPath: root,
+    worktreesRoot: wtRoot,
+    claudeWorktreesRoot: claudeRoot,
+    worktreeDirs: scanWorktreeCandidateDirs(wtRoot),
+    claudeDirs: scanWorktreeCandidateDirs(claudeRoot),
+    branchPrefix: cfg.branchPrefix,
+    integrationBranch: cfg.integrationBranch,
+    integrationWorktreeName: INTEGRATION_NAME,
+    mergedBranches,
+  };
+}
+
+/** Reconcilia (ver ./worktrees.mjs) usando os dados coletados de `ctx`. Atalho para os plugins. */
+export function reconcileGc(ctx) {
+  return reconcileWorktrees(gatherGcInput(ctx));
 }
