@@ -23,7 +23,7 @@ global e o substitui por um contrato de texto compacto e estável (molde: piloto
 `list`). Descoberta-chave da investigação: o rip-out é **centralizado** (~3
 pontos de emissão no bin + 1 helper novo), não 79 edições — a maioria dos "79"
 é falso positivo (`gh/wrangler --json`, `package.json`, `api-json`). Nada
-implementado ainda. Bloqueia a TG-01 apenas o fechamento de D-01/D-04.
+implementado ainda. **D-01..D-04 fechadas pelo dono (2026-07-06)** — TG-01 desbloqueada.
 
 ## Feito ✅
 - [x] Investigação do código (emissão, parser de flags, consumidores, piloto).
@@ -41,7 +41,7 @@ implementado ainda. Bloqueia a TG-01 apenas o fechamento de D-01/D-04.
 - [ ] Fase 5 (TG-13) — remoção dura · afeta comportamento.
 
 ## Bloqueado 🚫
-- 🚫 TG-01 aguarda **D-01** (tokens `OK/AVISO/ERRO`) e **D-04** (prefixo `· `).
+- ✅ (nada bloqueado) — TG-01 aguardava **D-01** e **D-04**, ambas fechadas em 2026-07-06 (D-01=`OK/WARN/ERR`, D-04=`· `).
 
 ## Dependências
 - **Depende de (upstream):** piloto `list` (já mergeado, commit `4625b95`).

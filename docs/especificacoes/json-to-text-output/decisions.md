@@ -56,21 +56,34 @@ tags: [spec, decisions]
   resolve o modo texto, que é justamente o novo padrão.
 - **Impacto:** `_engine/context.mjs`; EARS JTT-010, JTT-011.
 
-<!-- Decisões pendentes (💬) — resolver antes da TG-01 -->
+<!-- Decisões fechadas pelo dono em 2026-07-06 (via widget de escolha) -->
 
-## D-01 — Tokens de status (PENDENTE 💬)
-- **Tipo:** técnica · **Status:** pendente
-- **Opções:** `OK/AVISO/ERRO` (pt-BR, alinhado ao CLI) vs `OK/WARN/ERR` (ASCII,
-  ~1 token, neutro). **Proposta:** `OK/AVISO/ERRO`.
+## D-01 — Tokens de status
+- **Data:** 2026-07-06 · **Tipo:** técnica · **Status:** aceita
+- **Decisão:** `OK / WARN / ERR` (ASCII). O dono priorizou economia de token e
+  neutralidade ASCII sobre o pt-BR.
+- **Alternativa rejeitada:** `OK/AVISO/ERRO` (pt-BR, mais legível, ~1 token a mais).
+- **Impacto:** TG-01 — mapear `ok/warn/error → OK/WARN/ERR` em `render.mjs`.
 
-## D-02 — Manter `(<ms>ms)` na saída de agente? (PENDENTE 💬)
-- **Tipo:** técnica · **Status:** pendente
-- **Proposta:** manter no fim da 1ª linha + `PRISMANAGE_NO_TIMING` p/ snapshots.
+## D-02 — Manter `(<ms>ms)` na saída
+- **Data:** 2026-07-06 · **Tipo:** técnica · **Status:** aceita
+- **Decisão:** manter `(<ms>ms)` no fim da 1ª linha + `PRISMANAGE_NO_TIMING=1`
+  para saída determinística em snapshots/testes.
+- **Impacto:** TG-04 — `render.mjs`.
 
-## D-03 — Fase 5 (remoção dura) em minor ou próximo major? (PENDENTE 💬 — dono)
-- **Tipo:** dono/negócio · **Status:** pendente
-- **Proposta:** no-op em minor; remoção dura no próximo major.
+## D-03 — Release da remoção dura (Fase 5)
+- **Data:** 2026-07-06 · **Tipo:** dono/negócio · **Status:** aceita
+- **Decisão:** remoção dura do `--json` já num **minor** (após ≥1 release de
+  no-op, por D-06) — NÃO esperar o próximo major. Escolha semver-relaxada
+  consciente: prismanage tem consumidores controlados (fimda + templates
+  re-materializáveis), então quebrar num minor é aceitável para o dono.
+- **Alternativa rejeitada:** esperar o próximo major (semver estrito) — mais
+  lento, código morto por mais tempo.
+- **Impacto:** TG-13 — bump minor + changelog.
 
-## D-04 — Prefixo de detalhe `· ` vs `- ` (PENDENTE 💬)
-- **Tipo:** técnica · **Status:** pendente
-- **Proposta:** `· ` (U+00B7), já usado no ramo atual do bin.
+## D-04 — Prefixo de detalhe
+- **Data:** 2026-07-06 · **Tipo:** técnica · **Status:** aceita
+- **Decisão:** `· ` (U+00B7 middot), já usado no ramo atual do bin — distinto de
+  listas markdown e de linhas de diff.
+- **Alternativa rejeitada:** `- ` (hífen) — familiar, mas colide visualmente com diffs.
+- **Impacto:** TG-01 — achatar extras escalares em `· chave: valor`.
