@@ -45,6 +45,20 @@ prismanage github check context
 
 Retorna em uma chamada: branch atual, PR aberto, task In Progress, reviews pendentes, build age e todos os milestones do repositório (ativo destacado).
 
+## ⚠️ Invariante: isolamento de agentes que editam arquivos
+
+**1 escritor por working dir.** Qualquer agente/subagente que **edita ou commita** arquivos DEVE rodar isolado — **nunca** no working dir principal compartilhado. Outra sessão/aba pode estar escrevendo lá ao mesmo tempo e vocês se atropelam **sem nenhum hook barrar**: os guards só bloqueiam verbos git de *sync* (`stash/pull/merge/rebase/checkout/switch/reset`) numa árvore suja — eles **não** interceptam `Write`/`Edit`/`git add`/`git commit`. Um `git add -A` de um agente engole o trabalho não-commitado de outra sessão para dentro do seu PR.
+
+- **Tarefa única autônoma** → workflow `agent-task` (já roda o executor com `isolation:'worktree'`).
+- **Workflow custom** → todo `agent(...)` que **implementa/commita** leva `isolation:'worktree'`. Planejamento/revisão são read-only e não isolam.
+- **Cadeia de issues dependentes** (milestone; `Depende de: #N`) → isole o **pipeline inteiro** numa worktree dedicada (`git worktree add worktrees/<nome> origin/master`) e rode a série lá. Per-agente-worktree quebraria a cadeia.
+- **Stage sempre por arquivo específico** (`git add <arquivo>`), **nunca `git add -A`** — mesmo isolado, é a segunda barreira contra engolir trabalho alheio.
+- **Antes de qualquer impl workflow no dir principal:** `prismanage agent check list` + `git status` limpo. Árvore suja com trabalho de outro contexto = **PARE**.
+
+## Personas & versão dos agents
+
+Cada papel tem uma **persona nomeada** (`agents.personas` no config) — refira-se por **Nome Sobrenome (Função)**, resolvendo em runtime com `prismanage agent check persona <role>`. Os agents carregam `prismanage_version`/`agent_revision` no frontmatter (invisível à IA); `prismanage setup run claude` compara instalado × template e **avisa quais agents estão desatualizados** (rode com `--overwrite` para atualizar). Roster completo, modos (leve × contas reais) e checklist de provisão: doc `personas-e-versionamento.md` do prismanage.
+
 ## Comandos mais usados
 
 ### Contexto e descoberta
@@ -95,9 +109,19 @@ prismanage github sync done
 # Criar issue
 prismanage github make issue --title "Título" --severity warn
 
-# Dry-run antes de criar
-prismanage github make issue --title "Título" --dry-run
+# Issue de playbook multi-linha em milestone, com dependência sequencial
+# (--body-file lê o corpo de arquivo; --milestone aceita número OU substring do
+#  título; --depends-on emite a linha canônica "Depende de: #N" que a fila lê)
+prismanage github make issue --title "Título" \
+  --body-file ./playbook.md --milestone 9 --depends-on "#623"
+
+# Dry-run antes de criar (valida corpo, milestone e dependências sem chamar o gh)
+prismanage github make issue --title "Título" --body-file ./pb.md --dry-run
 ```
+
+> **NÃO** use `gh issue create` para anexar milestone (o `gh` exige o título
+> exato e recusa o número). O `make issue --milestone <n|texto>` resolve e anexa
+> via REST por número. Para corpos ricos, `--body-file` (não `--body` inline).
 
 ### Specs e docs
 
