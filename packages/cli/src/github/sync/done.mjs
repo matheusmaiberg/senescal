@@ -146,20 +146,43 @@ export default {
       };
     }
 
+    // Antes do merge: se o working dir está NA branch do PR, sair para a branch de
+    // integração. `gh pr merge --delete-branch` apaga a branch atual e deixa o
+    // working dir em detached HEAD — o que faz o merge (bem-sucedido no GitHub)
+    // estourar como erro local não-mapeado e impede o ff do integ.
+    const preTreeClean = git(['status', '--porcelain'], { cwd: repoRoot, allowFail: true }).stdout === '';
+    if (getCurrentBranch(repoRoot) === status.headRefName && preTreeClean) {
+      const co = git(['checkout', integ], { cwd: repoRoot, allowFail: true });
+      if (co.ok) log.info(`Working dir movido para ${integ} antes do merge (evita detached HEAD)`);
+    }
+
     // Merge
     log.info('Fazendo merge...');
-    ghCli(['pr', 'merge', String(pr.number), '--merge', '--delete-branch'], { cwd: repoRoot });
-    log.info('Merge concluído, branch deletada');
+    try {
+      ghCli(['pr', 'merge', String(pr.number), '--merge', '--delete-branch'], { cwd: repoRoot });
+      log.info('Merge concluído, branch deletada');
+    } catch (err) {
+      // gh pode sair não-zero no cleanup LOCAL (ex.: deletar a branch atual) mesmo
+      // com o merge já efetivado no GitHub. Confirma o estado real antes de falhar,
+      // para não mascarar um merge bem-sucedido como "erro não mapeado".
+      const merged = /MERGED/i.test(getPRStatus(pr.number).state);
+      if (!merged) throw err;
+      log.warn(`gh pr merge reportou erro no cleanup local, mas o PR #${pr.number} está MERGED — seguindo: ${err.message}`);
+    }
 
-    // Sincroniza a branch de integração
+    // Sincroniza a branch de integração (robusto a detached HEAD)
     const remote = gitConfig(ctx).remote;
     const fetched = git(['fetch', remote, integ], { cwd: repoRoot, allowFail: true });
     if (!fetched.ok) {
       log.warn(`git fetch falhou (offline?) — pulei a sincronizacao do ${integ}`);
     } else {
-      const onInteg =
+      let onInteg =
         git(['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: repoRoot, allowFail: true }).stdout === integ;
       const treeClean = git(['status', '--porcelain'], { cwd: repoRoot, allowFail: true }).stdout === '';
+      // Se ficou em detached HEAD (ou noutra branch) e a árvore está limpa, volta ao integ.
+      if (!onInteg && treeClean) {
+        onInteg = git(['checkout', integ], { cwd: repoRoot, allowFail: true }).ok;
+      }
       if (onInteg && treeClean) {
         git(['merge', '--ff-only', `${remote}/${integ}`], { cwd: repoRoot, allowFail: true });
         log.info(`${integ} sincronizado (fetch + ff de ${remote}/${integ})`);
