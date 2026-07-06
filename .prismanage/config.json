@@ -14,15 +14,14 @@
   },
   "githubProject": {
     "_note": "Este repo não tem GitHub Project Board configurado. Comandos que exigem board (sync start, sync done, board) degradam com mensagem clara. Rode: prismanage setup run github para provisionar.",
-    "number": 0,
-    "projectId": "",
-    "repoId": "",
-    "statusFieldId": "",
+    "number": 5,
+    "projectId": "PVT_kwHOBxvlyc4Bcqh_",
+    "repoId": "R_kgDOPw1oRQ",
+    "statusFieldId": "PVTSSF_lAHOBxvlyc4Bcqh_zhXRo9k",
     "statusOptions": {
-      "todo": "",
-      "in_progress": "",
-      "done": "",
-      "review": ""
+      "todo": "f75ad846",
+      "in_progress": "47fc9ee4",
+      "done": "98236657"
     },
     "typeOptions": {},
     "customFields": {}
