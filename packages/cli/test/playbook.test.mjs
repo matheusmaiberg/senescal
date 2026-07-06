@@ -40,6 +40,18 @@ test('parseDependsOn: corpo sem a linha', () => {
   assert.deepEqual(parseDependsOn('## Objetivo\nnada aqui'), []);
 });
 
+test('parseDependsOn: seção "## Depende de" com #N em linha separada', () => {
+  assert.deepEqual(parseDependsOn('## Depende de\n\n#623'), [623]);
+});
+
+test('parseDependsOn: seção "## Dependência" com travessão = sem deps', () => {
+  assert.deepEqual(parseDependsOn('## Dependência\n\n—\n\n## Objetivo\nx'), []);
+});
+
+test('parseDependsOn: seção para no próximo heading (não vaza #N de outra seção)', () => {
+  assert.deepEqual(parseDependsOn('## Depende de\n\n#12\n\n## Especificação\nvia #99'), [12]);
+});
+
 // ─── parseGatesBlock ─────────────────────────────────────────────────────────
 
 test('parseGatesBlock: extrai comandos, ignora vazias e comentários', () => {

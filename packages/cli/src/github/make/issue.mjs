@@ -7,7 +7,9 @@
  *
  * Flags:
  *   --title <string>       Título da issue (obrigatório)
- *   --body <string>        Corpo raw (sobrescreve gerado)
+ *   --body <string>        Corpo raw inline (sobrescreve gerado)
+ *   --body-file <path>     Corpo a partir de arquivo (playbook multi-linha); relativo ao cwd
+ *   --depends-on <#N,...>  Emite a linha canônica "Depende de: #N" (se o corpo ainda não tiver)
  *   --severity <error|warn|info>  Para mapeamento de label (default: 'warn')
  *   --labels <l1,l2>       Labels explícitas (merged com severity-mapped)
  *   --assignee <user>      Override de default_assignee do config
@@ -15,9 +17,9 @@
  *   --dry-run              Imprime o que seria criado, sem chamar gh
  */
 
-import { writeFileSync, unlinkSync } from 'node:fs';
+import { writeFileSync, unlinkSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
 import { requireToken, addItemToProject, moveToStatus } from '../lib/github.mjs';
 import { ghCli, sh } from '../lib/sh.mjs';
@@ -33,7 +35,8 @@ export default {
   supports_dry_run: true,
   usage: [
     'prismanage github make issue --title "Bug: X" [--severity error|warn|info]',
-    'prismanage github make issue --title "..." --body "..." --milestone <n|titulo>',
+    'prismanage github make issue --title "..." --body-file ./playbook.md --milestone <n|titulo>',
+    'prismanage github make issue --title "..." --body-file ./pb.md --depends-on "#12,#13"',
     'prismanage github make issue --title "..." --labels l1,l2 --assignee user --dry-run',
   ],
 
@@ -99,18 +102,50 @@ export default {
     const title = prefix ? `${prefix}${rawTitle}` : rawTitle;
 
     // ─── Corpo ─────────────────────────────────────────────────────────────────
-    let body = flags.body
-      ? String(flags.body)
-      : issueBody(
-          {
-            message: rawTitle,
-            severity,
-            fix_hint: null,
-            details: [],
-            open_questions: [],
-          },
-          { plugin: null, repo },
-        );
+    // Precedência: --body (inline) > --body-file (arquivo) > gerado pela severidade.
+    let body;
+    if (flags.body) {
+      body = String(flags.body);
+    } else if (flags['body-file'] !== undefined) {
+      if (flags['body-file'] === true) {
+        return {
+          ok: false,
+          message: '--body-file exige um caminho de arquivo',
+          fix_hint: 'Ex.: --body-file ./playbook.md',
+        };
+      }
+      const bodyFilePath = resolve(process.cwd(), String(flags['body-file']));
+      try {
+        body = readFileSync(bodyFilePath, 'utf-8');
+      } catch (err) {
+        return {
+          ok: false,
+          message: `Não consegui ler --body-file "${flags['body-file']}": ${err.message}`,
+          fix_hint: 'Confira o caminho do arquivo (relativo ao diretório atual).',
+        };
+      }
+    } else {
+      body = issueBody(
+        {
+          message: rawTitle,
+          severity,
+          fix_hint: null,
+          details: [],
+          open_questions: [],
+        },
+        { plugin: null, repo },
+      );
+    }
+
+    // ─── Dependências (--depends-on "#12,#13") ──────────────────────────────────
+    // Emite a linha canônica "Depende de: #N" que `sync deps`/`check queue` leem.
+    // Só injeta se o corpo ainda não declarar dependência (evita duplicar).
+    if (flags['depends-on'] != null && flags['depends-on'] !== true) {
+      const refs = String(flags['depends-on']).match(/\d+/g) ?? [];
+      if (refs.length && !/^>?\s*Depende de:/im.test(body)) {
+        body = `${body.trimEnd()}\n\nDepende de: ${refs.map((n) => `#${n}`).join(', ')}\n`;
+      }
+    }
 
     const bodyCheck = assertNonEmpty(body, 'body');
     if (!bodyCheck.ok) {

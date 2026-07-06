@@ -13,19 +13,38 @@ import { ghCli, ghCliAsync } from './sh.mjs';
 // ─── Parsing puro (sem rede) ─────────────────────────────────────────────────
 
 /**
- * Extrai dependências do texto: linhas "Depende de: #15" / "Depende de: #15, #17".
- * "Depende de: —" ou ausência ⇒ [].
+ * Extrai dependências do texto. Aceita duas formas:
+ *   1. Linha inline (canônica): "Depende de: #15" / "Depende de: #15, #17".
+ *   2. Seção com heading:        "## Depende de" / "## Dependência(s)" / "## Depends on"
+ *      seguida dos #N nas linhas seguintes (até o próximo heading ou fence).
+ * "Depende de: —", "Nenhuma" ou ausência ⇒ [].
  * @param {string} body
  * @returns {number[]} números das issues bloqueadoras (únicos, ordenados)
  */
 export function parseDependsOn(body) {
+  const text = body ?? '';
   const deps = new Set();
-  // Captura até "·", "|" ou fim de linha — "Bloqueia: #M" na mesma linha NÃO é dependência.
-  const re = /^>?\s*Depende de:\s*([^·|\r\n]*)/gim;
-  let m;
-  while ((m = re.exec(body ?? '')) !== null) {
+
+  // Forma canônica: linha inline. Captura até "·", "|" ou fim de linha —
+  // "Bloqueia: #M" na mesma linha NÃO é dependência.
+  const inlineRe = /^>?\s*Depende de:\s*([^·|\r\n]*)/gim;
+  for (const m of text.matchAll(inlineRe)) {
     for (const ref of m[1].matchAll(/#(\d+)/g)) deps.add(Number(ref[1]));
   }
+
+  // Forma tolerante: seção com heading, capturando os #N das linhas seguintes até
+  // o próximo heading ou fence de código. Evita que a dependência se perca quando
+  // o autor escreve a seção em vez da linha inline (regressão pega ao vivo em
+  // `sync deps`: "Nada a sincronizar" apesar de a issue declarar a dependência).
+  const lines = text.split(/\r?\n/);
+  const depHeadingRe = /^#{1,6}\s+(?:Depend[êe]ncias?|Depende de|Depends?\s+on)\b/i;
+  for (let i = 0; i < lines.length; i++) {
+    if (!depHeadingRe.test(lines[i])) continue;
+    for (let j = i + 1; j < lines.length && !/^(?:#{1,6}\s|```)/.test(lines[j]); j++) {
+      for (const ref of lines[j].matchAll(/#(\d+)/g)) deps.add(Number(ref[1]));
+    }
+  }
+
   return [...deps].sort((a, b) => a - b);
 }
 
