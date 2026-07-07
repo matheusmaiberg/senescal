@@ -141,20 +141,24 @@ test('reconcileWorktrees: diretório com arquivos mas sem .git -> orphan-danglin
   const { items, summary } = reconcileWorktrees(input);
   assert.equal(items.length, 1);
   assert.equal(items[0].kind, KIND.ORPHAN_DANGLING);
-  assert.match(items[0].reason, /sem ".git"/);
+  assert.match(items[0].reason, /sem ".git"/i);
   assert.equal(summary[KIND.ORPHAN_DANGLING], 1);
   assert.equal(isPrunable(items[0]), true);
 });
 
-test('reconcileWorktrees: diretório com .git mas fora do "git worktree list" -> orphan-dangling (registro git inconsistente)', () => {
+test('reconcileWorktrees: diretório com .git mas fora do "git worktree list" -> orphan-dangling-gitlink (NUNCA prunável, evita perda de dados)', () => {
   const input = baseInput({
     worktreeDirs: [{ name: 'weird', path: `${WT_ROOT}/weird`, isEmpty: false, hasGitLink: true }],
   });
 
   const { items } = reconcileWorktrees(input);
   assert.equal(items.length, 1);
-  assert.equal(items[0].kind, KIND.ORPHAN_DANGLING);
-  assert.match(items[0].reason, /registro git inconsistente/);
+  assert.equal(items[0].kind, KIND.ORPHAN_DANGLING_GITLINK);
+  assert.match(items[0].reason, /NÃO removido automaticamente/);
+  // Crítico: um dir com ".git" pode ser uma worktree deslistada com trabalho
+  // não-commitado OU um repo git aninhado — apagar = perda de dados. Ele NUNCA
+  // pode entrar na lista de auto-prune (regressão do bug pego no review Opus).
+  assert.equal(isPrunable(items[0]), false);
 });
 
 // ─── branch mergeada (stale) ─────────────────────────────────────────────────

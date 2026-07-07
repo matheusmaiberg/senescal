@@ -164,6 +164,41 @@ test('prune (real): remove SÓ dirs vazios/dangling + registro fantasma; nunca t
   }
 });
 
+test('prune (real): dir com ".git" (repo aninhado / worktree deslistada) NUNCA é apagado — só avisado [regressão: perda de dados]', async () => {
+  // Cenário reproduzido pelo review Opus: um diretório sob worktrees/ que
+  // contém um ".git" mas NÃO está em `git worktree list` — pode ser um repo git
+  // ANINHADO independente com trabalho não-commitado, ou uma worktree que o git
+  // DESLISTOU deixando o working copy. Antes do fix era classificado como
+  // orphan-dangling (prunável) e apagado com rmSync recursive/force = perda
+  // irrecuperável. Agora é orphan-dangling-gitlink: só AVISO.
+  const root = repoOnMaster('prune-gitlink-');
+  try {
+    const ctx = makeCtx({ root });
+    const nested = nodePath.join(root, 'worktrees', 'nested-repo');
+    fsSync.mkdirSync(nested, { recursive: true });
+    initRepo(nested); // cria nested/.git — repositório independente
+    fsSync.writeFileSync(nodePath.join(nested, 'IMPORTANT_WORK.txt'), 'trabalho não-commitado', 'utf8');
+
+    const r = await prune.run(ctx);
+
+    assert.equal(r.ok, true, JSON.stringify(r.failed));
+    // O dir, o trabalho não-commitado e o .git aninhado seguem intactos.
+    assert.ok(fsSync.existsSync(nested), 'dir com ".git" NÃO pode ser apagado pelo prune');
+    assert.ok(
+      fsSync.existsSync(nodePath.join(nested, 'IMPORTANT_WORK.txt')),
+      'trabalho não-commitado dentro do dir com ".git" deve sobreviver',
+    );
+    assert.ok(fsSync.existsSync(nodePath.join(nested, '.git')), 'o ".git" aninhado deve sobreviver');
+    // Nunca consta como removido; aparece como AVISO com o kind seguro.
+    assert.equal(r.removed.some((x) => x.includes('nested-repo')), false, 'nunca deve constar como removido');
+    const warn = r.warnings.find((w) => w.name === 'nested-repo');
+    assert.ok(warn, 'dir com ".git" deve aparecer como AVISO (não removido)');
+    assert.equal(warn.kind, KIND.ORPHAN_DANGLING_GITLINK);
+  } finally {
+    fsSync.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('prune (real): idempotente — 2ª chamada não remove nada de novo, mas mantém os avisos', async () => {
   const root = repoOnMaster('prune-idem-');
   try {

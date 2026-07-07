@@ -38,8 +38,12 @@
  *                                 registro (registro zerado/perdido, ou
  *                                 worktree ad hoc fora da convenção `agent/*`).
  *   - orphan-empty              — diretório vazio, não é worktree git.
- *   - orphan-dangling           — diretório com arquivos mas sem vínculo
- *                                 `.git` — cópia órfã.
+ *   - orphan-dangling           — diretório com arquivos mas SEM nenhum `.git`
+ *                                 — cópia órfã (resíduo de fs; prunável).
+ *   - orphan-dangling-gitlink   — diretório COM `.git` mas fora do `git worktree
+ *                                 list` (worktree deslistada com trabalho, ou
+ *                                 repo git aninhado) — NUNCA removido
+ *                                 automaticamente, só avisado (perda de dados).
  *   - orphan-registry           — entrada fantasma no registro: nenhuma
  *                                 worktree git corresponde a ela.
  */
@@ -53,6 +57,7 @@ export const KIND = Object.freeze({
   ORPHAN_UNTRACKED_WORKTREE: 'orphan-untracked-worktree',
   ORPHAN_EMPTY: 'orphan-empty',
   ORPHAN_DANGLING: 'orphan-dangling',
+  ORPHAN_DANGLING_GITLINK: 'orphan-dangling-gitlink',
   ORPHAN_REGISTRY: 'orphan-registry',
 });
 
@@ -221,6 +226,22 @@ export function reconcileWorktrees(input = {}) {
           root: rootLabel,
           reason: `diretório vazio em ${label}/ — não é worktree git (git worktree prune não limpa isto)`,
         });
+      } else if (d.hasGitLink) {
+        // Tem ".git" (arquivo-gitlink OU pasta de repo) mas NÃO está em `git
+        // worktree list`: pode ser uma worktree DESLISTADA cujo working copy
+        // ainda tem trabalho não-commitado, OU um repositório git ANINHADO
+        // independente. Apagar qualquer um dos dois = PERDA DE DADOS
+        // irrecuperável. NUNCA remover automaticamente — fica FORA de
+        // PRUNABLE_KINDS (só AVISO; o dono confere e remove à mão se for lixo).
+        items.push({
+          kind: KIND.ORPHAN_DANGLING_GITLINK,
+          name: d.name,
+          path: d.path,
+          branch: null,
+          registered: false,
+          root: rootLabel,
+          reason: `diretório em ${label}/ tem ".git" mas não aparece em "git worktree list" — pode ser worktree deslistada (com trabalho não-commitado) ou repo git aninhado; NÃO removido automaticamente, confira e apague à mão se for resíduo`,
+        });
       } else {
         items.push({
           kind: KIND.ORPHAN_DANGLING,
@@ -229,9 +250,7 @@ export function reconcileWorktrees(input = {}) {
           branch: null,
           registered: false,
           root: rootLabel,
-          reason: d.hasGitLink
-            ? `diretório em ${label}/ tem ".git" mas não aparece em "git worktree list" — registro git inconsistente`
-            : `diretório em ${label}/ com arquivos mas sem ".git"/branch — cópia órfã (não é worktree git válida)`,
+          reason: `diretório em ${label}/ com arquivos mas SEM ".git"/branch — cópia órfã (não é worktree git válida)`,
         });
       }
     }

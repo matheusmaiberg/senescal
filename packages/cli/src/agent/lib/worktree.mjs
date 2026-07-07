@@ -49,8 +49,23 @@ export function validateName(name) {
 
 // ── Caminhos ─────────────────────────────────────────────────────────────────
 
+/**
+ * Sanitiza o `worktreesDir` configurado. Um valor vazio, `.`, absoluto ou com
+ * `..` faria `worktreesRoot()` colidir com a raiz do projeto (ou escapar dela)
+ * — e aí o GC varreria os SUBDIRETÓRIOS da raiz (docs/, dist/, ...), podendo
+ * classificar um subdir vazio/sem-`.git` como órfão e apagá-lo. Nesses casos
+ * cai no default seguro `worktrees` em vez de confiar na config.
+ */
+function safeWorktreesDir(configured) {
+  const d = typeof configured === 'string' ? configured.trim() : '';
+  if (!d || d === '.' || path.isAbsolute(d) || d.split(/[/\\]/).includes('..')) {
+    return DEFAULTS.worktreesDir;
+  }
+  return d;
+}
+
 export function worktreesRoot(ctx) {
-  return path.join(ctx.paths.root, agentConfig(ctx).worktreesDir);
+  return path.join(ctx.paths.root, safeWorktreesDir(agentConfig(ctx).worktreesDir));
 }
 export function worktreePath(ctx, name) {
   return path.join(worktreesRoot(ctx), name);

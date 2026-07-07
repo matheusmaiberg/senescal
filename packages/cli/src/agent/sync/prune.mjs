@@ -30,8 +30,31 @@
 
 import { rmSync } from 'node:fs';
 import path from 'node:path';
-import { agentConfig, gatherGcInput, registryDelete, git } from '../lib/worktree.mjs';
+import {
+  agentConfig,
+  gatherGcInput,
+  registryDelete,
+  git,
+  worktreesRoot,
+  claudeWorktreesRoot,
+} from '../lib/worktree.mjs';
 import { reconcileWorktrees, KIND } from '../lib/worktrees.mjs';
+
+/**
+ * Guarda de escopo destrutivo: um path só pode ser apagado se resolver para
+ * ESTRITAMENTE DENTRO de `worktrees/` ou `.claude/worktrees/` (nunca a própria
+ * raiz de worktrees, nunca a raiz do projeto, nunca um ancestral). Defesa em
+ * profundidade — mesmo que a classificação produza um item malformado, o
+ * `rmSync` só roda dentro do território do GC.
+ */
+function isInsideWorktreeRoots(targetPath, ctx) {
+  if (!targetPath) return false;
+  const resolved = path.resolve(targetPath);
+  return [worktreesRoot(ctx), claudeWorktreesRoot(ctx)]
+    .filter(Boolean)
+    .map((r) => path.resolve(r))
+    .some((root) => resolved !== root && resolved.startsWith(root + path.sep));
+}
 
 export default {
   name: 'agent-sync-prune',
@@ -49,7 +72,12 @@ export default {
 
     const toDelete = items.filter((i) => i.kind === KIND.ORPHAN_EMPTY || i.kind === KIND.ORPHAN_DANGLING);
     const ghostRegistry = items.filter((i) => i.kind === KIND.ORPHAN_REGISTRY);
-    const warnOnly = items.filter((i) => i.kind === KIND.ORPHAN_UNTRACKED_WORKTREE || i.kind === KIND.STALE);
+    const warnOnly = items.filter(
+      (i) =>
+        i.kind === KIND.ORPHAN_UNTRACKED_WORKTREE ||
+        i.kind === KIND.STALE ||
+        i.kind === KIND.ORPHAN_DANGLING_GITLINK,
+    );
     const active = items.filter((i) => i.kind === KIND.ACTIVE);
 
     if (dryRun) {
@@ -78,11 +106,17 @@ export default {
     const failed = [];
 
     for (const item of toDelete) {
-      // Defesa extra: nunca apagar algo que resolva pra raiz do projeto, mesmo
-      // que um bug futuro na classificação produza um item malformado — esta
-      // é a única operação verdadeiramente destrutiva do comando.
+      // Defesa extra: esta é a única operação verdadeiramente destrutiva do
+      // comando. Recusa qualquer path que (a) seja a raiz do projeto ou (b) não
+      // esteja ESTRITAMENTE dentro de worktrees/ ou .claude/worktrees/ — mesmo
+      // que um bug futuro na classificação produza um item malformado, o rmSync
+      // nunca escapa do território do GC.
       if (!item.path || path.resolve(item.path) === rootResolved) {
         failed.push(`${item.path ?? '(sem path)'}: recusado — caminho suspeito (igual à raiz do projeto)`);
+        continue;
+      }
+      if (!isInsideWorktreeRoots(item.path, ctx)) {
+        failed.push(`${item.path}: recusado — fora de worktrees/ e .claude/worktrees/ (guarda de escopo)`);
         continue;
       }
       try {
