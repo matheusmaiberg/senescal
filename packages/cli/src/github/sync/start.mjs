@@ -32,6 +32,8 @@ import { inferType, inferBranchPrefix } from '../lib/text.mjs';
 
 import { STATUS_OPTIONS, START_DATE_FIELD_ID, REQUIRE_MILESTONE, TYPE_OPTIONS, PROJECT_NUMBER } from '../lib/config.mjs';
 import { ghCli, git } from '../lib/sh.mjs';
+import { findWorktreeForBranch } from '../../lib/git.mjs';
+import { resolve } from 'node:path';
 import { getActiveMilestone, setIssueMilestone } from '../lib/milestones.mjs';
 import { assertNonEmpty } from '../../lib/validation.mjs';
 
@@ -120,12 +122,20 @@ export default {
         };
       }
 
-      log.info(`Criando branch: ${branch}`);
-      try {
-        git(['checkout', '-b', branch], { cwd: repoRoot });
-      } catch {
-        log.warn(`Branch ${branch} já existe, fazendo checkout`);
-        git(['checkout', branch], { cwd: repoRoot });
+      // Worktree-aware: se a branch já está com checkout numa OUTRA worktree (ex.:
+      // aberta via `agent sync start`), NÃO faça checkout aqui — git recusa a mesma
+      // branch em 2 worktrees. Reusa a worktree existente.
+      const existingWt = findWorktreeForBranch(repoRoot, branch);
+      if (existingWt && resolve(existingWt.path) !== resolve(repoRoot)) {
+        log.info(`Branch ${branch} já está na worktree ${existingWt.path} — reusando (sem novo checkout).`);
+      } else {
+        log.info(`Criando branch: ${branch}`);
+        try {
+          git(['checkout', '-b', branch], { cwd: repoRoot });
+        } catch {
+          log.warn(`Branch ${branch} já existe, fazendo checkout`);
+          git(['checkout', branch], { cwd: repoRoot });
+        }
       }
 
       log.info('Marcando estado: pipeline:implementing');
@@ -157,7 +167,13 @@ export default {
           `Branch: ${branch}`,
           `Milestone: ${meta.milestone ? `#${meta.milestone.number} "${meta.milestone.title}"` : '—'}`,
         ],
-        next_command: `Agent(github-implementor, model=sonnet) com o body da #${issue.number} → prismanage github check gates ${issue.number}`,
+        next_command: (() => {
+          const wt = findWorktreeForBranch(repoRoot, branch);
+          const impl = `Agent(github-implementor, model=sonnet) com o body da #${issue.number} → prismanage github check gates ${issue.number}`;
+          return wt && resolve(wt.path) !== resolve(repoRoot)
+            ? `A branch ${branch} está com checkout na worktree ${wt.path} — implemente LÁ (cwd nessa worktree), sem git checkout em outro dir. ${impl}`
+            : impl;
+        })(),
       };
     }
 

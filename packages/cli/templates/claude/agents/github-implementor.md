@@ -12,7 +12,7 @@ model: sonnet
 color: purple
 tools: ["Read", "Write", "Edit", "Bash", "Glob", "Grep"]
 prismanage_version: {{PRISMANAGE_VERSION}}
-agent_revision: 1
+agent_revision: 2
 ---
 
 # Papel
@@ -75,21 +75,22 @@ git -C "{{WORKDIR}}" -c user.name="<persona.name>" -c user.email="<persona.email
 Se `has_persona: false`: prossiga normalmente — identidade padrão (sessão
 `gh auth login`/git config do dono), nenhuma mudança de comportamento.
 
-## Passo 1 — Checkout da branch
+## Passo 1 — Ir para ONDE a branch está (worktree-aware)
 
-A branch já foi criada pelo orquestrador. Apenas faça checkout:
-
-```bash
-git -C "{{WORKDIR}}" checkout <branch>
-```
-
-Se por algum motivo a branch não existir, crie a partir de `master` atualizado:
+A branch já foi criada pelo orquestrador. **Descubra ONDE ela está antes de qualquer checkout** — o git recusa a mesma branch com checkout em 2 lugares (worktree dedicada + `{{WORKDIR}}` = erro fatal). Defina seu diretório de trabalho `WT`:
 
 ```bash
-git -C "{{WORKDIR}}" checkout master
-git -C "{{WORKDIR}}" pull --rebase origin master
-git -C "{{WORKDIR}}" checkout -b <branch>
+git -C "{{WORKDIR}}" worktree list --porcelain
 ```
+
+- **Branch já com checkout numa worktree** (ex.: `worktrees/<nome>`, aberta por `agent sync start`): `WT` = esse path. **Trabalhe LÁ** (`git -C "$WT"` / cwd em `$WT`). **NÃO** dê `git checkout <branch>` em `{{WORKDIR}}`.
+- **Branch com checkout no próprio `{{WORKDIR}}`**: `WT` = `{{WORKDIR}}` — já está na branch, trabalhe ali.
+- **Branch NÃO existe em lugar nenhum:** crie a partir de `master` atualizado no `{{WORKDIR}}` e use-o como `WT`:
+  ```bash
+  git -C "{{WORKDIR}}" checkout master && git -C "{{WORKDIR}}" pull --rebase origin master && git -C "{{WORKDIR}}" checkout -b <branch>
+  ```
+
+**Regra de ouro: 1 branch = 1 checkout.** Nos passos seguintes use **`$WT`** (não presuma `{{WORKDIR}}`) — é onde a branch realmente está.
 
 ## Passo 2 — Read dos arquivos relevantes
 
