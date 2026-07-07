@@ -1,5 +1,52 @@
 # Changelog
 
+## v0.9.0 — 2026-07-07
+
+### Features
+
+- **cli**: issues-from-spec hierarquico por default (1 TG = 1 sub-issue) + assignee robusto (6b599d8)
+- **cli**: provisiona node_modules na worktree (agent sync start) — junction/symlink desacoplado (cd8b5ab)
+- **cli**: GC de worktrees — agent sync prune + reconciliacao registro x git x fs no agent check list (07e88e8)
+- **cli**: guarda anti-colisao no workflow implement-milestone-issues (e2fb808)
+- **cli**: versionamento de agents (prismanage_version/agent_revision) + deteccao de staleness (21770c3)
+- **cli**: --body-file/--depends-on em github make issue + parseDependsOn tolerante a heading (0d4976d)
+- **cli**: templates .claude — Passo 0 (identidade) nos 4 agentes + fase Classify nas workflows (6940ce2)
+- **cli**: diagnóstico de personas — checkPersonaTokens() + setup check personas (aa5a47b)
+- **cli**: agent check persona/roster — leitura de identidade em runtime (04634c1)
+- **cli**: github sync comment — plugin genérico de "postar como persona" (cdd95f7)
+- **cli**: github sync review — header genérico + --role (persona) (21bccc3)
+- **cli**: thread opts.shOpts em createIssueComment/patchIssueComment/listIssueComments (fdd04bf)
+- **cli**: sistema de personas — mapa papel→identidade real, config-driven (782e63d)
+- **cli**: sh/shAsync aceitam opts.env (base p/ identidade por persona) (4bfd84e)
+- **cli**: list token-eficiente para IA, sem --json (4625b95)
+- **setup**: setup-checks (env/next/wrangler/cloudflare) + sync de secrets Coolify/Cloudflare/GitHub (39c3df6)
+
+### Fixes
+
+- **agent**: prune nunca apaga diretório com ".git" (perda de dados) (eaec43e)
+- **cli**: next_command + github-implementor worktree-aware (evita colisao de checkout) (498fc0a)
+- **cli**: branch protection config-driven + --skip-protection no setup run github (4c49e81)
+- **cli**: sync done robusto a detached HEAD apos merge de PR (0ad7723)
+- **hooks**: resolver CJS reconhece .prismanage/config.json (+ config.local, fallback legado) (38f6c0f)
+- **hook**: check-secrets allowlist de host local no matcher de URL (correcao de falso-positivo) (3f3feec)
+
+### Docs
+
+- **json-to-text-output**: fecha D-01..D-04 (dono) — TG-01 desbloqueada (330b86a)
+- **cli**: skill prismanage.md — isolamento multi-sessao, personas/versao e uso de --body-file/--depends-on (d923be1)
+- **cli**: documenta o schema agents.personas no template de config (9a1dd09)
+- **spec**: PRD do rip-out global do --json (json-to-text-output) (d5af585)
+
+### Chores
+
+- provisiona GitHub Project #5 do prismanage.ai (setup run github --skip-protection) (4d502f9)
+- **release**: npm v0.8.0 — sistema de personas GitHub por agente (91dca61)
+
+### Outros
+
+- Merge pull request #12 from matheusmaiberg/docs/json-to-text-prd (cd5052b)
+- list compacto sem --json (token-efficient p/ IA) (ea4b028)
+
 ## v0.8.0 — 2026-07-04
 
 ### Features
