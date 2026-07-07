@@ -32,6 +32,7 @@ import { REPO_ID, STATUS_OPTIONS } from '../lib/config.mjs';
 import { resolveFeatureDir } from '#lib/specs';
 import { getActiveMilestone } from '../lib/milestones.mjs';
 import { issuesConfig } from '../../lib/issues.mjs';
+import { extractTasks } from '../lib/spec-tasks.mjs';
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
 
@@ -47,18 +48,6 @@ function parseFrontmatter(text) {
     fm[mm[1]] = v;
   }
   return fm;
-}
-
-function extractTasks(tasksContent) {
-  const tasks = [];
-  for (const line of tasksContent.split(/\r?\n/)) {
-    const m = line.match(/^\s*[-*]\s+\[[ xX~!]\]\s+(.*)$/);
-    if (m) {
-      const text = m[1].trim().replace(/\s+#.*$/, '').trim();
-      if (text) tasks.push(text);
-    }
-  }
-  return tasks;
 }
 
 function findExistingIssue(title) {
@@ -86,10 +75,17 @@ function createIssue({ title, body, labels, assignee, milestoneTitle }) {
   try {
     const args = ['issue', 'create', '--title', title, '--body-file', tmp];
     if (labels.length) args.push('--label', labels.join(','));
-    if (assignee) args.push('--assignee', assignee);
     if (milestoneTitle) args.push('--milestone', milestoneTitle);
 
-    const url = sh('gh', args);
+    // Assignee é best-effort: um login inválido (ex.: nome de exibição do
+    // `owner:` da spec) NÃO deve derrubar a criação — retenta sem ele.
+    let url;
+    try {
+      url = sh('gh', assignee ? [...args, '--assignee', assignee] : args);
+    } catch (err) {
+      if (!assignee) throw err;
+      url = sh('gh', args);
+    }
     const number = Number(url.split('/').pop());
     const id = JSON.parse(ghCli(['issue', 'view', String(number), '--json', 'id'])).id;
     return { number, url, id };
@@ -192,7 +188,11 @@ export default {
     const severity = flags.severity ?? 'warn';
     const severityLabel = iCfg.labels[severity] ?? '';
     const labels = [severityLabel].filter(Boolean);
-    const assignee = owner || iCfg.default_assignee || '';
+    // `owner` do status.md é um NOME de exibição (quem decide), NÃO um login
+    // GitHub — o assignee precisa ser um login válido, então prefere o
+    // `default_assignee` do config. (createIssue ainda trata assignee inválido
+    // como best-effort, defesa em profundidade.)
+    const assignee = iCfg.default_assignee || owner || '';
     const milestone = getActiveMilestone();
     const milestoneTitle = milestone?.title ?? null;
 
@@ -219,7 +219,7 @@ export default {
         labels.length ? `Labels: ${labels.join(', ')}` : null,
         '',
         `Sub-issues (${tasks.length}):`,
-        ...tasks.slice(0, 20).map((t) => `  - ${t}`),
+        ...tasks.slice(0, 20).map((t) => `  - ${t.title}`),
       ].filter(Boolean);
       return {
         ok: true,
@@ -281,7 +281,7 @@ export default {
     const skipped = [];
 
     for (const task of tasks) {
-      const subTitle = `${featureName} — ${task}`.slice(0, 256);
+      const subTitle = `${featureName} — ${task.title}`.slice(0, 256);
       const existing = findExistingIssue(subTitle);
       if (existing) {
         skipped.push(`#${existing.number}: ${subTitle}`);
@@ -291,7 +291,8 @@ export default {
       const subBody = [
         `Sub-issue de #${parent.number} para a feature \`${featureName}\`.`,
         '',
-        `**Tarefa:** ${task}`,
+        `**Tarefa:** ${task.title}`,
+        ...(task.body ? ['', task.body] : []),
         '',
         '## Spec',
         `- PRD: docs/especificacoes/${relFeature}/prd.md`,

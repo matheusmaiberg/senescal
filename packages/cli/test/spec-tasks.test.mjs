@@ -1,0 +1,62 @@
+/**
+ * Testes do parser PURO de tasks.md (github/lib/spec-tasks.mjs).
+ * Sem fs/gh/config — só string→estrutura, o ponto do desacoplamento.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { extractTasks } from '../src/github/lib/spec-tasks.mjs';
+
+test('hierárquico: 1 heading ### com checkboxes = 1 tarefa (não 1 por checkbox)', () => {
+  const md = [
+    '## FASE 1',
+    '### TG-01 — Foo · EARS: X-001',
+    '- [ ] Test: a',
+    '- [ ] Impl: b',
+    '- [ ] Review: c',
+    '### TG-02 — Bar',
+    '- [ ] só uma',
+  ].join('\n');
+  const tasks = extractTasks(md);
+  assert.equal(tasks.length, 2);
+  assert.equal(tasks[0].title, 'TG-01 — Foo · EARS: X-001');
+  assert.match(tasks[0].body, /Test: a/);
+  assert.match(tasks[0].body, /Review: c/);
+  assert.equal(tasks[1].title, 'TG-02 — Bar');
+});
+
+test('hierárquico: checkboxes soltos sob ## (pré-req/DoD) NÃO viram tarefa', () => {
+  const md = [
+    '## Pré-requisitos',
+    '- [ ] fechar D-01',
+    '### TG-01 — Foo',
+    '- [ ] a',
+    '## Definition of Done',
+    '- [ ] tudo verde',
+  ].join('\n');
+  const tasks = extractTasks(md);
+  assert.equal(tasks.length, 1);
+  assert.equal(tasks[0].title, 'TG-01 — Foo');
+});
+
+test('hierárquico: heading ### SEM checkbox não vira tarefa', () => {
+  const md = ['### Contexto (sem checkbox)', 'texto', '### TG-01', '- [ ] a'].join('\n');
+  assert.deepEqual(extractTasks(md).map((t) => t.title), ['TG-01']);
+});
+
+test('flat (fallback): sem grupos-com-checkbox → 1 checkbox = 1 tarefa', () => {
+  const tasks = extractTasks(['- [ ] tarefa um', '- [ ] tarefa dois'].join('\n'));
+  assert.equal(tasks.length, 2);
+  assert.equal(tasks[0].title, 'tarefa um');
+  assert.equal(tasks[0].body, '');
+});
+
+test('flat: remove sufixo "#..." e ignora checkbox vazio', () => {
+  const tasks = extractTasks('- [ ] faz X  # nota\n- [ ]   ');
+  assert.equal(tasks.length, 1);
+  assert.equal(tasks[0].title, 'faz X');
+});
+
+test('vazio/nullish → []', () => {
+  assert.deepEqual(extractTasks(''), []);
+  assert.deepEqual(extractTasks(undefined), []);
+});
