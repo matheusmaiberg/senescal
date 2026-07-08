@@ -82,6 +82,7 @@ import {
   findIssueWithMetadata as _findIssueWithMetadata,
   findIssueOrDraftByTitle as _findIssueOrDraftByTitle,
   batchGetIssueStates as _batchGetIssueStates,
+  batchGetIssueInfos as _batchGetIssueInfos,
   listProjectItems as _listProjectItems,
   listProjectItemsAsync as _listProjectItemsAsync,
 } from './queries.mjs';
@@ -160,6 +161,18 @@ export function addNativeBlockedBy(issueNumber, blockingIssueId) {
  */
 export function batchGetIssueStates(issueNumbers) {
   return _batchGetIssueStates(REPO_OWNER, REPO_NAME, issueNumbers);
+}
+
+/**
+ * Busca estado E título de múltiplas issues em uma única query GraphQL aliased.
+ * Mesmo custo de rede de batchGetIssueStates (1 round-trip); usado onde o
+ * título dos bloqueadores é necessário além do estado (issue #31).
+ *
+ * @param {number[]} issueNumbers
+ * @returns {Map<number, { state: string, title: string|null }>}
+ */
+export function batchGetIssueInfos(issueNumbers) {
+  return _batchGetIssueInfos(REPO_OWNER, REPO_NAME, issueNumbers);
 }
 
 export { withRetry, updateDraftIssueBody } from './mutations.mjs';

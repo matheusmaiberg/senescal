@@ -30,12 +30,14 @@
 
 import fsSync from 'node:fs';
 import nodePath from 'node:path';
-import { requireToken, listProjectItemsAsync } from '../lib/github.mjs';
+import { requireToken, listProjectItemsAsync, hasJournalMarker } from '../lib/github.mjs';
 import { REPO_OWNER, REPO_NAME, repoPath } from '../lib/config.mjs';
 import { getCurrentBranch } from '../lib/sh.mjs';
 import { execRESTAsync } from '../lib/transport/graphql.mjs';
 import { getActiveMilestone, getActiveMilestoneDocPath, listMilestonesAsync, resolveMilestoneDocPath, milestoneSlug } from '../lib/milestones.mjs';
 import { HEADER_RE } from '../sync/review.mjs';
+import { issueRef, truncTitle, ageLabel } from '../lib/text.mjs';
+import { parseJournalEntries } from '../lib/cycle.mjs';
 
 /**
  * Retorna o caminho relativo docs/milestones/<arquivo>.md para o milestone ativo.
@@ -51,11 +53,7 @@ function buildAge(distDir) {
   try {
     const indexHtml = nodePath.join(distDir, 'index.html');
     const stat = fsSync.statSync(indexHtml);
-    const ageMins = Math.round((Date.now() - stat.mtimeMs) / 60000);
-    if (ageMins < 60) return `${ageMins}min atrás`;
-    const ageH = Math.round(ageMins / 60);
-    if (ageH < 24) return `${ageH}h atrás`;
-    return `${Math.round(ageH / 24)}d atrás`;
+    return ageLabel(stat.mtimeMs);
   } catch {
     return null;
   }
@@ -232,6 +230,55 @@ export function isMergeReadyState(mergeableState) {
   return mergeableState === 'clean';
 }
 
+/**
+ * Rótulo compacto das tasks In Progress: até `cap` itens com título
+ * truncado, excedente vira ` +N`. Vazio → 'sem task'.
+ * Ex.: `#427 "UI admin de tarifas", #430 "…" +2`.
+ * @param {Array<{ number?: number, title?: string }>} inProgress
+ * @param {number} [cap=3]
+ * @returns {string}
+ */
+export function summarizeTasksLabel(inProgress, cap = 3) {
+  const list = inProgress ?? [];
+  if (list.length === 0) return 'sem task';
+  const shown = list.slice(0, cap).map((t) => (t.number ? issueRef(t.number, t.title) : truncTitle(t.title, 20)));
+  const extra = list.length > cap ? ` +${list.length - cap}` : '';
+  return shown.join(', ') + extra;
+}
+
+/**
+ * Formata a "última ação" a partir do PR mergeado mais recente e/ou da
+ * última entrada do diário da issue In Progress — a mais RECENTE vence.
+ * Entrada de diário sem hora assume 00:00Z (mesma convenção de lib/cycle.mjs).
+ * Nenhuma fonte válida → null (caller omite do resumo).
+ * @param {{ number:number, title:string, mergedAt:string }|null} mergedPr
+ * @param {{ issue:{number:number,title:string}, entry:{date:string,time:string|null,stage:string} }|null} journal
+ * @param {number} [nowMs=Date.now()]
+ * @returns {string|null}  ex.: `PR #684 "fix(payments): GatewayConf…" merged 3h atrás`
+ *                             `#683 "reconcile multi-gateway…" → review (diário) 5h atrás`
+ */
+export function formatLastAction(mergedPr, journal, nowMs = Date.now()) {
+  const candidates = [];
+  if (mergedPr?.mergedAt) {
+    candidates.push({
+      ts: new Date(mergedPr.mergedAt).getTime(),
+      label: `PR ${issueRef(mergedPr.number, mergedPr.title)} merged`,
+    });
+  }
+  const e = journal?.entry;
+  if (e?.date) {
+    candidates.push({
+      ts: new Date(`${e.date}T${e.time ?? '00:00'}:00Z`).getTime(),
+      label: `${issueRef(journal.issue.number, journal.issue.title)} → ${e.stage} (diário)`,
+    });
+  }
+  const valid = candidates.filter((c) => Number.isFinite(c.ts));
+  if (valid.length === 0) return null;
+  valid.sort((a, b) => b.ts - a.ts);
+  const age = ageLabel(valid[0].ts, nowMs);
+  return age ? `${valid[0].label} ${age}` : valid[0].label;
+}
+
 export default {
   name: 'github-check-context',
   description: 'Contexto da sessão: branch, PR, board task, reviews pendentes, build age',
@@ -256,7 +303,7 @@ export default {
 
     const repo = `${REPO_OWNER}/${REPO_NAME}`;
 
-    const [prResult, boardResult, milestonesResult, ciRunsResult, openPrsResult] = await Promise.allSettled([
+    const [prResult, boardResult, milestonesResult, ciRunsResult, openPrsResult, lastMergedResult] = await Promise.allSettled([
       // Item 2: gh pr list → REST /pulls?head=owner:branch (zero spawn)
       (async () => {
         const prs = await execRESTAsync(
@@ -314,6 +361,17 @@ export default {
           draft: p.draft ?? false,
         }));
       })(),
+      // Item 6 (issue #31): último PR MERGEADO — fonte da "última ação".
+      (async () => {
+        const closed = await execRESTAsync(
+          `${repoPath('pulls')}?state=closed&sort=updated&direction=desc&per_page=10`,
+          { paginate: false }
+        );
+        const merged = (closed ?? []).filter((p) => p.merged_at);
+        if (merged.length === 0) return null;
+        merged.sort((a, b) => new Date(b.merged_at) - new Date(a.merged_at));
+        return { number: merged[0].number, title: merged[0].title, mergedAt: merged[0].merged_at };
+      })(),
     ]);
 
     const pr = prResult.status === 'fulfilled' ? prResult.value : null;
@@ -321,6 +379,7 @@ export default {
     const allMilestones = milestonesResult.status === 'fulfilled' ? milestonesResult.value : [];
     const failedRuns = ciRunsResult.status === 'fulfilled' ? ciRunsResult.value : [];
     const openPRs = openPrsResult.status === 'fulfilled' ? openPrsResult.value : [];
+    const lastMergedPr = lastMergedResult.status === 'fulfilled' ? lastMergedResult.value : null;
 
     // ── --agent-format: output estruturado para injeção em prompt de subagente ──
     // Retorna texto plano key: value e encerra — sem as etapas pesadas (board, CI).
@@ -353,8 +412,10 @@ export default {
           const issues = await execRESTAsync(
             `${repoPath('issues')}?milestone=${activeMilestone.number}&state=open&per_page=100`
           );
-          const numbers = issues.filter(i => !i.pull_request).map(i => i.number);
-          issuesAbertas = numbers.length > 0 ? numbers.join(',') : 'nenhuma';
+          const openIssues = issues.filter(i => !i.pull_request);
+          issuesAbertas = openIssues.length > 0
+            ? openIssues.map(i => issueRef(i.number, i.title)).join(' · ')
+            : 'nenhuma';
         } catch { /* best-effort */ }
       }
 
@@ -396,6 +457,13 @@ export default {
       }
     } catch { /* best-effort */ }
 
+    // listProjectItemsAsync retorna number PRÉ-FORMATADO ("#31"/"(draft)") — normaliza
+    // p/ int puro (REST paths e issueRef montam o próprio "#N"; título #31 continua correto).
+    const boardIssueNumber = (t) => {
+      const n = Number(String(t?.number ?? '').replace(/^#/, ''));
+      return Number.isFinite(n) ? n : undefined;
+    };
+
     // ── 3. Reviews + 5. Jobs de CI em paralelo ────────────────────────────────
 
     // Branch viva = atual, integração, ou com PR aberto. Qualquer falha de CI em
@@ -410,6 +478,7 @@ export default {
     let reviewItems = [];
     let ciErrors = [];
     let mergeReady = [];
+    let lastJournal = null;
 
     await Promise.all([
       // Item 4: gh pr view --json reviews,comments → 2 fetches REST paralelos (zero spawn)
@@ -455,6 +524,21 @@ export default {
         }));
         mergeReady = detailed.filter(Boolean);
       })(),
+      // Diário da issue In Progress (issue #31) — última entrada = último sync state/journal.
+      (async () => {
+        const target = inProgress[0];
+        const targetNumber = boardIssueNumber(target);
+        if (!targetNumber) return;
+        try {
+          const comments = await execRESTAsync(repoPath('issues', targetNumber, 'comments'));
+          const journal = (comments ?? []).find((c) => hasJournalMarker(c.body));
+          if (!journal) return;
+          const entries = parseJournalEntries(journal.body);
+          if (entries.length) {
+            lastJournal = { issue: { number: targetNumber, title: target.title }, entry: entries[entries.length - 1] };
+          }
+        } catch { /* best-effort */ }
+      })(),
     ]);
 
     const reviewSummary = summarizeReviews(reviewItems);
@@ -485,7 +569,7 @@ export default {
       details.push('');
       details.push(`▲ Pronto p/ merge (${mergeReady.length}) — oportunidade paralela:`);
       for (const p of mergeReady) {
-        const title = p.title.length > 50 ? `${p.title.slice(0, 49)}…` : p.title;
+        const title = truncTitle(p.title, 50);
         const q = p.title.trim().split(/\s+/).filter(Boolean).slice(0, 3).join(' ');
         details.push(`  • PR #${p.number} MERGEABLE ✓ checks verdes — ${title}`);
         details.push(`    → prismanage github sync done "${q}"`);
@@ -502,6 +586,10 @@ export default {
     } else {
       details.push(`Board: nenhuma task In Progress`);
     }
+
+    const lastAction = formatLastAction(lastMergedPr, lastJournal);
+    details.push('');
+    details.push(`Última ação: ${lastAction ?? 'indisponível (sem PR mergeado nem entrada de diário)'}`);
 
     // Milestones — todos, com o ativo destacado
     details.push('');
@@ -569,9 +657,9 @@ export default {
 
     const branchLabel = isDetached ? 'detached' : branch;
     const prLabel = pr ? `PR #${pr.number}` : 'sem PR';
-    const taskLabel = inProgress.length
-      ? inProgress.map(t => (t.number ? `#${t.number}` : t.title.slice(0, 20))).join(', ')
-      : 'sem task';
+    const taskLabel = summarizeTasksLabel(
+      inProgress.map((t) => ({ number: boardIssueNumber(t), title: t.title })),
+    );
     const reviewLabel = reviewSummary.label; // já traz gravidade (bot/pr-reviewer/humano)
     const buildLabel = age ? `build ${age}` : 'sem build';
     const ciLabel = ciSummaryLabel(ciErrors); // distingue reais de stale
@@ -579,8 +667,11 @@ export default {
     // Recomendação de ação PARALELA no topo do resumo (issue #27): o session-rehydrate
     // espelha esta mensagem, então PRs prontos p/ merge viram a 1ª coisa que o agente vê.
     const parts = [branchLabel, prLabel, taskLabel, reviewLabel, buildLabel, ciLabel];
+    if (lastAction) parts.push(`últ. ação: ${lastAction}`);
     if (mergeReady.length) {
-      parts.unshift(`▲ ${mergeReady.length} pronto p/ merge (${mergeReady.map(p => `#${p.number}`).join(',')})`);
+      const shown = mergeReady.slice(0, 3).map((p) => issueRef(p.number, p.title, 30)).join(', ');
+      const extra = mergeReady.length > 3 ? ` +${mergeReady.length - 3}` : '';
+      parts.unshift(`▲ ${mergeReady.length} pronto p/ merge (${shown}${extra})`);
     }
 
     return {

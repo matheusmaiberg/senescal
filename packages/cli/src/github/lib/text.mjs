@@ -45,3 +45,48 @@ export function inferBranchPrefix(title) {
   const prefix = beforeColon.split('(')[0].trim();
   return VALID_PREFIXES.has(prefix) ? prefix : 'feat';
 }
+
+// ─── Formatação de referências e idades (issue #31) ─────────────────────────
+
+/**
+ * Trunca um título para caber em linha de resumo (~40 chars).
+ * null/undefined → ''. O sufixo '…' conta dentro do limite.
+ * @param {string|null|undefined} title
+ * @param {number} [max=40]
+ * @returns {string}
+ */
+export function truncTitle(title, max = 40) {
+  const t = String(title ?? '').trim();
+  if (t.length <= max) return t;
+  return t.slice(0, max - 1).trimEnd() + '…';
+}
+
+/**
+ * Referência exibível de issue/PR: `#31 "título truncado"`.
+ * Sem título → só `#31` (nunca aspas vazias).
+ * @param {number} number
+ * @param {string|null|undefined} title
+ * @param {number} [max=40]
+ * @returns {string}
+ */
+export function issueRef(number, title, max = 40) {
+  const t = truncTitle(title, max);
+  return t ? `#${number} "${t}"` : `#${number}`;
+}
+
+/**
+ * Idade legível de um timestamp (ISO string ou ms):
+ * "5min atrás" · "3h atrás" · "2d atrás". Inválido → null (caller omite).
+ * @param {string|number} ts
+ * @param {number} [nowMs=Date.now()]
+ * @returns {string|null}
+ */
+export function ageLabel(ts, nowMs = Date.now()) {
+  const t = typeof ts === 'number' ? ts : new Date(ts).getTime();
+  if (!Number.isFinite(t)) return null;
+  const mins = Math.max(0, Math.round((nowMs - t) / 60000));
+  if (mins < 60) return `${mins}min atrás`;
+  const h = Math.round(mins / 60);
+  if (h < 24) return `${h}h atrás`;
+  return `${Math.round(h / 24)}d atrás`;
+}
