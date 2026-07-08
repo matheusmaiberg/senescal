@@ -5,12 +5,18 @@
  *          prismanage github check context --agent-format
  *
  * Agrega em uma chamada:
- *   - Branch atual
+ *   - Branch atual (ou `detached (master-fixo)` quando em detached HEAD)
  *   - PR aberto (número, título, draft/open, URL)
+ *   - PRs prontos p/ merge (mergeable_state=clean) — oportunidade PARALELA no topo
  *   - Task(s) In Progress no board
- *   - Resumo de reviews pendentes
+ *   - Reviews classificadas por autor (bot/pr-reviewer/humano) e gravidade (bloqueante?)
+ *   - Falhas de CI atribuídas à branch + flag stale (branch mergeada/deletada)
  *   - Idade do build em dist/
  *   - Todos os milestones do repositório (ativo destacado)
+ *
+ * As contagens vêm ANOTADAS com a interpretação ("é sinal ou ruído?") para que o
+ * consumidor — humano OU o hook session-rehydrate que espelha esta saída — não
+ * precise queimar calls extras só para triar (issue #27).
  *
  * Com --agent-format: retorna texto plano pronto para injetar no prompt de
  * um subagente (REPO, WORKDIR, MILESTONE_ATIVO, MILESTONES, MILESTONE_DOC,
@@ -29,6 +35,7 @@ import { REPO_OWNER, REPO_NAME, repoPath } from '../lib/config.mjs';
 import { getCurrentBranch } from '../lib/sh.mjs';
 import { execRESTAsync } from '../lib/transport/graphql.mjs';
 import { getActiveMilestone, getActiveMilestoneDocPath, listMilestonesAsync, resolveMilestoneDocPath, milestoneSlug } from '../lib/milestones.mjs';
+import { HEADER_RE } from '../sync/review.mjs';
 
 /**
  * Retorna o caminho relativo docs/milestones/<arquivo>.md para o milestone ativo.
@@ -96,6 +103,135 @@ function milestonesSummary(all) {
   }
 }
 
+// ─── Classificação de gravidade (issue #27) ────────────────────────────────────
+// Enriquecem as contagens cruas de reviews/CI com a interpretação ("é sinal ou
+// ruído?") para que o consumidor — humano OU o hook session-rehydrate que espelha
+// esta saída — não precise queimar calls extras para triar.
+
+// A detecção do pr-reviewer reusa o HEADER_RE canônico de sync/review.mjs
+// (importado acima): /^## 🔍 Review c(\d+) — (.+) — (approve|needs_fixes|reject)\b/.
+// Grupo 2 = assinatura (persona/modelo, QUALQUER — não hardcode "pr-reviewer · opus"),
+// grupo 3 = verdict. Assim personas e modelo config-overridável ainda são detectados.
+
+/**
+ * Nome amigável de um autor-bot a partir do login.
+ * cloudflare-...[bot] → "Cloudflare"; github-actions[bot] → "GitHub Actions".
+ * @param {string} login
+ * @returns {string}
+ */
+export function friendlyBotName(login) {
+  const l = (login ?? '').toLowerCase();
+  if (l.includes('cloudflare')) return 'Cloudflare';
+  if (l.includes('github-actions')) return 'GitHub Actions';
+  if (l.includes('dependabot')) return 'Dependabot';
+  if (l.includes('vercel')) return 'Vercel';
+  return (login ?? 'bot').replace(/\[bot\]$/i, '');
+}
+
+/**
+ * Classifica um review/comment por autor (bot | pr-reviewer | humano) e se é
+ * bloqueante. Bloqueante = review CHANGES_REQUESTED ou pr-reviewer com verdict
+ * needs_fixes/reject. Bots (deploy/CI) nunca bloqueiam por convenção.
+ * @param {{ state?: string, body?: string, user?: { login?: string, type?: string } }} item
+ * @returns {{ kind: 'bot'|'pr-reviewer'|'humano', blocking: boolean, botName: string|null }}
+ */
+export function classifyReview(item) {
+  const login = item?.user?.login ?? '';
+  const isBot = item?.user?.type === 'Bot' || /\[bot\]$/i.test(login);
+  const reviewMatch = (item?.body ?? '').match(HEADER_RE);
+
+  let kind = 'humano';
+  if (reviewMatch) kind = 'pr-reviewer'; // qualquer comentário com header assinado é do reviewer
+  else if (isBot) kind = 'bot';
+
+  let blocking = false;
+  if (item?.state === 'CHANGES_REQUESTED') blocking = true;
+  if (reviewMatch) {
+    const verdict = reviewMatch[3]; // approve | needs_fixes | reject (grupo 3 do HEADER_RE)
+    if (verdict === 'needs_fixes' || verdict === 'reject') blocking = true;
+    else if (verdict === 'approve') blocking = false;
+  }
+  if (kind === 'bot') blocking = false; // deploy/CI bots são não-bloqueantes
+
+  return { kind, blocking, botName: kind === 'bot' ? friendlyBotName(login) : null };
+}
+
+/**
+ * Sumariza reviews/comments classificados em uma linha legível com gravidade.
+ * Ex.: "1 review (Cloudflare·não-bloq)" · "2 reviews (1 pr-reviewer ✗ · 1 humano)".
+ * @param {Array<object>} items
+ * @returns {{ label: string, blocking: boolean, count: number }}
+ */
+export function summarizeReviews(items) {
+  const list = items ?? [];
+  if (list.length === 0) return { label: 'sem reviews', blocking: false, count: 0 };
+
+  const classified = list.map(classifyReview);
+  const blocking = classified.some(c => c.blocking);
+  const counts = { 'pr-reviewer': 0, humano: 0, bot: 0 };
+  const botNames = new Set();
+  for (const c of classified) {
+    counts[c.kind]++;
+    if (c.botName) botNames.add(c.botName);
+  }
+
+  // Prefixa a contagem só quando > 1 (evita "1 review (1 Cloudflare)" redundante).
+  const pfx = (count) => (count > 1 ? `${count} ` : '');
+  const parts = [];
+  if (counts['pr-reviewer']) {
+    const blk = classified.some(c => c.kind === 'pr-reviewer' && c.blocking);
+    parts.push(`${pfx(counts['pr-reviewer'])}pr-reviewer${blk ? ' ✗' : ''}`);
+  }
+  if (counts.humano) parts.push(`${pfx(counts.humano)}humano${counts.humano > 1 ? 's' : ''}`);
+  if (counts.bot) {
+    const who = botNames.size === 1 ? [...botNames][0] : `bot${counts.bot > 1 ? 's' : ''}`;
+    parts.push(`${pfx(counts.bot)}${who}·não-bloq`);
+  }
+
+  const n = list.length;
+  return { label: `${n} ${n === 1 ? 'review' : 'reviews'} (${parts.join(' · ')})`, blocking, count: n };
+}
+
+/**
+ * Anota falhas de CI com flag stale. Uma branch está "viva" se é a atual, a de
+ * integração, ou tem PR aberto; qualquer outra é presumida mergeada/deletada.
+ * @param {Array<{ name: string, branch: string, url: string }>} failedRuns
+ * @param {Set<string>|Iterable<string>} liveBranches
+ * @returns {Array<{ name: string, branch: string, url: string, stale: boolean }>}
+ */
+export function annotateCiErrors(failedRuns, liveBranches) {
+  const live = liveBranches instanceof Set ? liveBranches : new Set(liveBranches ?? []);
+  return (failedRuns ?? []).map(run => ({
+    ...run,
+    stale: !!run.branch && !live.has(run.branch),
+  }));
+}
+
+/**
+ * Resume as falhas de CI distinguindo reais de stale (branch mergeada/deletada).
+ * Ex.: "3 CI err (stale)" · "1 CI err" · "1 CI err + 2 stale" · "CI ok".
+ * @param {Array<{ stale?: boolean }>} ciErrors
+ * @returns {string}
+ */
+export function ciSummaryLabel(ciErrors) {
+  const list = ciErrors ?? [];
+  if (list.length === 0) return 'CI ok';
+  const stale = list.filter(e => e.stale).length;
+  const real = list.length - stale;
+  if (real === 0) return `${list.length} CI err (stale)`;
+  if (stale === 0) return `${list.length} CI err`;
+  return `${real} CI err + ${stale} stale`;
+}
+
+/**
+ * mergeable_state === 'clean' → mergeable, checks verdes e sem review bloqueante.
+ * @param {string|null|undefined} mergeableState
+ * @returns {boolean}
+ */
+export function isMergeReadyState(mergeableState) {
+  return mergeableState === 'clean';
+}
+
 export default {
   name: 'github-check-context',
   description: 'Contexto da sessão: branch, PR, board task, reviews pendentes, build age',
@@ -103,7 +239,7 @@ export default {
   when: ['manual'],
   supports_dry_run: false, // read-only — dry-run não se aplica
 
-  async run({ log, paths, args }) {
+  async run({ log, paths, args, config }) {
     const auth = requireToken();
     if (!auth.ok) {
       return { ok: false, message: auth.error, fix_hint: 'Execute: gh auth login' };
@@ -120,7 +256,7 @@ export default {
 
     const repo = `${REPO_OWNER}/${REPO_NAME}`;
 
-    const [prResult, boardResult, milestonesResult, ciRunsResult] = await Promise.allSettled([
+    const [prResult, boardResult, milestonesResult, ciRunsResult, openPrsResult] = await Promise.allSettled([
       // Item 2: gh pr list → REST /pulls?head=owner:branch (zero spawn)
       (async () => {
         const prs = await execRESTAsync(
@@ -164,12 +300,27 @@ export default {
             conclusion: r.conclusion,
           }));
       })(),
+      // Item 5 (issue #27): PRs abertos — alimenta stale-detection de CI (branch viva?)
+      // e o scan de merge-ready. 1 página (per_page=20, paginate:false), zero spawn.
+      (async () => {
+        const list = await execRESTAsync(
+          `${repoPath('pulls')}?state=open&per_page=20`,
+          { paginate: false }
+        );
+        return (list ?? []).map(p => ({
+          number: p.number,
+          title: p.title,
+          head: p.head?.ref ?? null,
+          draft: p.draft ?? false,
+        }));
+      })(),
     ]);
 
     const pr = prResult.status === 'fulfilled' ? prResult.value : null;
     const allBoardItems = boardResult.status === 'fulfilled' ? boardResult.value : [];
     const allMilestones = milestonesResult.status === 'fulfilled' ? milestonesResult.value : [];
     const failedRuns = ciRunsResult.status === 'fulfilled' ? ciRunsResult.value : [];
+    const openPRs = openPrsResult.status === 'fulfilled' ? openPrsResult.value : [];
 
     // ── --agent-format: output estruturado para injeção em prompt de subagente ──
     // Retorna texto plano key: value e encerra — sem as etapas pesadas (board, CI).
@@ -247,9 +398,18 @@ export default {
 
     // ── 3. Reviews + 5. Jobs de CI em paralelo ────────────────────────────────
 
-    let reviewCount = 0;
-    let hasChangesRequested = false;
+    // Branch viva = atual, integração, ou com PR aberto. Qualquer falha de CI em
+    // OUTRA branch é presumida stale (mergeada/deletada) — o caso real que gerou
+    // "3 CI erros" que eram branches já mergeadas (issue #27).
+    const integrationBranch = config?.agents?.integrationBranch ?? 'master';
+    const isDetached = !branch || branch.trim() === '' || branch === 'HEAD';
+    const liveBranches = new Set(
+      [branch, integrationBranch, 'master', ...openPRs.map(p => p.head)].filter(Boolean)
+    );
+
+    let reviewItems = [];
     let ciErrors = [];
+    let mergeReady = [];
 
     await Promise.all([
       // Item 4: gh pr view --json reviews,comments → 2 fetches REST paralelos (zero spawn)
@@ -260,20 +420,44 @@ export default {
             execRESTAsync(repoPath('pulls', pr.number, 'reviews')),
             execRESTAsync(repoPath('issues', pr.number, 'comments')),
           ]);
-          // REST reviews: { state, body, submitted_at, user } — normaliza para shape consumido
-          const reviews = (reviewsData ?? []).filter(r => STATE_ICON[r.state] != null && r.body?.trim());
-          const comments = (commentsData ?? []).filter(c => c.body?.trim());
-          reviewCount = reviews.length + comments.length;
-          hasChangesRequested = reviews.some(r => r.state === 'CHANGES_REQUESTED');
+          // REST reviews: { state, body, submitted_at, user } — normaliza p/ classifyReview
+          const reviews = (reviewsData ?? [])
+            .filter(r => STATE_ICON[r.state] != null && r.body?.trim())
+            .map(r => ({ state: r.state, body: r.body, user: r.user }));
+          const comments = (commentsData ?? [])
+            .filter(c => c.body?.trim())
+            .map(c => ({ state: undefined, body: c.body, user: c.user }));
+          reviewItems = [...reviews, ...comments];
         } catch { /* best-effort */ }
       })(),
-      // Resumo de CI: usa apenas os dados já disponíveis do run list (name, headBranch, url).
-      // Elimina os 3× gh run view (cada um ~1.3s) que dominavam a fase 2.
+      // CI: anota cada falha com a branch de origem + flag stale (issue #27).
       // Detalhe de jobs fica disponível via `gh run view <id>` manual se necessário.
       (async () => {
-        ciErrors = failedRuns.map(run => ({ name: run.name, branch: run.headBranch, url: run.url, failedJobs: [] }));
+        ciErrors = annotateCiErrors(
+          failedRuns.map(run => ({ name: run.name, branch: run.headBranch, url: run.url })),
+          liveBranches
+        );
+      })(),
+      // Merge-ready scan (issue #27): surfaça PRs prontos p/ merge como oportunidade
+      // PARALELA — não só o → próximo LINEAR da fila. GET pulls/{n} p/ mergeable_state
+      // (a lista não traz), cap 8, em paralelo, best-effort (unknown → ignorado).
+      (async () => {
+        // Exclui o PR da branch atual — já aparece na seção PR; aqui só oportunidades PARALELAS.
+        const candidates = openPRs.filter(p => !p.draft && p.number !== pr?.number).slice(0, 8);
+        const detailed = await Promise.all(candidates.map(async p => {
+          try {
+            const full = (await execRESTAsync(repoPath('pulls', p.number), { paginate: false }))?.[0];
+            if (full && isMergeReadyState(full.mergeable_state)) {
+              return { number: p.number, title: p.title, head: p.head };
+            }
+          } catch { /* best-effort */ }
+          return null;
+        }));
+        mergeReady = detailed.filter(Boolean);
       })(),
     ]);
+
+    const reviewSummary = summarizeReviews(reviewItems);
 
     // ── 4. Build age ──────────────────────────────────────────────────────────
 
@@ -283,8 +467,8 @@ export default {
 
     const details = [];
 
-    // Branch
-    details.push(`Branch: ${branch}`);
+    // Branch — em detached HEAD (modelo master-fixo) o campo vinha VAZIO (issue #27)
+    details.push(`Branch: ${isDetached ? 'detached (master-fixo)' : branch}`);
 
     // PR
     if (pr) {
@@ -293,6 +477,19 @@ export default {
       details.push(`  ${pr.url}`);
     } else {
       details.push(`PR: nenhum aberto → prismanage github sync pr <substring> para criar`);
+    }
+
+    // Merge-ready (issue #27): oportunidade PARALELA no topo — PRs verdes esperando
+    // merge que o → próximo LINEAR da fila esconderia.
+    if (mergeReady.length) {
+      details.push('');
+      details.push(`▲ Pronto p/ merge (${mergeReady.length}) — oportunidade paralela:`);
+      for (const p of mergeReady) {
+        const title = p.title.length > 50 ? `${p.title.slice(0, 49)}…` : p.title;
+        const q = p.title.trim().split(/\s+/).filter(Boolean).slice(0, 3).join(' ');
+        details.push(`  • PR #${p.number} MERGEABLE ✓ checks verdes — ${title}`);
+        details.push(`    → prismanage github sync done "${q}"`);
+      }
     }
 
     // Board
@@ -337,15 +534,15 @@ export default {
       }
     }
 
-    // Reviews
+    // Reviews — classificadas por autor (bot/pr-reviewer/humano) e gravidade (issue #27)
     details.push('');
     if (!pr) {
       details.push('Reviews: N/A (sem PR)');
-    } else if (reviewCount === 0) {
+    } else if (reviewSummary.count === 0) {
       details.push('Reviews: nenhuma pendente');
     } else {
-      const changesLabel = hasChangesRequested ? ' ✗ CHANGES REQUESTED' : '';
-      details.push(`Reviews: ${reviewCount} pendente(s)${changesLabel} → prismanage github check reviews --json`);
+      const blk = reviewSummary.blocking ? ' ✗ BLOQUEANTE → prismanage github check reviews' : '';
+      details.push(`Reviews: ${reviewSummary.label}${blk}`);
     }
 
     // Build
@@ -356,34 +553,39 @@ export default {
       details.push(`Build: dist/ não encontrado → prismanage build run full`);
     }
 
-    // CI
+    // CI — cada falha atribuída à branch + flag stale (branch mergeada/deletada) (issue #27)
     details.push('');
     if (ciErrors.length === 0) {
       details.push('CI: sem erros recentes');
     } else {
       for (const run of ciErrors) {
-        details.push(`CI ✗ [${run.branch}] ${run.name}`);
-        for (const { job, steps } of run.failedJobs) {
-          const stepList = steps.length ? ` → ${steps.join(', ')}` : '';
-          details.push(`  • ${job}${stepList}`);
-        }
+        const staleTag = run.stale ? ' [stale: branch mergeada/deletada]' : '';
+        details.push(`CI ✗ [${run.branch || '—'}] ${run.name}${staleTag}`);
         details.push(`  ${run.url}`);
       }
     }
 
     // ── Mensagem de resumo ────────────────────────────────────────────────────
 
+    const branchLabel = isDetached ? 'detached' : branch;
     const prLabel = pr ? `PR #${pr.number}` : 'sem PR';
     const taskLabel = inProgress.length
       ? inProgress.map(t => (t.number ? `#${t.number}` : t.title.slice(0, 20))).join(', ')
       : 'sem task';
-    const reviewLabel = reviewCount ? `${reviewCount} review(s)` : 'sem reviews';
+    const reviewLabel = reviewSummary.label; // já traz gravidade (bot/pr-reviewer/humano)
     const buildLabel = age ? `build ${age}` : 'sem build';
-    const ciLabel = ciErrors.length ? `${ciErrors.length} CI erro(s)` : 'CI ok';
+    const ciLabel = ciSummaryLabel(ciErrors); // distingue reais de stale
+
+    // Recomendação de ação PARALELA no topo do resumo (issue #27): o session-rehydrate
+    // espelha esta mensagem, então PRs prontos p/ merge viram a 1ª coisa que o agente vê.
+    const parts = [branchLabel, prLabel, taskLabel, reviewLabel, buildLabel, ciLabel];
+    if (mergeReady.length) {
+      parts.unshift(`▲ ${mergeReady.length} pronto p/ merge (${mergeReady.map(p => `#${p.number}`).join(',')})`);
+    }
 
     return {
       ok: true,
-      message: `${branch} · ${prLabel} · ${taskLabel} · ${reviewLabel} · ${buildLabel} · ${ciLabel}`,
+      message: parts.join(' · '),
       details,
     };
   },
