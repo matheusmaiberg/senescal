@@ -20,7 +20,7 @@ let _tokenCache = null;
 /**
  * Verifica se o token GitHub está disponível.
  * Ordem de resolução:
- *   1. `GITHUB_TOKEN` / `GH_TOKEN` do ambiente (padrão gh) — ZERO spawn.
+ *   1. `GH_TOKEN` / `GITHUB_TOKEN` do ambiente (mesma precedência do gh) — ZERO spawn.
  *   2. Fallback: spawn de `gh auth token`.
  * Honrar a env elimina o spawn (~143ms) pago por TODO processo do CLI — e como
  * cada invocação é um processo novo (cadeia de hooks, comandos de agente), a env
@@ -33,9 +33,10 @@ export function requireToken() {
   if (_tokenCache !== null) return _tokenCache;
 
   // 1. Token do ambiente vence sobre o spawn (comportamento padrão do próprio gh).
-  //    Usa o primeiro NÃO-vazio (GITHUB_TOKEN precede GH_TOKEN); whitespace num
-  //    não mascara o outro válido.
-  const envToken = [process.env.GITHUB_TOKEN, process.env.GH_TOKEN]
+  //    Usa o primeiro NÃO-vazio na MESMA ordem do gh — GH_TOKEN precede GITHUB_TOKEN
+  //    (`gh help environment`; e o projeto injeta identidade via GH_TOKEN em
+  //    resolveCommentIdentity). Whitespace num slot não mascara o outro válido.
+  const envToken = [process.env.GH_TOKEN, process.env.GITHUB_TOKEN]
     .map(t => (t ?? '').trim())
     .find(Boolean);
   if (envToken) {

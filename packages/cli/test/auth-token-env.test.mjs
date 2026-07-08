@@ -48,15 +48,15 @@ test('requireToken: cai para GH_TOKEN quando GITHUB_TOKEN ausente', async () => 
   });
 });
 
-test('requireToken: GITHUB_TOKEN precede GH_TOKEN quando ambos válidos', async () => {
-  await withEnv({ GITHUB_TOKEN: 'ghp_primary', GH_TOKEN: 'ghp_secondary' }, async () => {
+test('requireToken: GH_TOKEN precede GITHUB_TOKEN (mesma ordem do gh)', async () => {
+  await withEnv({ GH_TOKEN: 'ghp_gh', GITHUB_TOKEN: 'ghp_github' }, async () => {
     const r = (await freshRequireToken('c'))();
-    assert.equal(r.token, 'ghp_primary');
+    assert.equal(r.token, 'ghp_gh');
   });
 });
 
-test('requireToken: whitespace no GITHUB_TOKEN não mascara GH_TOKEN válido', async () => {
-  await withEnv({ GITHUB_TOKEN: '   ', GH_TOKEN: 'ghp_valido' }, async () => {
+test('requireToken: whitespace no GH_TOKEN (slot de maior precedência) não mascara GITHUB_TOKEN válido', async () => {
+  await withEnv({ GH_TOKEN: '   ', GITHUB_TOKEN: 'ghp_valido' }, async () => {
     const r = (await freshRequireToken('d'))();
     assert.equal(r.ok, true);
     assert.equal(r.token, 'ghp_valido');
