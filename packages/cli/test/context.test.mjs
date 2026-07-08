@@ -58,6 +58,15 @@ test('classifyReview: pr-reviewer needs_fixes é bloqueante', () => {
   assert.equal(c.blocking, true);
 });
 
+test('classifyReview: pr-reviewer detectado com assinatura/modelo NÃO-default (regressão #27)', () => {
+  // Header assinado com persona custom + modelo sonnet (config-overridável) — o HEADER_RE
+  // canônico casa qualquer assinatura no grupo 2; não pode rebaixar p/ humano não-bloqueante.
+  const body = '## 🔍 Review c1 — Revisor Chefe · sonnet — needs_fixes\n\nbug Y';
+  const c = classifyReview({ state: 'COMMENTED', body, user: { login: 'kimi', type: 'User' } });
+  assert.equal(c.kind, 'pr-reviewer');
+  assert.equal(c.blocking, true);
+});
+
 test('classifyReview: pr-reviewer approve NÃO é bloqueante', () => {
   const body = '## 🔍 Review c2 — pr-reviewer · opus — approve\n\nok';
   const c = classifyReview({ body, user: { login: 'orquestrador' } });

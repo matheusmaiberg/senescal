@@ -35,6 +35,7 @@ import { REPO_OWNER, REPO_NAME, repoPath } from '../lib/config.mjs';
 import { getCurrentBranch } from '../lib/sh.mjs';
 import { execRESTAsync } from '../lib/transport/graphql.mjs';
 import { getActiveMilestone, getActiveMilestoneDocPath, listMilestonesAsync, resolveMilestoneDocPath, milestoneSlug } from '../lib/milestones.mjs';
+import { HEADER_RE } from '../sync/review.mjs';
 
 /**
  * Retorna o caminho relativo docs/milestones/<arquivo>.md para o milestone ativo.
@@ -107,11 +108,10 @@ function milestonesSummary(all) {
 // ruído?") para que o consumidor — humano OU o hook session-rehydrate que espelha
 // esta saída — não precise queimar calls extras para triar.
 
-/**
- * Header do comentário de review do pr-reviewer (mesmo padrão de lib/cycle.mjs).
- * Grupo 1 = ciclo; grupo 2 = verdict (approve|needs_fixes|reject).
- */
-const REVIEW_HEADER_RE = /^## 🔍 Review c(\d+) — pr-reviewer · opus — (\w+)/m;
+// A detecção do pr-reviewer reusa o HEADER_RE canônico de sync/review.mjs
+// (importado acima): /^## 🔍 Review c(\d+) — (.+) — (approve|needs_fixes|reject)\b/.
+// Grupo 2 = assinatura (persona/modelo, QUALQUER — não hardcode "pr-reviewer · opus"),
+// grupo 3 = verdict. Assim personas e modelo config-overridável ainda são detectados.
 
 /**
  * Nome amigável de um autor-bot a partir do login.
@@ -138,21 +138,18 @@ export function friendlyBotName(login) {
 export function classifyReview(item) {
   const login = item?.user?.login ?? '';
   const isBot = item?.user?.type === 'Bot' || /\[bot\]$/i.test(login);
-  const reviewMatch = (item?.body ?? '').match(REVIEW_HEADER_RE);
+  const reviewMatch = (item?.body ?? '').match(HEADER_RE);
 
   let kind = 'humano';
-  if (reviewMatch) kind = 'pr-reviewer';
+  if (reviewMatch) kind = 'pr-reviewer'; // qualquer comentário com header assinado é do reviewer
   else if (isBot) kind = 'bot';
 
   let blocking = false;
   if (item?.state === 'CHANGES_REQUESTED') blocking = true;
   if (reviewMatch) {
-    const verdict = (reviewMatch[2] ?? '').toLowerCase();
-    if (verdict.startsWith('needs') || verdict === 'reject' || verdict === 'changes_requested') {
-      blocking = true;
-    } else if (verdict.startsWith('approve')) {
-      blocking = false;
-    }
+    const verdict = reviewMatch[3]; // approve | needs_fixes | reject (grupo 3 do HEADER_RE)
+    if (verdict === 'needs_fixes' || verdict === 'reject') blocking = true;
+    else if (verdict === 'approve') blocking = false;
   }
   if (kind === 'bot') blocking = false; // deploy/CI bots são não-bloqueantes
 
@@ -445,7 +442,8 @@ export default {
       // PARALELA — não só o → próximo LINEAR da fila. GET pulls/{n} p/ mergeable_state
       // (a lista não traz), cap 8, em paralelo, best-effort (unknown → ignorado).
       (async () => {
-        const candidates = openPRs.filter(p => !p.draft).slice(0, 8);
+        // Exclui o PR da branch atual — já aparece na seção PR; aqui só oportunidades PARALELAS.
+        const candidates = openPRs.filter(p => !p.draft && p.number !== pr?.number).slice(0, 8);
         const detailed = await Promise.all(candidates.map(async p => {
           try {
             const full = (await execRESTAsync(repoPath('pulls', p.number), { paginate: false }))?.[0];
@@ -488,7 +486,7 @@ export default {
       details.push(`▲ Pronto p/ merge (${mergeReady.length}) — oportunidade paralela:`);
       for (const p of mergeReady) {
         const title = p.title.length > 50 ? `${p.title.slice(0, 49)}…` : p.title;
-        const q = p.title.split(/\s+/).slice(0, 3).join(' ');
+        const q = p.title.trim().split(/\s+/).filter(Boolean).slice(0, 3).join(' ');
         details.push(`  • PR #${p.number} MERGEABLE ✓ checks verdes — ${title}`);
         details.push(`    → prismanage github sync done "${q}"`);
       }
