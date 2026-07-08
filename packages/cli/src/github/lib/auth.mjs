@@ -18,14 +18,33 @@ import { loadManageConfig } from '#lib/manage-config';
 let _tokenCache = null;
 
 /**
- * Verifica se o token GitHub está disponível via gh CLI.
- * Memoizado por processo: a primeira chamada faz o spawn de `gh auth token`;
- * todas as seguintes retornam o valor em memória (~600ms poupados por chamada).
+ * Verifica se o token GitHub está disponível.
+ * Ordem de resolução:
+ *   1. `GH_TOKEN` / `GITHUB_TOKEN` do ambiente (mesma precedência do gh) — ZERO spawn.
+ *   2. Fallback: spawn de `gh auth token`.
+ * Honrar a env elimina o spawn (~143ms) pago por TODO processo do CLI — e como
+ * cada invocação é um processo novo (cadeia de hooks, comandos de agente), a env
+ * torna o token um recurso de sessão em vez de um cold-start por comando.
+ * Memoizado por processo (`_tokenCache`): chamadas seguintes retornam da memória.
  *
  * @returns {{ ok: true, token: string } | { ok: false, token: null, error: string }}
  */
 export function requireToken() {
   if (_tokenCache !== null) return _tokenCache;
+
+  // 1. Token do ambiente vence sobre o spawn (comportamento padrão do próprio gh).
+  //    Usa o primeiro NÃO-vazio na MESMA ordem do gh — GH_TOKEN precede GITHUB_TOKEN
+  //    (`gh help environment`; e o projeto injeta identidade via GH_TOKEN em
+  //    resolveCommentIdentity). Whitespace num slot não mascara o outro válido.
+  const envToken = [process.env.GH_TOKEN, process.env.GITHUB_TOKEN]
+    .map(t => (t ?? '').trim())
+    .find(Boolean);
+  if (envToken) {
+    _tokenCache = { ok: true, token: envToken };
+    return _tokenCache;
+  }
+
+  // 2. Fallback: pergunta ao gh CLI.
   try {
     const token = ghCli(['auth', 'token'], { timeout: 5000 });
     if (!token) {
