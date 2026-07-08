@@ -15,13 +15,37 @@
 
 import {
   listMilestoneIssues,
-  batchGetIssueStates,
+  batchGetIssueInfos,
   getNativeBlockedByAsync,
   parseDependsOn,
   topoSort,
   validatePlaybook,
 } from '../lib/github.mjs';
 import { requireAuth, resolveMilestoneArg } from '../lib/plugin-kit.mjs';
+import { issueRef, truncTitle } from '../lib/text.mjs';
+
+/**
+ * Constrói o next_command anotado com alvo (#N "título") e milestone.
+ * Ramos: sync deps (comando puro, sem anotação) · playbook incompleto ·
+ * próxima pronta · aguardando bloqueadores. Pura — testável sem rede.
+ * @param {{ needsDepsSync: boolean, milestoneNumber: number, milestoneTitle: string|null, firstBroken: object|null, next: object|null, queue: Array<object>, titleOf: (n:number) => string|null }} args
+ * @returns {string|null}
+ */
+export function buildQueueNextCommand({ needsDepsSync, milestoneNumber, milestoneTitle, firstBroken, next, queue, titleOf }) {
+  const ms = milestoneTitle
+    ? `milestone #${milestoneNumber} "${truncTitle(milestoneTitle)}"`
+    : `milestone #${milestoneNumber}`;
+  if (needsDepsSync) return `prismanage github sync deps --milestone ${milestoneNumber}`;
+  if (firstBroken) {
+    return `spec-planner (fable) completa a issue ${issueRef(firstBroken.number, firstBroken.title)}: falta ${firstBroken.playbook_missing.join('; ')} — ${ms}`;
+  }
+  if (next) return `prismanage github check playbook ${next.number} — alvo: ${issueRef(next.number, next.title)} · ${ms}`;
+  if (queue.length) {
+    const blockers = queue[0].open_blockers.map((d) => issueRef(d, titleOf(d))).join(', ');
+    return `aguardar fechamento de ${blockers} — ${ms}`;
+  }
+  return null;
+}
 
 export default {
   name: 'github-check-queue',
@@ -62,8 +86,8 @@ export default {
       };
     }
 
-    // Pré-popular cache com os estados das issues do milestone (já conhecidos).
-    const stateCache = new Map(all.map((i) => [i.number, i.state]));
+    // Pré-popular cache com estado + título das issues do milestone (já conhecidos).
+    const infoCache = new Map(all.map((i) => [i.number, { state: i.state, title: i.title }]));
 
     // Paraleliza os lookups de dependências nativas (N spawns seriais → 1 round-trip via fetch).
     const nativeDepsResults = await Promise.all(
@@ -77,17 +101,18 @@ export default {
       const textDeps = parseDependsOn(workItems[idx].body);
       const allDeps = [...new Set([...native.map((d) => d.number), ...textDeps])];
       for (const n of allDeps) {
-        if (!stateCache.has(n)) unknownNumbers.add(n);
+        if (!infoCache.has(n)) unknownNumbers.add(n);
       }
     }
 
-    // Batch: 1 query aliased para todos os bloqueadores desconhecidos.
+    // Batch: 1 query aliased para todos os bloqueadores desconhecidos (estado + título).
     if (unknownNumbers.size > 0) {
-      const batchResult = batchGetIssueStates([...unknownNumbers]);
-      for (const [n, state] of batchResult) stateCache.set(n, state);
+      const batchResult = batchGetIssueInfos([...unknownNumbers]);
+      for (const [n, info] of batchResult) infoCache.set(n, info);
     }
 
-    const stateOf = (n) => stateCache.get(n) ?? 'unknown';
+    const stateOf = (n) => infoCache.get(n)?.state ?? 'unknown';
+    const titleOf = (n) => infoCache.get(n)?.title ?? null;
 
     const enriched = workItems.map((i, idx) => {
       const native = nativeDepsResults[idx];
@@ -125,15 +150,7 @@ export default {
     // Máquina de estados: o CLI recomenda o próximo comando — o agente não decide.
     const needsDepsSync = enriched.some((i) => i.depends_on.some((d) => !i.native_deps.includes(d)));
     const firstBroken = queue.find((i) => !i.playbook_ok);
-    const nextCommand = needsDepsSync
-      ? `prismanage github sync deps --milestone ${milestoneNumber}`
-      : firstBroken
-        ? `spec-planner (fable) completa a issue #${firstBroken.number}: falta ${firstBroken.playbook_missing.join('; ')}`
-        : next
-          ? `prismanage github check playbook ${next.number}`
-          : queue.length
-            ? `aguardar fechamento de ${queue[0].open_blockers.map((d) => `#${d}`).join(', ')}`
-            : null;
+    const nextCommand = buildQueueNextCommand({ needsDepsSync, milestoneNumber, milestoneTitle, firstBroken, next, queue, titleOf });
 
     const details = queue.map((i) => {
       const deps = i.depends_on.length ? `deps: ${i.depends_on.map((d) => `#${d}`).join(',')}` : 'sem deps';
@@ -147,12 +164,12 @@ export default {
     return {
       ok: true,
       message: next
-        ? `Fila: ${queue.length} issue(s) · próxima: #${next.number}`
+        ? `Fila: ${queue.length} issue(s) · próxima: ${issueRef(next.number, next.title)}`
         : `Fila: ${queue.length} issue(s) · nenhuma pronta (bloqueio ou playbook incompleto)`,
       milestone_number: milestoneNumber,
       milestone_title: milestoneTitle,
       queue: queue.map(({ body, ...rest }) => rest), // sem body no resumo
-      next: next ? { number: next.number, title: next.title } : null,
+      next: next ? { number: next.number, title: next.title, milestone: { number: milestoneNumber, title: milestoneTitle } } : null,
       next_command: nextCommand,
       details,
     };

@@ -173,26 +173,27 @@ export function findRepoIssueByNumber(repoOwner, repoName, issueNumber) {
   return { itemId: null, issueId: issue.id, number: issue.number, title: issue.title, url: issue.url };
 }
 
-// ─── batchGetIssueStates ─────────────────────────────────────────────────────
+// ─── batchGetIssueInfos ──────────────────────────────────────────────────────
 
 /**
- * Busca o estado (open|closed) de múltiplas issues numa única query aliased.
+ * Busca estado E título de múltiplas issues numa única query aliased.
  *
  * Usado pelo check/queue para resolver bloqueadores fora do milestone sem
- * N spawns seriais. Query aliased: `i15: issue(number:15){state}`.
+ * N spawns seriais. Query aliased: `i15: issue(number:15){state title}`.
+ * Mesmo custo de rede de um batch só-de-estado (1 round-trip GraphQL).
  *
  * @param {string} repoOwner
  * @param {string} repoName
  * @param {number[]} issueNumbers — números das issues a consultar
- * @returns {Map<number, string>} mapa número → state ('open'|'closed'|'unknown')
+ * @returns {Map<number, { state: string, title: string|null }>}
  */
-export function batchGetIssueStates(repoOwner, repoName, issueNumbers) {
+export function batchGetIssueInfos(repoOwner, repoName, issueNumbers) {
   const result = new Map();
   if (issueNumbers.length === 0) return result;
 
-  // Monta query com aliases: i15: issue(number:15){state}
+  // Monta query com aliases: i15: issue(number:15){state title}
   const fields = issueNumbers
-    .map((n) => `i${n}: issue(number: ${n}) { state }`)
+    .map((n) => `i${n}: issue(number: ${n}) { state title }`)
     .join('\n      ');
   const query = `
     query($owner: String!, $name: String!) {
@@ -207,17 +208,32 @@ export function batchGetIssueStates(repoOwner, repoName, issueNumbers) {
     data = execGraphQL(query, { owner: repoOwner, name: repoName });
   } catch (err) {
     // Falha total: todos ficam como unknown
-    process.stderr.write(`[queue] batchGetIssueStates falhou: ${err.message}\n`);
-    for (const n of issueNumbers) result.set(n, 'unknown');
+    process.stderr.write(`[queue] batchGetIssueInfos falhou: ${err.message}\n`);
+    for (const n of issueNumbers) result.set(n, { state: 'unknown', title: null });
     return result;
   }
 
   const repo = data?.data?.repository ?? {};
   for (const n of issueNumbers) {
     const alias = `i${n}`;
-    result.set(n, repo[alias]?.state ?? 'unknown');
+    result.set(n, { state: repo[alias]?.state ?? 'unknown', title: repo[alias]?.title ?? null });
   }
   return result;
+}
+
+/**
+ * Busca o estado (open|closed) de múltiplas issues numa única query aliased.
+ * Wrapper de compatibilidade sobre batchGetIssueInfos — mantém o contrato
+ * `Map<number, string>` para callers que só precisam do estado.
+ *
+ * @param {string} repoOwner
+ * @param {string} repoName
+ * @param {number[]} issueNumbers — números das issues a consultar
+ * @returns {Map<number, string>} mapa número → state ('open'|'closed'|'unknown')
+ */
+export function batchGetIssueStates(repoOwner, repoName, issueNumbers) {
+  const infos = batchGetIssueInfos(repoOwner, repoName, issueNumbers);
+  return new Map([...infos].map(([n, i]) => [n, i.state]));
 }
 
 // ─── findRepoIssueByTitle ────────────────────────────────────────────────────
