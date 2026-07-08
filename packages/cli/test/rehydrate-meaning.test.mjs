@@ -3,7 +3,8 @@
  * check context / check queue (issue #31)
  *
  * Testa: truncTitle, issueRef, ageLabel (lib/text.mjs); summarizeTasksLabel,
- * formatLastAction (check/context.mjs); buildQueueNextCommand (check/queue.mjs).
+ * formatLastAction, boardIssueNumber (check/context.mjs); buildQueueNextCommand
+ * (check/queue.mjs).
  * Zero rede — funções puramente determinísticas (nowMs fixo em todos os casos
  * com idade).
  */
@@ -12,7 +13,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { truncTitle, issueRef, ageLabel } from '../src/github/lib/text.mjs';
-import { summarizeTasksLabel, formatLastAction } from '../src/github/check/context.mjs';
+import { summarizeTasksLabel, formatLastAction, boardIssueNumber } from '../src/github/check/context.mjs';
 import { buildQueueNextCommand } from '../src/github/check/queue.mjs';
 
 const NOW = new Date('2026-07-08T12:00:00Z').getTime();
@@ -151,6 +152,20 @@ test('formatLastAction: nenhuma fonte válida → null', () => {
   assert.equal(formatLastAction(null, null, NOW), null);
   assert.equal(formatLastAction({ number: 1, title: 'x' }, null, NOW), null); // sem mergedAt
   assert.equal(formatLastAction(null, { issue: { number: 1, title: 'x' }, entry: {} }, NOW), null); // sem date
+});
+
+// ─── boardIssueNumber ──────────────────────────────────────────────────────
+
+test('boardIssueNumber: "#31" (formato listProjectItemsAsync) → 31', () => {
+  assert.equal(boardIssueNumber({ number: '#31' }), 31);
+});
+
+test('boardIssueNumber: "(draft)" → undefined', () => {
+  assert.equal(boardIssueNumber({ number: '(draft)' }), undefined);
+});
+
+test('boardIssueNumber: number já int → mesmo int', () => {
+  assert.equal(boardIssueNumber({ number: 31 }), 31);
 });
 
 // ─── buildQueueNextCommand ────────────────────────────────────────────────────

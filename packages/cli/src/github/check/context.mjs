@@ -247,6 +247,18 @@ export function summarizeTasksLabel(inProgress, cap = 3) {
 }
 
 /**
+ * Normaliza o `number` retornado por `listProjectItemsAsync`, que vem
+ * PRÉ-FORMATADO (`"#31"` ou `"(draft)"`) — devolve int puro (REST paths e
+ * `issueRef` montam o próprio `"#N"`; título `#31` continua correto).
+ * @param {{ number?: string|number }} t
+ * @returns {number|undefined}
+ */
+export function boardIssueNumber(t) {
+  const n = Number(String(t?.number ?? '').replace(/^#/, ''));
+  return Number.isFinite(n) ? n : undefined;
+}
+
+/**
  * Formata a "última ação" a partir do PR mergeado mais recente e/ou da
  * última entrada do diário da issue In Progress — a mais RECENTE vence.
  * Entrada de diário sem hora assume 00:00Z (mesma convenção de lib/cycle.mjs).
@@ -452,17 +464,10 @@ export default {
       const branchNumMatch = branch.match(/[/-]issue-(\d+)(?:[-_]|$)/i);
       if (branchNumMatch) {
         const n = branchNumMatch[1];
-        const linked = inProgress.filter(i => String(i.number) === n);
+        const linked = inProgress.filter(i => boardIssueNumber(i) === Number(n));
         if (linked.length) inProgress = linked; // prioriza task vinculada
       }
     } catch { /* best-effort */ }
-
-    // listProjectItemsAsync retorna number PRÉ-FORMATADO ("#31"/"(draft)") — normaliza
-    // p/ int puro (REST paths e issueRef montam o próprio "#N"; título #31 continua correto).
-    const boardIssueNumber = (t) => {
-      const n = Number(String(t?.number ?? '').replace(/^#/, ''));
-      return Number.isFinite(n) ? n : undefined;
-    };
 
     // ── 3. Reviews + 5. Jobs de CI em paralelo ────────────────────────────────
 
@@ -580,7 +585,8 @@ export default {
     if (inProgress.length) {
       details.push('');
       for (const t of inProgress) {
-        const num = t.number ? `#${t.number} ` : '';
+        const tNum = boardIssueNumber(t);
+        const num = tNum ? `#${tNum} ` : '';
         details.push(`Board: [In Progress] ${num}${t.title}`);
       }
     } else {
