@@ -27,6 +27,12 @@ import fsSync from 'node:fs';
 import nodePath from 'node:path';
 import { PACKAGE_ROOT } from '../../_engine/root.mjs';
 import { loadManageConfig } from '#lib/manage-config';
+import { resolveProvider } from '#lib/providers';
+import {
+  listProviders,
+  resolveDefaultProvider,
+  resolveSessionEnv,
+} from '#lib/models';
 
 const TEMPLATES_DIR = nodePath.join(PACKAGE_ROOT, 'templates', 'claude');
 const SETTINGS_SNIPPET = 'settings.snippet.json';
@@ -167,15 +173,44 @@ export default {
       try { target = JSON.parse(fsSync.readFileSync(settingsPath, 'utf8')); }
       catch { return { ok: false, message: `settings.json inválido em ${settingsPath}`, fix_hint: 'corrija o JSON e rode de novo', details: [], steps: [], open_questions: [] }; }
     }
-    const { merged, added } = mergeSettings(target, snippet);
-    if (added.length === 0) {
+    let { merged, added } = mergeSettings(target, snippet);
+
+    // Provider ativo (modo A): só mescla `env` quando o projeto optou por um
+    // provider não-oficial. Segredos (ANTHROPIC_AUTH_TOKEN/API_KEY) NUNCA entram.
+    const envAdded = [];
+    const defaultProvider = resolveDefaultProvider(cfg);
+    if (defaultProvider !== 'anthropic') {
+      try {
+        const providers = listProviders(cfg);
+        resolveProvider(defaultProvider, providers); // valida existência (fail-loud)
+        const sessionEnv = resolveSessionEnv(defaultProvider, { config: cfg });
+        merged.env = { ...(merged.env || {}) };
+        for (const [k, v] of Object.entries(sessionEnv)) {
+          if (k === 'ANTHROPIC_AUTH_TOKEN' || k === 'ANTHROPIC_API_KEY') continue;
+          if (overwrite || merged.env[k] === undefined) {
+            merged.env[k] = v;
+            envAdded.push(k);
+          }
+        }
+      } catch (e) {
+        warnings.push(`defaultProvider "${defaultProvider}" inválido: ${e.message}`);
+      }
+    }
+
+    if (added.length === 0 && envAdded.length === 0) {
       settingsMsg = 'settings.json: hooks do prismanage já presentes (nada a mesclar)';
     } else if (dryRun) {
-      settingsMsg = `settings.json: adicionaria ${added.length} hook(s) — ${added.map(a => a.event).join(', ')}`;
+      const parts = [];
+      if (added.length) parts.push(`${added.length} hook(s) — ${added.map(a => a.event).join(', ')}`);
+      if (envAdded.length) parts.push(`env: ${envAdded.join(', ')}`);
+      settingsMsg = `settings.json: adicionaria ${parts.join(' + ')}`;
     } else {
       fsSync.mkdirSync(nodePath.dirname(settingsPath), { recursive: true });
       fsSync.writeFileSync(settingsPath, JSON.stringify(merged, null, 2) + '\n', 'utf8');
-      settingsMsg = `settings.json: +${added.length} hook(s) do prismanage (${added.map(a => a.event).join(', ')})`;
+      const parts = [];
+      if (added.length) parts.push(`+${added.length} hook(s) do prismanage (${added.map(a => a.event).join(', ')})`);
+      if (envAdded.length) parts.push(`env provider "${defaultProvider}": ${envAdded.join(', ')}`);
+      settingsMsg = `settings.json: ${parts.join(' + ') || 'sem mudanças'}`;
     }
 
     const prefix = dryRun ? '[dry-run] ' : '';

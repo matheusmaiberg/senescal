@@ -1,0 +1,101 @@
+/**
+ * lib/providers.mjs — Registry canônico de providers de LLM (fonte única).
+ *
+ * Um "provider" é um endpoint compatível com a API Anthropic Messages que o
+ * Claude Code consome via `ANTHROPIC_BASE_URL` + `ANTHROPIC_AUTH_TOKEN`. Aqui
+ * vivem SÓ dados (sem segredos): `apiKeyEnv` é o NOME da env var que contém a
+ * chave — nunca o valor. O valor é resolvido em memória em lib/models.mjs.
+ *
+ * Camada 0: sem dependências internas (importável sem config carregado).
+ * Overrides/adições via config `agents.providers` são mesclados em camada 3
+ * (lib/models.mjs) — mesma convenção de actors.mjs/personas.mjs.
+ *
+ * Princípio: novo provider = entrada nova aqui (+ opcional override em config),
+ * zero `if (provider === 'x')` espalhado por consumers.
+ */
+
+/** @type {Readonly<Record<string, Provider>>} */
+export const PROVIDERS = Object.freeze({
+  anthropic: {
+    protocol: 'anthropic',
+    baseUrl: null, // null = endpoint oficial Anthropic (Claude Code default)
+    apiKeyEnv: 'ANTHROPIC_API_KEY',
+    // null = alias Claude nativo (sem remapeamento)
+    models: { fable: null, opus: null, sonnet: null, haiku: null, default: null },
+  },
+  'kimi-code': {
+    protocol: 'anthropic',
+    baseUrl: 'https://api.kimi.com/coding',
+    apiKeyEnv: 'KIMI_API_KEY',
+    // Kimi Code expõe um único modelo; todos os papéis/subagentes caem nele.
+    models: {
+      fable: 'kimi-for-coding',
+      opus: 'kimi-for-coding',
+      sonnet: 'kimi-for-coding',
+      haiku: 'kimi-for-coding',
+      default: 'kimi-for-coding',
+    },
+  },
+  zai: {
+    protocol: 'anthropic',
+    baseUrl: 'https://api.z.ai/api/anthropic',
+    apiKeyEnv: 'ZAI_API_KEY',
+    // Z.AI/GLM tem vários modelos — mapeamento por tier (validado HTTP 200).
+    models: {
+      fable: 'glm-5.2',
+      opus: 'glm-5.2',
+      sonnet: 'glm-4.7',
+      haiku: 'glm-4.5-flash',
+      default: 'glm-5.2',
+    },
+  },
+});
+
+/**
+ * @param {string} id
+ * @param {Readonly<Record<string, Provider>>} [providers]
+ * @returns {Provider}
+ * @throws {Error} se o provider não existir
+ */
+export function resolveProvider(id, providers = PROVIDERS) {
+  if (!Object.prototype.hasOwnProperty.call(providers, id)) {
+    const valid = Object.keys(providers).join(', ');
+    throw new Error(`Provider desconhecido: "${id}". Providers válidos: ${valid}`);
+  }
+  return providers[id];
+}
+
+/**
+ * Resolve um alias de papel (fable/opus/sonnet/haiku/default) para o model ID
+ * do provider. `null` significa "passthrough" (usa o alias Claude nativo).
+ *
+ * @param {Provider} provider
+ * @param {string|null|undefined} alias
+ * @returns {string|null}
+ */
+export function resolveModel(provider, alias) {
+  const key = alias && provider.models[alias] !== undefined ? alias : 'default';
+  return provider.models[key] ?? provider.models.default ?? null;
+}
+
+/**
+ * Mescla overrides de config (`agents.providers`) sobre o registry default.
+ * Override é raso por provider: campos top-level substituem; `models` faz
+ * merge raso (permite trocar um tier sem redeclarar todos).
+ *
+ * @param {Readonly<Record<string, object>>} [overrides]
+ * @param {Readonly<Record<string, Provider>>} [base]
+ * @returns {Record<string, Provider>}
+ */
+export function mergeProviders(overrides = {}, base = PROVIDERS) {
+  const merged = { ...base };
+  for (const [id, ov] of Object.entries(overrides || {})) {
+    const cur = merged[id] || {};
+    merged[id] = {
+      ...cur,
+      ...ov,
+      models: { ...(cur.models || {}), ...((ov && ov.models) || {}) },
+    };
+  }
+  return merged;
+}

@@ -35,7 +35,9 @@ Cada papel do pipeline tem uma **persona nomeada** (Nome Sobrenome + função). 
   "voice": "objetivo, direto",         // tom de commits/comentários (opcional)
   "githubLogin": "<login-real>",       // MODO COMPLETO: conta própria (colaboradora, permissão Write)
   "tokenEnv": "GH_TOKEN_BRUNO",        // MODO COMPLETO: env var do PAT dessa conta
-  "email": "<email>"                   // opcional
+  "email": "<email>",                  // opcional
+  "provider": "zai",                   // opcional: override do agents.defaultProvider p/ ESTE papel
+  "model": "glm-4.7"                   // opcional: model ID explícito (bypassa o tier/alias)
 }
 ```
 
@@ -71,3 +73,7 @@ A persona (nome + função) é a mesma; muda só o spawn e o tier de modelo:
 | Bruno Teixeira / Clara Nunes (implementar) | `github-implementor` / `content-implementor` (sonnet) | `coder` (modelo econômico) |
 | Rita Salles / Ravi Costa (revisar) | `pr-reviewer` / `seo-content-reviewer` (opus) | `review` (modelo forte) |
 | Otto Rios (orquestrar) | `prismanage-orchestrator` (fable) | orquestração equivalente |
+
+## 5. Provider/modelo por papel (opcional)
+
+Cada persona pode forçar `provider` e/ou `model` (ver shape acima). Sem esses campos, o papel herda `agents.defaultProvider` e resolve o modelo pelo tier/alias (`fable`/`opus`/`sonnet`/`haiku`). A fonte de verdade dos providers e o modo A (um provider por sessão, modelos distintos por subagente) estão em [`docs/providers.md`](./providers.md). Inspecione o mapeamento efetivo com `prismanage agent check providers`.

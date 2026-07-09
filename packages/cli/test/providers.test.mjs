@@ -1,0 +1,67 @@
+/**
+ * Testes do registry de providers (lib/providers.mjs) — puros, sem I/O.
+ */
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+  PROVIDERS,
+  mergeProviders,
+  resolveModel,
+  resolveProvider,
+} from '../src/lib/providers.mjs';
+
+test('registry expõe os 3 providers canônicos com baseUrl/apiKeyEnv', () => {
+  assert.ok(PROVIDERS.anthropic);
+  assert.ok(PROVIDERS['kimi-code']);
+  assert.ok(PROVIDERS.zai);
+  assert.equal(PROVIDERS.anthropic.baseUrl, null); // oficial = endpoint default
+  assert.equal(PROVIDERS['kimi-code'].baseUrl, 'https://api.kimi.com/coding');
+  assert.equal(PROVIDERS.zai.baseUrl, 'https://api.z.ai/api/anthropic');
+  assert.equal(PROVIDERS.zai.apiKeyEnv, 'ZAI_API_KEY');
+});
+
+test('registry NUNCA contém segredo — só o nome da env var', () => {
+  for (const [id, p] of Object.entries(PROVIDERS)) {
+    assert.equal(typeof p.apiKeyEnv, 'string', `${id}.apiKeyEnv é string`);
+    assert.match(p.apiKeyEnv, /^[A-Z_]+$/, `${id}.apiKeyEnv é NOME de env var`);
+    assert.ok(!('apiKey' in p), `${id} não tem campo apiKey`);
+  }
+});
+
+test('registry é frozen (imutável)', () => {
+  assert.ok(Object.isFrozen(PROVIDERS));
+  assert.throws(() => { PROVIDERS.novo = {}; }, TypeError);
+});
+
+test('resolveProvider retorna o provider e falha-loud em desconhecido', () => {
+  assert.equal(resolveProvider('zai').apiKeyEnv, 'ZAI_API_KEY');
+  assert.throws(() => resolveProvider('inexistente'), /Provider desconhecido/);
+});
+
+test('resolveModel mapeia alias→model e cai em default', () => {
+  const zai = PROVIDERS.zai;
+  assert.equal(resolveModel(zai, 'fable'), 'glm-5.2');
+  assert.equal(resolveModel(zai, 'sonnet'), 'glm-4.7');
+  assert.equal(resolveModel(zai, 'haiku'), 'glm-4.5-flash');
+  assert.equal(resolveModel(zai, 'default'), 'glm-5.2');
+  assert.equal(resolveModel(zai, undefined), 'glm-5.2'); // alias ausente → default
+  // anthropic: aliases null = passthrough (modelo Claude nativo)
+  assert.equal(resolveModel(PROVIDERS.anthropic, 'sonnet'), null);
+});
+
+test('mergeProviders adiciona provider novo e sobrescreve tier sem redeclarar todos', () => {
+  const merged = mergeProviders({
+    zai: { models: { haiku: 'glm-4.5-air' } }, // só troca haiku
+    meu: { protocol: 'anthropic', baseUrl: 'https://x', apiKeyEnv: 'MEU_KEY', models: { default: 'm1' } },
+  });
+  // haiku trocado, demais tiers preservados
+  assert.equal(merged.zai.models.haiku, 'glm-4.5-air');
+  assert.equal(merged.zai.models.sonnet, 'glm-4.7');
+  // novo provider presente
+  assert.equal(merged.meu.baseUrl, 'https://x');
+  assert.equal(merged.meu.models.default, 'm1');
+  // base default intacta
+  assert.equal(merged.anthropic.baseUrl, null);
+});

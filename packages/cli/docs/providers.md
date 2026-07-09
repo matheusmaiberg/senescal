@@ -1,0 +1,103 @@
+# Multi-provider (Claude Code) — Fase 1
+
+Suporte **altamente desacoplado** a múltiplos providers de LLM compatíveis com a
+API Anthropic Messages, consumidos pelo Claude Code via `ANTHROPIC_BASE_URL` +
+`ANTHROPIC_AUTH_TOKEN`. Novo provider = **uma entrada no registry** (+ override
+opcional no config) — **zero `if (provider === 'x')`** nos consumers.
+
+> O prismanage **não faz chamadas LLM** (só GitHub/Coolify/PocketBase/IndexNow).
+> O roteamento é expresso em **tempo de geração de settings** e em resolvers
+> **read-only** (`agent check`) — não há novo call-site de SDK.
+
+## Arquitetura (3 camadas)
+
+| Camada | Arquivo | Papel |
+|---|---|---|
+| **0 — Dados** | `src/lib/providers.mjs` | `PROVIDERS` (frozen). Só dados: `protocol`, `baseUrl`, `apiKeyEnv` (NOME da env var), `models`. Sem segredos. |
+| **0 — Dados** | `src/github/lib/actors.mjs` | `ACTORS` papel→alias (`implementor→sonnet`, `pr-reviewer→opus`, …). |
+| **3 — Lógica (pura)** | `src/lib/models.mjs` | `resolveRoleModel(role, {config, env})`, `resolveSessionEnv(providerId, {config, env})`. Recebe `env` por parâmetro (hermético/testável); resolve a chave **em memória** e **nunca persiste**. |
+| **I/O** | `src/agent/check/providers.mjs` | Inspeção read-only do mapeamento papel→provider→modelo. |
+| **I/O** | `src/setup/run/providers.mjs` | Gera `.claude/providers/active.json` (no-secret) + merge de `env` em `settings.json` (sem token). |
+| **I/O** | `src/setup/run/claude.mjs` | Mescla o `env` do provider ativo quando `defaultProvider !== 'anthropic'`. |
+
+## Registry canônico (`PROVIDERS`)
+
+| `id` | `baseUrl` | `apiKeyEnv` | `models` (fable/opus/sonnet/haiku/default) |
+|---|---|---|---|
+| `anthropic` | `null` (oficial) | `ANTHROPIC_API_KEY` | `null` (alias Claude nativo) |
+| `kimi-code` | `https://api.kimi.com/coding` | `KIMI_API_KEY` | `kimi-for-coding` (todos) |
+| `zai` | `https://api.z.ai/api/anthropic` | `ZAI_API_KEY` | `glm-5.2` / `glm-5.2` / `glm-4.7` / `glm-4.5-flash` / `glm-5.2` |
+
+`apiKeyEnv` é **sempre o nome** da env var (ex.: `ZAI_API_KEY`), **nunca** o valor.
+
+## Config (`agents.*` — tudo opcional, backward-compat = anthropic)
+
+```jsonc
+{
+  "agents": {
+    "defaultProvider": "anthropic",   // provider da sessão (default: 'anthropic')
+    "providers": {                    // merge sobre o registry (adiciona/sobrescreve)
+      "zai": { "models": { "haiku": "glm-4.5-air" } },
+      "meu": { "baseUrl": "https://x", "apiKeyEnv": "MEU_KEY", "models": { "default": "m1" } }
+    },
+    "personas": {
+      "implementor": { "provider": "zai", "model": "glm-4.7" }  // override por papel
+    }
+  }
+}
+```
+
+- `defaultProvider`: provider ativo da **sessão** (um por vez — Modo A).
+- `providers.<id>`: merge raso sobre o registry; `models` faz merge raso (troque um tier sem redeclarar todos).
+- `personas.<role>.provider`: força o provider **daquele papel**.
+- `personas.<role>.model`: model ID explícito — **bypassa** o mapeamento por alias/tier.
+
+## Modo A — um provider por sessão, modelos distintos por subagente
+
+O Claude Code usa **uma** `ANTHROPIC_BASE_URL` por processo ⇒ a mesma sessão
+fala com **um** provider; o que varia por subagente é o **modelo**, via
+`ANTHROPIC_DEFAULT_FABLE/OPUS/SONNET/HAIKU_MODEL`. Por isso
+`CLAUDE_CODE_SUBAGENT_MODEL=inherit` (não fixar um modelo, senão sobrescreve o
+`model:` do frontmatter de cada subagente).
+
+### Ativar um provider
+
+```bash
+# 1) inspecionar (read-only): providers + papel→provider→modelo (mostra key presente, sem o valor)
+prismanage agent check providers
+
+# 2) gerar settings (modo A) — escreve .claude/providers/active.json e mescla env em settings.json
+prismanage setup run providers --provider zai        # ou --provider kimi-code
+prismanage setup run providers --provider zai --dry-run
+
+# 3) exportar o token NO SHELL (nunca entra no settings.json — segredo)
+export ANTHROPIC_AUTH_TOKEN="$ZAI_API_KEY"
+export ANTHROPIC_API_KEY="$ZAI_API_KEY"
+```
+
+`setup run claude` também mescla o `env` do provider ativo automaticamente
+quando `defaultProvider !== 'anthropic'` (one-shot com o resto do `.claude/`).
+
+### O que é escrito (nenhum segredo versionado)
+
+- `.claude/providers/active.json` — `{ provider, baseUrl, apiKeyEnv, models, prismanage_version, generated_at }`.
+- `.claude/settings.json` → `env`: `ANTHROPIC_BASE_URL`, `ANTHROPIC_MODEL`,
+  `ANTHROPIC_DEFAULT_*_MODEL`, `CLAUDE_CODE_SUBAGENT_MODEL=inherit`.
+  **`ANTHROPIC_AUTH_TOKEN`/`ANTHROPIC_API_KEY` nunca** entram aqui.
+
+Idempotente: merge raso em `env` (só adiciona chaves ausentes); `--overwrite`
+força. `--dry-run` reporta sem escrever.
+
+## Segredos
+
+Espelha a convenção de `tokenEnv` (personas): só o **nome** da env var é
+guardado; o **valor** é resolvido em memória (`env[apiKeyEnv]`) e jamais
+persistido em arquivo versionado.
+
+## Fase 2 (futuro, sem rewrite)
+
+Multi-provider **real por subagente** (cada subagente num provider distinto na
+mesma sessão) exige um **router local** que re-mapeia `ANTHROPIC_BASE_URL` por
+request. Um `setup run router` futuro emitirá `~/.claude-code-router/config.json`
+a partir do **mesmo** `lib/models.mjs` — a Fase 1 já entrega o resolver;
+nenhuma reescrita dos consumers será necessária.

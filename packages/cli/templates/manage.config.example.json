@@ -37,6 +37,9 @@
     "worktreesDir": "worktrees",
     "integrationBranch": "master",
     "branchPrefix": "agent/",
+    "defaultProvider": "anthropic",
+    "providers": {},
+    "_providers_note": "Multi-provider OPCIONAL (Fase 1). `defaultProvider` define o provider da sessão (default: 'anthropic' = endpoint oficial, sem override). `providers` mescla sobre o registry canônico (lib/providers.mjs: anthropic, kimi-code, zai) — adicione novos ou sobrescreva baseUrl/apiKeyEnv/models. Cada provider só declara `apiKeyEnv` (NOME da env var); o valor nunca entra no config. Modo A: UM provider por sessão; modelos distintos por subagente via ANTHROPIC_DEFAULT_*_MODEL. Rode: prismanage setup run providers --provider <id> | prismanage agent check providers",
     "personas": {},
     "_personas_note": "Vazio no núcleo por design — nomes reais e credenciais vivem SÓ na config do projeto consumidor (nunca no CLI). Formato de cada entrada (chave = papel — reaproveite os IDs de journal.actors, ou crie novos): { \"<role>\": { \"group\": \"orchestrator|implementor|reviewer|...\" (opcional, usado por 'agent check roster --role-group'), \"name\": \"Nome de exibição\", \"title\": \"Cargo/título\" (opcional), \"voice\": \"descrição curta de tom/vocabulário\" (opcional), \"githubLogin\": \"login-da-conta-github-real\", \"email\": \"email-que-bate-com-a-conta@ex.com\" (opcional, usado no commit --author), \"tokenEnv\": \"NOME_DA_ENV_VAR_COM_O_PAT\", \"claudeAgent\": \"nome-do-arquivo-em-.claude/agents\" (opcional, default = role) } }. Campos obrigatórios: name, githubLogin, tokenEnv (nunca o token literal — só o nome da env var; o valor vive no .env local/secrets de CI). Papéis que NÃO existirem em journal.actors precisam de uma entrada lá também, senão renderActor() falha fail-loud quando a persona ainda não estiver configurada. Rode: prismanage setup check personas"
   },
