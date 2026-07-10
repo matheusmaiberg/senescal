@@ -61,7 +61,7 @@ test('resolveRoleModel: defaultProvider zai → modelo do tier do papel', () => 
   assert.equal(rev.model, 'glm-5.2'); // opus → glm-5.2
 });
 
-test('resolveRoleModel: persona.provider/model sobrescrevem default', () => {
+test('resolveRoleModel: Modo A ignora persona.provider, mas honra persona.model', () => {
   const cfg = {
     agents: {
       defaultProvider: 'anthropic',
@@ -71,9 +71,24 @@ test('resolveRoleModel: persona.provider/model sobrescrevem default', () => {
     },
   };
   const r = resolveRoleModel('implementor', { config: cfg, env: {} });
-  assert.equal(r.providerId, 'kimi-code');
-  assert.equal(r.model, 'kimi-for-coding'); // model explícito bypassa alias
-  assert.equal(r.alias, null); // model explícito ⇒ alias não se aplica
+  assert.equal(r.providerId, 'anthropic');          // sessão usa defaultProvider (Modo A)
+  assert.equal(r.requestedProvider, 'kimi-code');   // pedido do papel registrado
+  assert.equal(r.providerOverrideIgnored, true);    // sinalizado p/ warning
+  assert.equal(r.model, 'kimi-for-coding');         // model override é honrado
+  assert.equal(r.alias, null);
+});
+
+test('resolveRoleModel: providerOverrideIgnored=false quando persona.provider===defaultProvider', () => {
+  const cfg = { agents: { defaultProvider: 'zai', personas: { implementor: { provider: 'zai' } } } };
+  const r = resolveRoleModel('implementor', { config: cfg, env: {} });
+  assert.equal(r.providerOverrideIgnored, false);
+  assert.equal(r.providerId, 'zai');
+});
+
+test('resolveRoleModel: papel sem alias e sem model ⇒ model null (não inventa default)', () => {
+  const r = resolveRoleModel('humano', { config: { agents: { defaultProvider: 'zai' } }, env: {} });
+  assert.equal(r.model, null);
+  assert.equal(r.alias, null);
 });
 
 test('resolveSessionEnv: anthropic oficial NÃO emite ANTHROPIC_BASE_URL', () => {

@@ -27,6 +27,7 @@ import fsSync from 'node:fs';
 import nodePath from 'node:path';
 import { PACKAGE_ROOT } from '../../_engine/root.mjs';
 import { loadManageConfig } from '#lib/manage-config';
+import { mergeManagedEnv, toSettingsEnv } from '#lib/provider-env';
 import { resolveProvider } from '#lib/providers';
 import {
   listProviders,
@@ -176,33 +177,38 @@ export default {
     let { merged, added } = mergeSettings(target, snippet);
 
     // Provider ativo (modo A): só mescla `env` quando o projeto optou por um
-    // provider não-oficial. Segredos (ANTHROPIC_AUTH_TOKEN/API_KEY) NUNCA entram.
-    const envAdded = [];
+    // provider não-oficial. Segredos nunca entram (toSettingsEnv). Provider
+    // inválido bloqueia (fail-loud, mesma postura de `setup run providers`).
     const defaultProvider = resolveDefaultProvider(cfg);
+    let envAdded = [];
+    let envRemoved = [];
     if (defaultProvider !== 'anthropic') {
+      let providers;
       try {
-        const providers = listProviders(cfg);
-        resolveProvider(defaultProvider, providers); // valida existência (fail-loud)
-        const sessionEnv = resolveSessionEnv(defaultProvider, { config: cfg });
-        merged.env = { ...(merged.env || {}) };
-        for (const [k, v] of Object.entries(sessionEnv)) {
-          if (k === 'ANTHROPIC_AUTH_TOKEN' || k === 'ANTHROPIC_API_KEY') continue;
-          if (overwrite || merged.env[k] === undefined) {
-            merged.env[k] = v;
-            envAdded.push(k);
-          }
-        }
+        providers = listProviders(cfg);
+        resolveProvider(defaultProvider, providers); // throw se desconhecido
       } catch (e) {
-        warnings.push(`defaultProvider "${defaultProvider}" inválido: ${e.message}`);
+        return {
+          ok: false,
+          message: `defaultProvider "${defaultProvider}" inválido: ${e.message}`,
+          fix_hint: 'ajuste agents.defaultProvider/agents.providers ou rode "prismanage agent check providers"',
+          details: [], steps: [], open_questions: [],
+        };
       }
+      const snippetEnv = toSettingsEnv(resolveSessionEnv(defaultProvider, { config: cfg }));
+      const r = mergeManagedEnv(merged, snippetEnv, { overwrite });
+      merged = r.merged;
+      envAdded = r.set;
+      envRemoved = r.removed;
     }
 
-    if (added.length === 0 && envAdded.length === 0) {
+    if (added.length === 0 && envAdded.length === 0 && envRemoved.length === 0) {
       settingsMsg = 'settings.json: hooks do prismanage já presentes (nada a mesclar)';
     } else if (dryRun) {
       const parts = [];
       if (added.length) parts.push(`${added.length} hook(s) — ${added.map(a => a.event).join(', ')}`);
       if (envAdded.length) parts.push(`env: ${envAdded.join(', ')}`);
+      if (envRemoved.length) parts.push(`env (remove stale): ${envRemoved.join(', ')}`);
       settingsMsg = `settings.json: adicionaria ${parts.join(' + ')}`;
     } else {
       fsSync.mkdirSync(nodePath.dirname(settingsPath), { recursive: true });
@@ -210,6 +216,7 @@ export default {
       const parts = [];
       if (added.length) parts.push(`+${added.length} hook(s) do prismanage (${added.map(a => a.event).join(', ')})`);
       if (envAdded.length) parts.push(`env provider "${defaultProvider}": ${envAdded.join(', ')}`);
+      if (envRemoved.length) parts.push(`env (remove stale): ${envRemoved.join(', ')}`);
       settingsMsg = `settings.json: ${parts.join(' + ') || 'sem mudanças'}`;
     }
 

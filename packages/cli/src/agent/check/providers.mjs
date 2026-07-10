@@ -47,6 +47,8 @@ export default {
       return {
         role,
         providerId: r.providerId,
+        requestedProvider: r.requestedProvider,
+        providerOverrideIgnored: r.providerOverrideIgnored,
         alias: r.alias,
         model: r.model,
         apiKeyEnv: r.apiKeyEnv,
@@ -54,6 +56,14 @@ export default {
         alias_label: explicit ? 'explicit' : (r.alias ?? 'default'),
       };
     });
+
+    const warnings = roleRows
+      .filter((r) => r.providerOverrideIgnored)
+      .map(
+        (r) =>
+          `personas.${r.role}.provider="${r.requestedProvider}" é ignorado no Modo A ` +
+          `(a sessão usa "${defaultProvider}"); efeito só na Fase 2 (router).`,
+      );
 
     const details = [
       `default provider: ${defaultProvider}`,
@@ -67,19 +77,25 @@ export default {
       ),
       '',
       'papéis → provider/modelo:',
-      ...roleRows.map(
-        (r) =>
-          `  ${r.role}: ${r.providerId}/${r.model ?? '(alias nativo)'} ` +
-          `[alias=${r.alias_label}] key=${r.key_present ? 'ok' : '—'}`,
-      ),
+      ...roleRows.map((r) => {
+        const modelLabel = r.model ?? (r.alias ? '(alias nativo)' : '(sem alias/model)');
+        const flag = r.providerOverrideIgnored ? '  ⚠ override ignorado' : '';
+        return (
+          `  ${r.role}: ${r.providerId}/${modelLabel} ` +
+          `[alias=${r.alias_label}] key=${r.key_present ? 'ok' : '—'}${flag}`
+        );
+      }),
+      ...(warnings.length ? ['', '⚠ avisos:', ...warnings.map((w) => `  - ${w}`)] : []),
     ];
 
     return {
       ok: true,
-      message: `${providerRows.length} provider(s), default="${defaultProvider}", ${roleRows.length} papel(is)`,
+      message: `${providerRows.length} provider(s), default="${defaultProvider}", ${roleRows.length} papel(is)` +
+        (warnings.length ? `, ${warnings.length} aviso(s)` : ''),
       details,
       providers: providerRows,
       roles: roleRows,
+      warnings,
     };
   },
 };

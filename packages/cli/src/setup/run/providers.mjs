@@ -24,6 +24,7 @@ import fsSync from 'node:fs';
 import nodePath from 'node:path';
 import { PACKAGE_ROOT } from '../../_engine/root.mjs';
 import { loadManageConfig } from '#lib/manage-config';
+import { mergeManagedEnv, toSettingsEnv } from '#lib/provider-env';
 import { resolveProvider } from '#lib/providers';
 import {
   listProviders,
@@ -34,37 +35,6 @@ import {
 const PRISMANAGE_VERSION = JSON.parse(
   fsSync.readFileSync(nodePath.join(PACKAGE_ROOT, 'package.json'), 'utf8'),
 ).version;
-
-// Chaves secretas que JAMAIS entram em settings.json (ficam só no shell).
-const SECRET_ENV_KEYS = new Set(['ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_API_KEY']);
-
-/** Remove chaves secretas do bloco de sessão antes de virar snippet. */
-function toSettingsEnv(sessionEnv) {
-  const env = {};
-  for (const [k, v] of Object.entries(sessionEnv)) {
-    if (!SECRET_ENV_KEYS.has(k)) env[k] = v;
-  }
-  return env;
-}
-
-/**
- * Merge raso de `env` no settings alvo. Retorna { merged, set:[], kept:[] }.
- * Só define chaves ausentes, a menos de `overwrite`.
- */
-function mergeEnv(target, envSnippet, overwrite) {
-  const merged = { ...target, env: { ...(target.env || {}) } };
-  const set = [];
-  const kept = [];
-  for (const [k, v] of Object.entries(envSnippet)) {
-    if (overwrite || merged.env[k] === undefined) {
-      merged.env[k] = v;
-      set.push(k);
-    } else {
-      kept.push(k);
-    }
-  }
-  return { merged, set, kept };
-}
 
 export default {
   name: 'setup-run-providers',
@@ -118,7 +88,7 @@ export default {
         return { ok: false, message: `settings.json inválido em ${settingsPath}`, fix_hint: 'corrija o JSON e rode de novo', details: [], steps: [], open_questions: [] };
       }
     }
-    const { merged, set, kept } = mergeEnv(target, envSnippet, overwrite);
+    const { merged, set, removed, kept } = mergeManagedEnv(target, envSnippet, { overwrite });
 
     const wrote = [];
     const details = [];
@@ -126,19 +96,21 @@ export default {
     if (dryRun) {
       details.push(`[dry-run] escreveria ${nodePath.relative(paths.root, activePath)}`);
       if (set.length) details.push(`[dry-run] settings.json env: definiria ${set.join(', ')}`);
-      if (kept.length) details.push(`[dry-run] settings.json env: manteria ${kept.join(', ')} (use --overwrite)`);
+      if (removed.length) details.push(`[dry-run] settings.json env: removeria (stale) ${removed.join(', ')}`);
+      if (kept.length) details.push(`[dry-run] settings.json env: manteria ${kept.join(', ')}`);
     } else {
       fsSync.mkdirSync(providersDir, { recursive: true });
       fsSync.writeFileSync(activePath, JSON.stringify(activeDoc, null, 2) + '\n', 'utf8');
       wrote.push(nodePath.relative(paths.root, activePath));
 
-      if (set.length > 0 || !fsSync.existsSync(settingsPath)) {
+      if (set.length > 0 || removed.length > 0 || !fsSync.existsSync(settingsPath)) {
         fsSync.mkdirSync(nodePath.dirname(settingsPath), { recursive: true });
         fsSync.writeFileSync(settingsPath, JSON.stringify(merged, null, 2) + '\n', 'utf8');
         wrote.push(nodePath.relative(paths.root, settingsPath));
       }
       if (set.length) details.push(`settings.json env: +${set.join(', ')}`);
-      if (kept.length) details.push(`settings.json env: mantidos ${kept.join(', ')} (use --overwrite para forçar)`);
+      if (removed.length) details.push(`settings.json env: removidas (stale) ${removed.join(', ')}`);
+      if (kept.length) details.push(`settings.json env: mantidas ${kept.join(', ')}`);
     }
 
     const keyPresent = !!env?.[provider.apiKeyEnv];
@@ -159,7 +131,7 @@ export default {
       dry_run: dryRun,
       message: `${prefix}provider "${providerId}" ativado (${provider.baseUrl ?? 'endpoint oficial'}); ` +
         `${set.length} env key(s) ${dryRun ? 'seriam definidas' : 'definidas'} no settings.json`,
-      fix_hint: kept.length && !overwrite ? 'use --overwrite para sobrescrever as env keys mantidas' : null,
+      fix_hint: null,
       details: [
         `baseUrl: ${provider.baseUrl ?? '(oficial Anthropic)'}`,
         `apiKeyEnv: ${provider.apiKeyEnv} (key ${keyPresent ? 'presente' : 'AUSENTE'} neste ambiente)`,

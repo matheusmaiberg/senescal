@@ -101,3 +101,22 @@ mesma sessão) exige um **router local** que re-mapeia `ANTHROPIC_BASE_URL` por
 request. Um `setup run router` futuro emitirá `~/.claude-code-router/config.json`
 a partir do **mesmo** `lib/models.mjs` — a Fase 1 já entrega o resolver;
 nenhuma reescrita dos consumers será necessária.
+
+
+## Semântica de merge do `settings.json` (e troca de provider)
+
+As chaves de `env` que o prismanage gerencia (`ANTHROPIC_BASE_URL`, `ANTHROPIC_MODEL`,
+`ANTHROPIC_DEFAULT_*_MODEL`, `CLAUDE_CODE_SUBAGENT_MODEL`) são **sempre refrescadas** a
+cada `setup run providers`/`setup run claude` — trocar de provider atualiza o `baseUrl` e
+**remove** as chaves que o novo provider não emite (ex.: voltar para `anthropic` apaga
+`ANTHROPIC_BASE_URL`). Chaves do usuário (fora das gerenciadas) nunca são tocadas.
+Segredos (`ANTHROPIC_AUTH_TOKEN`/`ANTHROPIC_API_KEY`) **nunca** entram no `settings.json`.
+A semântica vive em `lib/provider-env.mjs` (fonte única, consumida pelos dois plugins) e
+está coberta por `test/setup-run-providers.test.mjs`.
+
+## Gate do Modo A (`persona.provider`/`persona.model`)
+
+No Modo A a sessão usa **sempre** `agents.defaultProvider`. `personas.<role>.provider` é um
+*pedido* (honrado só na Fase 2/router) — `agent check providers` sinaliza com `⚠ override
+ignorado` quando difere do default. `personas.<role>.model` **é** honrado. Papel sem alias em
+`ACTORS` e sem `model` explícito resolve para `model: null` (não inventa o `default`).

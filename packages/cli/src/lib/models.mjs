@@ -10,7 +10,8 @@
  * Camada 3 (consome Camada 0). Overrides de config entram aqui:
  *   - agents.defaultProvider   → provider da sessão (default: 'anthropic')
  *   - agents.providers         → merge sobre PROVIDERS (lib/providers.mjs)
- *   - agents.personas.<role>.provider → força provider do papel
+ *   - agents.personas.<role>.provider → pedido de provider do papel (IGNORADO no
+ *       Modo A — a sessão usa defaultProvider; sinalizado via providerOverrideIgnored)
  *   - agents.personas.<role>.model    → força model ID do papel (bypassa alias)
  */
 
@@ -41,23 +42,33 @@ export function getRoleAlias(role, actors = ACTORS) {
  *
  * @param {string} role
  * @param {{ config?: object, env?: NodeJS.ProcessEnv }} [opts]
- * @returns {{ role:string, alias:string|null, providerId:string, baseUrl:string|null,
- *   apiKeyEnv:string, apiKey:string|null, model:string|null }}
+ * @returns {{ role:string, alias:string|null, providerId:string,
+ *   requestedProvider:string|null, providerOverrideIgnored:boolean,
+ *   baseUrl:string|null, apiKeyEnv:string, apiKey:string|null, model:string|null }}
  */
 export function resolveRoleModel(role, { config = {}, env = process.env } = {}) {
   const providers = mergeProviders(config?.agents?.providers);
   const persona = config?.agents?.personas?.[role] || {};
-  const providerId = persona.provider || resolveDefaultProvider(config);
+
+  // Modo A: a sessão usa SEMPRE o defaultProvider. persona.provider é um pedido
+  // (honrado só na Fase 2/router); aqui é sinalizado como ignorado.
+  const defaultProvider = resolveDefaultProvider(config);
+  const requestedProvider = persona.provider || null;
+  const providerOverrideIgnored = !!(requestedProvider && requestedProvider !== defaultProvider);
+  const providerId = defaultProvider;
   const provider = resolveProvider(providerId, providers);
 
   const explicitModel = persona.model ?? null;
   const alias = explicitModel ? null : getRoleAlias(role);
-  const model = explicitModel ?? resolveModel(provider, alias);
+  // Sem model explícito e sem alias (papel desconhecido) ⇒ null (não inventa default).
+  const model = explicitModel ?? (alias ? resolveModel(provider, alias) : null);
 
   return {
     role,
     alias,
     providerId,
+    requestedProvider,
+    providerOverrideIgnored,
     baseUrl: provider.baseUrl,
     apiKeyEnv: provider.apiKeyEnv,
     apiKey: env?.[provider.apiKeyEnv] ?? null,
