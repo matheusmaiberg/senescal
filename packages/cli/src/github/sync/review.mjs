@@ -37,6 +37,7 @@ import {
   checkJournalBodyLength,
   resolveCommentIdentity,
 } from '../lib/github.mjs';
+import { buildMarker } from '../lib/markers.mjs';
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
@@ -47,11 +48,13 @@ const DEFAULT_ROLE = 'pr-reviewer';
  * Gera o marker HTML de review para um dado ciclo.
  * Exportada (junto às demais funções puras abaixo) para teste direto, sem
  * precisar mockar auth/rede — mesmo padrão de github/lib/journal.mjs.
+ * Migrado para markers.mjs (E1): token cru `c<cycle>` preservado — mesmo
+ * literal byte-idêntico de antes, zero migração de dados.
  * @param {number} cycle
  * @returns {string}
  */
 export function reviewMarker(cycle) {
-  return `<!-- prismanage:review c${cycle} -->`;
+  return buildMarker('review', { token: `c${cycle}` });
 }
 
 /**

@@ -15,6 +15,11 @@
  *   ### YYYY-MM-DD HH:MM · <stage> · <ator>
  */
 
+// Importa direto de markers.mjs (não de journal.mjs) para preservar a garantia
+// documentada acima ("sem rede") — journal.mjs traz sh.mjs (ghCli) na cadeia de
+// import; markers.mjs é puro por construção (E1).
+import { buildMarker, parseMarker } from './markers.mjs';
+
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
 /**
@@ -25,14 +30,11 @@
  */
 const HEADING_RE = /^### (\d{4}-\d{2}-\d{2})(?: (\d{2}:\d{2}))? · (.+)$/;
 
-/** Regex do marker de review: captura o número do ciclo. */
-const REVIEW_MARKER_RE = /<!-- prismanage:review c(\d+) -->/;
-
 /** Regex do header de review com verdict: captura ciclo e verdict. */
 const REVIEW_HEADER_RE = /^## 🔍 Review c(\d+) — pr-reviewer · opus — (\w+)/m;
 
-/** Marker do diário. */
-const JOURNAL_MARKER = '<!-- prismanage:journal -->';
+/** Marker do diário — via markers.mjs (E1), byte-idêntico ao literal anterior. */
+const JOURNAL_MARKER = buildMarker('journal');
 
 // ─── Tipos (JSDoc) ────────────────────────────────────────────────────────────
 
@@ -125,9 +127,12 @@ export function parseReviewCycles(comments) {
   const cycles = [];
   for (const c of comments) {
     if (typeof c.body !== 'string') continue;
-    const markerMatch = REVIEW_MARKER_RE.exec(c.body);
-    if (!markerMatch) continue;
-    const cycleNum = Number(markerMatch[1]);
+    // Reconhece o marcador de review via o util canônico (markers.mjs) — o
+    // ciclo é o token cru `c<N>`. NÃO reimplementa regex de marcador (CTX-002).
+    const marker = parseMarker('review', c.body);
+    const tokMatch = marker?.token ? /^c(\d+)$/.exec(marker.token) : null;
+    if (!tokMatch) continue;
+    const cycleNum = Number(tokMatch[1]);
     const headerMatch = REVIEW_HEADER_RE.exec(c.body);
     const verdict = headerMatch ? headerMatch[2] : 'unknown';
     cycles.push({ cycle: cycleNum, verdict });

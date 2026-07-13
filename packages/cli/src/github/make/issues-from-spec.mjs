@@ -37,6 +37,7 @@ import { resolveFeatureDir } from '#lib/specs';
 import { getActiveMilestone } from '../lib/milestones.mjs';
 import { issuesConfig } from '../../lib/issues.mjs';
 import { extractTasks, taskTgId, parseTaskDeps } from '../lib/spec-tasks.mjs';
+import { buildMarker, parseMarker } from '../lib/markers.mjs';
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
 
@@ -59,10 +60,16 @@ function parseFrontmatter(text) {
  * título). `parent: true` → umbrella; `tg` presente → sub-issue de um TG; sem
  * nenhum dos dois → sub-issue genérica (`role=sub`, dedupe cai no título) —
  * NUNCA vira parent por engano (bug de sub sem TG marcada como pai).
+ *
+ * Migrado para markers.mjs (E1): mesma ordem de atributos (`spec=` sempre
+ * primeiro) — literal byte-idêntico ao anterior, zero migração de dados.
  */
 function specMarker(feature, { tg = null, parent = false } = {}) {
-  const attr = parent ? 'role=parent' : tg ? `tg=${tg}` : 'role=sub';
-  return `<!-- prismanage:spec spec=${feature} ${attr} -->`;
+  const attrs = { spec: feature };
+  if (parent) attrs.role = 'parent';
+  else if (tg) attrs.tg = tg;
+  else attrs.role = 'sub';
+  return buildMarker('spec', { attrs });
 }
 
 const FEATURE_INDEX_LIMIT = 200;
@@ -92,19 +99,18 @@ function fetchFeatureIndex(feature) {
   const wanted = feature.toLowerCase();
   for (const i of issues) {
     byTitle.set(i.title.toLowerCase(), i);
-    const mk = /<!--\s*prismanage:spec\s+([^>]*?)-->/i.exec(i.body ?? '');
-    if (!mk) continue;
-    const attrs = mk[1];
+    const parsed = parseMarker('spec', i.body ?? '');
+    if (!parsed) continue;
     // Compara `spec=<feature>` de forma EXATA (não regex com o nome interpolado):
     // evita crash com metacaracteres (ex.: "c++") e cross-match de prefixo
     // (ex.: feature "view" casando o marcador de "view-layer").
-    const specAttr = /\bspec=(\S+)/i.exec(attrs);
-    if (!specAttr || specAttr[1].toLowerCase() !== wanted) continue;
-    const tg = /\btg=(\S+)/i.exec(attrs);
+    const specAttr = parsed.attrs.spec;
+    if (!specAttr || specAttr.toLowerCase() !== wanted) continue;
+    const tg = parsed.attrs.tg;
     if (tg) {
-      const norm = taskTgId(tg[1]); // normaliza zero-padding (TG-1 ≡ TG-01)
+      const norm = taskTgId(tg); // normaliza zero-padding (TG-1 ≡ TG-01)
       if (norm) byMarker.set(norm, i);
-    } else if (/\brole=parent\b/i.test(attrs)) {
+    } else if (parsed.attrs.role?.toLowerCase() === 'parent') {
       byMarker.set('PARENT', i);
     }
   }
