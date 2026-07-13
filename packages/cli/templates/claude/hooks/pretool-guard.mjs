@@ -9,27 +9,21 @@
  * o prismanage para esses verbos arriscados (hot-path rapido para o resto).
  *
  * Fail-open: qualquer erro -> exit 0 (permite). So nega com sinais explicitos
- * (res.signals.isMain && res.signals.dirty). Auto-localiza o repo via
- * import.meta.url (sem depender de env).
+ * (res.signals.isMain && res.signals.dirty).
  */
 
 import fs from 'node:fs';
-import nodePath from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-
-const __dirname = nodePath.dirname(fileURLToPath(import.meta.url)); // <root>/.claude/hooks
-const ROOT = nodePath.resolve(__dirname, '..', '..'); // <root>
-const PRISMANAGE = nodePath.join(ROOT, 'scripts', 'bin', 'prismanage.mjs');
 
 // Verbos git que corrompem uma arvore suja (sync/reescrita).
 const RISKY_VERB = /\bgit\s+(stash|pull|merge|rebase|checkout|switch)\b/;
 const RISKY_RESET = /\bgit\s+reset\s+--hard\b/;
 
+// prismanage global (o CLI e um pacote npm; invocar via PATH com shell:true —
+// string unica p/ resolver o .cmd no Windows sem DEP0190).
 function checkSession(fast) {
-  const args = ['agent', 'check', 'session', '--json'];
-  if (fast) args.push('--fast');
-  const r = spawnSync(process.execPath, [PRISMANAGE, ...args], { encoding: 'utf8', timeout: 15000 });
+  const sub = 'agent check session --json' + (fast ? ' --fast' : '');
+  const r = spawnSync('prismanage ' + sub, { shell: true, encoding: 'utf8', timeout: 15000 });
   try {
     return JSON.parse(r.stdout).results[0];
   } catch {

@@ -15,16 +15,21 @@
  *
  * Idempotente: pula arquivos que já existem (a menos de --overwrite). O
  * settings.json do Claude é MESCLADO (só adiciona os hooks do prismanage —
- * session-guard/pretool-guard — sem clobberar hooks existentes). --dry-run
- * reporta o que faria sem escrever nada.
+ * session-guard/session-rehydrate/pretool-guard/pretool-prismanage-lock/
+ * posttool-clear-hint — sem clobberar hooks existentes). --dry-run reporta o
+ * que faria sem escrever nada.
  *
- * Pré-requisito: o CLI precisa estar vendorizado em `prismanage/` no alvo
- * (os recursos invocam `prismanage/bin/prismanage.mjs`). Fora do escopo (não
- * portável): agentes específicos de projeto (ex.: revisores de conteúdo).
+ * Pré-requisito: os hooks invocam o comando `prismanage` via PATH (spawnSync
+ * com shell:true) — o CLI precisa estar resolvível globalmente na máquina
+ * (`npm install -g prismanage` ou, a partir do monorepo, `cd packages/cli &&
+ * npm link`). NÃO é um vendoring dentro do projeto alvo. Ver `prismanage
+ * setup check cli`. Fora do escopo (não portável): agentes específicos de
+ * projeto (ex.: revisores de conteúdo).
  */
 
 import fsSync from 'node:fs';
 import nodePath from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { PACKAGE_ROOT } from '../../_engine/root.mjs';
 import { loadManageConfig } from '#lib/manage-config';
 import { mergeManagedEnv, toSettingsEnv } from '#lib/provider-env';
@@ -76,6 +81,14 @@ function frontmatterVersion(content) {
 /** Todos os `command` de hook dentro de um bloco de evento (p/ dedupe). */
 function commandsOf(entry) {
   return (entry?.hooks || []).map(h => h.command).filter(Boolean);
+}
+
+/** Os hooks copiados chamam `prismanage` via PATH (shell:true) — sem isso
+ *  resolvível globalmente, eles carregam mas rodam mudos (fail-open). Avisa
+ *  já no provisionamento, que é o melhor momento pra pegar isso. */
+function isPrismanageOnPath() {
+  const r = spawnSync('prismanage --version', { shell: true, encoding: 'utf8', timeout: 5000 });
+  return !r.error && r.status === 0 && !!r.stdout;
 }
 
 /**
@@ -136,6 +149,15 @@ export default {
     const warnings = [];
     if (!owner || !name) {
       warnings.push('repo.owner/repo.name ausentes em .prismanage/config.json — {{REPO}} ficará vazio nos recursos (preencha e rode de novo com --overwrite).');
+    }
+    if (!dryRun && !isPrismanageOnPath()) {
+      warnings.push(
+        '`prismanage` não resolve no PATH desta máquina — os hooks recém-instalados ' +
+        '(session-guard/session-rehydrate/pretool-guard/pretool-prismanage-lock) vão ' +
+        'rodar mudos até isso ser corrigido: npm install -g prismanage (ou, no ' +
+        'monorepo, cd packages/cli && npm link). Rode "prismanage setup check cli" ' +
+        'pra confirmar.'
+      );
     }
 
     const files = listFiles(TEMPLATES_DIR).filter(f => f !== SETTINGS_SNIPPET);
@@ -236,7 +258,7 @@ export default {
         ...(stale.length ? [`⚠️ desatualizados (instalado ≠ template): ${stale.join(', ')}`] : []),
         settingsMsg,
         `substituições: WORKDIR=${subs.WORKDIR}, REPO=${subs.REPO || '(vazio)'}`,
-        'lembrete: os recursos invocam prismanage/bin/prismanage.mjs — garanta o CLI vendorizado em prismanage/',
+        'lembrete: os hooks invocam o comando `prismanage` via PATH — garanta o CLI instalado globalmente (npm install -g prismanage ou npm link)',
         ...warnings,
       ],
       steps: [],
