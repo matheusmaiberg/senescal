@@ -14,10 +14,12 @@
  */
 
 import { ghCli } from './sh.mjs';
+import { buildMarker, hasMarker } from './markers.mjs';
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
-export const JOURNAL_MARKER = '<!-- prismanage:journal -->';
+/** Marcador canônico do diário — via markers.mjs (E1). Byte-idêntico ao literal anterior. */
+export const JOURNAL_MARKER = buildMarker('journal');
 export const JOURNAL_HEADER = '## 📓 Diário de implementação';
 
 // ─── Regex de heading (4 formatos: com/sem hora × com/sem ator) ───────────────
@@ -62,7 +64,7 @@ export function renderJournalEntry({ date, stage, text, time, actor }) {
  * @returns {boolean}
  */
 export function hasJournalMarker(body) {
-  return typeof body === 'string' && body.includes(JOURNAL_MARKER);
+  return hasMarker('journal', body);
 }
 
 /**
