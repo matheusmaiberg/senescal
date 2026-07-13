@@ -87,6 +87,15 @@ export default {
       log.info(`Milestone ativo: #${milestone.number} "${milestone.title}"`);
     }
 
+    // Milestone "pobre" (sem descrição) perde o contrato executável da fase
+    // (objetivo + EARS + DoD). O caminho spec-driven gera isso a partir da spec
+    // e mantém `check ears`/`check queue` úteis — sugere sem impor.
+    const specHint = !description
+      ? 'Milestone sem descrição. Para o contrato executável (objetivo + EARS + DoD) a '
+        + 'partir de uma spec: prismanage github make milestone-from-spec <feature> --fase <N> --update '
+        + `${milestone.number}`
+      : null;
+
     const details = [
       `Milestone: #${milestone.number} — "${milestone.title}"`,
       milestone.html_url ? `URL: ${milestone.html_url}` : null,
@@ -94,12 +103,15 @@ export default {
       noActivate
         ? 'Ativo: não (--no-activate passado)'
         : `Ativo: sim (.milestone-active.json atualizado)`,
-    ].filter(Boolean);
+      specHint ? '' : null,
+      specHint ? `💡 ${specHint}` : null,
+    ].filter((l) => l !== null);
 
     return {
       ok: true,
       message: `Milestone #${milestone.number} criado${noActivate ? '' : ' e ativo'}`,
       details,
+      next_command: specHint,
     };
   },
 };
