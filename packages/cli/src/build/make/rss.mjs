@@ -81,7 +81,7 @@ export default {
   supports_dry_run: true,
 
   async run(ctx) {
-    const { log, paths, args } = ctx;
+    const { paths, args } = ctx;
     const blogDir = nodePath.join(paths.app, 'src', 'content', 'blog', 'pt');
     const distDir = nodePath.join(paths.app, 'dist');
 

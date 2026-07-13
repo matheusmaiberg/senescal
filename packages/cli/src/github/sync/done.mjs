@@ -27,7 +27,6 @@ import { ghCli, getCurrentBranch, sh } from '../lib/sh.mjs';
 
 import { STATUS_OPTIONS } from '../lib/config.mjs';
 import { git, gitConfig } from '../../lib/git.mjs';
-import { parsePrNumber } from '../lib/sync-helpers.mjs';
 
 function getPRStatus(prNumber) {
   const raw = ghCli([

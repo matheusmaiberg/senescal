@@ -123,7 +123,6 @@ function parseBlock(lines, startLine, baseIndent) {
         // Valor multi-linha ou objeto aninhado
         const nextIndent = getNextContentIndent(lines, i + 1);
         if (nextIndent > indent && nextIndent < Infinity) {
-          const nextLine = lines[nextIndent !== undefined ? i + 1 : i + 1];
           const nextTrimmed = (lines[i + 1] || '').trimStart();
           // Detecta lista vs objeto
           if (nextTrimmed.startsWith('- ') || nextTrimmed === '-') {

@@ -39,8 +39,6 @@ import {
 } from '../../lib/github-secrets.mjs';
 
 const WRANGLER_TIMEOUT = 60_000;
-const COOLIFY_TIMEOUT = 20_000;
-const GH_TIMEOUT = 15_000;
 
 const WRANGLER_ENVS = ['producao', 'encenacao', 'desenvolvimento'];
 
@@ -186,7 +184,7 @@ async function resolveSecretsFromEnv(cfg, env) {
   return { ok: problems.length === 0 || Object.keys(allResources).length > 0, secrets, allResources, problems };
 }
 
-function resolveSecretsFromGithub(cfg) {
+function resolveSecretsFromGithub(_cfg) {
   const { ok, errors, secrets } = validateGithubEnv();
   if (!ok) return { ok: false, errors };
 
@@ -209,15 +207,6 @@ function applyWranglerSecret(wrangler, envName, key, value, cwd) {
     timeout: WRANGLER_TIMEOUT,
     input: value,
   });
-}
-
-function applyCoolifyEnvVars(resources, variables, token, baseUrl) {
-  const results = [];
-  for (const resource of resources) {
-    const r = bulkUpdateEnvVars(resource.uuid, resource.kind, variables, token, baseUrl);
-    results.push({ resource, ...r });
-  }
-  return results;
 }
 
 export default {

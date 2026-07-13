@@ -12,7 +12,6 @@
 import { requireToken } from '../lib/github.mjs';
 import {
   getActiveMilestone,
-  resolveMilestone,
   setActiveMilestone,
   listMilestones,
 } from '../lib/milestones.mjs';

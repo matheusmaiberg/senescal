@@ -104,10 +104,8 @@ export default {
     const openQuestions = [];
 
     // Verifica se dist/ existe
-    let distExists = false;
     try {
       fsSync.accessSync(paths.dist);
-      distExists = true;
     } catch {
       openQuestions.push(
         `dist/ não encontrado em ${paths.dist} — execute o build antes de rodar este check`
