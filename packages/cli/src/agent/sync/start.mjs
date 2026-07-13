@@ -99,7 +99,7 @@ function runStreaming(program, args, { cwd, log }) {
  * @param {{ wtPath: string, repoRoot: string, log: object }} opts
  * @returns {Promise<string[]>} linhas de detalhe para o resultado
  */
-async function runInstall({ wtPath, repoRoot, log }) {
+async function runInstall({ wtPath, repoRoot: _repoRoot, log }) {
   const details = [];
 
   // pnpm install --prefer-offline

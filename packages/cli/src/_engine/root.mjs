@@ -61,7 +61,6 @@ function isAbsExisting(p) {
  */
 function findConfigUpwards(start) {
   let dir = nodePath.resolve(start);
-  // eslint-disable-next-line no-constant-condition
   while (true) {
     if (fsSync.existsSync(nodePath.join(dir, CANONICAL_CONFIG_PATH))) return dir;
     if (fsSync.existsSync(nodePath.join(dir, CONFIG_FILENAME))) return dir;

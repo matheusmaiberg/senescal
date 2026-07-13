@@ -60,12 +60,6 @@ function isSafeName(name) {
 
 // ─── manifest helpers ─────────────────────────────────────────────────────────
 
-function makeCacheBusterUrl(absPath) {
-  const stat = fsSync.statSync(absPath, { throwIfNoEntry: false });
-  const mtime = stat ? Math.floor(stat.mtimeMs) : Date.now();
-  return `${pathToFileURL(absPath).href}?v=${mtime}`;
-}
-
 async function makeCacheBusterUrlAsync(absPath) {
   const stat = await fsPromises.stat(absPath).catch(() => null);
   const mtime = stat ? Math.floor(stat.mtimeMs) : Date.now();

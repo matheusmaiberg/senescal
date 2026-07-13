@@ -56,7 +56,7 @@ export function resolveTagPrefix(root, dir) {
  *   },
  * }}
  */
-export function validateReadiness({ root, dir, target, channel }) {
+export function validateReadiness({ root, dir, target, channel: _channel }) {
   const problems = [];
   const tagPrefix = resolveTagPrefix(root, dir);
 

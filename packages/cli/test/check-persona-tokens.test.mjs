@@ -8,7 +8,7 @@ import fsSync from 'node:fs';
 import os from 'node:os';
 import nodePath from 'node:path';
 
-import { resolveProjectRoot, resetProjectRootCache } from '../src/_engine/root.mjs';
+import { resetProjectRootCache } from '../src/_engine/root.mjs';
 import { invalidateManageConfig } from '../src/lib/manage-config.mjs';
 import { checkPersonaTokens } from '../src/lib/tokens.mjs';
 

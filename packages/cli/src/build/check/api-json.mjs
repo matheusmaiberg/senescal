@@ -134,7 +134,6 @@ export default {
     }
 
     const errors = [];
-    const warnings = [];
     const details = [];
     let totalEntries = 0;
 

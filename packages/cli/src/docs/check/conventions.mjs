@@ -14,7 +14,7 @@
 
 import fsPromises from 'node:fs/promises';
 import nodePath from 'node:path';
-import { glob, readText, exists } from '#lib/fs';
+import { readText, exists } from '#lib/fs';
 import { readYaml } from '#lib/yaml';
 import { pickForContext } from '#lib/elicitation';
 import { specsConfig, findFeatureDirs } from '#lib/specs';

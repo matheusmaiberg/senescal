@@ -51,7 +51,7 @@ function fetchOpenIssues() {
  */
 function numbersFromBranch(branch) {
   const nums = new Set();
-  const re = /[/\-](\d+)/g;
+  const re = /[/-](\d+)/g;
   let m;
   while ((m = re.exec(branch)) !== null) {
     nums.add(Number(m[1]));

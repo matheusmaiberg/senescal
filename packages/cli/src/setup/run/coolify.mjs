@@ -44,7 +44,7 @@ export default {
   supports_dry_run: true,
 
   async run(ctx) {
-    const { log, args } = ctx;
+    const { args } = ctx;
     const { dryRun } = args;
     const base = COOLIFY.baseUrl.replace(/\/$/, '');
     const token = process.env.COOLIFY_API_TOKEN || '';

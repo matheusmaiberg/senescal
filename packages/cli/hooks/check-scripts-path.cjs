@@ -40,7 +40,7 @@ function validateScriptPaths() {
 
   for (const [name, cmd] of Object.entries(scripts)) {
     // Procura por comandos que apontam para arquivos .js/.mjs/.cjs
-    const matches = cmd.match(/(?:node|node\s+)(\.\.?\/[^\s\"]+\.(?:js|mjs|cjs))/g);
+    const matches = cmd.match(/(?:node|node\s+)(\.\.?\/[^\s"]+\.(?:js|mjs|cjs))/g);
     if (!matches) continue;
 
     for (const match of matches) {

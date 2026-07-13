@@ -6,7 +6,6 @@
  * sem manage.config.json.
  */
 
-import path from 'node:path';
 import { sh } from '../../github/lib/sh.mjs';
 import { parseCommits } from './conventional.mjs';
 

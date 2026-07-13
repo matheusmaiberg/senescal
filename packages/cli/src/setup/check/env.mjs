@@ -6,7 +6,7 @@
  * Read-only (só leitura de arquivos/env). severity: 'warn'.
  */
 
-import { readFileSync, existsSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import nodePath from 'node:path';
 
 const EXPECTED_ENVS = [

@@ -202,7 +202,7 @@ test('prune (real): dir com ".git" (repo aninhado / worktree deslistada) NUNCA �
 test('prune (real): idempotente — 2ª chamada não remove nada de novo, mas mantém os avisos', async () => {
   const root = repoOnMaster('prune-idem-');
   try {
-    const ctx = buildMixedScenario(root);
+    buildMixedScenario(root);
     await prune.run(makeCtx({ root }));
     const r2 = await prune.run(makeCtx({ root }));
 

@@ -10,7 +10,6 @@
  */
 
 const fs = require('fs');
-const { execSync } = require('child_process');
 
 const COMMIT_MSG_FILE = process.argv[2];
 const COMMIT_SOURCE = process.argv[3];

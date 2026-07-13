@@ -24,7 +24,7 @@ import {
   validatePersona,
 } from '../src/lib/personas.mjs';
 
-import { resolveProjectRoot, resetProjectRootCache } from '../src/_engine/root.mjs';
+import { resetProjectRootCache } from '../src/_engine/root.mjs';
 import { invalidateManageConfig } from '../src/lib/manage-config.mjs';
 import {
   resolvePersonas,
