@@ -6,28 +6,35 @@
  * NUNCA bloqueia. Usa `prismanage agent check session --json` COM fetch
  * (a verificacao de rede cara cabe aqui, fora do hot-path por-comando).
  *
- * Degrada gracioso: qualquer erro -> exit 0 silencioso (fail-open).
- * Auto-localiza o repo via import.meta.url (sem depender de env).
+ * Degrada gracioso: qualquer erro -> exit 0 silencioso (fail-open) — EXCETO
+ * quando o proprio `prismanage` nao resolve no PATH, caso em que avisa 1x
+ * (senao a ausencia do CLI vira um "hook fantasma": carregado, nunca falha,
+ * nunca avisa nada — parece que os hooks nao existem).
  */
 
 import fs from 'node:fs';
-import nodePath from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
-const __dirname = nodePath.dirname(fileURLToPath(import.meta.url)); // <root>/.claude/hooks
-const ROOT = nodePath.resolve(__dirname, '..', '..'); // <root>
-const PRISMANAGE = nodePath.join(ROOT, 'scripts', 'bin', 'prismanage.mjs');
-
+// prismanage global (o CLI e um pacote npm; invocar via PATH com shell:true —
+// string unica p/ resolver o .cmd no Windows sem DEP0190).
 function checkSession(fast) {
-  const args = ['agent', 'check', 'session', '--json'];
-  if (fast) args.push('--fast');
-  const r = spawnSync(process.execPath, [PRISMANAGE, ...args], { encoding: 'utf8', timeout: 15000 });
+  const sub = 'agent check session --json' + (fast ? ' --fast' : '');
+  const r = spawnSync('prismanage ' + sub, { shell: true, encoding: 'utf8', timeout: 15000 });
   try {
     return JSON.parse(r.stdout).results[0];
   } catch {
     return null; // degrade -> null = silencioso
   }
+}
+
+// Distingue "prismanage nao encontrado no PATH" (comando nunca resolveu) de
+// "prismanage rodou e falhou por outro motivo" (isso fica por conta do
+// degrade silencioso normal de checkSession). So dispara 1x por sessao aqui.
+function prismanageMissing() {
+  const r = spawnSync('prismanage --version', { shell: true, encoding: 'utf8', timeout: 5000 });
+  if (r.error) return true;
+  if (r.status !== 0 && !r.stdout) return true;
+  return false;
 }
 
 function checkGhScopes() {
@@ -54,6 +61,16 @@ try {
   // Le stdin (payload do hook). Nao usamos campos especificos, mas drenamos.
   const raw = fs.readFileSync(0, 'utf8');
   raw ? JSON.parse(raw) : {};
+
+  if (prismanageMissing()) {
+    process.stdout.write(
+      '⚠️ [prismanage] CLI não encontrado no PATH desta máquina — os hooks de ' +
+      'sessão (colisão multi-sessão, rehydrate pós /clear) vão rodar mudos até isso ' +
+      'ser corrigido.\n' +
+      '→ npm install -g prismanage  (ou, a partir do monorepo: cd packages/cli && npm link)\n'
+    );
+    process.exit(0);
+  }
 
   checkGhScopes();
 

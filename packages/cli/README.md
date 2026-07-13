@@ -84,8 +84,15 @@ detalhe do que roda em cada gatilho.
 Ative-os uma vez por clone com `prismanage setup run hooks` (seta
 `core.hooksPath=prismanage/hooks` → branch-protection + pre-push). As guardas
 anti-colisão entre sessões do Claude Code ficam em `.claude/settings.json`
-(hooks `SessionStart`/`PreToolUse`); cheque o risco manualmente com
-`prismanage agent check session --json`.
+(hooks `SessionStart`/`PreToolUse`/`PostToolUse`); cheque o risco manualmente
+com `prismanage agent check session --json`.
+
+> ⚠️ Esses hooks do Claude Code invocam o comando `prismanage` via PATH
+> (`spawnSync` + `shell:true`) — não um caminho vendorizado dentro do projeto.
+> Se o CLI não estiver instalado globalmente na máquina (`npm install -g
+> prismanage` ou, a partir do monorepo, `cd packages/cli && npm link`), os
+> hooks carregam normalmente mas rodam mudos (fail-open) — sem nenhum aviso
+> visível. Rode `prismanage setup check cli` para diagnosticar.
 
 ## Integração Claude Code (subagentes, command, skills, workflows)
 
@@ -104,7 +111,12 @@ placeholders a partir do `manage.config.json` (`{{WORKDIR}}`, `{{REPO}}`,
 - **commands/**: `prismanage` (slash command)
 - **skills/**: `prismanage`, `prismanage-guard`, `prismanage-orchestrator`
 - **workflows/**: `prismanage-task`, `agent-task`, `review-open-prs`, `implement-milestone-issues`
-- **hooks/**: `pretool-guard`, `session-guard` (anti-colisão) + merge no `settings.json`
+- **hooks/**: `session-guard` + `session-rehydrate` (SessionStart), `pretool-guard`
+  + `pretool-prismanage-lock` (PreToolUse), `posttool-clear-hint` (PostToolUse) —
+  merge no `settings.json`
 
 Idempotente (pula o que já existe; `--overwrite` força). Agentes específicos de
 projeto (ex.: revisores de conteúdo) **não** são portáveis e ficam de fora.
+
+Pré-requisito: o comando `prismanage` precisa resolver no PATH da máquina (veja
+o aviso acima) — confirme com `prismanage setup check cli`.
