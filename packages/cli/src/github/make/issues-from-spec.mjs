@@ -6,13 +6,18 @@
  * Fluxo:
  *   1. Resolve o diretório da feature em docs/especificacoes/<feature>/.
  *   2. Lê prd.md (título) e status.md (owner, status).
- *   3. Cria issue pai (ou reusa existente por título).
+ *   3. Cria issue pai (ou reusa existente — dedupe por marcador de spec, não por título).
  *   4. Adiciona issue pai ao projeto e aplica milestone ativo.
- *   5. Lê tasks.md e cria sub-issues vinculadas à issue pai.
- *   6. Cada sub-issue herda milestone, labels e assignee do pai.
+ *   5. Lê tasks.md e cria sub-issues vinculadas à issue pai (1 TG = 1 sub-issue).
+ *   6. Cada sub-issue herda milestone, labels e assignee do pai (num único edit).
+ *   7. Escreve "Depende de: #N" nos corpos a partir das deps por TG do tasks.md.
+ *
+ * Idempotência: cada issue carrega um marcador HTML invisível
+ * `<!-- prismanage:spec spec=<feature> tg=<TG-NN> -->` (ou `role=parent`). O
+ * dedupe casa por esse marcador — reexecutar não duplica nem cria órfãs.
  *
  * Flags:
- *   --dry-run      Mostra o que seria criado sem chamar GitHub.
+ *   --dry-run        Mostra o que seria criado sem chamar GitHub.
  *   --skip-subtasks  Só cria a issue pai.
  */
 
@@ -25,14 +30,13 @@ import {
   addItemToProject,
   moveToStatus,
   execGraphQLSubIssues,
-  findIssueByNumber,
 } from '../lib/github.mjs';
 import { ghCli, sh } from '../lib/sh.mjs';
-import { REPO_ID, STATUS_OPTIONS } from '../lib/config.mjs';
+import { REPO_ID, REPO_OWNER, REPO_NAME, STATUS_OPTIONS } from '../lib/config.mjs';
 import { resolveFeatureDir } from '#lib/specs';
 import { getActiveMilestone } from '../lib/milestones.mjs';
 import { issuesConfig } from '../../lib/issues.mjs';
-import { extractTasks } from '../lib/spec-tasks.mjs';
+import { extractTasks, taskTgId, parseTaskDeps } from '../lib/spec-tasks.mjs';
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
 
@@ -50,18 +54,61 @@ function parseFrontmatter(text) {
   return fm;
 }
 
-function findExistingIssue(title) {
-  const q = title.replace(/"/g, '\\"');
-  const raw = ghCli([
-    'issue', 'list',
-    '--search', q,
-    '--state', 'all',
-    '--json', 'number,title',
-    '--limit', '10',
-  ]);
-  const issues = JSON.parse(raw);
-  const lower = title.toLowerCase();
-  return issues.find((i) => i.title.toLowerCase() === lower || i.title.toLowerCase().includes(lower));
+/**
+ * Marcador HTML invisível que torna a idempotência estável (não depende do
+ * título). `parent: true` → umbrella; `tg` presente → sub-issue de um TG; sem
+ * nenhum dos dois → sub-issue genérica (`role=sub`, dedupe cai no título) —
+ * NUNCA vira parent por engano (bug de sub sem TG marcada como pai).
+ */
+function specMarker(feature, { tg = null, parent = false } = {}) {
+  const attr = parent ? 'role=parent' : tg ? `tg=${tg}` : 'role=sub';
+  return `<!-- prismanage:spec spec=${feature} ${attr} -->`;
+}
+
+const FEATURE_INDEX_LIMIT = 200;
+
+/**
+ * Índice de issues candidatas da feature, buscado UMA vez (evita N buscas — 1
+ * por task). Indexa por título exato e pelo marcador de spec (PARENT / TG-NN).
+ * O `--search <feature>` acha as issues pelo próprio marcador, que contém o nome
+ * da feature no body, mesmo que o título tenha mudado.
+ */
+function fetchFeatureIndex(feature) {
+  let issues = [];
+  try {
+    const raw = ghCli([
+      'issue', 'list',
+      '--search', feature,
+      '--state', 'all',
+      '--json', 'number,title,id,url,body',
+      '--limit', String(FEATURE_INDEX_LIMIT),
+    ]);
+    issues = JSON.parse(raw);
+  } catch {
+    issues = [];
+  }
+  const byTitle = new Map();
+  const byMarker = new Map();
+  const wanted = feature.toLowerCase();
+  for (const i of issues) {
+    byTitle.set(i.title.toLowerCase(), i);
+    const mk = /<!--\s*prismanage:spec\s+([^>]*?)-->/i.exec(i.body ?? '');
+    if (!mk) continue;
+    const attrs = mk[1];
+    // Compara `spec=<feature>` de forma EXATA (não regex com o nome interpolado):
+    // evita crash com metacaracteres (ex.: "c++") e cross-match de prefixo
+    // (ex.: feature "view" casando o marcador de "view-layer").
+    const specAttr = /\bspec=(\S+)/i.exec(attrs);
+    if (!specAttr || specAttr[1].toLowerCase() !== wanted) continue;
+    const tg = /\btg=(\S+)/i.exec(attrs);
+    if (tg) {
+      const norm = taskTgId(tg[1]); // normaliza zero-padding (TG-1 ≡ TG-01)
+      if (norm) byMarker.set(norm, i);
+    } else if (/\brole=parent\b/i.test(attrs)) {
+      byMarker.set('PARENT', i);
+    }
+  }
+  return { byTitle, byMarker, truncated: issues.length >= FEATURE_INDEX_LIMIT };
 }
 
 function issueBodyFile(body) {
@@ -109,26 +156,79 @@ function createSubIssue({ title, body, parentIssueId }) {
   return result.data.createIssue.issue;
 }
 
+/**
+ * Aplica labels + assignee + milestone num ÚNICO `gh issue edit` (era até 3
+ * chamadas separadas). Retorna { ok, warning? } para o chamador acumular avisos
+ * em vez de engolir a falha silenciosamente. Retenta sem assignee se o login
+ * for inválido, para não perder labels/milestone por causa dele.
+ */
 function applyIssueEdits(number, { labels, assignee, milestoneTitle }, repoRoot) {
-  if (labels.length) {
-    try {
-      sh('gh', ['issue', 'edit', String(number), '--add-label', labels.join(',')], { cwd: repoRoot });
-    } catch { /* best-effort */ }
+  const base = ['issue', 'edit', String(number)];
+  if (labels.length) base.push('--add-label', labels.join(','));
+  if (milestoneTitle) base.push('--milestone', milestoneTitle);
+  const hasBase = base.length > 3; // há algo além do assignee?
+  const full = assignee ? [...base, '--add-assignee', assignee] : base;
+  if (full.length === 3) return { ok: true }; // nada a aplicar
+
+  try {
+    sh('gh', full, { cwd: repoRoot });
+    return { ok: true };
+  } catch (err) {
+    // Assignee é sempre best-effort (login inválido é a causa comum).
+    if (assignee && hasBase) {
+      // Retenta sem assignee para não perder labels/milestone por causa dele.
+      try {
+        sh('gh', base, { cwd: repoRoot });
+        return { ok: true, warning: `#${number}: assignee "${assignee}" não aplicado (login inválido?)` };
+      } catch (e2) {
+        return { ok: false, warning: `#${number}: edit falhou — ${e2.message.split('\n')[0]}` };
+      }
+    }
+    if (assignee && !hasBase) {
+      // Só o assignee falhou — não é falha dura, é aviso soft.
+      return { ok: true, warning: `#${number}: assignee "${assignee}" não aplicado (login inválido?)` };
+    }
+    return { ok: false, warning: `#${number}: edit falhou — ${err.message.split('\n')[0]}` };
   }
-  if (assignee) {
-    try {
-      sh('gh', ['issue', 'edit', String(number), '--add-assignee', assignee], { cwd: repoRoot });
-    } catch { /* best-effort */ }
+}
+
+/** Adiciona a issue ao projeto e move para Todo. Retorna { warnings[] } (best-effort visível). */
+async function addToBoard(issueNodeId, number, log) {
+  const warnings = [];
+  let projectItemId = null;
+  try {
+    const addResult = await addItemToProject(issueNodeId);
+    projectItemId = addResult.data?.itemId ?? null;
+  } catch (err) {
+    warnings.push(`#${number}: não adicionada ao projeto — ${err.message.split('\n')[0]}`);
   }
-  if (milestoneTitle) {
+  if (projectItemId && STATUS_OPTIONS.todo) {
     try {
-      sh('gh', ['issue', 'edit', String(number), '--milestone', milestoneTitle], { cwd: repoRoot });
-    } catch { /* best-effort */ }
+      await moveToStatus(projectItemId, STATUS_OPTIONS.todo);
+    } catch (err) {
+      warnings.push(`#${number}: não movida para Todo — ${err.message.split('\n')[0]}`);
+    }
   }
+  if (log && warnings.length) for (const w of warnings) log.warn(w);
+  return { warnings };
 }
 
 function projectUrl(number) {
   return `https://github.com/${REPO_OWNER}/${REPO_NAME}/issues/${number}`;
+}
+
+function buildSubBody({ parentNumber, featureName, relFeature, task, marker }) {
+  return [
+    marker,
+    `Sub-issue de #${parentNumber} para a feature \`${featureName}\`.`,
+    '',
+    `**Tarefa:** ${task.title}`,
+    ...(task.body ? ['', task.body] : []),
+    '',
+    '## Spec',
+    `- PRD: docs/especificacoes/${relFeature}/prd.md`,
+    `- Tasks: docs/especificacoes/${relFeature}/tasks.md`,
+  ].join('\n');
 }
 
 // ─── plugin ───────────────────────────────────────────────────────────────────
@@ -197,6 +297,7 @@ export default {
     const milestoneTitle = milestone?.title ?? null;
 
     const parentBody = [
+      specMarker(featureName, { parent: true }),
       `Issue de tracking gerada a partir do PRD da feature \`${featureName}\`.`,
       '',
       '## Contexto',
@@ -208,8 +309,12 @@ export default {
       `- Tasks: docs/especificacoes/${relFeature}/tasks.md`,
     ].join('\n');
 
+    const tasks = extractTasks(tasksContent);
+
     if (dryRun) {
-      const tasks = extractTasks(tasksContent);
+      const depsPreview = tasks
+        .map((t) => ({ tg: taskTgId(t.title), deps: parseTaskDeps(t.body) }))
+        .filter((x) => x.deps.length);
       const details = [
         `Feature: ${featureName}`,
         `Diretório: ${featureDir}`,
@@ -219,7 +324,8 @@ export default {
         labels.length ? `Labels: ${labels.join(', ')}` : null,
         '',
         `Sub-issues (${tasks.length}):`,
-        ...tasks.slice(0, 20).map((t) => `  - ${t.title}`),
+        ...tasks.slice(0, 30).map((t) => `  - ${t.title}`),
+        ...(depsPreview.length ? ['', 'Dependências (Depende de:):', ...depsPreview.map((x) => `  ${x.tg ?? '?'} → ${x.deps.join(', ')}`)] : []),
       ].filter(Boolean);
       return {
         ok: true,
@@ -229,33 +335,27 @@ export default {
       };
     }
 
+    // Índice único da feature (idempotência por marcador + título) — 1 query.
+    const index = fetchFeatureIndex(featureName);
+    const warnings = [];
+    if (index.truncated) {
+      warnings.push(
+        `Busca de dedupe atingiu o limite de ${FEATURE_INDEX_LIMIT} issues — pode não ter visto todas as existentes. `
+        + 'Reexecução é idempotente por marcador/título, mas confira duplicatas.',
+      );
+    }
+
     // ── Issue pai ──────────────────────────────────────────────────────────────
     log.info(`Verificando issue pai existente: "${parentTitle}"`);
-    let parent = findExistingIssue(parentTitle);
+    let parent = index.byMarker.get('PARENT') ?? index.byTitle.get(parentTitle.toLowerCase());
     if (parent) {
       log.info(`Issue pai existente encontrada: #${parent.number}`);
     } else {
       log.info(`Criando issue pai: "${parentTitle}"`);
       parent = createIssue({ title: parentTitle, body: parentBody, labels, assignee, milestoneTitle });
       log.info(`Issue pai criada: #${parent.number}`);
-
-      log.info('Adicionando issue pai ao projeto...');
-      let parentProjectItemId;
-      try {
-        const addResult = await addItemToProject(parent.id);
-        parentProjectItemId = addResult.data?.itemId ?? null;
-      } catch (err) {
-        log.warn(`Não foi possível adicionar issue ao projeto: ${err.message}`);
-      }
-
-      if (parentProjectItemId && STATUS_OPTIONS.todo) {
-        log.info('Movendo issue pai para "Todo"...');
-        try {
-          await moveToStatus(parentProjectItemId, STATUS_OPTIONS.todo);
-        } catch (err) {
-          log.warn(`Não foi possível mover issue para Todo: ${err.message}`);
-        }
-      }
+      const board = await addToBoard(parent.id, parent.number, log);
+      warnings.push(...board.warnings);
     }
 
     // ── Sub-issues ─────────────────────────────────────────────────────────────
@@ -264,67 +364,96 @@ export default {
         ok: true,
         message: `Issue pai #${parent.number} pronta (sub-issues ignoradas por --skip-subtasks)`,
         details: [`URL: ${parent.url ?? projectUrl(parent.number)}`],
+        data: { parent: parent.number, subIssues: [], warnings },
       };
     }
 
-    const tasks = extractTasks(tasksContent);
     if (tasks.length === 0) {
       return {
         ok: true,
         message: `Issue pai #${parent.number} criada — nenhuma tarefa em tasks.md`,
         details: [`URL: ${parent.url ?? projectUrl(parent.number)}`],
+        data: { parent: parent.number, subIssues: [], warnings },
       };
     }
 
     log.info(`Criando ${tasks.length} sub-issue(s)...`);
-    const subIssues = [];
+    const created = []; // { number, tgId, task, body }
+    const subLines = [];
     const skipped = [];
+    // Mapa TG → número (inclui existentes) para resolver deps entre sub-issues.
+    const tgToNumber = new Map();
 
     for (const task of tasks) {
+      const tgId = taskTgId(task.title);
       const subTitle = `${featureName} — ${task.title}`.slice(0, 256);
-      const existing = findExistingIssue(subTitle);
+      const existing = (tgId && index.byMarker.get(tgId)) ?? index.byTitle.get(subTitle.toLowerCase());
       if (existing) {
         skipped.push(`#${existing.number}: ${subTitle}`);
+        if (tgId) tgToNumber.set(tgId, existing.number);
         continue;
       }
 
-      const subBody = [
-        `Sub-issue de #${parent.number} para a feature \`${featureName}\`.`,
-        '',
-        `**Tarefa:** ${task.title}`,
-        ...(task.body ? ['', task.body] : []),
-        '',
-        '## Spec',
-        `- PRD: docs/especificacoes/${relFeature}/prd.md`,
-        `- Tasks: docs/especificacoes/${relFeature}/tasks.md`,
-      ].join('\n');
+      const marker = specMarker(featureName, { tg: tgId });
+      const subBody = buildSubBody({ parentNumber: parent.number, featureName, relFeature, task, marker });
 
       try {
         const sub = createSubIssue({ title: subTitle, body: subBody, parentIssueId: parent.id });
-        applyIssueEdits(sub.number, { labels, assignee, milestoneTitle }, paths.root);
-        let subProjectItemId;
-        try {
-          const addResult = await addItemToProject(sub.id);
-          subProjectItemId = addResult.data?.itemId ?? null;
-        } catch { /* best-effort */ }
-        if (subProjectItemId && STATUS_OPTIONS.todo) {
-          try { await moveToStatus(subProjectItemId, STATUS_OPTIONS.todo); } catch { /* best-effort */ }
-        }
-        subIssues.push(`#${sub.number}: ${subTitle}`);
+        const edit = applyIssueEdits(sub.number, { labels, assignee, milestoneTitle }, paths.root);
+        if (edit.warning) warnings.push(edit.warning);
+        const board = await addToBoard(sub.id, sub.number, log);
+        warnings.push(...board.warnings);
+
+        created.push({ number: sub.number, tgId, task, body: subBody });
+        if (tgId) tgToNumber.set(tgId, sub.number);
+        subLines.push(`#${sub.number}: ${subTitle}`);
       } catch (err) {
+        warnings.push(`Falha ao criar sub-issue "${subTitle}" — ${err.message.split('\n')[0]}`);
         log.warn(`Falha ao criar sub-issue "${subTitle}": ${err.message}`);
       }
     }
 
+    // ── Deps: escreve "Depende de: #N" nos corpos (consumível por sync deps / check queue) ──
+    let depsWired = 0;
+    for (const c of created) {
+      const depNums = parseTaskDeps(c.task.body)
+        .map((tg) => tgToNumber.get(tg))
+        .filter((n) => n && n !== c.number);
+      if (!depNums.length) continue;
+      const newBody = `${c.body}\n\n## Dependências\nDepende de: ${depNums.map((n) => `#${n}`).join(', ')}`;
+      const tmp = issueBodyFile(newBody);
+      try {
+        sh('gh', ['issue', 'edit', String(c.number), '--body-file', tmp], { cwd: paths.root });
+        depsWired++;
+      } catch (err) {
+        warnings.push(`#${c.number}: falha ao gravar deps — ${err.message.split('\n')[0]}`);
+      } finally {
+        try { unlinkSync(tmp); } catch { /* ignorar */ }
+      }
+    }
+
+    const okMsg = `Issue pai #${parent.number} — ${subLines.length} sub-issue(s) criada(s)`
+      + `, ${skipped.length} pulada(s)`
+      + (depsWired ? `, ${depsWired} com deps` : '')
+      + (warnings.length ? ` · ⚠ ${warnings.length} aviso(s)` : '');
+
     return {
       ok: true,
-      message: `Issue pai #${parent.number} — ${subIssues.length} sub-issue(s) criada(s), ${skipped.length} pulada(s)`,
+      message: okMsg,
       details: [
         `URL: ${parent.url ?? projectUrl(parent.number)}`,
         '',
-        ...(subIssues.length ? ['Sub-issues criadas:', ...subIssues.map((s) => `  ${s}`)] : []),
+        ...(subLines.length ? ['Sub-issues criadas:', ...subLines.map((s) => `  ${s}`)] : []),
         ...(skipped.length ? ['Sub-issues já existentes (puladas):', ...skipped.map((s) => `  ${s}`)] : []),
+        ...(warnings.length ? ['', 'Avisos (sucesso parcial):', ...warnings.map((w) => `  ⚠ ${w}`)] : []),
       ].filter(Boolean),
+      fix_hint: warnings.length
+        ? 'Reveja os avisos acima — algumas sub-issues podem estar fora do board/milestone. Reexecutar é seguro (idempotente por marcador).'
+        : null,
+      next_command: milestone?.number != null
+        ? `prismanage github sync deps --milestone ${milestone.number}`
+        : null,
+      data: { parent: parent.number, subIssues: subLines, skipped, depsWired, warnings },
     };
   },
 };

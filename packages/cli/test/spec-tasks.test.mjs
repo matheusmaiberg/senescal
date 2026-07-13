@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { extractTasks } from '../src/github/lib/spec-tasks.mjs';
+import { extractTasks, taskTgId, parseTaskDeps } from '../src/github/lib/spec-tasks.mjs';
 
 test('hierárquico: 1 heading ### com checkboxes = 1 tarefa (não 1 por checkbox)', () => {
   const md = [
@@ -59,4 +59,36 @@ test('flat: remove sufixo "#..." e ignora checkbox vazio', () => {
 test('vazio/nullish → []', () => {
   assert.deepEqual(extractTasks(''), []);
   assert.deepEqual(extractTasks(undefined), []);
+});
+
+// ─── taskTgId ─────────────────────────────────────────────────────────────────
+
+test('taskTgId: extrai e normaliza o TG do título (zero-pad canônico 2 dígitos)', () => {
+  assert.equal(taskTgId('TG-03 — Componente table()'), 'TG-03');
+  assert.equal(taskTgId('tg-7 minúsculo'), 'TG-07');
+  assert.equal(taskTgId('sem grupo aqui'), null);
+  assert.equal(taskTgId(undefined), null);
+});
+
+test('taskTgId/parseTaskDeps: TG-7 e TG-07 colapsam na MESMA chave', () => {
+  assert.equal(taskTgId('### TG-7 — Foo'), taskTgId('### TG-07 — Foo'));
+  assert.deepEqual(parseTaskDeps('Depende de: TG-7'), parseTaskDeps('Depende de: TG-07'));
+  assert.deepEqual(parseTaskDeps('Depende de: TG-7'), ['TG-07']);
+});
+
+// ─── parseTaskDeps ────────────────────────────────────────────────────────────
+
+test('parseTaskDeps: lê "Depende de: TG-NN" do corpo (únicos, normalizados)', () => {
+  const body = ['**Arquivos:** x', 'Depende de: TG-02, TG-04', '- [ ] Impl'].join('\n');
+  assert.deepEqual(parseTaskDeps(body), ['TG-02', 'TG-04']);
+});
+
+test('parseTaskDeps: tolera prefixo de citação, minúsculas e duplicatas', () => {
+  const body = ['> Depende de: tg-01 e TG-01 e tg-02'].join('\n');
+  assert.deepEqual(parseTaskDeps(body), ['TG-01', 'TG-02']);
+});
+
+test('parseTaskDeps: sem linha de dependência → []', () => {
+  assert.deepEqual(parseTaskDeps('- [ ] Impl algo'), []);
+  assert.deepEqual(parseTaskDeps(undefined), []);
 });

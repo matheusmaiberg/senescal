@@ -59,3 +59,36 @@ export function extractTasks(tasksContent) {
   }
   return tasks;
 }
+
+/**
+ * Extrai o identificador de grupo de tarefa (`TG-NN`) do título de uma task —
+ * usado para mapear task ↔ sub-issue de forma estável (idempotência + deps).
+ *
+ * @param {string} title
+ * @returns {string|null} ex.: "TG-03" (normalizado maiúsculo) ou null
+ */
+export function taskTgId(title) {
+  const m = /\bTG-(\d+)\b/i.exec(title ?? '');
+  // Normaliza o zero-padding para 2 dígitos: TG-7 e TG-07 viram a MESMA chave
+  // canônica ("TG-07"). Sem isso, a dep "Depende de: TG-07" não casaria com um
+  // grupo "### TG-7 —" e a dependência seria perdida silenciosamente.
+  return m ? `TG-${String(Number(m[1])).padStart(2, '0')}` : null;
+}
+
+/**
+ * Parseia as dependências declaradas no corpo de uma task, no formato
+ * `Depende de: TG-02, TG-03` (mesma convenção do parseDependsOn, mas por TG em
+ * vez de #N — os números das issues ainda não existem quando a spec é escrita).
+ *
+ * @param {string} body
+ * @returns {string[]} ids de TG únicos (ex.: ["TG-02", "TG-03"])
+ */
+export function parseTaskDeps(body) {
+  const ids = new Set();
+  const re = /^>?\s*Depende de:\s*([^\r\n]*)/gim;
+  for (const m of (body ?? '').matchAll(re)) {
+    // Mesma normalização de zero-padding do taskTgId — chaves canônicas iguais.
+    for (const t of m[1].matchAll(/\bTG-(\d+)\b/gi)) ids.add(`TG-${String(Number(t[1])).padStart(2, '0')}`);
+  }
+  return [...ids];
+}
