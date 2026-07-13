@@ -6,7 +6,6 @@
  */
 
 import fsPromises from 'node:fs/promises';
-import fsSync from 'node:fs';
 import nodePath from 'node:path';
 
 // ─── readJson ───────────────────────────────────────────────────────────────

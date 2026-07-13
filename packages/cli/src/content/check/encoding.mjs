@@ -68,7 +68,7 @@ export default {
       { dir: paths.root, label: 'root', depth: 1 },
     ];
 
-    for (const { dir, label, depth } of scanDirs) {
+    for (const { dir, depth } of scanDirs) {
       // Verifica se o diretório existe
       try {
         fsSync.accessSync(dir);

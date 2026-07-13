@@ -22,7 +22,7 @@ export default {
   when: ['manual'],
 
   async run(ctx) {
-    const { log, paths } = ctx;
+    const { paths } = ctx;
     const appDir = paths.app;
     const tomlPath = wranglerTomlPath(appDir);
 

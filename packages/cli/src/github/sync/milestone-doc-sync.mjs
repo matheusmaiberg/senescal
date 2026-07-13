@@ -136,7 +136,7 @@ export default {
     // 4. Resolver path do doc
     const cfg      = loadManageConfig();
     const repoRoot = cfg._root ?? process.cwd();
-    const docPath  = getMilestoneDocPath(milestone.title, repoRoot);
+    const docPath  = resolveMilestoneDocPath(milestone.title, repoRoot);
 
     if (!docPath) {
       return {

@@ -15,19 +15,6 @@ const P = resolvePaths(ROOT, loadConfigTolerant(ROOT));
 const APP_DIR = P.app;
 const PROTECTED_BRANCHES = ['master', 'main', 'deploy'];
 
-// Pastas que não precisam disparar build (conteúdo puro, sem impacto no app)
-const BUILD_SKIP_PREFIXES = ['docs/', '.claude/'];
-
-function isBuildSkip() {
-  try {
-    const staged = execSync('git diff --cached --name-only --diff-filter=ACMRD', { encoding: 'utf-8' })
-      .trim().split('\n').filter(Boolean);
-    return staged.length > 0 && staged.every(f => BUILD_SKIP_PREFIXES.some(p => f.startsWith(p)));
-  } catch {
-    return false;
-  }
-}
-
 // Layout-agnóstico: usa <app>/ quando existe (layout app/+prismanage/),
 // senão a raiz do projeto (layout src/ na raiz).
 const RUN_DIR = fs.existsSync(APP_DIR) ? APP_DIR : ROOT;

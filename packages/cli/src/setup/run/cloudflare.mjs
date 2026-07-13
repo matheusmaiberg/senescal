@@ -40,7 +40,7 @@ export default {
   supports_dry_run: true,
 
   async run(ctx) {
-    const { log, paths, args } = ctx;
+    const { paths, args } = ctx;
     const { dryRun } = args;
     const steps = [];
 

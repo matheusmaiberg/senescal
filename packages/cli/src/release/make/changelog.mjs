@@ -12,13 +12,12 @@
 
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
-import { gitFacts, resolveRepo } from '../lib/repo.mjs';
+import { gitFacts } from '../lib/repo.mjs';
 import { detectTarget, getTarget } from '../lib/registry.mjs';
 import { resolveTagPrefix } from '../lib/ready.mjs';
 import {
   computeBump,
   nextVersion,
-  nextPrereleaseVersion,
   renderChangelogSection,
   prependChangelog,
 } from '../lib/conventional.mjs';

@@ -33,7 +33,7 @@ export default {
   supports_dry_run: true,
 
   async run(ctx) {
-    const { log, paths, args } = ctx;
+    const { log, args } = ctx;
     const { dryRun } = args;
 
     const prNumber = Number(args.positional[0]);

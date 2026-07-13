@@ -397,7 +397,6 @@ export function findIssueWithMetadata(repoOwner, repoName, issueNumber, projectI
   );
 
   let itemId = null;
-  let status = null;
   if (projectId) {
     try {
       const item = findProjectItemForIssue(projectId, issueNumber);
