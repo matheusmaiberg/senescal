@@ -63,11 +63,17 @@ test('vazio/nullish → []', () => {
 
 // ─── taskTgId ─────────────────────────────────────────────────────────────────
 
-test('taskTgId: extrai e normaliza o TG do título', () => {
+test('taskTgId: extrai e normaliza o TG do título (zero-pad canônico 2 dígitos)', () => {
   assert.equal(taskTgId('TG-03 — Componente table()'), 'TG-03');
-  assert.equal(taskTgId('tg-7 minúsculo'), 'TG-7');
+  assert.equal(taskTgId('tg-7 minúsculo'), 'TG-07');
   assert.equal(taskTgId('sem grupo aqui'), null);
   assert.equal(taskTgId(undefined), null);
+});
+
+test('taskTgId/parseTaskDeps: TG-7 e TG-07 colapsam na MESMA chave', () => {
+  assert.equal(taskTgId('### TG-7 — Foo'), taskTgId('### TG-07 — Foo'));
+  assert.deepEqual(parseTaskDeps('Depende de: TG-7'), parseTaskDeps('Depende de: TG-07'));
+  assert.deepEqual(parseTaskDeps('Depende de: TG-7'), ['TG-07']);
 });
 
 // ─── parseTaskDeps ────────────────────────────────────────────────────────────

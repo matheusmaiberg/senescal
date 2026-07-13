@@ -54,10 +54,18 @@ function parseFrontmatter(text) {
   return fm;
 }
 
-/** Marcador HTML invisível que torna a idempotência estável (não depende do título). */
-function specMarker(feature, tg) {
-  return `<!-- prismanage:spec spec=${feature} ${tg ? `tg=${tg}` : 'role=parent'} -->`;
+/**
+ * Marcador HTML invisível que torna a idempotência estável (não depende do
+ * título). `parent: true` → umbrella; `tg` presente → sub-issue de um TG; sem
+ * nenhum dos dois → sub-issue genérica (`role=sub`, dedupe cai no título) —
+ * NUNCA vira parent por engano (bug de sub sem TG marcada como pai).
+ */
+function specMarker(feature, { tg = null, parent = false } = {}) {
+  const attr = parent ? 'role=parent' : tg ? `tg=${tg}` : 'role=sub';
+  return `<!-- prismanage:spec spec=${feature} ${attr} -->`;
 }
+
+const FEATURE_INDEX_LIMIT = 200;
 
 /**
  * Índice de issues candidatas da feature, buscado UMA vez (evita N buscas — 1
@@ -73,7 +81,7 @@ function fetchFeatureIndex(feature) {
       '--search', feature,
       '--state', 'all',
       '--json', 'number,title,id,url,body',
-      '--limit', '100',
+      '--limit', String(FEATURE_INDEX_LIMIT),
     ]);
     issues = JSON.parse(raw);
   } catch {
@@ -81,17 +89,26 @@ function fetchFeatureIndex(feature) {
   }
   const byTitle = new Map();
   const byMarker = new Map();
+  const wanted = feature.toLowerCase();
   for (const i of issues) {
     byTitle.set(i.title.toLowerCase(), i);
     const mk = /<!--\s*prismanage:spec\s+([^>]*?)-->/i.exec(i.body ?? '');
     if (!mk) continue;
     const attrs = mk[1];
-    if (new RegExp(`\\bspec=${feature}\\b`, 'i').test(attrs) === false) continue;
+    // Compara `spec=<feature>` de forma EXATA (não regex com o nome interpolado):
+    // evita crash com metacaracteres (ex.: "c++") e cross-match de prefixo
+    // (ex.: feature "view" casando o marcador de "view-layer").
+    const specAttr = /\bspec=(\S+)/i.exec(attrs);
+    if (!specAttr || specAttr[1].toLowerCase() !== wanted) continue;
     const tg = /\btg=(\S+)/i.exec(attrs);
-    if (tg) byMarker.set(tg[1].toUpperCase(), i);
-    else if (/\brole=parent\b/i.test(attrs)) byMarker.set('PARENT', i);
+    if (tg) {
+      const norm = taskTgId(tg[1]); // normaliza zero-padding (TG-1 ≡ TG-01)
+      if (norm) byMarker.set(norm, i);
+    } else if (/\brole=parent\b/i.test(attrs)) {
+      byMarker.set('PARENT', i);
+    }
   }
-  return { byTitle, byMarker };
+  return { byTitle, byMarker, truncated: issues.length >= FEATURE_INDEX_LIMIT };
 }
 
 function issueBodyFile(body) {
@@ -149,6 +166,7 @@ function applyIssueEdits(number, { labels, assignee, milestoneTitle }, repoRoot)
   const base = ['issue', 'edit', String(number)];
   if (labels.length) base.push('--add-label', labels.join(','));
   if (milestoneTitle) base.push('--milestone', milestoneTitle);
+  const hasBase = base.length > 3; // há algo além do assignee?
   const full = assignee ? [...base, '--add-assignee', assignee] : base;
   if (full.length === 3) return { ok: true }; // nada a aplicar
 
@@ -156,13 +174,19 @@ function applyIssueEdits(number, { labels, assignee, milestoneTitle }, repoRoot)
     sh('gh', full, { cwd: repoRoot });
     return { ok: true };
   } catch (err) {
-    if (assignee && base.length > 3) {
+    // Assignee é sempre best-effort (login inválido é a causa comum).
+    if (assignee && hasBase) {
+      // Retenta sem assignee para não perder labels/milestone por causa dele.
       try {
         sh('gh', base, { cwd: repoRoot });
         return { ok: true, warning: `#${number}: assignee "${assignee}" não aplicado (login inválido?)` };
       } catch (e2) {
         return { ok: false, warning: `#${number}: edit falhou — ${e2.message.split('\n')[0]}` };
       }
+    }
+    if (assignee && !hasBase) {
+      // Só o assignee falhou — não é falha dura, é aviso soft.
+      return { ok: true, warning: `#${number}: assignee "${assignee}" não aplicado (login inválido?)` };
     }
     return { ok: false, warning: `#${number}: edit falhou — ${err.message.split('\n')[0]}` };
   }
@@ -273,7 +297,7 @@ export default {
     const milestoneTitle = milestone?.title ?? null;
 
     const parentBody = [
-      specMarker(featureName, null),
+      specMarker(featureName, { parent: true }),
       `Issue de tracking gerada a partir do PRD da feature \`${featureName}\`.`,
       '',
       '## Contexto',
@@ -314,6 +338,12 @@ export default {
     // Índice único da feature (idempotência por marcador + título) — 1 query.
     const index = fetchFeatureIndex(featureName);
     const warnings = [];
+    if (index.truncated) {
+      warnings.push(
+        `Busca de dedupe atingiu o limite de ${FEATURE_INDEX_LIMIT} issues — pode não ter visto todas as existentes. `
+        + 'Reexecução é idempotente por marcador/título, mas confira duplicatas.',
+      );
+    }
 
     // ── Issue pai ──────────────────────────────────────────────────────────────
     log.info(`Verificando issue pai existente: "${parentTitle}"`);
@@ -364,7 +394,7 @@ export default {
         continue;
       }
 
-      const marker = specMarker(featureName, tgId ?? '');
+      const marker = specMarker(featureName, { tg: tgId });
       const subBody = buildSubBody({ parentNumber: parent.number, featureName, relFeature, task, marker });
 
       try {
