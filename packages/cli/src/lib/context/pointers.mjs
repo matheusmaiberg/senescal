@@ -20,6 +20,14 @@ import { SOURCE_KIND, PROVENANCE, markStale, makeSection, makeContextPacket } fr
 
 const POINTER_RESOLVERS = new Set([SOURCE_KIND.PATH, SOURCE_KIND.GLOB, SOURCE_KIND.EARS_ID]);
 
+// Mesma convenção usada em content/check/{translations,internal-links,frontmatter,
+// duplicate-slugs,draft-access}.mjs (nenhum export compartilhado existe hoje — cada
+// arquivo duplica o literal; centralizamos aqui só para pointers.mjs). Sem isso,
+// um GLOB amplo ancorado na raiz ("**/*.mjs") casaria arquivo dentro de
+// node_modules/.git e globExists() voltaria true para um alvo REAL inexistente —
+// ponteiro morto passando como vivo (viola CTX-008), além de custo O(repo) por ponteiro.
+export const GLOB_IGNORE = ['node_modules/**', '.git/**', '**/node_modules/**'];
+
 function escapeRegExp(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -46,7 +54,7 @@ export function pathExists(ref, root) {
  */
 export async function globExists(pattern, root) {
   if (!pattern) return false;
-  const matches = await glob(pattern, { cwd: root });
+  const matches = await glob(pattern, { cwd: root, ignore: GLOB_IGNORE });
   return matches.length > 0;
 }
 

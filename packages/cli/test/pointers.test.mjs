@@ -33,6 +33,7 @@ import {
   makeItem,
   makeSection,
   makeContextPacket,
+  makeVerdict,
 } from '../src/lib/context/packet.mjs';
 
 function tmpDir(prefix) {
@@ -105,6 +106,18 @@ test('globExists: glob sem nenhum arquivo casando → false', async () => {
     writeFile(nodePath.join(root, 'src', 'lib', 'a.mjs'), '// a');
     assert.equal(await globExists('src/lib/*.ts', root), false);
     assert.equal(await globExists('nao-existe/**/*.mjs', root), false);
+  } finally {
+    fsSync.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('globExists: casa só dentro de node_modules/ → false (ignore evita ponteiro morto passar como vivo — CTX-008)', async () => {
+  const root = tmpDir('ptr-glob-nodemod-');
+  try {
+    // O alvo REAL (glob amplo ancorado na raiz) não existe fora de node_modules/;
+    // sem `ignore`, walkDir desceria lá dentro e casaria — falso "vivo".
+    writeFile(nodePath.join(root, 'node_modules', 'algum-pkg', 'index.mjs'), '// pkg');
+    assert.equal(await globExists('**/*.mjs', root), false);
   } finally {
     fsSync.rmSync(root, { recursive: true, force: true });
   }
@@ -312,11 +325,17 @@ test('validatePointers: ponteiro morto nunca é injetado como válido no packet 
 
 test('validatePointers: preserva ref/generatedAt/etag/verdicts do packet original', async () => {
   const secao = makeSection({ name: 'sec', items: [], completeness: COMPLETENESS.MISSING });
+  // verdict NÃO-default: se `verdicts` fosse descartado na reconstrução de
+  // validatePointers, `validated.verdicts` cairia no default `[]` e a
+  // asserção abaixo distinguiria isso de `packet.verdicts` (não-vazio) —
+  // com o packet original sem verdict, [] === [] passaria mesmo sem carry-through.
+  const verdict = makeVerdict({ verdict: 'needs_fixes', cycle: 1 });
   const packet = makeContextPacket({
     ref: 'owner/repo#50',
     sections: [secao],
     generatedAt: '2026-01-01T00:00:00.000Z',
     etag: 'W/"abc"',
+    verdicts: [verdict],
   });
   const validated = await validatePointers(packet, {});
   assert.equal(validated.ref, packet.ref);
