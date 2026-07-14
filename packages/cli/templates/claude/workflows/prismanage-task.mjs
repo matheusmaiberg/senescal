@@ -13,6 +13,13 @@ export const meta = {
 }
 
 // args = { task: string, context?: string, draft_title?: string, issue_number?: number, dry_run?: boolean }
+//
+// MODELO DE ISOLAMENTO: este workflow usa a via GitHub (github sync start faz
+// checkout da branch no working dir PRINCIPAL) — pensada para UMA sessão por dir.
+// Para trabalho PARALELO/multi-agente, prefira o workflow `agent-task` (executor
+// em worktree isolada) ou rode `prismanage agent sync start <issue>` antes. A
+// fase Implement abaixo faz um preflight (`agent guard here`) e ABORTA se detectar
+// risco de colisão, em vez de atropelar outra sessão no mesmo HEAD.
 
 // O CLI é invocado via `node` + entrypoint do pacote GLOBAL (npm i -g
 // @prismanage/cli), resolvido uma vez por `npm root -g`. Evita o shim
@@ -233,12 +240,18 @@ Issue: #${issueNumber}
 Branch já criada: ${branch}
 
 Siga seu checklist com estas regras adicionais:
-1. Faça checkout da branch ${branch} (não recrie; ela já existe).
-2. Implemente a mudança mínima necessária.
-3. Valide (tsc, testes, prismanage check pr-issues).
-4. Commite com arquivos específicos.
-5. NÃO faça push nem abra PR — o orquestrador fará isso.
-6. Retorne ok=true com branch, commits, files_changed e, se possível, um resumo.
+1. PREFLIGHT de isolamento (antes de QUALQUER git): rode \`prismanage agent guard here\`.
+   Se ele acusar risco de colisão (você está no working dir PRINCIPAL compartilhado),
+   PARE — retorne ok=false com um summary explicando que há risco de colisão
+   multi-sessão e que esta issue precisa rodar isolada (uma sessão por working dir).
+   NÃO force checkout nem commit: dois HEADs no mesmo dir embaralham os commits
+   (foi o que aconteceu no #47). Deixe o orquestrador serializar/isolar.
+2. Faça checkout da branch ${branch} (não recrie; ela já existe).
+3. Implemente a mudança mínima necessária.
+4. Valide (tsc, testes, prismanage check pr-issues).
+5. Commite com arquivos específicos.
+6. NÃO faça push nem abra PR — o orquestrador fará isso.
+7. Retorne ok=true com branch, commits, files_changed e, se possível, um resumo.
 
 NUNCA use git push, gh pr create ou prismanage done.`,
   { schema: IMPL_SCHEMA, label: implementorRole, phase: 'Implement' },
