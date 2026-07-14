@@ -240,6 +240,39 @@ test('readContext: fonte "reviews" falha → packet.verdicts fica vazio (não in
   assert.deepEqual(packet.verdicts, []);
 });
 
+// ─── Regressão: review com ciclo malformado NÃO derruba o packet (review c1 #74) ─
+//
+// Bug: `.map(makeVerdict)` rodava FORA de qualquer settle/try-catch — um review
+// com `cycle: 0` (marker `c0` corrompido, inatingível hoje via `sync review`,
+// que exige --cycle >= 1) fazia `makeVerdict` lançar e o `readContext` INTEIRO
+// rejeitar, derrubando body/journal/spec que estavam íntegros. Fix: a seção
+// "reviews" + verdicts são construídos juntos e sob guarda (buildReviewsOutcome)
+// — um dado corrompido degrada SÓ essa seção, nunca o packet inteiro.
+
+test('extractReviewItems: descarta ciclo < 1 (alinhado ao contrato de makeVerdict)', () => {
+  const c0 = '## 🔍 Review c0 — pr-reviewer · opus — approve\n<!-- prismanage:review c0 -->';
+  assert.deepEqual(extractReviewItems([{ body: c0 }]), []);
+});
+
+test('readContext: review com ciclo malformado (c0) NÃO derruba o packet — reviews degrada, outras seguem authoritative', async () => {
+  const gateway = richGateway({
+    // Simula dado corrompido chegando direto do gateway (bypassa extractReviewItems,
+    // que já filtraria cycle<1 no caminho de produção) — defesa em profundidade.
+    fetchReviews: async () => [{ cycle: 0, verdict: 'approve', signature: 'pr-reviewer · opus', url: null }],
+  });
+
+  const packet = await readContext(REF, gateway);
+
+  const reviews = sectionByName(packet, 'reviews');
+  assert.notEqual(reviews.completeness, COMPLETENESS.AUTHORITATIVE, 'reviews não deveria ficar authoritative com dado corrompido');
+  assert.equal(reviews.items.length, 0);
+  assert.deepEqual(packet.verdicts, [], 'não deveria inventar verdict do ciclo malformado');
+
+  assert.equal(sectionByName(packet, 'body').completeness, COMPLETENESS.AUTHORITATIVE);
+  assert.equal(sectionByName(packet, 'journal').completeness, COMPLETENESS.AUTHORITATIVE);
+  assert.equal(sectionByName(packet, 'spec').completeness, COMPLETENESS.AUTHORITATIVE);
+});
+
 test('readContext: fonte resolvida mas VAZIA nunca é authoritative (missing, não mentira)', async () => {
   const gateway = richGateway({ fetchJournal: async () => [] });
   const packet = await readContext(REF, gateway);

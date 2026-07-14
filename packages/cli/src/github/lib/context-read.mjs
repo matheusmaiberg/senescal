@@ -97,8 +97,9 @@ const REVIEW_HEADER_RE = /^## 🔍 Review c(\d+) — (.+) — (approve|needs_fix
  * Extrai reviews assinados (`<!-- prismanage:review c<N> -->`) de uma lista de
  * comentários. Marcador reconhecido via `parseMarker` (CTX-002 — sem regex de
  * marcador reimplementada); só o header/verdict usa a regex local acima.
- * Comentário com marker mas header não-parseável é descartado (conservador:
- * nunca inventa verdict de um header corrompido).
+ * Comentário com marker mas header não-parseável OU ciclo < 1 é descartado
+ * (conservador: nunca inventa verdict de um dado corrompido — alinhado ao
+ * contrato de `makeVerdict`, que exige `cycle` inteiro ≥ 1).
  * @param {Array<{ body?: string, html_url?: string }>} comments
  * @returns {Array<{ cycle: number, verdict: string, signature: string, url: string|null }>}
  */
@@ -109,10 +110,12 @@ export function extractReviewItems(comments) {
     const marker = parseMarker('review', c.body);
     const tokMatch = marker?.token ? /^c(\d+)$/.exec(marker.token) : null;
     if (!tokMatch) continue;
+    const cycle = Number(tokMatch[1]);
+    if (cycle < 1) continue;
     const headerMatch = REVIEW_HEADER_RE.exec(c.body);
     if (!headerMatch) continue;
     const [, , signature, verdict] = headerMatch;
-    items.push({ cycle: Number(tokMatch[1]), verdict, signature, url: c.html_url ?? null });
+    items.push({ cycle, verdict, signature, url: c.html_url ?? null });
   }
   items.sort((a, b) => a.cycle - b.cycle);
   return items;
@@ -197,6 +200,48 @@ function buildSection(name, result, toItems) {
   });
 }
 
+/** Seção "reviews" vazia/indisponível (fonte rejeitada OU dado corrompido) — sem verdicts. */
+function missingReviewsOutcome() {
+  return {
+    section: makeSection({ name: 'reviews', completeness: deriveCompleteness({ status: 'rejected' }) }),
+    verdicts: [],
+  };
+}
+
+/**
+ * Constrói a seção "reviews" + os `verdicts` (CTX-016) juntos, na MESMA
+ * passada — um review corrompido (ex.: `cycle < 1`, que `makeVerdict` rejeita)
+ * não pode escapar do `Promise.allSettled` e derrubar o `readContext` inteiro
+ * (era o bug: o `.map(makeVerdict)` rodava fora de qualquer try/catch). Aqui
+ * qualquer falha de construção degrada a seção INTEIRA como se a fonte tivesse
+ * falhado — nunca inventa verdicts parciais de um lote não-confiável.
+ * `extractReviewItems` já filtra `cycle < 1` no caminho de produção; este
+ * guard é defesa em profundidade para gateways/dados injetados diretamente.
+ * @param {PromiseSettledResult<Array<{cycle:number,verdict:string,signature:string,url?:string|null}>>} result
+ * @param {string} ref — packet.ref, propagado para cada verdict
+ */
+function buildReviewsOutcome(result, ref) {
+  if (result.status === 'rejected') return missingReviewsOutcome();
+
+  try {
+    const reviews = result.value ?? [];
+    const items = reviews.map((r) => {
+      const source = { kind: SOURCE_KIND.REVIEW, actorRole: r.signature };
+      if (r.url) source.ref = r.url;
+      return makeItem({ value: `c${r.cycle} — ${r.signature} — ${r.verdict}`, source });
+    });
+    const verdicts = reviews.map((r) => makeVerdict({ verdict: r.verdict, cycle: r.cycle, ref }));
+    const section = makeSection({
+      name: 'reviews',
+      items,
+      completeness: deriveCompleteness({ status: 'fulfilled', empty: items.length === 0 }),
+    });
+    return { section, verdicts };
+  } catch {
+    return missingReviewsOutcome();
+  }
+}
+
 // ─── readContext ────────────────────────────────────────────────────────────────
 
 /**
@@ -232,21 +277,13 @@ export async function readContext(ref, gateway = defaultGatewayForRef(ref)) {
       return makeItem({ value: `${label} · ${e.stage}`, source });
     }));
 
-  const reviewsSection = buildSection('reviews', reviewsResult, (reviews) =>
-    (reviews ?? []).map((r) => {
-      const source = { kind: SOURCE_KIND.REVIEW, actorRole: r.signature };
-      if (r.url) source.ref = r.url;
-      return makeItem({ value: `c${r.cycle} — ${r.signature} — ${r.verdict}`, source });
-    }));
-
   const specSection = buildSection('spec', specResult, (pointers) =>
     (pointers ?? []).map((p) => makeItem({ value: p.path, source: { kind: SOURCE_KIND.PATH, ref: p.path } })));
 
-  // Verdicts (CTX-016) só existem quando a fonte "reviews" resolveu — fonte
-  // falha não pode inventar/reter um verdict (mesma disciplina de não-mentira).
-  const verdicts = reviewsResult.status === 'fulfilled'
-    ? (reviewsResult.value ?? []).map((r) => makeVerdict({ verdict: r.verdict, cycle: r.cycle, ref }))
-    : [];
+  // Seção "reviews" + verdicts (CTX-016) construídos JUNTOS e sob guarda: um
+  // review corrompido (cycle < 1, etc.) degrada só esta seção — nunca derruba
+  // o packet inteiro (ver buildReviewsOutcome).
+  const { section: reviewsSection, verdicts } = buildReviewsOutcome(reviewsResult, ref);
 
   return makeContextPacket({
     ref,
