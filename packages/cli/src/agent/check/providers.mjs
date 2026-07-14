@@ -16,6 +16,7 @@ import {
   resolveDefaultProvider,
   resolveRoleModel,
 } from '#lib/models';
+import { formatEnvSource } from '../../lib/env-loader.mjs';
 
 export default {
   name: 'agent-check-providers',
@@ -35,6 +36,7 @@ export default {
       baseUrl: p.baseUrl,
       apiKeyEnv: p.apiKeyEnv,
       key_present: !!env?.[p.apiKeyEnv],
+      key_source: formatEnvSource(ctx.envSources?.[p.apiKeyEnv] ?? null),
       models: p.models,
     }));
 
@@ -53,6 +55,7 @@ export default {
         model: r.model,
         apiKeyEnv: r.apiKeyEnv,
         key_present: !!r.apiKey,
+        key_source: formatEnvSource(ctx.envSources?.[r.apiKeyEnv] ?? null),
         alias_label: explicit ? 'explicit' : (r.alias ?? 'default'),
       };
     });
@@ -71,7 +74,7 @@ export default {
       'providers:',
       ...providerRows.map((p) =>
         `  ${p.id}${p.is_default ? ' (default)' : ''}: baseUrl=${p.baseUrl ?? '(oficial)'} ` +
-        `apiKeyEnv=${p.apiKeyEnv} key=${p.key_present ? 'presente' : 'ausente'} ` +
+        `apiKeyEnv=${p.apiKeyEnv} key=${p.key_present ? 'presente' : 'ausente'} (${p.key_source}) ` +
         `models={fable:${p.models.fable ?? '-'}, opus:${p.models.opus ?? '-'}, ` +
         `sonnet:${p.models.sonnet ?? '-'}, haiku:${p.models.haiku ?? '-'}, default:${p.models.default ?? '-'}}`,
       ),
@@ -82,7 +85,7 @@ export default {
         const flag = r.providerOverrideIgnored ? '  ⚠ override ignorado' : '';
         return (
           `  ${r.role}: ${r.providerId}/${modelLabel} ` +
-          `[alias=${r.alias_label}] key=${r.key_present ? 'ok' : '—'}${flag}`
+          `[alias=${r.alias_label}] key=${r.key_present ? 'ok' : '—'} (${r.key_source})${flag}`
         );
       }),
       ...(warnings.length ? ['', '⚠ avisos:', ...warnings.map((w) => `  - ${w}`)] : []),

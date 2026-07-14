@@ -31,6 +31,7 @@ import {
   resolveDefaultProvider,
   resolveSessionEnv,
 } from '#lib/models';
+import { formatEnvSource } from '../../lib/env-loader.mjs';
 
 const PRISMANAGE_VERSION = JSON.parse(
   fsSync.readFileSync(nodePath.join(PACKAGE_ROOT, 'package.json'), 'utf8'),
@@ -114,13 +115,14 @@ export default {
     }
 
     const keyPresent = !!env?.[provider.apiKeyEnv];
+    const keySource = formatEnvSource(ctx.envSources?.[provider.apiKeyEnv] ?? null);
     const steps = [
       `# ative o token no shell (não fica no settings.json — segredo)`,
       `export ANTHROPIC_AUTH_TOKEN="$${provider.apiKeyEnv}"`,
       `export ANTHROPIC_API_KEY="$${provider.apiKeyEnv}"  # algumas versões leem este nome`,
       keyPresent
-        ? `# ${provider.apiKeyEnv} já está presente neste ambiente ✔`
-        : `# ⚠ ${provider.apiKeyEnv} NÃO está definido neste ambiente — exporte antes de abrir o Claude Code`,
+        ? `# ${provider.apiKeyEnv} presente (${keySource}) ✔`
+        : `# ⚠ ${provider.apiKeyEnv} NÃO está definido — adicione ao .env global do prismanage, ao .env do projeto ou exporte no shell antes de abrir o Claude Code`,
     ];
 
     const prefix = dryRun ? '[dry-run] ' : '';
@@ -134,7 +136,7 @@ export default {
       fix_hint: null,
       details: [
         `baseUrl: ${provider.baseUrl ?? '(oficial Anthropic)'}`,
-        `apiKeyEnv: ${provider.apiKeyEnv} (key ${keyPresent ? 'presente' : 'AUSENTE'} neste ambiente)`,
+        `apiKeyEnv: ${provider.apiKeyEnv} (key ${keyPresent ? `presente: ${keySource}` : 'AUSENTE'})`,
         `models: ${JSON.stringify(provider.models)}`,
         ...(wrote.length ? [`arquivos: ${wrote.join(', ')}`] : []),
         ...details,
