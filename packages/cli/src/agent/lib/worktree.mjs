@@ -19,6 +19,7 @@ import {
   isBranchCheckedOut as sharedIsBranchCheckedOut,
 } from '../../lib/git.mjs';
 import { reconcileWorktrees } from './worktrees.mjs';
+import { discoverNodeModulesDirs } from './node-modules-link.mjs';
 
 // ── Config (lê o bloco `agents` de manage.config.json, com defaults) ─────────
 
@@ -334,9 +335,48 @@ export function mergeAgent(ctx, name) {
 }
 
 /** Remove a worktree e a branch de um agente. Devolve as ações executadas. */
+/**
+ * [data-loss guard] Desvincula os `node_modules` linkados (junction no Windows /
+ * symlink de dir no Unix, criados por `agent sync start` via node-modules-link.mjs)
+ * ANTES de remover a worktree.
+ *
+ * PORQUÊ: `git worktree remove` faz delete recursivo do diretório. No Windows ele
+ * SEGUE o reparse-point do junction e apaga o ALVO — o `node_modules` do dir
+ * PRINCIPAL (e, observado em produção, arrastou o working tree principal junto).
+ * Aqui removemos só o VÍNCULO, nunca o alvo. Um `node_modules` REAL na worktree
+ * (não-symlink) é deixado intacto — o git o remove com segurança.
+ *
+ * Best-effort: nunca lança; link irremovível/ausente cai pro git worktree remove.
+ * @param {string} wtPath
+ * @returns {string[]} rels desvinculados ('' = raiz)
+ */
+export function unlinkNodeModulesLinks(wtPath) {
+  const unlinked = [];
+  if (!wtPath || !fs.existsSync(wtPath)) return unlinked;
+  for (const rel of discoverNodeModulesDirs(wtPath)) {
+    const linkPath = path.join(wtPath, rel, 'node_modules');
+    try {
+      if (!fs.lstatSync(linkPath).isSymbolicLink()) continue; // dir real → deixa o git
+      try { fs.unlinkSync(linkPath); } catch { fs.rmdirSync(linkPath); } // junction Windows
+      unlinked.push(rel);
+    } catch {
+      /* best-effort: já sumiu ou irremovível — git worktree remove lida */
+    }
+  }
+  return unlinked;
+}
+
 export function teardownAgent(ctx, name, { deleteBranch = true, force = false } = {}) {
   const done = [];
   const wtPath = worktreePath(ctx, name);
+
+  // [data-loss guard] Desfaz os junctions de node_modules ANTES do git worktree
+  // remove — senão, no Windows, o remove segue o junction e apaga o node_modules
+  // do dir PRINCIPAL. Ver unlinkNodeModulesLinks.
+  const unlinked = unlinkNodeModulesLinks(wtPath);
+  if (unlinked.length) {
+    done.push(`node_modules desvinculado (junction) antes de remover: ${unlinked.map((r) => r || '.').join(', ')}`);
+  }
 
   const rmArgs = ['worktree', 'remove', ...(force ? ['--force'] : []), wtPath];
   if (git(rmArgs, { cwd: ctx.paths.root, allowFail: true }).ok) {

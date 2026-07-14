@@ -15,6 +15,7 @@ import {
   applyNodeModulesLinks,
   provisionNodeModules,
 } from '../src/agent/lib/node-modules-link.mjs';
+import { unlinkNodeModulesLinks } from '../src/agent/lib/worktree.mjs';
 
 const tmp = (p) => fs.mkdtempSync(path.join(os.tmpdir(), p));
 const mkNm = (root, rel) => fs.mkdirSync(path.join(root, rel, 'node_modules'), { recursive: true });
@@ -87,4 +88,40 @@ test('apply: pula (skipped) se a worktree já tem node_modules real', () => {
     assert.ok(r.skipped.includes(''));
     assert.deepEqual(r.failed, []);
   } finally { rm(main); rm(wt); }
+});
+
+// ─── unlinkNodeModulesLinks (data-loss guard do teardown) ────────────────────
+// Propriedade crítica: remove só o VÍNCULO (junction/symlink), NUNCA o alvo — é
+// o que impede o `git worktree remove` de apagar o node_modules do dir principal.
+test('unlink: remove o vínculo e PRESERVA o alvo (node_modules do main)', () => {
+  const main = tmp('nm-unmain-');
+  const wt = tmp('nm-unwt-');
+  try {
+    fs.mkdirSync(path.join(main, 'node_modules'), { recursive: true });
+    fs.writeFileSync(path.join(main, 'node_modules', 'marker.txt'), 'ok', 'utf8');
+    const r = provisionNodeModules(main, wt); // cria o junction/symlink real
+    assert.ok(r.linked.includes(''));
+    assert.ok(fs.existsSync(path.join(wt, 'node_modules', 'marker.txt')), 'sanity: link alcança o alvo');
+
+    const unlinked = unlinkNodeModulesLinks(wt);
+    assert.deepEqual(unlinked, ['']);
+    assert.ok(!fs.existsSync(path.join(wt, 'node_modules')), 'o vínculo foi removido');
+    // CRÍTICO: o alvo (node_modules do main) sobrevive
+    assert.equal(fs.readFileSync(path.join(main, 'node_modules', 'marker.txt'), 'utf8'), 'ok');
+  } finally { rm(main); rm(wt); }
+});
+
+test('unlink: NÃO toca num node_modules REAL da worktree (não-symlink)', () => {
+  const wt = tmp('nm-unreal-');
+  try {
+    fs.mkdirSync(path.join(wt, 'node_modules'), { recursive: true });
+    fs.writeFileSync(path.join(wt, 'node_modules', 'real.txt'), 'x', 'utf8');
+    const unlinked = unlinkNodeModulesLinks(wt);
+    assert.deepEqual(unlinked, []);
+    assert.ok(fs.existsSync(path.join(wt, 'node_modules', 'real.txt')), 'node_modules real preservado');
+  } finally { rm(wt); }
+});
+
+test('unlink: path inexistente → [] sem lançar', () => {
+  assert.deepEqual(unlinkNodeModulesLinks(path.join(os.tmpdir(), 'prismanage-teardown-nao-existe')), []);
 });
