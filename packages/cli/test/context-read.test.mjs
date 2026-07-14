@@ -273,6 +273,26 @@ test('readContext: review com ciclo malformado (c0) NÃO derruba o packet — re
   assert.equal(sectionByName(packet, 'spec').completeness, COMPLETENESS.AUTHORITATIVE);
 });
 
+test('readContext: lote misto de reviews (1 válido c1 + 1 corrompido c0) — all-or-nothing: descarta o LOTE inteiro, não só o corrompido', async () => {
+  const gateway = richGateway({
+    // Bypassa extractReviewItems de propósito (dado bruto do gateway) para provar
+    // que buildReviewsOutcome é all-or-nothing: um fixture com 1 review VÁLIDO
+    // distingue de um hipotético "skip parcial" (que manteria o c1 e só descartaria
+    // o c0) — aqui nem o c1 sobrevive.
+    fetchReviews: async () => [
+      { cycle: 1, verdict: 'approve', signature: 'pr-reviewer · opus', url: null },
+      { cycle: 0, verdict: 'approve', signature: 'pr-reviewer · opus', url: null },
+    ],
+  });
+
+  const packet = await readContext(REF, gateway);
+
+  const reviews = sectionByName(packet, 'reviews');
+  assert.notEqual(reviews.completeness, COMPLETENESS.AUTHORITATIVE);
+  assert.equal(reviews.items.length, 0, 'nem o review c1 (válido) deveria sobreviver — all-or-nothing');
+  assert.deepEqual(packet.verdicts, [], 'o verdict válido (c1) também é descartado, não só o corrompido (c0)');
+});
+
 test('readContext: fonte resolvida mas VAZIA nunca é authoritative (missing, não mentira)', async () => {
   const gateway = richGateway({ fetchJournal: async () => [] });
   const packet = await readContext(REF, gateway);
@@ -289,4 +309,121 @@ test('readContext: body em branco (só whitespace) → seção missing', async (
 
 test('readContext: ref inválido sem gateway explícito → rejeita (não trava o processo)', async () => {
   await assert.rejects(() => readContext('nao-e-ref'), /ref inválido/);
+});
+
+// ─── defaultGateway (fiação de produção): via execRESTAsync mockado ─────────
+//
+// Todos os testes acima injetam gateway fake — nunca exercitam defaultGateway/
+// defaultGatewayForRef (a fiação real fonte→extrator, a memoização por closure
+// issuePromise/commentsPromise, e os guards `rows?.[0] ?? {}` / `.body ?? ''`).
+// Aqui mockamos globalThis.fetch (mesmo padrão de test/transport.test.mjs) e
+// chamamos readContext(ref) SEM gateway — travando que body/spec vêm do GET da
+// ISSUE e journal/reviews vêm do GET de COMENTÁRIOS (uma regressão trocando
+// fetchJournal↔fetchReviews, por exemplo, quebraria os asserts de conteúdo).
+
+// GITHUB_TOKEN é setado/restaurado DENTRO do try/finally de cada teste (não no
+// topo do módulo): requireToken() só é chamado quando o teste efetivamente
+// executa (assíncrono, depois de todo o módulo já ter sido avaliado) — setar e
+// já reverter no topo do arquivo apagaria o env ANTES do teste rodar.
+const _originalFetch = globalThis.fetch;
+
+function fakeJsonResponse(payload) {
+  return {
+    ok: true,
+    status: 200,
+    headers: { get: () => null }, // sem Link header -> paginação encerra na 1a página
+    json: async () => payload,
+    text: async () => JSON.stringify(payload),
+  };
+}
+
+/**
+ * Roda `fn` com `globalThis.fetch` trocado por `fetchImpl` e GITHUB_TOKEN
+ * garantido (evita spawn de `gh auth token`); restaura ambos no finally,
+ * mesmo se `fn` lançar.
+ * @param {(url: string) => Promise<object>} fetchImpl
+ * @param {() => Promise<void>} fn
+ */
+async function withMockedFetch(fetchImpl, fn) {
+  const originalToken = process.env.GITHUB_TOKEN;
+  process.env.GITHUB_TOKEN = process.env.GITHUB_TOKEN || 'test-token-placeholder';
+  globalThis.fetch = fetchImpl;
+  try {
+    await fn();
+  } finally {
+    globalThis.fetch = _originalFetch;
+    if (originalToken === undefined) delete process.env.GITHUB_TOKEN;
+    else process.env.GITHUB_TOKEN = originalToken;
+  }
+}
+
+test('defaultGateway (execRESTAsync mockado): body/spec vêm da ISSUE; journal/reviews vêm dos COMENTÁRIOS', async () => {
+  const journalCommentBody = [
+    '## 📓 Diário de implementação',
+    '<!-- prismanage:journal -->',
+    '',
+    '### 2026-07-14 10:00 · implementing · implementor · sonnet',
+    'fez algo',
+    '',
+  ].join('\n');
+  const reviewCommentBody = '## 🔍 Review c1 — pr-reviewer · opus — approve\n<!-- prismanage:review c1 -->\n\nok';
+
+  await withMockedFetch(
+    async (url) => {
+      const u = String(url);
+      if (u.includes('/comments')) {
+        return fakeJsonResponse([
+          { id: 1, body: journalCommentBody, html_url: 'https://x/journal' },
+          { id: 2, body: reviewCommentBody, html_url: 'https://x/review' },
+        ]);
+      }
+      return fakeJsonResponse({ body: RICH_BODY }); // GET /issues/49 — objeto único, não array
+    },
+    async () => {
+      const packet = await readContext('acme/repo#49');
+
+      // body vem do GET da issue (não dos comentários)
+      const body = sectionByName(packet, 'body');
+      assert.equal(body.completeness, COMPLETENESS.AUTHORITATIVE);
+      assert.equal(body.items[0].value, RICH_BODY);
+
+      // spec também vem do GET da issue (parseia a seção ## Spec do MESMO body)
+      const spec = sectionByName(packet, 'spec');
+      assert.deepEqual(spec.items.map((i) => i.value), [
+        'docs/especificacoes/context-layer/prd.md',
+        'docs/especificacoes/context-layer/tasks.md',
+      ]);
+
+      // journal vem dos COMENTÁRIOS — exatamente 1 item, com o conteúdo do parser de diário
+      // (não do parser de review — travaria uma troca fetchJournal↔fetchReviews)
+      const journal = sectionByName(packet, 'journal');
+      assert.equal(journal.items.length, 1);
+      assert.match(journal.items[0].value, /implementing/);
+
+      // reviews vem dos COMENTÁRIOS — exatamente 1 item, com o conteúdo do parser de review
+      const reviews = sectionByName(packet, 'reviews');
+      assert.equal(reviews.items.length, 1);
+      assert.match(reviews.items[0].value, /approve/);
+      assert.equal(packet.verdicts.length, 1);
+      assert.equal(packet.verdicts[0].cycle, 1);
+      assert.equal(packet.verdicts[0].verdict, 'approve');
+    },
+  );
+});
+
+test('defaultGateway (execRESTAsync mockado): issue e comentários vazios — guards não lançam, todas as seções degradam pra missing', async () => {
+  await withMockedFetch(
+    async (url) => {
+      const u = String(url);
+      if (u.includes('/comments')) return fakeJsonResponse([]); // sem comentários
+      return fakeJsonResponse([]); // GET de issue retornando array vazio -> exercita `rows?.[0] ?? {}`
+    },
+    async () => {
+      const packet = await readContext('acme/repo#49'); // não deve lançar (guards cobrem issue vazia)
+      for (const name of ['body', 'journal', 'reviews', 'spec']) {
+        assert.equal(sectionByName(packet, name).completeness, COMPLETENESS.MISSING, `"${name}" deveria degradar pra missing`);
+      }
+      assert.deepEqual(packet.verdicts, []);
+    },
+  );
 });
