@@ -14,6 +14,7 @@ import {
   isLastEntryDuplicate,
   parsePaginatedSlurp,
   checkJournalBodyLength,
+  deriveNextJournalBody,
   JOURNAL_MARKER,
   JOURNAL_HEADER,
 } from '../src/github/lib/journal.mjs';
@@ -295,4 +296,42 @@ test('checkJournalBodyLength: lança Error para body acima de 65536 chars', () =
     () => checkJournalBodyLength('a'.repeat(65537)),
     /65536/,
   );
+});
+
+// ─── deriveNextJournalBody (E1/TG-03 — função pura, núcleo do contrato de concorrência) ──
+
+test('deriveNextJournalBody: append normal produz currentBody.trimEnd() + entryText', () => {
+  const entry = { date: '2026-07-13', stage: 'implementing', text: 'nova nota' };
+  const result = deriveNextJournalBody(BASE_BODY, entry);
+  assert.deepEqual(result, {
+    action: 'append',
+    body: `${BASE_BODY.trimEnd()}\n\n${renderJournalEntry(entry)}`,
+  });
+});
+
+test('deriveNextJournalBody: entrada duplicada (igual à última) retorna { action: "skip" }', () => {
+  const result = deriveNextJournalBody(BASE_BODY, { date: '2026-07-13', stage: 'implementing', text: 'worktree criada' });
+  assert.deepEqual(result, { action: 'skip' });
+});
+
+test('deriveNextJournalBody: dedup com actor — reusa isLastEntryDuplicate', () => {
+  const result = deriveNextJournalBody(BASE_BODY_ACTOR, {
+    date: '2026-07-13', stage: 'implementing', text: 'worktree criada', actor: 'implementor · sonnet',
+  });
+  assert.deepEqual(result, { action: 'skip' });
+});
+
+test('deriveNextJournalBody: body acima de 65536 chars lança (reusa checkJournalBodyLength)', () => {
+  const hugeBody = `${JOURNAL_HEADER}\n${JOURNAL_MARKER}\n\n${'a'.repeat(65536)}`;
+  assert.throws(
+    () => deriveNextJournalBody(hugeBody, { date: '2026-07-13', stage: 'implementing', text: 'nota' }),
+    /65536/,
+  );
+});
+
+test('deriveNextJournalBody: é pura — mesmo input produz mesmo output, sem efeito colateral', () => {
+  const entry = { date: '2026-07-13', stage: 'review', text: 'gates verdes' };
+  const r1 = deriveNextJournalBody(BASE_BODY, entry);
+  const r2 = deriveNextJournalBody(BASE_BODY, entry);
+  assert.deepEqual(r1, r2);
 });

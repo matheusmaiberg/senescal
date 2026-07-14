@@ -2,7 +2,7 @@
 feature: "context-layer"
 type: tests
 title: "Context Layer — Testes"
-updated: "2026-07-13"
+updated: "2026-07-14"
 created: "2026-07-13"
 aliases: ["context-layer-tests"]
 cssclasses: [spec, spec-tests]
@@ -29,7 +29,7 @@ Predominam **unitários de função pura** (o padrão do repo: exports puros tes
 |---|---|---|---|
 | CTX-001, CTX-002 | unit | `test/markers.test.mjs` | `[x]` (TG-01) |
 | CTX-003, CTX-004, CTX-005 | unit | `test/packet.test.mjs` | `[ ]` (TG-02/#47) |
-| CTX-006 | unit + integração (seam) | `test/journal-concurrency.test.mjs`, `test/journal.test.mjs` | `[ ]` (TG-03/#48) |
+| CTX-006 | unit + integração (seam) | `test/journal-concurrency.test.mjs`, `test/journal.test.mjs` | `[x]` (TG-03/#48) |
 | CTX-007 | unit (seam) | `test/context-read.test.mjs` | `[ ]` (TG-04) |
 | CTX-008 | unit | `test/pointers.test.mjs` | `[ ]` (TG-05) |
 | CTX-009 | unit (seam) + idempotência | `test/context-write.test.mjs` | `[ ]` (TG-06) |

@@ -9,8 +9,15 @@
  * Camada 3 (github.mjs) injeta owner/repo/login e re-exporta as funções.
  *
  * Funções puras (sem rede): renderJournalEntry, hasJournalMarker, isLastEntryDuplicate,
- *                            parsePaginatedSlurp, checkJournalBodyLength
- * Funções com rede: appendJournalEntry
+ *                            parsePaginatedSlurp, checkJournalBodyLength, deriveNextJournalBody
+ * Funções com rede: appendJournalEntry, getIssueComment
+ *
+ * Contrato de concorrência (TG-03/CTX-006, ver decisions.md D-01): appendJournalEntry
+ * NUNCA deriva o body do PATCH de um read estável/antigo. O body do PATCH vem sempre de
+ * deriveNextJournalBody(fresh, entry), onde `fresh` é o resultado de um getIssueComment
+ * (GET barato) imediatamente anterior ao write, dentro de um loop verify-and-retry
+ * limitado (MAX_APPEND_ATTEMPTS). O GitHub não expõe If-Match/CAS atômico em PATCH de
+ * comentário — a janela TOCTOU é reduzida e bounded por retry, nunca eliminada.
  */
 
 import { ghCli } from './sh.mjs';
@@ -148,6 +155,30 @@ export function checkJournalBodyLength(newBody) {
   }
 }
 
+/**
+ * Deriva o próximo body do diário a partir do body ATUAL (fresco) e da entrada.
+ * Puro, sem rede/fs. Reusa isLastEntryDuplicate (dedup) e checkJournalBodyLength
+ * (limite) — não duplica lógica.
+ *
+ * Núcleo do contrato de concorrência do TG-03/CTX-006: o chamador NUNCA deve derivar
+ * o body do PATCH de um read estável — sempre deste, aplicado a um `currentBody`
+ * re-buscado imediatamente antes do write (ver decisions.md D-01).
+ *
+ * @param {string} currentBody — body FRESCO do comentário-diário (re-fetch imediato)
+ * @param {{ date: string, stage: string, text: string, time?: string, actor?: string }} entry
+ * @returns {{ action: 'skip' } | { action: 'append', body: string }}
+ * @throws {Error} se o body resultante ultrapassar 65536 chars (via checkJournalBodyLength)
+ */
+export function deriveNextJournalBody(currentBody, entry) {
+  const entryText = renderJournalEntry(entry);
+  if (isLastEntryDuplicate(currentBody, entry.stage, entry.text, entry.actor)) {
+    return { action: 'skip' };
+  }
+  const body = `${currentBody.trimEnd()}\n\n${entryText}`;
+  checkJournalBodyLength(body);
+  return { action: 'append', body };
+}
+
 // ─── Funções com rede ─────────────────────────────────────────────────────────
 
 /**
@@ -175,6 +206,28 @@ export function listIssueComments(repoOwner, repoName, issueNumber, shOpts = {})
     '-X', 'GET',
   ], shOpts);
   return parsePaginatedSlurp(raw);
+}
+
+/**
+ * Busca UM comentário pelo id (GET barato — o primitivo de re-fetch para o contrato
+ * de concorrência do TG-03/CTX-006). `listIssueComments` é paginado/caro demais para
+ * re-buscar dentro de um loop de retry; este é o primitivo dedicado.
+ *
+ * Exportada para reuso (review, context-write herdarão o contrato).
+ *
+ * @param {string} repoOwner
+ * @param {string} repoName
+ * @param {number} commentId
+ * @param {{ env?: NodeJS.ProcessEnv }} [shOpts] — override de identidade, repassado a ghCli().
+ * @returns {{ id: number, body: string, user: { login: string } }}
+ */
+export function getIssueComment(repoOwner, repoName, commentId, shOpts = {}) {
+  const raw = ghCli([
+    'api',
+    `repos/${repoOwner}/${repoName}/issues/comments/${commentId}`,
+    '-X', 'GET',
+  ], shOpts);
+  return JSON.parse(raw);
 }
 
 /**
@@ -242,15 +295,48 @@ function patchJournalComment(repoOwner, repoName, commentId, newBody) {
   return patchIssueComment(repoOwner, repoName, commentId, newBody);
 }
 
+/** Máximo de tentativas do loop verify-and-retry de `appendJournalEntry` (E3). */
+export const MAX_APPEND_ATTEMPTS = 3;
+
+/**
+ * Gateway real (default) — encapsula os 4 primitivos de IO usados por
+ * `appendJournalEntry` atrás de uma interface uniforme e injetável. O seam
+ * (parâmetro `gateway`) permite testar o contrato de concorrência sem rede
+ * (ver test/journal-concurrency.test.mjs).
+ *
+ * @param {string} repoOwner
+ * @param {string} repoName
+ * @param {number} issueNumber
+ * @returns {{ list: () => Array<object>, get: (id: number) => object,
+ *             create: (body: string) => object, patch: (id: number, body: string) => object }}
+ */
+function defaultGateway(repoOwner, repoName, issueNumber) {
+  return {
+    list: () => listIssueComments(repoOwner, repoName, issueNumber),
+    get: (id) => getIssueComment(repoOwner, repoName, id),
+    create: (entryText) => createJournalComment(repoOwner, repoName, issueNumber, entryText),
+    patch: (id, body) => patchJournalComment(repoOwner, repoName, id, body),
+  };
+}
+
 /**
  * Busca ou cria o comentário-diário de uma issue e acrescenta a entrada.
  *
- * Comportamento:
+ * Contrato de concorrência (TG-03/CTX-006 — ver decisions.md D-01): o mecanismo
+ * DEFAULT é append-only. O body do PATCH **nunca** é derivado do snapshot lido no
+ * passo 1 (`comments`/`existing.body`) — sempre de `deriveNextJournalBody(fresh, ...)`,
+ * onde `fresh` vem de um `gateway.get` (GET barato) imediatamente anterior ao write.
+ * Um loop verify-and-retry (até `MAX_APPEND_ATTEMPTS`) detecta clobber entre o PATCH
+ * e o read-back de verificação e converge: no próximo giro, o `fresh` já inclui a
+ * escrita do concorrente e o append re-mescla ambas. O GitHub não oferece CAS atômico
+ * (If-Match) em PATCH de comentário — a janela TOCTOU é reduzida e bounded, não zerada.
+ *
+ * Comportamento observável (preservado):
  * - Busca comentário com `JOURNAL_MARKER` na issue, filtrando também pelo
  *   login do usuário autenticado (parâmetro `login`).
  * - Se a última entrada já for idêntica (stage + actor + text) → retorna `skipped`.
- * - Se encontrou → PATCH com body atual + nova entrada.
- * - Se não encontrou → POST com header + marker + entrada.
+ * - Se encontrou → PATCH com body fresco + nova entrada (re-fetch-antes-do-write).
+ * - Se não encontrou → POST com header + marker + entrada (sem janela de lost-update).
  *
  * @param {string} repoOwner
  * @param {string} repoName
@@ -259,24 +345,56 @@ function patchJournalComment(repoOwner, repoName, commentId, newBody) {
  *   time:  string HH:MM (UTC) opcional
  *   actor: string renderizado opcional (ex: "implementor · sonnet")
  * @param {string} login — login do usuário autenticado (injetado pela facade)
+ * @param {{ list: Function, get: Function, create: Function, patch: Function }} [gateway]
+ *   — seam injetável para testes sem rede; default = gateway real (ghCli).
  * @returns {{ result: 'created'|'appended'|'skipped', commentId?: number, url?: string }}
+ * @throws {Error} se a concorrência não convergir após MAX_APPEND_ATTEMPTS tentativas
  */
-export function appendJournalEntry(repoOwner, repoName, issueNumber, entry, login) {
-  const entryText = renderJournalEntry(entry);
-
-  const comments = listIssueComments(repoOwner, repoName, issueNumber);
+export function appendJournalEntry(
+  repoOwner,
+  repoName,
+  issueNumber,
+  entry,
+  login,
+  gateway = defaultGateway(repoOwner, repoName, issueNumber),
+) {
+  const comments = gateway.list();
   const existing = comments.find((c) => hasJournalMarker(c.body) && c.user?.login === login);
 
-  if (existing) {
-    if (isLastEntryDuplicate(existing.body, entry.stage, entry.text, entry.actor)) {
-      return { result: 'skipped', commentId: existing.id };
-    }
-    const newBody = `${existing.body.trimEnd()}\n\n${entryText}`;
-    checkJournalBodyLength(newBody);
-    const updated = patchJournalComment(repoOwner, repoName, existing.id, newBody);
-    return { result: 'appended', commentId: updated.id, url: updated.html_url };
+  if (!existing) {
+    // POST não tem janela de lost-update — cria o único comentário-diário.
+    const created = gateway.create(renderJournalEntry(entry));
+    return { result: 'created', commentId: created.id, url: created.html_url };
   }
 
-  const created = createJournalComment(repoOwner, repoName, issueNumber, entryText);
-  return { result: 'created', commentId: created.id, url: created.html_url };
+  for (let attempt = 0; attempt < MAX_APPEND_ATTEMPTS; attempt += 1) {
+    // Re-fetch IMEDIATAMENTE ANTES do write — nunca usar `existing.body` (stale).
+    const fresh = gateway.get(existing.id).body;
+    const next = deriveNextJournalBody(fresh, entry);
+
+    if (next.action === 'skip') {
+      return { result: 'skipped', commentId: existing.id };
+    }
+
+    const patched = gateway.patch(existing.id, next.body);
+
+    // Read-back por CONTENÇÃO, não igualdade estrita (E3-3e): a escrita é boa se
+    // (a) a nova entrada sobreviveu E (b) nada que estava em `fresh` sumiu. Um
+    // append concorrente BENIGNO (que só ACRESCENTA) preserva ambos → sucesso sem
+    // retry. Igualdade estrita trataria esse append como clobber e re-tentaria,
+    // RE-anexando a entrada (isLastEntryDuplicate só olha a última) → DUPLICATA.
+    // Retry só quando conteúdo DESAPARECEU (clobber real). Robusto a normalização
+    // de whitespace do GitHub no body devolvido.
+    const after = gateway.get(existing.id).body;
+    const entryText = renderJournalEntry(entry);
+    if (after.includes(entryText.trimEnd()) && after.includes(fresh.trimEnd())) {
+      return { result: 'appended', commentId: patched.id, url: patched.html_url };
+    }
+    // Clobber real (conteúdo sumiu) entre o patch e o read-back — retry. No próximo
+    // giro, `fresh` já inclui a escrita do concorrente e o append re-mescla ambas.
+  }
+
+  throw new Error(
+    `Diário: concorrência não convergiu após ${MAX_APPEND_ATTEMPTS} tentativas (comentário #${existing.id}).`,
+  );
 }

@@ -309,6 +309,7 @@ import {
   listIssueComments as _listIssueComments,
   createIssueComment as _createIssueComment,
   patchIssueComment as _patchIssueComment,
+  getIssueComment as _getIssueComment,
   JOURNAL_MARKER,
   JOURNAL_HEADER,
 } from './journal.mjs';
@@ -383,6 +384,17 @@ export function createIssueComment(issueNumber, body, opts = {}) {
  */
 export function patchIssueComment(commentId, newBody, opts = {}) {
   return _patchIssueComment(REPO_OWNER, REPO_NAME, commentId, newBody, opts.shOpts ?? {});
+}
+
+/**
+ * Busca UM comentário pelo id (wrapper de camada 3 com repo injetado — GET barato,
+ * o primitivo de re-fetch do contrato de concorrência TG-03/CTX-006).
+ * @param {number} commentId
+ * @param {{ shOpts?: { env?: NodeJS.ProcessEnv } }} [opts]
+ * @returns {{ id: number, body: string, user: { login: string } }}
+ */
+export function getIssueComment(commentId, opts = {}) {
+  return _getIssueComment(REPO_OWNER, REPO_NAME, commentId, opts.shOpts ?? {});
 }
 
 // ─── getProjectId ─────────────────────────────────────────────────────────────
