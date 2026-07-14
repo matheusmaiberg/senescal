@@ -104,8 +104,11 @@ prismanage setup run claude [--dry-run] [--overwrite]
 ```
 
 Copia de `templates/claude/` para o `.claude/` do projeto, substituindo os
-placeholders a partir do `manage.config.json` (`{{WORKDIR}}`, `{{REPO}}`,
-`{{OWNER}}`, `{{REPO_NAME}}`):
+placeholders a partir do `manage.config.json` (`{{REPO}}`, `{{OWNER}}`,
+`{{REPO_NAME}}`). `WORKDIR` não é mais um desses placeholders: os docs/
+workflows copiados resolvem a raiz do worktree principal em RUNTIME (`git
+worktree list --porcelain`) — um path absoluto baked ficaria preso à
+máquina/worktree que rodou este comando (ver issue #69):
 
 - **agents/**: `prismanage-orchestrator`, `github-implementor`, `pr-reviewer`
 - **commands/**: `prismanage` (slash command)

@@ -232,6 +232,7 @@ Só finalize com ok:true se TODOS os gates passarem; se falhar, corrija e rode d
 issue_number: ${issue.number}
 title: ${issue.title}
 milestone_title: ${discovery.milestone_title}
+workdir: ${WORKDIR}
 body:
 ${issue.body}`,
     { agentType: claudeAgentType, model: 'sonnet', schema: IMPL_SCHEMA, label: `${implementorRole}-${issue.number}`, phase: 'Implement' },
@@ -271,6 +272,9 @@ ${issue.body}`,
 
 Corrija os problemas apontados pela revisão na branch ${impl.branch} (issue #${issue.number}).
 NÃO reimplemente do zero; corrija exatamente os itens listados e commite.
+
+branch: ${impl.branch}
+workdir: ${WORKDIR}
 
 Bugs a corrigir:
 ${JSON.stringify(errors, null, 2)}

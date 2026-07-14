@@ -60,6 +60,15 @@ function ctx(root, { dryRun = false, overwrite = false } = {}) {
   };
 }
 function readJson(p) { return JSON.parse(fsSync.readFileSync(p, 'utf8')); }
+/** Walk recursivo — todos os arquivos (paths absolutos) sob `dir`. */
+function walkFiles(dir, acc = []) {
+  for (const entry of fsSync.readdirSync(dir, { withFileTypes: true })) {
+    const full = nodePath.join(dir, entry.name);
+    if (entry.isDirectory()) walkFiles(full, acc);
+    else acc.push(full);
+  }
+  return acc;
+}
 
 test('(a) instalação limpa cria os 5 arquivos de hook', async () => {
   const dir = tmpDir('src-hooks-files-');
@@ -136,8 +145,12 @@ test('(d) dry-run não escreve nada', async () => {
 // paths.root — os docs/workflows resolvem a raiz do worktree principal em
 // RUNTIME (`git worktree list --porcelain`). Prova de ponta: provisiona para
 // um dir temporário (que simula rodar de dentro de uma worktree qualquer) e
-// confirma que nenhum recurso gerado carrega o path absoluto do dir usado no
-// provisionamento nem o token `{{WORKDIR}}` residual.
+// confirma que NENHUM arquivo sob .claude/ (walk RECURSIVO — inclui
+// commands/, não só agents/skills/workflows; achado real de review: um scan
+// raso deixava commands/ passar sem substituição e sem ser escaneado) carrega
+// o path absoluto do dir usado no provisionamento nem o token `{{WORKDIR}}`
+// residual. settings.json é excluído: é gerado por merge, não tokenizado a
+// partir de um template.
 test('(e) docs provisionados não têm path absoluto baked nem {{WORKDIR}} residual', async () => {
   const dir = tmpDir('src-workdir-runtime-');
   try {
@@ -146,30 +159,28 @@ test('(e) docs provisionados não têm path absoluto baked nem {{WORKDIR}} resid
       const r = await claudePlugin.run(ctx(dir));
       assert.equal(r.ok, true);
 
+      const claudeDir = nodePath.join(dir, '.claude');
+      assert.ok(fsSync.existsSync(claudeDir), 'esperava .claude/ provisionado');
+
       const dirForward = dir.replace(/\\/g, '/');
-      const scanRoots = ['agents', 'skills', 'workflows']
-        .map(sub => nodePath.join(dir, '.claude', sub))
-        .filter(p => fsSync.existsSync(p));
-      assert.ok(scanRoots.length > 0, 'esperava pelo menos agents/skills/workflows provisionados');
+      const allFiles = walkFiles(claudeDir).filter(f => nodePath.basename(f) !== 'settings.json');
+      assert.ok(allFiles.length > 0, 'esperava arquivos provisionados em .claude/');
 
       const offenders = [];
-      for (const scanRoot of scanRoots) {
-        for (const file of fsSync.readdirSync(scanRoot)) {
-          const full = nodePath.join(scanRoot, file);
-          if (!fsSync.statSync(full).isFile()) continue;
-          const content = fsSync.readFileSync(full, 'utf8');
-          if (content.includes('{{WORKDIR}}')) offenders.push(`${file}: token {{WORKDIR}} residual`);
-          if (content.includes(dirForward) || content.includes(dir)) {
-            offenders.push(`${file}: path absoluto do dir de provisionamento baked no conteúdo`);
-          }
+      for (const full of allFiles) {
+        const content = fsSync.readFileSync(full, 'utf8');
+        const rel = nodePath.relative(claudeDir, full).split(nodePath.sep).join('/');
+        if (content.includes('{{WORKDIR}}')) offenders.push(`${rel}: token {{WORKDIR}} residual`);
+        if (content.includes(dirForward) || content.includes(dir)) {
+          offenders.push(`${rel}: path absoluto do dir de provisionamento baked no conteúdo`);
         }
       }
       assert.deepEqual(offenders, [], `esperava zero ocorrência, achou: ${offenders.join('; ')}`);
 
       // Confirma que a resolução em runtime (não o token) é o que sobrou.
-      const skillContent = fsSync.readFileSync(nodePath.join(dir, '.claude', 'skills', 'prismanage.md'), 'utf8');
+      const skillContent = fsSync.readFileSync(nodePath.join(claudeDir, 'skills', 'prismanage.md'), 'utf8');
       assert.match(skillContent, /git worktree list --porcelain/, 'esperava resolução runtime de WORKDIR no skill prismanage.md');
-      assert.doesNotMatch(skillContent, /WORKDIR = \S/, 'WORKDIR não deve mais ser declarado como valor fixo');
+      assert.doesNotMatch(skillContent, /^WORKDIR = \S/m, 'WORKDIR não deve mais ser declarado como valor fixo');
     });
   } finally { fsSync.rmSync(dir, { recursive: true, force: true }); }
 });

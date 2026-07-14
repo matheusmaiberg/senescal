@@ -24,6 +24,12 @@ de dentro de uma worktree; portável entre máquinas/clones):
 WORKDIR="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
 ```
 
+**Atenção (contrato do Bash tool):** cada bloco de comando abaixo pode rodar
+num shell NOVO — variáveis de ambiente não sobrevivem de um bloco para o
+outro. Todo bloco que usa `$WORKDIR` neste doc já inclui a linha de resolução
+acima antes de usá-lo; nunca reaproveite um `$WORKDIR` "herdado" de um bloco
+anterior.
+
 Todo comando `git -C` deve usar esse `$WORKDIR` como raiz. Nunca use caminhos relativos em subagentes — use sempre o caminho absoluto.
 
 ## CLI prismanage
@@ -173,6 +179,7 @@ A autenticação é reutilizada do wrangler CLI (sessão local `~/.wrangler/conf
   - `chore/issue-<N>` — tarefas de manutenção
 
 ```bash
+WORKDIR="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
 git -C "$WORKDIR" checkout master
 git -C "$WORKDIR" pull --rebase origin master
 git -C "$WORKDIR" checkout -b refactor/issue-<N>
@@ -189,6 +196,7 @@ tipo(escopo): descrição breve no imperativo
 Tipos: `feat`, `fix`, `refactor`, `docs`, `chore`, `test`, `style`, `perf`
 
 ```bash
+WORKDIR="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
 git -C "$WORKDIR" commit -m "refactor(github): descrição breve"
 ```
 
@@ -197,6 +205,7 @@ git -C "$WORKDIR" commit -m "refactor(github): descrição breve"
 Nunca use `git add -A` ou `git add .` — sempre adicione arquivos específicos:
 
 ```bash
+WORKDIR="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
 git -C "$WORKDIR" add <arquivo1> <arquivo2>
 ```
 
@@ -240,5 +249,6 @@ O `<N>` do milestone é o **ativo**, nunca um número fixo. Na prática, prefira
 prismanage github check context
 
 # Arquivo bruto na raiz do repositório
+WORKDIR="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
 cat "$WORKDIR/.milestone-active.json"
 ```
