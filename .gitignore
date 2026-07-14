@@ -12,6 +12,9 @@ node_modules/
 # Estado local de agentes/sessões
 .claude/
 
+# Worktrees de agentes (prismanage agent sync start) — paths locais da máquina
+worktrees/
+
 # Estado local do milestone ativo (novo layout .prismanage/)
 # Nota: .prismanage/config.json é VERSIONADO — NÃO adicione .prismanage/ aqui.
 .prismanage/milestone-active.json
