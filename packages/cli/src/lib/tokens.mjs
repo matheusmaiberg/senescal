@@ -6,23 +6,12 @@
  * { name, ok, detail, fix?, optional? }.
  */
 
-import { readFileSync, existsSync } from 'node:fs';
-import { join } from 'node:path';
 import { requireToken } from '../github/lib/auth.mjs';
 import { sh, ghCli } from '../github/lib/sh.mjs';
 import { resolvePersonas } from '../github/lib/github.mjs';
+import { readDotEnv } from './env-loader.mjs';
 
-/** Parser determinístico de .env (KEY=VALUE, sem expansão; # comenta). */
-export function readDotEnv(root) {
-  const path = join(root, '.env');
-  if (!existsSync(path)) return {};
-  const env = {};
-  for (const line of readFileSync(path, 'utf-8').split(/\r?\n/)) {
-    const m = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/.exec(line);
-    if (m && !line.trim().startsWith('#')) env[m[1]] = m[2].replace(/^["']|["']$/g, '');
-  }
-  return env;
-}
+export { readDotEnv } from './env-loader.mjs';
 
 /** Resolve o NPM_TOKEN: process.env → .env da raiz → null. */
 export function resolveNpmToken(root) {

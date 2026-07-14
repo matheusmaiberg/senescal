@@ -27,7 +27,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from '../src/lib/args.mjs';
 import { red, green, yellow, blue, gray } from '../src/lib/colors.mjs';
-import { resolveProjectRoot } from '../src/_engine/root.mjs';
+import { resolveProjectRoot, PACKAGE_ROOT } from '../src/_engine/root.mjs';
+import { loadEnvHierarchy, formatEnvSource } from '../src/lib/env-loader.mjs';
 import { VALID_ACTIONS } from '../src/_engine/actions.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -38,6 +39,21 @@ const __dirname = path.dirname(__filename);
 // são todos `await import`, logo rodam depois desta linha). Assim todo o núcleo
 // reusa a mesma raiz memoizada em vez de recalcular ad-hoc.
 process.env.PRISMANAGE_ROOT = process.env.PRISMANAGE_ROOT || resolveProjectRoot();
+process.env.PRISMANAGE_CLI_ROOT = process.env.PRISMANAGE_CLI_ROOT || PACKAGE_ROOT;
+
+// Carrega .env global do prismanage e .env do projeto, respeitando a hierarquia:
+// process.env > .env global do prismanage > .env do projeto.
+const { sources: _envSources } = loadEnvHierarchy();
+if (process.env.PRISMANAGE_DEBUG) {
+  const iaKeys = ['ANTHROPIC_API_KEY', 'ZAI_API_KEY', 'KIMI_API_KEY', 'OPENAI_API_KEY'];
+  for (const key of iaKeys) {
+    if (_envSources[key]) {
+      console.error(
+        `[prismanage] ${key}: ${formatEnvSource(_envSources[key])}`,
+      );
+    }
+  }
+}
 
 const CLI_NAME = 'prismanage';
 // Versão lida do package.json (fonte única — o release bump atualiza lá).

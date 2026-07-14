@@ -7,6 +7,7 @@
 
 import { resolveProjectRoot, resolvePaths } from './root.mjs';
 import { red, green, yellow, blue, gray } from '../lib/colors.mjs';
+import { getLoadedSources, getLoadedFiles } from '../lib/env-loader.mjs';
 
 // ─── logger ──────────────────────────────────────────────────────────────────
 // Cores só em TTY interativo (lib/colors.mjs) — em pipe (agente/CI) sai texto puro.
@@ -65,5 +66,11 @@ export function buildContext(args, { jsonMode = false } = {}) {
     config: cfg,
 
     args: parsedArgs,
+
+    env: process.env,
+
+    envSources: getLoadedSources(),
+
+    envFiles: getLoadedFiles(),
   };
 }
