@@ -17,8 +17,15 @@ export const meta = {
 // uma fase costumam ser encadeadas por dependência (Depende de: #N).
 
 const REPO = '{{REPO}}'
-const WORKDIR = '{{WORKDIR}}'
 const MAX_FIX_CYCLES = 2
+
+// WORKDIR: raiz do worktree PRINCIPAL do repo, resolvida em RUNTIME (não mais
+// baked em build time) — 1ª entrada de `git worktree list --porcelain`,
+// funciona de qualquer diretório do repositório (inclusive de dentro de uma
+// worktree). Um path absoluto baked travaria o valor à máquina/worktree que
+// rodou `setup run claude` (ver issue #69).
+const worktreePorcelain = String(await sh('git', ['worktree', 'list', '--porcelain'])).trim()
+const WORKDIR = (worktreePorcelain.split('\n').find(line => line.startsWith('worktree ')) ?? '').replace(/^worktree\s+/, '')
 
 // ── prismanage helper (mesmo padrão de prismanage-task.mjs) ─────────────────────
 
@@ -225,6 +232,7 @@ Só finalize com ok:true se TODOS os gates passarem; se falhar, corrija e rode d
 issue_number: ${issue.number}
 title: ${issue.title}
 milestone_title: ${discovery.milestone_title}
+workdir: ${WORKDIR}
 body:
 ${issue.body}`,
     { agentType: claudeAgentType, model: 'sonnet', schema: IMPL_SCHEMA, label: `${implementorRole}-${issue.number}`, phase: 'Implement' },
@@ -264,6 +272,9 @@ ${issue.body}`,
 
 Corrija os problemas apontados pela revisão na branch ${impl.branch} (issue #${issue.number}).
 NÃO reimplemente do zero; corrija exatamente os itens listados e commite.
+
+branch: ${impl.branch}
+workdir: ${WORKDIR}
 
 Bugs a corrigir:
 ${JSON.stringify(errors, null, 2)}

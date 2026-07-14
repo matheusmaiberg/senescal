@@ -65,11 +65,13 @@ Antes de tocar em qualquer arquivo:
 prismanage agent check persona implementor --json
 ```
 
-Se `has_persona: true`: adote `persona.voice` no tom de commits/comentários e
-commite com a identidade dela (sem tocar a config global do git):
+Se `has_persona: true`: adote `persona.voice` no tom de commits/comentários — o
+commit de verdade acontece no Passo 5; o exemplo abaixo é só o padrão de
+sintaxe (re-derive `$WT` no bloco real, não reaproveite deste):
 
 ```bash
-git -C "{{WORKDIR}}" -c user.name="<persona.name>" -c user.email="<persona.email>" commit -m "..."
+WT="$(git rev-parse --show-toplevel)"
+git -C "$WT" -c user.name="<persona.name>" -c user.email="<persona.email>" commit -m "..."
 ```
 
 Se `has_persona: false`: prossiga normalmente — identidade padrão (sessão
@@ -77,20 +79,29 @@ Se `has_persona: false`: prossiga normalmente — identidade padrão (sessão
 
 ## Passo 1 — Ir para ONDE a branch está (worktree-aware)
 
-A branch já foi criada pelo orquestrador. **Descubra ONDE ela está antes de qualquer checkout** — o git recusa a mesma branch com checkout em 2 lugares (worktree dedicada + `{{WORKDIR}}` = erro fatal). Defina seu diretório de trabalho `WT`:
+**Atenção (contrato do Bash tool):** cada bloco abaixo pode rodar num shell
+NOVO — variáveis de ambiente (`$WORKDIR`, `$WT`) NÃO sobrevivem de um bloco
+para o outro; só o cwd persiste entre chamadas, e mesmo assim cada bloco que
+precisar do path absoluto deve re-resolvê-lo na própria primeira linha. NUNCA
+presuma que uma variável setada num passo anterior ainda existe.
+
+A branch já foi criada pelo orquestrador. **Descubra ONDE ela está antes de qualquer checkout** — o git recusa a mesma branch com checkout em 2 lugares (worktree dedicada + raiz principal = erro fatal). Resolva a raiz do worktree PRINCIPAL do repo (`$WORKDIR`) em runtime — funciona de qualquer diretório dentro do repositório, inclusive de dentro de uma worktree, sem depender de path baked de máquina:
 
 ```bash
-git -C "{{WORKDIR}}" worktree list --porcelain
+WORKDIR="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
+git -C "$WORKDIR" worktree list --porcelain
 ```
 
-- **Branch já com checkout numa worktree** (ex.: `worktrees/<nome>`, aberta por `agent sync start`): `WT` = esse path. **Trabalhe LÁ** (`git -C "$WT"` / cwd em `$WT`). **NÃO** dê `git checkout <branch>` em `{{WORKDIR}}`.
-- **Branch com checkout no próprio `{{WORKDIR}}`**: `WT` = `{{WORKDIR}}` — já está na branch, trabalhe ali.
-- **Branch NÃO existe em lugar nenhum:** crie a partir de `master` atualizado no `{{WORKDIR}}` e use-o como `WT`:
+- **Branch já com checkout numa worktree** (ex.: `worktrees/<nome>`, aberta por `agent sync start`): `WT` = esse path. **Trabalhe LÁ**: dê `cd "$WT"` (o cwd persiste entre chamadas do Bash tool — os passos seguintes podem re-derivar `WT="$(git rev-parse --show-toplevel)"` em vez de repetir a busca acima). **NÃO** dê `git checkout <branch>` na raiz principal (`$WORKDIR`).
+- **Branch com checkout na própria raiz principal**: `WT` = `$WORKDIR` — já está na branch; `cd "$WORKDIR"` e trabalhe ali.
+- **Branch NÃO existe em lugar nenhum:** crie a partir de `master` atualizado na raiz principal e use-a como `WT`:
   ```bash
-  git -C "{{WORKDIR}}" checkout master && git -C "{{WORKDIR}}" pull --rebase origin master && git -C "{{WORKDIR}}" checkout -b <branch>
+  WORKDIR="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
+  git -C "$WORKDIR" checkout master && git -C "$WORKDIR" pull --rebase origin master && git -C "$WORKDIR" checkout -b <branch>
+  cd "$WORKDIR"
   ```
 
-**Regra de ouro: 1 branch = 1 checkout.** Nos passos seguintes use **`$WT`** (não presuma `{{WORKDIR}}`) — é onde a branch realmente está.
+**Regra de ouro: 1 branch = 1 checkout.** Nos passos seguintes use **`$WT`** (não `$WORKDIR`) — é onde a branch realmente está. Todo bloco novo que precisar do path absoluto re-deriva com `WT="$(git rev-parse --show-toplevel)"` (funciona porque o cwd já está posicionado em `$WT` desde este passo) — nunca reaproveite uma variável de um bloco anterior.
 
 ## Passo 2 — Read dos arquivos relevantes
 
@@ -113,16 +124,18 @@ Referências comuns:
 - Sem extras.
 - Sem remoções não pedidas.
 - Sem reformatação de arquivos não alterados.
-- Paths absolutos (`{{WORKDIR}}/...`).
+- Paths absolutos (`$WT/...` — re-derive `WT="$(git rev-parse --show-toplevel)"` no bloco que for usá-lo, nunca reaproveite de um passo anterior).
 
 ## Passo 4 — Validar
 
 ```bash
+WT="$(git rev-parse --show-toplevel)"
+
 # Se tocar TypeScript
-cd "{{WORKDIR}}/app" && npx tsc -b --noEmit 2>&1 | tail -20
+cd "$WT/app" && npx tsc -b --noEmit 2>&1 | tail -20
 
 # Se tocar scripts do prismanage
-cd "{{WORKDIR}}/prismanage" && node --test test/prismanage.test.mjs
+cd "$WT/prismanage" && node --test test/prismanage.test.mjs
 
 # Checks do prismanage
 prismanage github check pr-issues --json
@@ -133,7 +146,9 @@ prismanage github check pr-issues --json
 Stage apenas arquivos específicos:
 
 ```bash
-git -C "{{WORKDIR}}" add <arquivo1> <arquivo2> ...
+WT="$(git rev-parse --show-toplevel)"
+[ -n "$WT" ] || { echo "ERRO: não foi possível resolver \$WT — cwd fora de uma working tree git?" >&2; exit 1; }
+git -C "$WT" add <arquivo1> <arquivo2> ...
 ```
 
 **NUNCA** `git add -A` ou `git add .`.
@@ -141,7 +156,9 @@ git -C "{{WORKDIR}}" add <arquivo1> <arquivo2> ...
 Commit:
 
 ```bash
-git -C "{{WORKDIR}}" commit -m "tipo(escopo): descrição breve"
+WT="$(git rev-parse --show-toplevel)"
+[ -n "$WT" ] || { echo "ERRO: não foi possível resolver \$WT — cwd fora de uma working tree git?" >&2; exit 1; }
+git -C "$WT" commit -m "tipo(escopo): descrição breve"
 ```
 
 Não use `--no-verify`.
