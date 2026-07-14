@@ -15,6 +15,28 @@ tags: [spec, decisions]
 > não re-litigam nem se contradizem. Append-only: não apague; marque como `revisada` e
 > adicione a nova. Mantenha a mais recente no topo.
 
+## D-02 — Namespace `ctx`: 4º namespace de marcador, para comentários de contexto
+- **Data:** 2026-07-14
+- **Tipo:** técnica
+- **Status:** aceita
+- **Decisão:** a Context Layer ancora seus comentários duráveis num 4º namespace de
+  marcador, `ctx`, com a seção como atributo: `<!-- prismanage:ctx section=<section> -->`
+  (emitido/reconhecido EXCLUSIVAMENTE via `markers.mjs` — CTX-001/002). Um comentário
+  por par (issue, section), SEM filtro de autor: escritores distintos que fazem upsert
+  da mesma seção atualizam o MESMO comentário (diferente do diário, que é por autor).
+  `section` validada por `/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/` — espaço ou `-->`
+  corromperiam o parse do marcador. `upsertContextComment` é substituição DECLARATIVA
+  idempotente (estado final desejado); mutação preservadora é `editContext` (TG-07).
+- **Contexto / porquê:** CTX-001 previa `ctx` "SOMENTE se a decisão pendente criar um
+  4º" — esta decisão o cria. Reusar `spec`/`journal`/`review` misturaria semânticas:
+  `spec` ancora issues geradas de spec, `journal` é append-only por autor, `review` é
+  por ciclo. O comentário de contexto é substituição idempotente por seção — outro
+  regime de escrita.
+- **Impacto:** `packages/cli/src/github/lib/context-write.mjs` (TG-06/#51, TG-07/#52);
+  consumidores TG-12 (#57) e TG-13 (#58). A escrita herda o D-01 (re-fetch antes do
+  write + verify-and-retry bounded, sem If-Match na plataforma), com read-back de
+  IGUALDADE normalizada (semântica replace) em vez de contenção (semântica append).
+
 ## D-01 — Concorrência de escrita do diário: append-only + re-fetch, sem CAS atômico
 - **Data:** 2026-07-14
 - **Tipo:** técnica
