@@ -94,6 +94,43 @@ Espelha a convenção de `tokenEnv` (personas): só o **nome** da env var é
 guardado; o **valor** é resolvido em memória (`env[apiKeyEnv]`) e jamais
 persistido em arquivo versionado.
 
+## Env hierárquico
+
+O CLI carrega variáveis de ambiente de três fontes, com precedência fixa:
+
+1. **`process.env`** — shell/CI/IDE exportada explicitamente (sempre vence).
+2. **`~/.prismanage/.env`** — env global do prismanage, compartilhado entre projetos.
+3. **`.env do projeto`** — fallback final (`<PRISMANAGE_ROOT>/.env`).
+
+A ordem intencional é **shell > global > projeto**: uma chave exportada no shell
+sobrescreve qualquer `.env`, e o `.env` global do prismanage sobrescreve o `.env`
+do projeto. Isso permite manter tokens de LLM providers (ex.: `ZAI_API_KEY`,
+`KIMI_API_KEY`) num único lugar (`~/.prismanage/.env`) e usá-los em qualquer
+repositório sem duplicar segredos.
+
+### Onde colocar cada chave
+
+| Tipo de variável | Local recomendado |
+|---|---|
+| Tokens de providers de IA usados pelo Claude Code (`ZAI_API_KEY`, `KIMI_API_KEY`, `ANTHROPIC_API_KEY`, …) | `~/.prismanage/.env` |
+| Variáveis específicas de um projeto (`DATABASE_URL`, `CLOUDFLARE_API_TOKEN`, etc.) | `.env do projeto` |
+| Override pontual / CI / secrets do IDE | `process.env` (shell) |
+
+### Descoberta do `.env` global
+
+O CLI procura o `.env` global nesta ordem:
+
+1. `$PRISMANAGE_CLI_ROOT/.env` — override explícito (útil em dev ou testes).
+2. `~/.prismanage/.env` — local canônico.
+3. `<PACKAGE_ROOT>/.env` — fallback de desenvolvimento (não confiável quando o
+   CLI é instalado globalmente; use apenas para testes locais).
+
+### Rastreamento de origem
+
+Comandos como `prismanage agent check providers` e `prismanage setup check env`
+mostram de onde cada variável veio (ex.: `key=presente (.env global do prismanage)`),
+sem expor o valor. O rastreamento vive em `src/lib/env-loader.mjs`.
+
 ## Fase 2 (futuro, sem rewrite)
 
 Multi-provider **real por subagente** (cada subagente num provider distinto na
