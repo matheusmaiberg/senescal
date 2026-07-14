@@ -1,5 +1,7 @@
 /**
  * setup/check/env — Diagnostica arquivos de ambiente e variáveis esperadas.
+ * A config do projeto é resolvida como em lib/manage-config.mjs:
+ * .prismanage/config.json (canônico) → manage.config.json (legado, aceito com aviso).
  *
  * Comando: prismanage setup check env
  *
@@ -25,7 +27,7 @@ function envPresent(key) {
 
 export default {
   name: 'setup-check-env',
-  description: 'Diagnostica .env, .env.example, manage.config.json e variáveis de ambiente esperadas',
+  description: 'Diagnostica .env, .env.example, config do projeto (.prismanage/config.json, com fallback legado) e variáveis de ambiente esperadas',
   severity: 'warn',
   when: ['manual'],
 
@@ -40,7 +42,10 @@ export default {
 
     const dotEnvPath = nodePath.join(paths.root, '.env');
     const dotEnvExamplePath = nodePath.join(paths.root, '.env.example');
-    const manageConfigPath = nodePath.join(paths.root, 'manage.config.json');
+    // Mesma ordem de resolução que lib/manage-config.mjs: canônico primeiro,
+    // legado como fallback (aceito, mas sugere migração). Só é problema se nenhum existir.
+    const canonicalConfigPath = nodePath.join(paths.root, '.prismanage', 'config.json');
+    const legacyConfigPath = nodePath.join(paths.root, 'manage.config.json');
 
     if (existsSync(dotEnvPath)) ok('.env encontrado');
     else bad('.env não encontrado', 'crie um arquivo .env na raiz do projeto');
@@ -48,8 +53,16 @@ export default {
     if (existsSync(dotEnvExamplePath)) ok('.env.example encontrado');
     else bad('.env.example não encontrado', 'crie um .env.example com as variáveis esperadas');
 
-    if (existsSync(manageConfigPath)) ok('manage.config.json encontrado');
-    else bad('manage.config.json não encontrado', 'crie o manage.config.json na raiz do projeto');
+    if (existsSync(canonicalConfigPath)) {
+      ok('.prismanage/config.json encontrado');
+    } else if (existsSync(legacyConfigPath)) {
+      ok('manage.config.json encontrado (legado) — rode: prismanage setup run migrate-config');
+    } else {
+      bad(
+        'config do projeto não encontrada (.prismanage/config.json)',
+        'rode: prismanage setup run migrate-config, ou crie .prismanage/config.json',
+      );
+    }
 
     const present = [];
     const missing = [];
