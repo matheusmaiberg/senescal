@@ -43,6 +43,7 @@ import {
   resolveDefaultProvider,
   resolveSessionEnv,
 } from '#lib/models';
+import { provisionVsCodeProfiles } from '../../lib/vscode-profiles.mjs';
 
 const TEMPLATES_DIR = nodePath.join(PACKAGE_ROOT, 'templates', 'claude');
 const SETTINGS_SNIPPET = 'settings.snippet.json';
@@ -127,6 +128,7 @@ export default {
     const { log, paths, args } = ctx;
     const dryRun = !!args.dryRun;
     const overwrite = args.flags?.overwrite === true;
+    const vscodeSetup = args.flags?.vscode === true;
 
     if (!fsSync.existsSync(TEMPLATES_DIR)) {
       return {
@@ -159,6 +161,28 @@ export default {
         'monorepo, cd packages/cli && npm link). Rode "prismanage setup check cli" ' +
         'pra confirmar.'
       );
+    }
+
+    // -------------------------------------------------------------------------
+    // VS Code: perfis de terminal multi-provider (opt-in via --vscode)
+    // -------------------------------------------------------------------------
+    let vscodeMsg = null;
+    let vscodeProfilesAdded = [];
+    let vscodeBindingsAdded = [];
+    if (vscodeSetup) {
+      const providers = listProviders(cfg);
+      const providerIds = Object.keys(providers);
+      try {
+        const vscodeResult = provisionVsCodeProfiles(providerIds, { dryRun });
+        vscodeProfilesAdded = vscodeResult.profilesAdded;
+        vscodeBindingsAdded = vscodeResult.bindingsAdded;
+        vscodeMsg = dryRun
+          ? `VS Code: adicionaria ${vscodeProfilesAdded.length} perfis e ${vscodeBindingsAdded.length} atalhos`
+          : `VS Code: ${vscodeProfilesAdded.length} perfis e ${vscodeBindingsAdded.length} atalhos provisionados`;
+      } catch (e) {
+        warnings.push(`VS Code: não foi possível provisionar perfis — ${e.message}`);
+        vscodeMsg = `VS Code: falha ao provisionar (${e.message})`;
+      }
     }
 
     const files = listFiles(TEMPLATES_DIR).filter(f => f !== SETTINGS_SNIPPET);
@@ -258,6 +282,7 @@ export default {
         ...(skipped.length ? [`pulados (já existem): ${skipped.join(', ')}`] : []),
         ...(stale.length ? [`⚠️ desatualizados (instalado ≠ template): ${stale.join(', ')}`] : []),
         settingsMsg,
+        ...(vscodeMsg ? [vscodeMsg] : []),
         `substituições: REPO=${subs.REPO || '(vazio)'}`,
         'lembrete: os hooks invocam o comando `prismanage` via PATH — garanta o CLI instalado globalmente (npm install -g prismanage ou npm link)',
         ...warnings,

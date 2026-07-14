@@ -52,11 +52,11 @@ async function withRoot(root, fn) {
     else process.env.PRISMANAGE_ROOT = prev;
   }
 }
-function ctx(root, { dryRun = false, overwrite = false } = {}) {
+function ctx(root, { dryRun = false, overwrite = false, vscode = false } = {}) {
   return {
     log: { info() {}, warn() {}, success() {}, error() {} },
     paths: { root },
-    args: { dryRun, flags: { overwrite } },
+    args: { dryRun, flags: { overwrite, vscode } },
   };
 }
 function readJson(p) { return JSON.parse(fsSync.readFileSync(p, 'utf8')); }
@@ -139,6 +139,45 @@ test('(d) dry-run não escreve nada', async () => {
       assert.ok(!fsSync.existsSync(nodePath.join(dir, '.claude')), 'nenhum arquivo escrito');
     });
   } finally { fsSync.rmSync(dir, { recursive: true, force: true }); }
+});
+
+// Regressão issue #69: {{WORKDIR}} não é mais tokenizado a partir de
+// paths.root — os docs/workflows resolvem a raiz do worktree principal em
+// RUNTIME (`git worktree list --porcelain`). Prova de ponta: provisiona para
+// um dir temporário (que simula rodar de dentro de uma worktree qualquer) e
+// confirma que NENHUM arquivo sob .claude/ (walk RECURSIVO — inclui
+// commands/, não só agents/skills/workflows; achado real de review: um scan
+// raso deixava commands/ passar sem substituição e sem ser escaneado) carrega
+// o path absoluto do dir usado no provisionamento nem o token `{{WORKDIR}}`
+// residual. settings.json é excluído: é gerado por merge, não tokenizado a
+// partir de um template.
+test('(f) --vscode provisiona perfis e atalhos do VS Code (sem segredos)', async () => {
+  const dir = tmpDir('src-vscode-');
+  const appDataDir = tmpDir('src-vscode-appdata-');
+  const prevAppData = process.env.APPDATA;
+  try {
+    writeCanonical(dir, { repo: { owner: 'a', name: 'b' } });
+    process.env.APPDATA = appDataDir;
+    await withRoot(dir, async () => {
+      const r = await claudePlugin.run(ctx(dir, { vscode: true }));
+      assert.equal(r.ok, true);
+      const settings = JSON.parse(fsSync.readFileSync(nodePath.join(appDataDir, 'Code', 'User', 'settings.json'), 'utf8'));
+      const keybindings = JSON.parse(fsSync.readFileSync(nodePath.join(appDataDir, 'Code', 'User', 'keybindings.json'), 'utf8'));
+      assert.ok('Git Bash - Claude (Z.AI)' in settings['terminal.integrated.profiles.windows']);
+      assert.ok('Git Bash - Claude (Kimi)' in settings['terminal.integrated.profiles.windows']);
+      assert.ok(keybindings.some(b => b.key === 'ctrl+shift+alt+2'));
+      assert.ok(keybindings.some(b => b.key === 'ctrl+shift+alt+8'));
+      // Nenhum segredo deve aparecer nos arquivos gerados.
+      const settingsText = fsSync.readFileSync(nodePath.join(appDataDir, 'Code', 'User', 'settings.json'), 'utf8');
+      assert.ok(!settingsText.includes('c4c1db31640a42c3ad3870b6208c4658.kwFfPhAllToABPf2'));
+      assert.ok(!settingsText.includes('sk-kimi-'));
+    });
+  } finally {
+    if (prevAppData === undefined) delete process.env.APPDATA;
+    else process.env.APPDATA = prevAppData;
+    fsSync.rmSync(dir, { recursive: true, force: true });
+    fsSync.rmSync(appDataDir, { recursive: true, force: true });
+  }
 });
 
 // Regressão issue #69: {{WORKDIR}} não é mais tokenizado a partir de
