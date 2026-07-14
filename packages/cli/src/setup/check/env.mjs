@@ -10,6 +10,7 @@
 
 import { existsSync } from 'node:fs';
 import nodePath from 'node:path';
+import { formatEnvSource } from '../../lib/env-loader.mjs';
 
 const EXPECTED_ENVS = [
   'CLOUDFLARE_API_TOKEN',
@@ -20,9 +21,15 @@ const EXPECTED_ENVS = [
   'DATABASE_URL',
 ];
 
-function envPresent(key) {
-  const value = process.env[key];
+function envPresent(key, env = process.env) {
+  const value = env[key];
   return typeof value === 'string' && value.length > 0;
+}
+
+function describeKey(key, envSources) {
+  const present = envPresent(key);
+  const source = formatEnvSource(envSources?.[key] ?? null);
+  return { present, source };
 }
 
 export default {
@@ -32,7 +39,7 @@ export default {
   when: ['manual'],
 
   async run(ctx) {
-    const { paths } = ctx;
+    const { paths, envSources, envFiles } = ctx;
 
     const details = [];
     const problems = [];
@@ -42,13 +49,17 @@ export default {
 
     const dotEnvPath = nodePath.join(paths.root, '.env');
     const dotEnvExamplePath = nodePath.join(paths.root, '.env.example');
+    const cliGlobalEnvPath = envFiles?.cliGlobal;
     // Mesma ordem de resolução que lib/manage-config.mjs: canônico primeiro,
     // legado como fallback (aceito, mas sugere migração). Só é problema se nenhum existir.
     const canonicalConfigPath = nodePath.join(paths.root, '.prismanage', 'config.json');
     const legacyConfigPath = nodePath.join(paths.root, 'manage.config.json');
 
-    if (existsSync(dotEnvPath)) ok('.env encontrado');
-    else bad('.env não encontrado', 'crie um arquivo .env na raiz do projeto');
+    if (existsSync(dotEnvPath)) ok('.env do projeto encontrado');
+    else ok('.env do projeto não encontrado');
+
+    if (cliGlobalEnvPath) ok(`.env global do prismanage encontrado (${cliGlobalEnvPath})`);
+    else ok('.env global do prismanage não encontrado');
 
     if (existsSync(dotEnvExamplePath)) ok('.env.example encontrado');
     else bad('.env.example não encontrado', 'crie um .env.example com as variáveis esperadas');
@@ -67,13 +78,14 @@ export default {
     const present = [];
     const missing = [];
     for (const key of EXPECTED_ENVS) {
-      if (envPresent(key)) present.push(key);
+      const { present: isPresent, source } = describeKey(key, envSources);
+      if (isPresent) present.push(`${key} (${source})`);
       else missing.push(key);
     }
 
     if (present.length > 0) ok(`variáveis presentes: ${present.join(', ')}`);
     if (missing.length > 0) {
-      bad(`variáveis ausentes: ${missing.join(', ')}`, `defina ${missing.join(', ')} no .env ou no ambiente`);
+      bad(`variáveis ausentes: ${missing.join(', ')}`, `defina ${missing.join(', ')} no .env global do prismanage, no .env do projeto ou no ambiente`);
     }
 
     return {
