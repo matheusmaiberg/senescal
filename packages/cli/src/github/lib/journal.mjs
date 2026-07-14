@@ -383,8 +383,11 @@ export function appendJournalEntry(
     // append concorrente BENIGNO (que só ACRESCENTA) preserva ambos → sucesso sem
     // retry. Igualdade estrita trataria esse append como clobber e re-tentaria,
     // RE-anexando a entrada (isLastEntryDuplicate só olha a última) → DUPLICATA.
-    // Retry só quando conteúdo DESAPARECEU (clobber real). Robusto a normalização
-    // de whitespace do GitHub no body devolvido.
+    // Retry só quando conteúdo DESAPARECEU (clobber real). O `includes` tolera só
+    // whitespace à DIREITA (trimEnd), NÃO normalização interna do body pelo GitHub
+    // (colapso de linhas em branco, CRLF↔LF no meio) — a rede de segurança real
+    // contra isso é o dedup por trim (isLastEntryDuplicate) no re-giro, que impede
+    // re-anexar a entrada mesmo se o `includes` falhar por normalização benigna.
     const after = gateway.get(existing.id).body;
     const entryText = renderJournalEntry(entry);
     if (after.includes(entryText.trimEnd()) && after.includes(fresh.trimEnd())) {
