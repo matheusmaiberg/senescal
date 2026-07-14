@@ -17,8 +17,15 @@ export const meta = {
 // uma fase costumam ser encadeadas por dependência (Depende de: #N).
 
 const REPO = '{{REPO}}'
-const WORKDIR = '{{WORKDIR}}'
 const MAX_FIX_CYCLES = 2
+
+// WORKDIR: raiz do worktree PRINCIPAL do repo, resolvida em RUNTIME (não mais
+// baked em build time) — 1ª entrada de `git worktree list --porcelain`,
+// funciona de qualquer diretório do repositório (inclusive de dentro de uma
+// worktree). Um path absoluto baked travaria o valor à máquina/worktree que
+// rodou `setup run claude` (ver issue #69).
+const worktreePorcelain = String(await sh('git', ['worktree', 'list', '--porcelain'])).trim()
+const WORKDIR = (worktreePorcelain.split('\n').find(line => line.startsWith('worktree ')) ?? '').replace(/^worktree\s+/, '')
 
 // ── prismanage helper (mesmo padrão de prismanage-task.mjs) ─────────────────────
 

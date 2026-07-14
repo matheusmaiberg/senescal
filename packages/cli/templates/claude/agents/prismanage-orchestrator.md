@@ -101,10 +101,13 @@ Se houver draft:
 prismanage github sync start "<substring>" --json
 ```
 
-Se a issue já existir, faça checkout na branch:
+Se a issue já existir, faça checkout na branch. Resolva `$WORKDIR` (raiz do
+worktree principal) em runtime — funciona de qualquer diretório do repo, sem
+depender de path baked de máquina:
 
 ```bash
-git -C "{{WORKDIR}}" checkout <tipo>/issue-<N>
+WORKDIR="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
+git -C "$WORKDIR" checkout <tipo>/issue-<N>
 ```
 
 ## Fase 3 — Implementar

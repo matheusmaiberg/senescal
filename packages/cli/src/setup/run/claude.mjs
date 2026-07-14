@@ -8,10 +8,14 @@
  * vivem em `.claude/`. Este plugin copia o subconjunto PORTÁVEL desses recursos
  * (de templates/claude/, tokenizados) para o `.claude/` do projeto alvo,
  * substituindo os placeholders a partir do manage.config.json:
- *   {{WORKDIR}}   → raiz absoluta do projeto (paths.root)
  *   {{REPO}}      → `${repo.owner}/${repo.name}`
  *   {{OWNER}}     → repo.owner
  *   {{REPO_NAME}} → repo.name
+ *
+ * WORKDIR não é mais um token substituído aqui: os docs/workflows copiados
+ * resolvem a raiz do worktree principal em RUNTIME (`git worktree list
+ * --porcelain`, 1ª entrada) — bakear paths.root travaria o path a uma
+ * máquina/worktree específica (ver issue #69).
  *
  * Idempotente: pula arquivos que já existem (a menos de --overwrite). O
  * settings.json do Claude é MESCLADO (só adiciona os hooks do prismanage —
@@ -59,10 +63,9 @@ function listFiles(dir, base = dir, acc = []) {
   return acc;
 }
 
-/** Substitui os tokens {{WORKDIR}}/{{REPO}}/{{OWNER}}/{{REPO_NAME}}. */
+/** Substitui os tokens {{REPO}}/{{OWNER}}/{{REPO_NAME}}/{{PRISMANAGE_VERSION}}. */
 function applyTokens(content, subs) {
   return content
-    .replace(/\{\{WORKDIR\}\}/g, subs.WORKDIR)
     .replace(/\{\{REPO\}\}/g, subs.REPO)
     .replace(/\{\{OWNER\}\}/g, subs.OWNER)
     .replace(/\{\{REPO_NAME\}\}/g, subs.REPO_NAME)
@@ -138,8 +141,6 @@ export default {
     const owner = cfg.repo?.owner || '';
     const name = cfg.repo?.name || '';
     const subs = {
-      // Barra normal (não `\`): casa com o estilo do fimda e evita problemas em git-bash.
-      WORKDIR: String(paths.root).replace(/\\/g, '/'),
       REPO: owner && name ? `${owner}/${name}` : '',
       OWNER: owner,
       REPO_NAME: name,
@@ -257,7 +258,7 @@ export default {
         ...(skipped.length ? [`pulados (já existem): ${skipped.join(', ')}`] : []),
         ...(stale.length ? [`⚠️ desatualizados (instalado ≠ template): ${stale.join(', ')}`] : []),
         settingsMsg,
-        `substituições: WORKDIR=${subs.WORKDIR}, REPO=${subs.REPO || '(vazio)'}`,
+        `substituições: REPO=${subs.REPO || '(vazio)'}`,
         'lembrete: os hooks invocam o comando `prismanage` via PATH — garanta o CLI instalado globalmente (npm install -g prismanage ou npm link)',
         ...warnings,
       ],

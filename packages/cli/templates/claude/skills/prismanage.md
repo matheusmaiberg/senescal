@@ -13,11 +13,18 @@ description: Contexto específico do projeto {{REPO_NAME}} para uso do CLI prism
 ## Declarações de ambiente
 
 ```
-WORKDIR = {{WORKDIR}}
 REPO    = {{REPO}}
 ```
 
-Todo comando `git -C` deve usar esse WORKDIR como raiz. Nunca use caminhos relativos em subagentes — use sempre o caminho absoluto.
+`WORKDIR` (raiz do worktree PRINCIPAL do repo) não é um valor fixo — resolva em
+runtime a cada sessão (funciona de qualquer diretório do repositório, inclusive
+de dentro de uma worktree; portável entre máquinas/clones):
+
+```bash
+WORKDIR="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
+```
+
+Todo comando `git -C` deve usar esse `$WORKDIR` como raiz. Nunca use caminhos relativos em subagentes — use sempre o caminho absoluto.
 
 ## CLI prismanage
 
@@ -166,9 +173,9 @@ A autenticação é reutilizada do wrangler CLI (sessão local `~/.wrangler/conf
   - `chore/issue-<N>` — tarefas de manutenção
 
 ```bash
-git -C "{{WORKDIR}}" checkout master
-git -C "{{WORKDIR}}" pull --rebase origin master
-git -C "{{WORKDIR}}" checkout -b refactor/issue-<N>
+git -C "$WORKDIR" checkout master
+git -C "$WORKDIR" pull --rebase origin master
+git -C "$WORKDIR" checkout -b refactor/issue-<N>
 ```
 
 ### Commit
@@ -182,7 +189,7 @@ tipo(escopo): descrição breve no imperativo
 Tipos: `feat`, `fix`, `refactor`, `docs`, `chore`, `test`, `style`, `perf`
 
 ```bash
-git -C "{{WORKDIR}}" commit -m "refactor(github): descrição breve"
+git -C "$WORKDIR" commit -m "refactor(github): descrição breve"
 ```
 
 ### Stage de arquivos
@@ -190,7 +197,7 @@ git -C "{{WORKDIR}}" commit -m "refactor(github): descrição breve"
 Nunca use `git add -A` ou `git add .` — sempre adicione arquivos específicos:
 
 ```bash
-git -C "{{WORKDIR}}" add <arquivo1> <arquivo2>
+git -C "$WORKDIR" add <arquivo1> <arquivo2>
 ```
 
 ### PR
@@ -233,5 +240,5 @@ O `<N>` do milestone é o **ativo**, nunca um número fixo. Na prática, prefira
 prismanage github check context
 
 # Arquivo bruto na raiz do repositório
-cat "{{WORKDIR}}/.milestone-active.json"
+cat "$WORKDIR/.milestone-active.json"
 ```

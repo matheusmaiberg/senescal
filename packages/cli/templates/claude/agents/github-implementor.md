@@ -69,7 +69,7 @@ Se `has_persona: true`: adote `persona.voice` no tom de commits/comentários e
 commite com a identidade dela (sem tocar a config global do git):
 
 ```bash
-git -C "{{WORKDIR}}" -c user.name="<persona.name>" -c user.email="<persona.email>" commit -m "..."
+git -C "$WORKDIR" -c user.name="<persona.name>" -c user.email="<persona.email>" commit -m "..."
 ```
 
 Se `has_persona: false`: prossiga normalmente — identidade padrão (sessão
@@ -77,20 +77,21 @@ Se `has_persona: false`: prossiga normalmente — identidade padrão (sessão
 
 ## Passo 1 — Ir para ONDE a branch está (worktree-aware)
 
-A branch já foi criada pelo orquestrador. **Descubra ONDE ela está antes de qualquer checkout** — o git recusa a mesma branch com checkout em 2 lugares (worktree dedicada + `{{WORKDIR}}` = erro fatal). Defina seu diretório de trabalho `WT`:
+A branch já foi criada pelo orquestrador. **Descubra ONDE ela está antes de qualquer checkout** — o git recusa a mesma branch com checkout em 2 lugares (worktree dedicada + `$WORKDIR` = erro fatal). Resolva `$WORKDIR` (raiz do worktree PRINCIPAL do repo) em runtime — funciona de qualquer diretório dentro do repositório, inclusive de dentro de uma worktree, sem depender de path baked de máquina — e defina seu diretório de trabalho `WT`:
 
 ```bash
-git -C "{{WORKDIR}}" worktree list --porcelain
+WORKDIR="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
+git -C "$WORKDIR" worktree list --porcelain
 ```
 
-- **Branch já com checkout numa worktree** (ex.: `worktrees/<nome>`, aberta por `agent sync start`): `WT` = esse path. **Trabalhe LÁ** (`git -C "$WT"` / cwd em `$WT`). **NÃO** dê `git checkout <branch>` em `{{WORKDIR}}`.
-- **Branch com checkout no próprio `{{WORKDIR}}`**: `WT` = `{{WORKDIR}}` — já está na branch, trabalhe ali.
-- **Branch NÃO existe em lugar nenhum:** crie a partir de `master` atualizado no `{{WORKDIR}}` e use-o como `WT`:
+- **Branch já com checkout numa worktree** (ex.: `worktrees/<nome>`, aberta por `agent sync start`): `WT` = esse path. **Trabalhe LÁ** (`git -C "$WT"` / cwd em `$WT`). **NÃO** dê `git checkout <branch>` em `$WORKDIR`.
+- **Branch com checkout no próprio `$WORKDIR`**: `WT` = `$WORKDIR` — já está na branch, trabalhe ali.
+- **Branch NÃO existe em lugar nenhum:** crie a partir de `master` atualizado no `$WORKDIR` e use-o como `WT`:
   ```bash
-  git -C "{{WORKDIR}}" checkout master && git -C "{{WORKDIR}}" pull --rebase origin master && git -C "{{WORKDIR}}" checkout -b <branch>
+  git -C "$WORKDIR" checkout master && git -C "$WORKDIR" pull --rebase origin master && git -C "$WORKDIR" checkout -b <branch>
   ```
 
-**Regra de ouro: 1 branch = 1 checkout.** Nos passos seguintes use **`$WT`** (não presuma `{{WORKDIR}}`) — é onde a branch realmente está.
+**Regra de ouro: 1 branch = 1 checkout.** Nos passos seguintes use **`$WT`** (não presuma `$WORKDIR`) — é onde a branch realmente está.
 
 ## Passo 2 — Read dos arquivos relevantes
 
@@ -113,16 +114,16 @@ Referências comuns:
 - Sem extras.
 - Sem remoções não pedidas.
 - Sem reformatação de arquivos não alterados.
-- Paths absolutos (`{{WORKDIR}}/...`).
+- Paths absolutos (`$WORKDIR/...`).
 
 ## Passo 4 — Validar
 
 ```bash
 # Se tocar TypeScript
-cd "{{WORKDIR}}/app" && npx tsc -b --noEmit 2>&1 | tail -20
+cd "$WORKDIR/app" && npx tsc -b --noEmit 2>&1 | tail -20
 
 # Se tocar scripts do prismanage
-cd "{{WORKDIR}}/prismanage" && node --test test/prismanage.test.mjs
+cd "$WORKDIR/prismanage" && node --test test/prismanage.test.mjs
 
 # Checks do prismanage
 prismanage github check pr-issues --json
@@ -133,7 +134,7 @@ prismanage github check pr-issues --json
 Stage apenas arquivos específicos:
 
 ```bash
-git -C "{{WORKDIR}}" add <arquivo1> <arquivo2> ...
+git -C "$WORKDIR" add <arquivo1> <arquivo2> ...
 ```
 
 **NUNCA** `git add -A` ou `git add .`.
@@ -141,7 +142,7 @@ git -C "{{WORKDIR}}" add <arquivo1> <arquivo2> ...
 Commit:
 
 ```bash
-git -C "{{WORKDIR}}" commit -m "tipo(escopo): descrição breve"
+git -C "$WORKDIR" commit -m "tipo(escopo): descrição breve"
 ```
 
 Não use `--no-verify`.
