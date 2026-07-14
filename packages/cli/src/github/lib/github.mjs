@@ -110,6 +110,7 @@ export {
   parseEarsIds,
   expandEarsRanges,
   topoSort,
+  extractSection,
   REQUIRED_PLAYBOOK_SECTIONS,
   PIPELINE_STATES,
 } from './playbook.mjs';

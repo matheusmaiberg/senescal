@@ -90,3 +90,29 @@ export function ageLabel(ts, nowMs = Date.now()) {
   if (h < 24) return `${h}h atrás`;
   return `${Math.round(h / 24)}d atrás`;
 }
+
+// ─── firstSentence (issue #32) ───────────────────────────────────────────────
+
+/**
+ * Primeira frase de um texto markdown, achatada em 1 linha e truncada.
+ * Remove marcador de blockquote no início de linha, links [txt](url) → txt,
+ * ênfase/código inline (asteriscos e backticks) e colapsa whitespace; corta
+ * na primeira quebra de frase (. ! ? seguida de espaço/fim) e trunca via
+ * truncTitle(max). Vazio/null → ''.
+ * @param {string|null|undefined} text
+ * @param {number} [max=120]
+ * @returns {string}
+ */
+export function firstSentence(text, max = 120) {
+  const flat = String(text ?? '')
+    .split(/\r?\n/)
+    .map((l) => l.replace(/^\s*>\s?/, ''))
+    .join(' ')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/[*`]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!flat) return '';
+  const m = flat.match(/^.*?[.!?](?=\s|$)/);
+  return truncTitle(m ? m[0] : flat, max);
+}

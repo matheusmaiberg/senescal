@@ -20,9 +20,12 @@ import {
   parseDependsOn,
   topoSort,
   validatePlaybook,
+  extractSection,
+  execRESTAsync,
 } from '../lib/github.mjs';
 import { requireAuth, resolveMilestoneArg } from '../lib/plugin-kit.mjs';
-import { issueRef, truncTitle } from '../lib/text.mjs';
+import { issueRef, truncTitle, firstSentence } from '../lib/text.mjs';
+import { repoPath } from '../lib/config.mjs';
 
 /**
  * Constrói o next_command anotado com alvo (#N "título") e milestone.
@@ -47,6 +50,63 @@ export function buildQueueNextCommand({ needsDepsSync, milestoneNumber, mileston
   return null;
 }
 
+/**
+ * Monta o bloco "Porquê" do rehydrate (issue #32): 1 linha para a próxima
+ * READY + até `n` linhas das fechadas mais recentes que estejam in-format
+ * (## Objetivo, fallback ## Contexto). Fora do padrão → warn + skip-forward
+ * (pula para a próxima in-format); esgotou in-format → completa com título só.
+ * Formato de cada linha: `próxima|fechada #N "título" — <1ª frase, ≤120>`.
+ * Pura — testável sem rede.
+ * @param {{ next: { number:number, title:string, body:string }|null,
+ *           closed: Array<{ number:number, title:string, body:string, closedAt:string|null }>,
+ *           n?: number }} args
+ * @returns {{ lines: string[], warns: string[] }}
+ */
+export function buildWhyBlock({ next, closed, n = 2 }) {
+  const lines = [];
+  const warns = [];
+  const excerptOf = (body) => {
+    const sec = extractSection(body, ['Objetivo', 'Contexto']);
+    const ex = sec ? firstSentence(sec.text, 120) : '';
+    return ex || null;
+  };
+
+  if (next) {
+    const ex = excerptOf(next.body);
+    if (ex) {
+      lines.push(`próxima ${issueRef(next.number, next.title)} — ${ex}`);
+    } else {
+      lines.push(`próxima ${issueRef(next.number, next.title)} — (sem ## Objetivo/## Contexto)`);
+      warns.push(`#${next.number} fora do padrão playbook (sem ## Objetivo/## Contexto)`);
+    }
+  }
+
+  const sorted = [...(closed ?? [])].sort(
+    (a, b) => new Date(b.closedAt ?? 0) - new Date(a.closedAt ?? 0),
+  );
+  const picked = [];
+  const skipped = [];
+  for (const c of sorted) {
+    if (picked.length >= n) break;
+    const ex = excerptOf(c.body);
+    if (ex) picked.push({ c, ex });
+    else {
+      skipped.push(c);
+      warns.push(`#${c.number} fora do padrão (sem ## Objetivo/## Contexto) — pulada`);
+    }
+  }
+  // Esgotou as in-format sem atingir n → completa com as puladas, título só.
+  for (const c of skipped) {
+    if (picked.length >= n) break;
+    picked.push({ c, ex: null });
+  }
+  for (const { c, ex } of picked) {
+    lines.push(ex ? `fechada ${issueRef(c.number, c.title)} — ${ex}` : `fechada ${issueRef(c.number, c.title)}`);
+  }
+
+  return { lines, warns };
+}
+
 export default {
   name: 'github-check-queue',
   description: 'Fila determinística de issues do milestone (ordem por dependências nativas + "Depende de: #N")',
@@ -56,6 +116,8 @@ export default {
   usage: [
     'prismanage github check queue                  # milestone ativo',
     'prismanage github check queue --milestone 2    # milestone específico',
+    'prismanage github check queue --milestone 5 --why        # + bloco Porquê (próxima + 2 fechadas)',
+    'prismanage github check queue --why 3                    # N fechadas customizado (0-5)',
   ],
 
   async run(ctx) {
@@ -68,6 +130,12 @@ export default {
     if (ms.fail) return ms.fail;
     const milestoneNumber = ms.number;
     const milestoneTitle = ms.title;
+
+    // Bloco "Porquê" (issue #32) — opt-in; `--why` canônica, `--extended-context` alias.
+    // Valor numérico muda N (clamp 0..5; default 2).
+    const whyFlagRaw = args?.flags?.why ?? args?.flags?.['extended-context'];
+    const whyEnabled = whyFlagRaw === true || typeof whyFlagRaw === 'number';
+    const whyN = typeof whyFlagRaw === 'number' ? Math.max(0, Math.min(5, whyFlagRaw)) : 2;
 
     log.info(`Montando fila do milestone #${milestoneNumber}…`);
 
@@ -152,6 +220,24 @@ export default {
     const firstBroken = queue.find((i) => !i.playbook_ok);
     const nextCommand = buildQueueNextCommand({ needsDepsSync, milestoneNumber, milestoneTitle, firstBroken, next, queue, titleOf });
 
+    // Bloco "Porquê" (issue #32) — opt-in; 1 REST call extra SÓ com a flag.
+    let why = null;
+    if (whyEnabled) {
+      let closedIssues = [];
+      try {
+        const raw = await execRESTAsync(
+          `${repoPath('issues')}?milestone=${milestoneNumber}&state=closed&per_page=20`,
+          { paginate: false },
+        );
+        closedIssues = (raw ?? [])
+          .filter((i) => !i.pull_request)
+          .map((i) => ({ number: i.number, title: i.title, body: i.body ?? '', closedAt: i.closed_at ?? null }));
+      } catch { /* best-effort — bloco sai só com a próxima */ }
+      const nextFull = next ? { number: next.number, title: next.title, body: next.body } : null;
+      why = buildWhyBlock({ next: nextFull, closed: closedIssues, n: whyN });
+      for (const w of why.warns) log.warn(w);
+    }
+
     const details = queue.map((i) => {
       const deps = i.depends_on.length ? `deps: ${i.depends_on.map((d) => `#${d}`).join(',')}` : 'sem deps';
       const state = i.pipeline_state ? ` {${i.pipeline_state}}` : '';
@@ -160,6 +246,10 @@ export default {
       return `#${i.number} ${i.title} — ${deps}${state}${flag}`;
     });
     if (umbrellas.length) details.push(`guarda-chuva ignoradas: ${umbrellas.map((u) => `#${u.number}`).join(', ')}`);
+    if (why && why.lines.length) {
+      details.push('Porquê:');
+      for (const l of why.lines) details.push(`  ${l}`);
+    }
 
     return {
       ok: true,
@@ -172,6 +262,7 @@ export default {
       next: next ? { number: next.number, title: next.title, milestone: { number: milestoneNumber, title: milestoneTitle } } : null,
       next_command: nextCommand,
       details,
+      why: why ? { n: whyN, lines: why.lines, warns: why.warns } : null,
     };
   },
 };

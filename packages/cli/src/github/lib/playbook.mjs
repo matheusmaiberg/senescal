@@ -69,6 +69,31 @@ export function parseGatesBlock(body) {
     .filter((l) => l && !l.startsWith('#'));
 }
 
+/**
+ * Extrai o texto de uma seção (heading nível 2-3) do body de uma issue.
+ * Tenta os headings NA ORDEM (ex.: ['Objetivo', 'Contexto']) e retorna a
+ * primeira seção NÃO-VAZIA. Matching igual ao validatePlaybook (aceita
+ * prefixo antes do nome: "## 🎯 Objetivo") e scan-até-heading/fence igual
+ * ao parseDependsOn. Puro: sem rede. Nada encontrado → null (fora do padrão).
+ * @param {string|null|undefined} body
+ * @param {string[]} headings - nomes de seção, sem os '#'
+ * @returns {{ heading: string, text: string }|null}
+ */
+export function extractSection(body, headings) {
+  const lines = (body ?? '').split(/\r?\n/);
+  for (const h of headings) {
+    const esc = h.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(`^#{2,3}\\s+.*${esc}\\b`, 'i');
+    const i = lines.findIndex((l) => re.test(l));
+    if (i === -1) continue;
+    const out = [];
+    for (let j = i + 1; j < lines.length && !/^(?:#{1,6}\s|```)/.test(lines[j]); j++) out.push(lines[j]);
+    const text = out.join('\n').trim();
+    if (text) return { heading: h, text };
+  }
+  return null;
+}
+
 /** Seções obrigatórias de uma issue-playbook (headings nível 2). */
 export const REQUIRED_PLAYBOOK_SECTIONS = [
   'Objetivo',
