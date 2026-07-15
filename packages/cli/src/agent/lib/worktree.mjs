@@ -65,8 +65,28 @@ function safeWorktreesDir(configured) {
   return d;
 }
 
+/**
+ * Caminho da worktree PRINCIPAL do repositório — âncora canônica de toda
+ * descoberta de worktrees (registry, roots do GC, guarda de escopo do prune).
+ *
+ * PORQUÊ (decisão D-02): um repo tem UM conjunto de worktrees e UM registry; a
+ * descoberta não pode depender do cwd. Rodando de dentro de `.claude/worktrees/<x>`,
+ * ancorar em `ctx.paths.root` faz os roots resolverem para DENTRO da worktree
+ * vinculada — o GC devolve `items: []` e o radar fica cego, justamente onde as
+ * sessões do Claude Code rodam. O git garante que a worktree principal é a
+ * PRIMEIRA entrada de `git worktree list --porcelain`; `listWorktrees` já é
+ * chamado em todos os fluxos, então reusá-la custa zero spawn extra.
+ *
+ * Fallback: fora de repo git (lista vazia) → `ctx.paths.root` (comportamento atual).
+ * @param {object} ctx
+ * @returns {string}
+ */
+export function mainWorktreePath(ctx) {
+  return listWorktrees(ctx)[0]?.path ?? ctx.paths.root;
+}
+
 export function worktreesRoot(ctx) {
-  return path.join(ctx.paths.root, safeWorktreesDir(agentConfig(ctx).worktreesDir));
+  return path.join(mainWorktreePath(ctx), safeWorktreesDir(agentConfig(ctx).worktreesDir));
 }
 export function worktreePath(ctx, name) {
   return path.join(worktreesRoot(ctx), name);
@@ -85,7 +105,7 @@ export function branchName(ctx, name) {
  * `listAgents()` nunca as vê. Varrida pelo GC (`gatherGcInput`/`agent sync prune`).
  */
 export function claudeWorktreesRoot(ctx) {
-  return path.join(ctx.paths.root, '.claude', 'worktrees');
+  return path.join(mainWorktreePath(ctx), '.claude', 'worktrees');
 }
 
 // ── Wrapper de git: fonte unica em lib/git.mjs (sem shell, seguro no Windows) ─
@@ -445,7 +465,9 @@ export function scanWorktreeCandidateDirs(dir) {
  */
 export function gatherGcInput(ctx) {
   const cfg = agentConfig(ctx);
-  const root = ctx.paths.root;
+  // Ancora na worktree principal (D-02): rodando de dentro de uma worktree
+  // vinculada, ctx.paths.root apontaria pra ela e o GC varreria o lugar errado.
+  const root = mainWorktreePath(ctx);
   const wtRoot = worktreesRoot(ctx);
   const claudeRoot = claudeWorktreesRoot(ctx);
 
