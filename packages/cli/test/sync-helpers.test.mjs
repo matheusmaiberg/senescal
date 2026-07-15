@@ -6,8 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { parsePrNumber } from '../src/github/lib/sync-helpers.mjs';
-import { normalizeStatus } from '../src/github/lib/sync-helpers.mjs';
+import { parsePrNumber, normalizeStatus, parseTasksForPR, choosePRMilestone, classifyPRAction } from '../src/github/lib/sync-helpers.mjs';
 
 // ── parsePrNumber ─────────────────────────────────────────────────────────────
 
@@ -80,4 +79,87 @@ test('normalizeStatus: null → string vazia', () => {
 
 test('normalizeStatus: undefined → string vazia', () => {
   assert.equal(normalizeStatus(undefined), '');
+});
+
+// ── parseTasksForPR ───────────────────────────────────────────────────────────
+
+test('parseTasksForPR: extrai checkboxes marcadas e desmarcadas', () => {
+  const md = [
+    '## Tarefas',
+    '- [ ] primeira',
+    '- [x] segunda',
+    'texto solto',
+    '  - [ ] terceira indentada',
+  ].join('\n');
+  assert.equal(parseTasksForPR(md), '- [ ] primeira\n- [x] segunda\n- [ ] terceira indentada');
+});
+
+test('parseTasksForPR: aceita estados estendidos [~] e [!]', () => {
+  const md = '- [~] em progresso\n- [!] bloqueada';
+  assert.equal(parseTasksForPR(md), '- [~] em progresso\n- [!] bloqueada');
+});
+
+test('parseTasksForPR: sem nenhuma tarefa → null', () => {
+  assert.equal(parseTasksForPR('apenas texto\nsem checkbox'), null);
+});
+
+test('parseTasksForPR: vazio → null', () => {
+  assert.equal(parseTasksForPR(''), null);
+});
+
+test('parseTasksForPR: aceita asterisco como marcador', () => {
+  assert.equal(parseTasksForPR('* [ ] item'), '* [ ] item');
+});
+
+// ── choosePRMilestone ─────────────────────────────────────────────────────────
+
+test('choosePRMilestone: prioriza o milestone da issue (CASO 2)', () => {
+  const meta = { number: 14, title: 'Fim da Trilha' };
+  const active = { number: 9, title: 'Admin Panel' };
+  assert.equal(choosePRMilestone(meta, active), meta);
+});
+
+test('choosePRMilestone: issue sem milestone cai no ativo', () => {
+  const active = { number: 9, title: 'Admin Panel' };
+  assert.equal(choosePRMilestone(null, active), active);
+});
+
+test('choosePRMilestone: nenhum dos dois → null', () => {
+  assert.equal(choosePRMilestone(null, null), null);
+});
+
+test('choosePRMilestone: meta presente mas sem number → cai no ativo', () => {
+  const active = { number: 9, title: 'Admin Panel' };
+  assert.equal(choosePRMilestone({ number: null, title: 'x' }, active), active);
+});
+
+test('choosePRMilestone: ambos presentes → meta ganha (não o ativo)', () => {
+  const meta = { number: 14, title: 'A' };
+  const active = { number: 9, title: 'B' };
+  assert.equal(choosePRMilestone(meta, active).number, 14);
+});
+
+// ── classifyPRAction ──────────────────────────────────────────────────────────
+
+test('classifyPRAction: OPEN → merge', () => {
+  assert.deepEqual(classifyPRAction('OPEN'), { action: 'merge', ok: true });
+});
+
+test('classifyPRAction: MERGED → reconcile', () => {
+  assert.deepEqual(classifyPRAction('MERGED'), { action: 'reconcile', ok: true });
+});
+
+test('classifyPRAction: case-insensitive (merged)', () => {
+  assert.deepEqual(classifyPRAction('merged'), { action: 'reconcile', ok: true });
+});
+
+test('classifyPRAction: CLOSED → não processável', () => {
+  const r = classifyPRAction('CLOSED');
+  assert.equal(r.ok, false);
+  assert.equal(r.action, null);
+  assert.match(r.message, /não processável/);
+});
+
+test('classifyPRAction: null → não processável', () => {
+  assert.equal(classifyPRAction(null).ok, false);
 });

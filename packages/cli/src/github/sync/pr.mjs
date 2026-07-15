@@ -32,18 +32,7 @@ import { STATUS_OPTIONS, PROJECT_NUMBER } from '../lib/config.mjs';
 import { assertNonEmpty } from '../../lib/validation.mjs';
 import { resolveFeatureDir } from '#lib/specs';
 import { getActiveMilestone } from '../lib/milestones.mjs';
-import { parsePrNumber } from '../lib/sync-helpers.mjs';
-
-/**
- * Extrai linhas de tarefas (checkboxes) de um tasks.md.
- * Retorna null se não houver tarefas.
- */
-function parseTasksForPR(tasksContent) {
-  const lines = tasksContent.split(/\r?\n/);
-  const taskLines = lines.filter((l) => /^\s*[-*]\s+\[[ xX~!]\]/.test(l));
-  if (taskLines.length === 0) return null;
-  return taskLines.map((l) => l.trim()).join('\n');
-}
+import { parsePrNumber, parseTasksForPR } from '../lib/sync-helpers.mjs';
 
 /**
  * Extrai o número da issue do nome da branch, seguindo o padrão do projeto

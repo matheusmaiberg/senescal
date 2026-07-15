@@ -13,7 +13,13 @@
 import fsSync from 'node:fs';
 import nodePath from 'node:path';
 
-function parseFrontmatter(text) {
+/**
+ * Extrai frontmatter YAML básico (campos escalares) de um markdown.
+ * Exportada para leitura de prd.md/status.md por sync/spec-pr e outros.
+ * @param {string} text
+ * @returns {Record<string, string>}
+ */
+export function parseFrontmatter(text) {
   const m = text.match(/^---\r?\n([\s\S]*?)\r?\n---/);
   if (!m) return {};
   const fm = {};
