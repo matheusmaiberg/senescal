@@ -23,7 +23,7 @@ tags: [spec, status]
 
 ## TL;DR
 
-Fase 1 (gating local) implementada e em review: [PR #102](https://github.com/matheusmaiberg/prismanage.ai/pull/102). `docs check conventions` agora emite severidade por violação (`error` para valores inválidos de frontmatter, `warn` para estrutura incompleta). `pre-commit` bloqueia em `error` e avisa em `warn`. `docs check prds` agora roda no `pre-push`.
+Fase 1 (gating local) e Fase 2 (spec bootstrap) implementadas na branch `agent/docs-workflow`, em [PR #102](https://github.com/matheusmaiberg/prismanage.ai/pull/102). `agent sync start` agora aceita `--feature`, `--owner` e `--prefix` para criar ou validar a spec no nascimento do agente.
 
 ## Feito ✅
 - [x] Criar spec `docs/especificacoes/docs-workflow/` — `prd.md` preenchido com problema, solução, fases e riscos.
@@ -36,13 +36,13 @@ Fase 1 (gating local) implementada e em review: [PR #102](https://github.com/mat
 - [x] **TG-01 (#86):** severidade diferenciada em `docs check conventions`.
 - [x] **TG-02 (#87):** `pre-commit` bloqueia em `error` e avisa em `warn`.
 - [x] **TG-03 (#88):** `docs check prds` no `pre-push`.
-- [x] Commit e push da Fase 1.
+- [x] **TG-04 (#89):** `--feature` em `agent sync start` scaffola/valida spec.
 
 ## Em progresso 🔄
-- [ ] [PR #102](https://github.com/matheusmaiberg/prismanage.ai/pull/102) em review.
+- [ ] [PR #102](https://github.com/matheusmaiberg/prismanage.ai/pull/102) em review (agora inclui Fase 1 + Fase 2).
 
 ## Falta ⏳
-- [ ] Implementar TG-04 a TG-14 conforme prioridade definida em [tasks.md](tasks.md).
+- [ ] Implementar TG-05 a TG-14 conforme prioridade definida em [tasks.md](tasks.md).
 
 ## Bloqueado 🚫
 - Nenhum bloqueador.
