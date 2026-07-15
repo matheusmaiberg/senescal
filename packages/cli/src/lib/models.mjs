@@ -85,6 +85,8 @@ export function resolveRoleModel(role, { config = {}, env = process.env } = {}) 
  *   em `env` (nunca persista este objeto em arquivo versionado).
  * - CLAUDE_CODE_SUBAGENT_MODEL='inherit' para NÃO sobrescrever o `model:` dos
  *   subagentes (cada um resolve pelo próprio frontmatter via DEFAULT_*_MODEL).
+ * - CLAUDE_CODE_AUTO_COMPACT_WINDOW: janela real do provider (provider.contextWindow),
+ *   só quando declarada — alinha o auto-compact do Claude Code ao modelo.
  *
  * @param {string} providerId
  * @param {{ config?: object, env?: NodeJS.ProcessEnv }} [opts]
@@ -108,6 +110,14 @@ export function resolveSessionEnv(providerId, { config = {}, env = process.env }
     const m = provider.models[alias];
     if (m) out[`ANTHROPIC_DEFAULT_${alias.toUpperCase()}_MODEL`] = m;
   }
+
+  // Janela de contexto do modelo default: alinha o auto-compact do Claude Code à
+  // janela real do provider. Só emite quando declarada (Anthropic oficial = null
+  // ⇒ deixa o Claude Code decidir, incluindo o auto-upgrade p/ 1M).
+  if (provider.contextWindow) {
+    out.CLAUDE_CODE_AUTO_COMPACT_WINDOW = String(provider.contextWindow);
+  }
+
   out.CLAUDE_CODE_SUBAGENT_MODEL = 'inherit';
 
   return out;
