@@ -28,6 +28,8 @@ import {
   setType,
 } from '../lib/github.mjs';
 
+import { IN_FLIGHT } from '../check/queue.mjs';
+
 import { inferType, inferBranchPrefix } from '../lib/text.mjs';
 
 import { STATUS_OPTIONS, START_DATE_FIELD_ID, REQUIRE_MILESTONE, TYPE_OPTIONS, PROJECT_NUMBER } from '../lib/config.mjs';
@@ -50,6 +52,7 @@ export default {
   async run(ctx) {
     const { log, paths, args } = ctx;
     const { dryRun } = args;
+    const force = args.flags?.force === true;
 
     const titleQuery = args.positional[0];
     if (!titleQuery) {
@@ -107,6 +110,17 @@ export default {
 
       const prefix = inferBranchPrefix(issue.title);
       const branch = `${prefix}/issue-${issue.number}`;
+
+      // Lease-aware: recusa iniciar issue que já está em andamento em outra worktree.
+      const current = meta.pipelineState;
+      const wt = findWorktreeForBranch(repoRoot, branch);
+      if (!force && IN_FLIGHT.has(current) && wt && resolve(wt.path) !== resolve(repoRoot)) {
+        return {
+          ok: false,
+          message: `Issue #${issue.number} já está em andamento (pipeline:${current}) na worktree ${wt.path}`,
+          fix_hint: `Reutilize a worktree existente ou rode com --force para ignorar o lease`,
+        };
+      }
 
       if (dryRun) {
         return {
