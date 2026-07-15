@@ -31,6 +31,7 @@ import {
 import { KIND } from '../src/agent/lib/worktrees.mjs';
 import listCmd from '../src/agent/check/list.mjs';
 import prune from '../src/agent/sync/prune.mjs';
+import statusCmd from '../src/agent/check/status.mjs';
 import { git } from '../src/lib/git.mjs';
 
 /** Cria um agente prismanage (worktrees/<name> na branch agent/<name>). */
@@ -246,4 +247,59 @@ test('RAD-007: sync prune não remove sessão claude-code (intocada, nem em warn
   assert.ok(fsSync.existsSync(sessPath), 'worktree da sessão claude deve sobreviver ao prune');
   assert.equal(r.removed.some((x) => x.includes('sess')), false, 'não consta como removida');
   assert.equal(r.warnings.some((w) => w.name === 'sess'), false, 'não consta como aviso de limpeza');
+});
+
+// ─── TG-05 / RAD-004, RAD-005: check status (radar + resolução de alvo) ───────
+
+test('RAD-004: check status acusa colisão entre agente prismanage e sessão claude (integração e2e)', async () => {
+  const root = repoOnMaster('rad-status-overlap-');
+  const ctx = makeCtx({ root });
+  addAgent(ctx, root, 'a');
+  addClaudeSession(ctx, root, 'b', 'worktree-b');
+  fsSync.writeFileSync(nodePath.join(worktreePath(ctx, 'a'), 'shared.txt'), 'from-a', 'utf8');
+  fsSync.writeFileSync(nodePath.join(claudeWorktreesRoot(ctx), 'b', 'shared.txt'), 'from-b', 'utf8');
+
+  const r = await statusCmd.run(ctx);
+  assert.equal(r.ok, true);
+  const shared = r.overlaps.find((o) => o.file === 'shared.txt');
+  assert.ok(shared, 'colisão prismanage×claude deve aparecer');
+  assert.equal(shared.agents.length, 2);
+});
+
+test('RAD-005: check status resolve alvo por id qualificado (agent/x e claude/x)', async () => {
+  const root = repoOnMaster('rad-status-id-');
+  const ctx = makeCtx({ root });
+  addAgent(ctx, root, 'x');
+  addClaudeSession(ctx, root, 'x', 'worktree-x');
+
+  const byAgent = await statusCmd.run(makeCtx({ root, positional: ['agent/x'] }));
+  assert.equal(byAgent.ok, true);
+  assert.equal(byAgent.id, 'agent/x');
+
+  const byClaude = await statusCmd.run(makeCtx({ root, positional: ['claude/x'] }));
+  assert.equal(byClaude.ok, true);
+  assert.equal(byClaude.id, 'claude/x');
+});
+
+test('RAD-005: nome ambíguo entre sources -> ok:false com candidatos no fix_hint', async () => {
+  const root = repoOnMaster('rad-status-ambig-');
+  const ctx = makeCtx({ root });
+  addAgent(ctx, root, 'x');
+  addClaudeSession(ctx, root, 'x', 'worktree-x');
+
+  const r = await statusCmd.run(makeCtx({ root, positional: ['x'] }));
+  assert.equal(r.ok, false);
+  assert.match(r.message, /ambíguo/i);
+  assert.match(r.fix_hint, /agent\/x/);
+  assert.match(r.fix_hint, /claude\/x/);
+});
+
+test('RAD-005: nome único resolve sem ambiguidade', async () => {
+  const root = repoOnMaster('rad-status-uniq-');
+  const ctx = makeCtx({ root });
+  addAgent(ctx, root, 'solo');
+
+  const r = await statusCmd.run(makeCtx({ root, positional: ['solo'] }));
+  assert.equal(r.ok, true);
+  assert.equal(r.id, 'agent/solo');
 });
