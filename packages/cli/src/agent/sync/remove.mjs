@@ -45,8 +45,12 @@ export default {
     if (!agent) {
       // Diagnóstico (RAD-010): o nome não é agente prismanage, mas pode ser uma
       // sessão viva do Claude Code — recusa explícita em vez de "não encontrado"
-      // enganoso, sem tocar worktree/branch/registry.
-      const claude = listSessions(ctx).find((s) => s.source === 'claude-code' && s.name === name);
+      // enganoso, sem tocar worktree/branch/registry. Best-effort: se o
+      // diagnóstico falhar, cai no "não encontrado" padrão (nunca crasha o remove).
+      let claude = null;
+      try {
+        claude = listSessions(ctx).find((s) => s.source === 'claude-code' && s.name === name);
+      } catch { /* diagnóstico best-effort */ }
       if (claude) {
         return {
           ok: false,

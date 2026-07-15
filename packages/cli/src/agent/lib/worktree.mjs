@@ -334,17 +334,30 @@ export function agentFiles(ctx, agent) {
 /**
  * Cruza os arquivos de todas as sessões e devolve os tocados por 2+ sessões.
  * Chaveia por `id` (único por source: agent/<n> | claude/<n>) para não fundir
- * um agente prismanage `x` com uma sessão claude `x`; o rótulo exibido em
- * `agents` é o `name` (ou o `id` como fallback quando não há name).
+ * um agente prismanage `x` com uma sessão claude `x`. O rótulo exibido é o
+ * `name`, MAS quando duas sessões compartilham o mesmo nome (agent/x + claude/x)
+ * o rótulo cai no `id` qualificado — senão a saída seria `['x','x']` e mataria a
+ * desambiguação que o `id` existe pra dar.
  */
 export function detectOverlaps(ctx, agents) {
+  // Nomes usados por 2+ sessões (colisão entre sources) → exibir id, não name.
+  const nameCounts = new Map();
+  for (const a of agents) {
+    const n = a.name ?? a.id;
+    nameCounts.set(n, (nameCounts.get(n) ?? 0) + 1);
+  }
+  const labelOf = (a) => {
+    const id = a.id ?? a.name;
+    const name = a.name ?? a.id;
+    return nameCounts.get(name) > 1 ? id : name;
+  };
+
   const map = new Map(); // arquivo -> Map<id, label>
   for (const a of agents) {
     const id = a.id ?? a.name;
-    const label = a.name ?? a.id;
     for (const f of agentFiles(ctx, a)) {
       if (!map.has(f)) map.set(f, new Map());
-      map.get(f).set(id, label);
+      map.get(f).set(id, labelOf(a));
     }
   }
   const overlaps = [];

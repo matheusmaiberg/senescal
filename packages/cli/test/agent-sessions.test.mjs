@@ -218,6 +218,22 @@ test('RAD-004: detectOverlaps cruza agente prismanage e sessão claude tocando o
   assert.ok(shared.agents.includes('a') && shared.agents.includes('b'));
 });
 
+test('detectOverlaps: colisão de nome (agent/x + claude/x) desambigua por id no label', () => {
+  const root = repoOnMaster('rad-overlap-collision-');
+  const ctx = makeCtx({ root });
+  addAgent(ctx, root, 'x');
+  addClaudeSession(ctx, root, 'x', 'worktree-x');
+  // ambos tocam o mesmo arquivo
+  fsSync.writeFileSync(nodePath.join(worktreePath(ctx, 'x'), 'c.txt'), 'a', 'utf8');
+  fsSync.writeFileSync(nodePath.join(claudeWorktreesRoot(ctx), 'x', 'c.txt'), 'b', 'utf8');
+
+  const overlaps = detectOverlaps(ctx, listSessions(ctx));
+  const shared = overlaps.find((o) => o.file === 'c.txt');
+  assert.ok(shared, 'c.txt deve colidir');
+  // labels desambiguados por id (não ['x','x'])
+  assert.deepEqual(shared.agents, ['agent/x', 'claude/x']);
+});
+
 // ─── TG-04 / RAD-003: check list mostra sessão claude; prune não a remove ────
 
 test('RAD-003: check list lista sessão claude-code no array agents (tag), não como debris', async () => {
