@@ -80,7 +80,7 @@ function loadSpecIndex(ctx) {
   return index;
 }
 
-function planDepsFromSpecs(ctx, { milestoneNumber, dryRun, log }) {
+function planDepsFromSpecs(ctx, { milestoneNumber, dryRun: _dryRun, log: _log }) {
   const index = loadSpecIndex(ctx);
   if (index.size === 0) return { planned: [], details: ['Nenhuma spec com campo issue encontrada'] };
 
@@ -94,7 +94,7 @@ function planDepsFromSpecs(ctx, { milestoneNumber, dryRun, log }) {
   const planned = [];
   const details = [];
 
-  for (const [feature, data] of index) {
+  for (const [, data] of index) {
     if (!data.depends_on.length) continue;
     if (allowedIssues && !allowedIssues.has(data.issue)) continue;
 

@@ -1,0 +1,125 @@
+name: docs-audit
+
+on:
+  schedule:
+    # Segundas-feiras, 09:07 (UTC-3 => 12:07 UTC) — fora dos picos :00/:30.
+    - cron: '7 12 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docs-audit:
+    runs-on: ubuntu-latest
+    name: Auditoria semanal de specs
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Enable Corepack (pnpm from packageManager)
+        run: corepack enable
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Rodar docs check prds
+        id: prds
+        run: |
+          node packages/cli/bin/prismanage.mjs docs check prds --json --pretty > audit.json
+          cat audit.json
+
+      - name: Criar issue de auditoria
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          node - <<'NODE'
+          const fs = require('fs');
+          const { spawnSync } = require('child_process');
+
+          const raw = fs.readFileSync('audit.json', 'utf8');
+          const data = JSON.parse(raw);
+          const result = data.results?.[0];
+          const audit = result?.audit || {};
+
+          const today = new Date().toISOString().slice(0, 10);
+          const title = `docs-audit: ${today} — ${result?.message || 'auditoria semanal'}`;
+
+          const lines = [
+            '# Auditoria semanal de docs',
+            '',
+            `**Data:** ${today}`,
+            `**Status geral:** ${data.status}`,
+            `**Resumo:** ${result?.message || '—'}`,
+            '',
+            '## Estatísticas',
+            '',
+            `- Total de specs: ${audit.summary?.total ?? '—'}`,
+            `- In progress: ${audit.summary?.inProgress ?? '—'}`,
+            `- Shipped/done: ${audit.summary?.shipped ?? '—'}`,
+            `- Blocked: ${audit.summary?.blocked ?? '—'}`,
+            `- PRDs soltos na raiz: ${audit.loosePrds ?? 0}`,
+            '',
+          ];
+
+          const section = (name, items, formatter) => {
+            if (!items || items.length === 0) return;
+            lines.push(`## ${name}`, '');
+            for (const item of items) {
+              lines.push(`- ${formatter(item)}`);
+            }
+            lines.push('');
+          };
+
+          section(
+            'Specs stale (sem atualização há mais de 60 dias)',
+            audit.stale,
+            (s) => `\`${s.feature}\` — ${s.days} dias`
+          );
+
+          section('Wikilinks quebrados', audit.brokenLinks, (b) => b);
+
+          section('Status inválidos', audit.invalidStatus, (s) => s);
+
+          section(
+            'Núcleo incompleto',
+            audit.incompleteCore,
+            (c) => `\`${c.feature}\` — falta: ${c.missing.join(', ')}`
+          );
+
+          if (
+            (!audit.stale || audit.stale.length === 0) &&
+            (!audit.brokenLinks || audit.brokenLinks.length === 0) &&
+            (!audit.invalidStatus || audit.invalidStatus.length === 0) &&
+            (!audit.incompleteCore || audit.incompleteCore.length === 0)
+          ) {
+            lines.push('## Resultado', '', '✅ Nenhum problema encontrado nesta semana.', '');
+          }
+
+          lines.push('---', '', 'Issue criada automaticamente pelo workflow `docs-audit.yml`.');
+
+          const body = lines.join('\n');
+          const bodyFile = `audit-body-${process.pid}.md`;
+          fs.writeFileSync(bodyFile, body, 'utf8');
+
+          const args = ['issue', 'create', '--title', title, '--body-file', bodyFile];
+
+          try {
+            const { stdout } = spawnSync('gh', args, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
+            const url = (stdout || '').trim();
+            console.log('Issue criada:', url);
+          } finally {
+            try { fs.unlinkSync(bodyFile); } catch { /* ignore */ }
+          }
+          NODE

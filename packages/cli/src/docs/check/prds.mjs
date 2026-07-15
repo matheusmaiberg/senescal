@@ -205,6 +205,24 @@ export default {
 
     const ok = issues.length === 0;
 
+    const audit = {
+      stale: rows
+        .filter((r) => r.age != null && r.age > STALE_DAYS)
+        .map((r) => ({ feature: r.rel, days: r.age })),
+      brokenLinks: brokenLinks.slice(),
+      invalidStatus: invalidStatus.slice(),
+      incompleteCore: rows
+        .filter((r) => r.missingCore.length)
+        .map((r) => ({ feature: r.rel, missing: r.missingCore.slice() })),
+      loosePrds: loose,
+      summary: {
+        total: rows.length,
+        shipped: rows.filter((r) => r.status === 'shipped' || r.status === 'done').length,
+        inProgress: rows.filter((r) => r.status === 'in-progress').length,
+        blocked: rows.filter((r) => r.status === 'blocked').length,
+      },
+    };
+
     return {
       ok,
       message: ok
@@ -221,6 +239,7 @@ export default {
         ...verboseLines,
         '', ...notes,
       ],
+      audit,
       open_questions: [],
     };
   },

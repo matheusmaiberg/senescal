@@ -23,7 +23,7 @@ tags: [spec, status]
 
 ## TL;DR
 
-Fases 1–4 implementadas na branch `agent/docs-workflow`, em [PR #102](https://github.com/matheusmaiberg/prismanage.ai/pull/102). Gating local, spec bootstrap, integração specs↔GitHub e gates de merge (`agent sync finish` e `github sync done`) estão funcionando.
+Fases 1–4 implementadas na branch `agent/docs-workflow`, mergeadas via [PR #102](https://github.com/matheusmaiberg/prismanage.ai/pull/102). Correções pós-merge da Fase 4 (fechamento de sub-issues e sync local opcional em worktree) foram aplicadas e fazem parte da pavimentação da Fase 6/TG-14 (GitHub Project opcional + robustez em worktree).
 
 ## Feito ✅
 - [x] Criar spec `docs/especificacoes/docs-workflow/` — `prd.md` preenchido com problema, solução, fases e riscos.
@@ -42,9 +42,11 @@ Fases 1–4 implementadas na branch `agent/docs-workflow`, em [PR #102](https://
 - [x] **TG-07 (#92):** `sync deps --from-specs` sincroniza depends_on/required_by com GitHub.
 - [x] **TG-08 (#93):** `docs check conventions` em `agent sync finish`.
 - [x] **TG-09 (#94):** docs gate check em `github sync done`.
+- [x] **Correção pós-merge TG-09/Fase 4:** `gh issue edit --state closed` → `gh issue close` em `packages/cli/src/github/lib/reconcile.mjs` (sub-issues #93, #95-99 fechadas automaticamente).
+- [x] **Correção pós-merge TG-09/Fase 4:** sync local de `master` tornou-se opcional via config `agents.syncLocalIntegrationBranch` (default `false` em worktree secundária) em `github sync done` e `github sync reconcile`; erro de cleanup em worktree reportado como `info`, não `warning`.
 
 ## Em progresso 🔄
-- [ ] [PR #102](https://github.com/matheusmaiberg/prismanage.ai/pull/102) em review (Fases 1–4).
+- [ ] Fase 5 — TG-10 (CI/docs-gate) e TG-11 (auditoria semanal).
 
 ## Falta ⏳
 - [ ] Implementar TG-10 a TG-14 conforme prioridade definida em [tasks.md](tasks.md).
@@ -57,8 +59,9 @@ Fases 1–4 implementadas na branch `agent/docs-workflow`, em [PR #102](https://
 - **É dependência de (downstream):** nenhuma.
 
 ## Como retomar (próximo passo concreto)
-1. Pegar a issue #86 (TG-01 — severidade diferenciada em conventions) e implementar.
-2. Seguir a ordem de prioridade em [tasks.md](tasks.md): Fase 1 → Fase 2 → Fase 3 → Fase 4 → Fase 5 → Fase 6.
+1. Implementar TG-10 (`.github/workflows/docs-gate.yml`).
+2. Implementar TG-11 (`.github/workflows/docs-audit.yml`).
+3. Seguir para Fase 6 (TG-12 a TG-14).
 
 ## Verificação
 - `prismanage docs check conventions` passa limpo.

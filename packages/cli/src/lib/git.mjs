@@ -243,3 +243,19 @@ export function findWorktreeForBranch(cwd, branch) {
   const wt = listWorktrees(cwd).find((w) => w.branch === branch);
   return wt ? { path: wt.path, branch: wt.branch } : null;
 }
+
+/**
+ * True se `cwd` esta numa worktree SECUNDARIA (nao e o working dir principal).
+ * A primeira entrada de `git worktree list --porcelain` e sempre a principal.
+ * Usado para desativar operacoes que tocam a working tree quando estamos numa
+ * worktree isolada (ex.: sync local de master apos merge).
+ * @param {string} cwd
+ * @returns {boolean}
+ */
+export function isWorktree(cwd) {
+  const wts = listWorktrees(cwd);
+  if (wts.length === 0) return false;
+  const current = nodePath.resolve(cwd);
+  const mainPath = nodePath.resolve(wts[0].path);
+  return current !== mainPath;
+}

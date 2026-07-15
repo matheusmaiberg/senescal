@@ -15,7 +15,7 @@
 
 import { requireToken, findPR } from '../lib/github.mjs';
 import { ghCli, getCurrentBranch } from '../lib/sh.mjs';
-import { git, gitConfig } from '../../lib/git.mjs';
+import { git, gitConfig, isWorktree } from '../../lib/git.mjs';
 import { classifyPRAction } from '../lib/sync-helpers.mjs';
 import { reconcileMergedPR } from '../lib/reconcile.mjs';
 import { scanDiffForConflictMarkers } from '../lib/conflict-markers.mjs';
@@ -243,7 +243,7 @@ export default {
         // para não mascarar um merge bem-sucedido como "erro não mapeado".
         const merged = /MERGED/i.test(getPRStatus(pr.number).state);
         if (!merged) throw err;
-        log.warn(`gh pr merge reportou erro no cleanup local, mas o PR #${pr.number} está MERGED — seguindo: ${err.message}`);
+        log.info(`gh pr merge reportou erro no cleanup local, mas o PR #${pr.number} está MERGED — seguindo: ${err.message}`);
       }
     } else {
       // CASO 4: PR já MERGED (ex.: auto-merge por workflow/app). Pula o
@@ -251,25 +251,34 @@ export default {
       log.info(`PR #${pr.number} já MERGED — pulando merge, indo para reconcile`);
     }
 
-    // Sincroniza a branch de integração (robusto a detached HEAD)
-    const remote = gitConfig(ctx).remote;
-    const fetched = git(['fetch', remote, integ], { cwd: repoRoot, allowFail: true });
-    if (!fetched.ok) {
-      log.warn(`git fetch falhou (offline?) — pulei a sincronizacao do ${integ}`);
-    } else {
-      let onInteg =
-        git(['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: repoRoot, allowFail: true }).stdout === integ;
-      const treeClean = git(['status', '--porcelain'], { cwd: repoRoot, allowFail: true }).stdout === '';
-      // Se ficou em detached HEAD (ou noutra branch) e a árvore está limpa, volta ao integ.
-      if (!onInteg && treeClean) {
-        onInteg = git(['checkout', integ], { cwd: repoRoot, allowFail: true }).ok;
-      }
-      if (onInteg && treeClean) {
-        git(['merge', '--ff-only', `${remote}/${integ}`], { cwd: repoRoot, allowFail: true });
-        log.info(`${integ} sincronizado (fetch + ff de ${remote}/${integ})`);
+    // Sincroniza a branch de integração localmente APENAS quando explicitamente
+    // habilitado ou quando estamos no working dir principal. Em worktrees
+    // secundarias o checkout/ff-only pode falhar porque a branch ja esta com
+    // checkout em outra worktree; o merge ja foi efetuado no GitHub, entao o
+    // sync local e opcional e pode ser feito manualmente depois.
+    const syncLocal = ctx.config?.agents?.syncLocalIntegrationBranch ?? !isWorktree(repoRoot);
+    if (syncLocal) {
+      const remote = gitConfig(ctx).remote;
+      const fetched = git(['fetch', remote, integ], { cwd: repoRoot, allowFail: true });
+      if (!fetched.ok) {
+        log.warn(`git fetch falhou (offline?) — pulei a sincronizacao do ${integ}`);
       } else {
-        log.info(`Fetch de ${remote}/${integ} concluido. Working dir intocado (branch/arvore em uso).`);
+        let onInteg =
+          git(['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: repoRoot, allowFail: true }).stdout === integ;
+        const treeClean = git(['status', '--porcelain'], { cwd: repoRoot, allowFail: true }).stdout === '';
+        // Se ficou em detached HEAD (ou noutra branch) e a árvore está limpa, volta ao integ.
+        if (!onInteg && treeClean) {
+          onInteg = git(['checkout', integ], { cwd: repoRoot, allowFail: true }).ok;
+        }
+        if (onInteg && treeClean) {
+          git(['merge', '--ff-only', `${remote}/${integ}`], { cwd: repoRoot, allowFail: true });
+          log.info(`${integ} sincronizado (fetch + ff de ${remote}/${integ})`);
+        } else {
+          log.info(`Fetch de ${remote}/${integ} concluido. Working dir intocado (branch/arvore em uso).`);
+        }
       }
+    } else {
+      log.info(`Sync local de ${integ} desabilitado (worktree secundaria); pulando checkout/ff-only`);
     }
 
     // Reconciliação pós-merge: resolve Closes #N, move board e fecha sub-issues.

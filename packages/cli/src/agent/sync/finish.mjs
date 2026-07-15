@@ -51,7 +51,7 @@ export default {
   async run(ctx) {
     const name = ctx.args.positional[0];
     const { dryRun, flags } = ctx.args;
-    const { log, paths } = ctx;
+    const { log } = ctx;
     const force = flags.force === true;
     const cfg = agentConfig(ctx);
 
