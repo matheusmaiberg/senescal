@@ -75,6 +75,24 @@ test('npm install -g no MESMO segmento é permitido (install de ferramenta)', ()
   assert.equal(decide('npm install -g prismanage && echo ok'), null);
 });
 
+// ── precisão token-based (refactor) ──────────────────────────────────────────
+
+test('subshell (npm install) é bloqueado (parêntese é fronteira)', () => {
+  const r = decide('(npm install)');
+  assert.ok(r, 'npm dentro de subshell deve ser pego');
+  assert.match(r.use, /pnpm/);
+});
+
+test('npm como ARGUMENTO de outro comando não dispara', () => {
+  // npm não é a 1ª palavra de nenhum segmento → permitido.
+  assert.equal(decide('which npm'), null);
+  assert.equal(decide('rm -rf node_modules && echo "reinstale com pnpm not npm"'), null);
+});
+
+test('manager só no início do segmento — "foonpm install" não casa', () => {
+  assert.equal(decide('foonpm install'), null); // primeira palavra é "foonpm", não "npm"
+});
+
 // ── entrada vazia/nula ───────────────────────────────────────────────────────
 
 test('comando vazio/nulo → permitido (não lança)', () => {
