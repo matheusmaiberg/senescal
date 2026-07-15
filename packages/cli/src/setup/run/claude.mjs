@@ -35,7 +35,7 @@ import fsSync from 'node:fs';
 import nodePath from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { PACKAGE_ROOT } from '../../_engine/root.mjs';
-import { generateClaudeIndices } from './claude-index.mjs';
+import { generateClaudeIndices } from '../lib/claude-index.mjs';
 import { loadManageConfig } from '#lib/manage-config';
 import { mergeManagedEnv, toSettingsEnv } from '#lib/provider-env';
 import { resolveProvider } from '#lib/providers';
