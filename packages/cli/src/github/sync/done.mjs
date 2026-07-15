@@ -13,21 +13,11 @@
  * Política do repo: squash merge não permitido; usar --merge --delete-branch.
  */
 
-import {
-  requireToken,
-  findPR,
-  findIssue,
-  findProjectItemForPR,
-  ensureProjectItemForIssue,
-  moveToStatus,
-  execGraphQLSubIssues,
-} from '../lib/github.mjs';
-
-import { ghCli, getCurrentBranch, sh } from '../lib/sh.mjs';
-
-import { STATUS_OPTIONS } from '../lib/config.mjs';
+import { requireToken, findPR } from '../lib/github.mjs';
+import { ghCli, getCurrentBranch } from '../lib/sh.mjs';
 import { git, gitConfig } from '../../lib/git.mjs';
 import { classifyPRAction } from '../lib/sync-helpers.mjs';
+import { reconcileMergedPR } from '../lib/reconcile.mjs';
 
 function getPRStatus(prNumber) {
   const raw = ghCli([
@@ -232,95 +222,9 @@ export default {
       }
     }
 
-    // Mover issue(s) vinculada(s) para Done — resolução determinística
-    log.info('Resolvendo issue(s) vinculada(s) ao PR...');
-    const issueNumbers = [];
-    try {
-      // (a) Fonte primária: closingIssuesReferences via gh pr view
-      const prData = JSON.parse(
-        ghCli(['pr', 'view', String(pr.number), '--json', 'closingIssuesReferences,headRefName'], { cwd: repoRoot }),
-      );
-      const closingRefs = prData.closingIssuesReferences ?? [];
-      for (const ref of closingRefs) {
-        if (ref.number) issueNumbers.push(ref.number);
-      }
-
-      // (b) Fallback: padrão issue-(\d+) no head ref da branch
-      if (issueNumbers.length === 0 && prData.headRefName) {
-        const m = prData.headRefName.match(/issue-(\d+)/i);
-        if (m) issueNumbers.push(Number(m[1]));
-      }
-
-      // (c) Último recurso: fuzzy por título (com warn explícito)
-      if (issueNumbers.length === 0) {
-        log.warn(
-          `Nenhuma issue encontrada via closingIssuesReferences nem pela branch — tentando fuzzy por título "${pr.title}" (último recurso)`,
-        );
-        try {
-          const fuzzy = findIssue(pr.title);
-          issueNumbers.push(fuzzy.number);
-        } catch (err) {
-          log.warn(`Fuzzy por título também falhou: ${err.message}`);
-        }
-      }
-    } catch (err) {
-      log.warn(`Erro ao resolver issues vinculadas: ${err.message}`);
-    }
-
-    let firstIssueNumber;
-    for (const num of issueNumbers) {
-      try {
-        const item = await ensureProjectItemForIssue(num);
-        await moveToStatus(item.itemId, STATUS_OPTIONS.done);
-        log.info(`Issue #${num} movida para Done`);
-        if (!firstIssueNumber) firstIssueNumber = num;
-      } catch (err) {
-        log.warn(`Não foi possível mover issue #${num} para Done: ${err.message}`);
-      }
-    }
-    const issueNumber = firstIssueNumber;
-
-    // Mover PR para Done no projeto
-    log.info('Movendo PR para "Done" no projeto...');
-    try {
-      const prItem = findProjectItemForPR(pr.number);
-      await moveToStatus(prItem.itemId, STATUS_OPTIONS.done);
-    } catch (err) {
-      log.warn(`Não foi possível mover PR para Done: ${err.message}`);
-    }
-
-    // Fechar sub-issues abertas da issue pai
-    if (issueNumber) {
-      log.info('Fechando sub-issues abertas...');
-      try {
-        const query = `
-          query($id: ID!) {
-            node(id: $id) {
-              ... on Issue {
-                subIssues(first: 100) {
-                  nodes { number state }
-                }
-              }
-            }
-          }
-        `;
-        const issueNodeId = JSON.parse(ghCli(['issue', 'view', String(issueNumber), '--json', 'id'], { cwd: repoRoot })).id;
-        const result = execGraphQLSubIssues(query, { id: issueNodeId });
-        const subIssues = result?.data?.node?.subIssues?.nodes ?? [];
-        for (const sub of subIssues) {
-          if (sub.state === 'OPEN') {
-            try {
-              sh('gh', ['issue', 'edit', String(sub.number), '--state', 'closed'], { cwd: repoRoot });
-              log.info(`Sub-issue #${sub.number} fechada`);
-            } catch (err) {
-              log.warn(`Não foi possível fechar sub-issue #${sub.number}: ${err.message}`);
-            }
-          }
-        }
-      } catch (err) {
-        log.warn(`Não foi possível listar/fechar sub-issues: ${err.message}`);
-      }
-    }
+    // Reconciliação pós-merge: resolve Closes #N, move board e fecha sub-issues.
+    // Extraído em lib/reconcile.mjs (reuso por sync reconcile standalone).
+    await reconcileMergedPR(pr.number, pr.title, { log, repoRoot });
 
     return {
       ok: true,
