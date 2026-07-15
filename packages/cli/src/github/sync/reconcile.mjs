@@ -12,7 +12,7 @@
 import { requireToken } from '../lib/github.mjs';
 import { ghCli } from '../lib/sh.mjs';
 import { reconcileMergedPR } from '../lib/reconcile.mjs';
-import { git, gitConfig } from '../../lib/git.mjs';
+import { git, gitConfig, isWorktree } from '../../lib/git.mjs';
 
 export default {
   name: 'github-sync-reconcile',
@@ -84,20 +84,31 @@ export default {
       }
     }
 
-    // Sincroniza a branch de integração (robusto a detached HEAD/árvore suja).
-    const remote = gitConfig(ctx).remote;
-    const fetched = git(['fetch', remote, integ], { cwd: repoRoot, allowFail: true });
-    if (fetched.ok) {
-      const onInteg = git(['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: repoRoot, allowFail: true }).stdout === integ;
-      const treeClean = git(['status', '--porcelain'], { cwd: repoRoot, allowFail: true }).stdout === '';
-      if (onInteg && treeClean) {
-        git(['merge', '--ff-only', `${remote}/${integ}`], { cwd: repoRoot, allowFail: true });
-        log.info(`${integ} sincronizado`);
+    // Sincroniza a branch de integração localmente APENAS quando explicitamente
+    // habilitado ou quando estamos no working dir principal. Em worktrees
+    // secundarias o checkout/ff-only pode falhar porque a branch ja esta com
+    // checkout em outra worktree.
+    let syncStatus = 'desabilitado (worktree secundaria)';
+    const syncLocal = ctx.config?.agents?.syncLocalIntegrationBranch ?? !isWorktree(repoRoot);
+    if (syncLocal) {
+      const remote = gitConfig(ctx).remote;
+      const fetched = git(['fetch', remote, integ], { cwd: repoRoot, allowFail: true });
+      if (fetched.ok) {
+        syncStatus = 'sincronizado';
+        const onInteg = git(['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: repoRoot, allowFail: true }).stdout === integ;
+        const treeClean = git(['status', '--porcelain'], { cwd: repoRoot, allowFail: true }).stdout === '';
+        if (onInteg && treeClean) {
+          git(['merge', '--ff-only', `${remote}/${integ}`], { cwd: repoRoot, allowFail: true });
+          log.info(`${integ} sincronizado`);
+        } else {
+          log.info(`Fetch de ${remote}/${integ} concluído. Working dir intocado (branch/árvore em uso).`);
+        }
       } else {
-        log.info(`Fetch de ${remote}/${integ} concluído. Working dir intocado (branch/árvore em uso).`);
+        syncStatus = 'fetch falhou';
+        log.warn(`git fetch falhou (offline?) — pulei a sincronização do ${integ}`);
       }
     } else {
-      log.warn(`git fetch falhou (offline?) — pulei a sincronização do ${integ}`);
+      log.info(`Sync local de ${integ} desabilitado (worktree secundaria); pulando checkout/ff-only`);
     }
 
     return {
@@ -106,7 +117,7 @@ export default {
       details: [
         `Período: ${search}`,
         `Reconciliados: ${reconciled}/${prs.length}`,
-        `${integ}: ${fetched.ok ? 'sincronizado' : 'fetch falhou'}`,
+        `${integ}: ${syncStatus}`,
       ],
     };
   },
