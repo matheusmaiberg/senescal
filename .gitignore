@@ -6,6 +6,12 @@ node_modules/
 *.vsix
 *.log
 
+# Este repo usa npm (package-lock.json). Lockfiles de outros gerenciadores são
+# espúrios: pnpm não suporta o campo `workspaces` e gera um lock vazio que quebra
+# o node_modules das worktrees. Ignorar evita commit acidental por outra sessão.
+pnpm-lock.yaml
+yarn.lock
+
 # Cache do CLI (packages/cli)
 **/.plugin-manifest.json
 
