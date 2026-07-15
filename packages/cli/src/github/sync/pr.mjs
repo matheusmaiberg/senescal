@@ -33,6 +33,7 @@ import { assertNonEmpty } from '../../lib/validation.mjs';
 import { resolveFeatureDir } from '#lib/specs';
 import { getActiveMilestone } from '../lib/milestones.mjs';
 import { parsePrNumber } from '../lib/sync-helpers.mjs';
+import { buildSpecChecklist } from '../../lib/spec-to-pr.mjs';
 
 /**
  * Extrai linhas de tarefas (checkboxes) de um tasks.md.
@@ -58,7 +59,7 @@ export function parseIssueNumberFromBranch(branch) {
   return m ? Number(m[1]) : null;
 }
 
-function buildPRBody(issue, meta, tasksContent) {
+function buildPRBody(issue, meta, tasksContent, specChecklist) {
   const lines = [`Closes #${issue.number}`];
   if (meta.body?.trim()) {
     lines.push('', '## Contexto', '', meta.body.trim());
@@ -69,6 +70,10 @@ function buildPRBody(issue, meta, tasksContent) {
     if (tasks) {
       lines.push('', '## Tarefas', '', tasks);
     }
+  }
+
+  if (specChecklist) {
+    lines.push('', specChecklist);
   }
 
   lines.push('', '## Checklist', '', '- [ ] Testes passando (CI)', '- [ ] Revisão de código feita');
@@ -173,14 +178,16 @@ export default {
     if (!titleCheck.ok) return { ok: false, message: titleCheck.message };
     log.info(`Issue alvo: #${issue.number} — "${issue.title}"`);
 
-    // Resolver feature a partir da branch para ler tasks.md
+    // Resolver feature a partir da branch para ler tasks.md e gerar checklist
     let tasksContent = '';
+    let specChecklist = null;
     try {
       const featureDir = resolveFeatureDir(ctx, { branch, issueNumber: issue.number });
       if (featureDir) {
         const tasksPath = join(featureDir, 'tasks.md');
         tasksContent = readFileSync(tasksPath, 'utf8');
         log.info(`tasks.md encontrado: ${tasksPath}`);
+        specChecklist = buildSpecChecklist(featureDir);
       }
     } catch {
       /* best-effort: sem tasks.md continua com body padrão */
@@ -206,7 +213,7 @@ export default {
 
     // Criar PR com body via arquivo temporário (evita injection)
     log.info('Criando pull request...');
-    const prBody = buildPRBody(issue, meta, tasksContent);
+    const prBody = buildPRBody(issue, meta, tasksContent, specChecklist);
     const bodyFile = join(tmpdir(), `pr-body-${process.pid}.md`);
     writeFileSync(bodyFile, prBody, 'utf-8');
 
