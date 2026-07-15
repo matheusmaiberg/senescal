@@ -114,7 +114,7 @@ export async function reconcileMergedPR(prNumber, prTitle, { log, repoRoot }) {
       for (const sub of subIssues) {
         if (sub.state === 'OPEN') {
           try {
-            sh('gh', ['issue', 'edit', String(sub.number), '--state', 'closed'], { cwd: repoRoot });
+            sh('gh', ['issue', 'close', String(sub.number)], { cwd: repoRoot });
             log.info(`Sub-issue #${sub.number} fechada`);
           } catch (err) {
             log.warn(`Não foi possível fechar sub-issue #${sub.number}: ${err.message}`);
