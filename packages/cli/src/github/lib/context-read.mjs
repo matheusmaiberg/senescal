@@ -29,6 +29,7 @@ import {
   deriveCompleteness,
   makeVerdict,
   SOURCE_KIND,
+  memoizePacketByRef,
 } from '../../lib/context/packet.mjs';
 
 // ─── Parsing de ref ─────────────────────────────────────────────────────────────
@@ -129,7 +130,8 @@ export function extractReviewItems(comments) {
  * impede a montagem das outras (CTX-007). `fetchBody`/`fetchSpec` e
  * `fetchJournal`/`fetchReviews` compartilham a MESMA chamada de rede
  * internamente (memoizada por closure) só para evitar round-trips duplicados
- * no caminho feliz — cache entre `ref`s distintos fica para TG-09.
+ * no caminho feliz — o cache por ref (TG-09/CTX-011) vive em readContext via
+ * memoizePacketByRef.
  * @param {string} owner
  * @param {string} repo
  * @param {number} issueNumber
@@ -253,10 +255,10 @@ function buildReviewsOutcome(result, ref) {
  * @param {string} ref — "owner/repo#123" (vira `packet.ref` — CTX-005)
  * @param {{ fetchBody: () => Promise<string>, fetchJournal: () => Promise<Array<object>>,
  *           fetchReviews: () => Promise<Array<object>>, fetchSpec: () => Promise<Array<object>> }}
- *   [gateway] — seam injetável para testar sem rede; default = gateway real (execRESTAsync).
+ *   gateway — fonte de dados (fake em teste, `defaultGatewayForRef` em produção).
  * @returns {Promise<Readonly<import('../../lib/context/packet.mjs').ContextPacket>>}
  */
-export async function readContext(ref, gateway = defaultGatewayForRef(ref)) {
+async function buildContextPacket(ref, gateway) {
   const [bodyResult, journalResult, reviewsResult, specResult] = await Promise.allSettled([
     settleSource(() => gateway.fetchBody()),
     settleSource(() => gateway.fetchJournal()),
@@ -290,4 +292,19 @@ export async function readContext(ref, gateway = defaultGatewayForRef(ref)) {
     sections: [bodySection, journalSection, reviewsSection, specSection],
     verdicts,
   });
+}
+
+// TG-09/CTX-011: cache in-process do packet por ref — SÓ o caminho de produção
+// (gateway default). Gateway INJETADO é seam de teste/transporte custom e nunca
+// passa pelo cache: a chave é só o ref; cachear com gateway injetado devolveria
+// packet montado por OUTRO gateway. Ref inválido rejeita DENTRO do builder
+// (defaultGatewayForRef lança → rejeição) e NÃO fica cacheado (cache.mjs deleta
+// a entrada no erro).
+const buildDefaultPacket = memoizePacketByRef(async function buildDefaultPacket(ref) {
+  return buildContextPacket(ref, defaultGatewayForRef(ref));
+});
+
+export async function readContext(ref, gateway) {
+  if (gateway !== undefined) return buildContextPacket(ref, gateway);
+  return buildDefaultPacket(ref);
 }

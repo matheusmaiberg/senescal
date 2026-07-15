@@ -5,8 +5,11 @@
  * Camada lib/ cross-domain — PURO: NÃO importa github/lib/*, não faz rede, não
  * toca fs (invariante de camada CTX-017). Toda IO ao GitHub vive em github/lib/*.
  *
- * Camada 0: sem dependências internas (importável sem config carregado).
+ * Camada 0: única dependência interna é lib/cache.mjs (também livre de
+ * config/rede/fs) — usada pelo cache do packet por ref (CTX-011).
  */
+
+import { memoizeAsync } from '#lib/cache';
 
 // ─── Vocabulário fechado ──────────────────────────────────────────────────────
 
@@ -234,4 +237,43 @@ export function makeVerdict({ verdict, cycle, ref = null }) {
     throw new Error(`verdict.cycle deve ser inteiro ≥ 1; recebido: ${cycle}`);
   }
   return Object.freeze({ verdict, cycle, ref });
+}
+
+// ─── Cache do packet por ref (CTX-011) ────────────────────────────────────────
+
+/**
+ * TTL padrão do cache de packet por ref (CTX-011) — curto DE PROPÓSITO: cobre
+ * o fan-out de N agentes em rajada sobre a MESMA ref (segundos), sem servir
+ * packet velho entre estágios do pipeline (journal/review acumulam comentários
+ * durante o ciclo). O frescor real segue legível via generatedAt/isStalePacket
+ * (CTX-005) — o cache NUNCA re-carimba o packet.
+ */
+export const PACKET_CACHE_TTL_MS = 30_000;
+
+/**
+ * Memoiza um builder assíncrono de packet por `ref` sobre o cache in-process
+ * existente (lib/cache.mjs — CTX-011). N chamadas com a MESMA ref dentro do
+ * TTL → 1 única montagem (o MESMO packet congelado; chamadas concorrentes
+ * compartilham a Promise em voo). Invalidação: expiração do TTL, `--refresh`
+ * (bypass global do cache.mjs) e clearCache() (testes). Rejeição não fica no
+ * cache (cache.mjs deleta a entrada no erro — retry permitido).
+ *
+ * Escopo IN-PROCESS: processos CLI distintos não compartilham cache (fora de
+ * escopo do CTX-011 — o fan-out real acontece dentro de um processo).
+ *
+ * @template {(ref: string) => Promise<Readonly<ContextPacket>>} T
+ * @param {T} buildPacket — função NOMEADA (fn.name compõe a chave no cache.mjs;
+ *   builders anônimos colidiriam todos na mesma entrada)
+ * @param {{ ttlMs?: number }} [opts]
+ * @returns {T}
+ * @throws {Error} se buildPacket não for função nomeada
+ */
+export function memoizePacketByRef(buildPacket, { ttlMs = PACKET_CACHE_TTL_MS } = {}) {
+  if (typeof buildPacket !== 'function' || !buildPacket.name) {
+    throw new Error(
+      'memoizePacketByRef: buildPacket deve ser uma função NOMEADA — '
+        + 'fn.name compõe a chave do cache (builders anônimos colidiriam na mesma entrada)',
+    );
+  }
+  return memoizeAsync(buildPacket, { ttlMs, keyFn: (ref) => String(ref) });
 }

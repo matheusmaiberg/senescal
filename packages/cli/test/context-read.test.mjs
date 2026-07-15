@@ -18,6 +18,7 @@ import {
   extractReviewItems,
 } from '../src/github/lib/context-read.mjs';
 import { COMPLETENESS, PROVENANCE } from '../src/lib/context/packet.mjs';
+import { clearCache } from '../src/lib/cache.mjs';
 
 const REF = 'acme/repo#49';
 
@@ -348,9 +349,11 @@ async function withMockedFetch(fetchImpl, fn) {
   const originalToken = process.env.GITHUB_TOKEN;
   process.env.GITHUB_TOKEN = process.env.GITHUB_TOKEN || 'test-token-placeholder';
   globalThis.fetch = fetchImpl;
+  clearCache(); // packet cacheado por teste anterior (mesma ref) não pode servir este teste
   try {
     await fn();
   } finally {
+    clearCache(); // packet montado com fetch mockado não pode vazar para testes seguintes
     globalThis.fetch = _originalFetch;
     if (originalToken === undefined) delete process.env.GITHUB_TOKEN;
     else process.env.GITHUB_TOKEN = originalToken;
