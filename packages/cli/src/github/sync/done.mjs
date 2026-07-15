@@ -118,8 +118,11 @@ export default {
       }
     }
 
-    // Fallback: PR (open ou merged) da branch atual
-    if (!pr) {
+    // Fallback: PR (open ou merged) da branch atual — SÓ quando nenhum seletor
+    // explícito foi passado. Um #N/título que falhou ou deu ambíguo NÃO deve
+    // silenciosamente cair no PR da branch (agiria no PR errado e engoliria o
+    // searchHint "use #N"). numMatch implica titleQuery, então !titleQuery cobre ambos.
+    if (!pr && !titleQuery) {
       const branch = getCurrentBranch(repoRoot);
       log.info(`Buscando PR (open/merged) para branch: ${branch}`);
       try {
@@ -128,7 +131,7 @@ export default {
         );
         pr = prs[0] ?? null;
       } catch (err) {
-        if (!titleQuery) return { ok: false, message: err.message };
+        return { ok: false, message: err.message };
       }
     }
 

@@ -34,6 +34,9 @@ export default {
 
     // Janela de tempo: --days N (default 7) ou --since YYYY-MM-DD.
     const days = args.flags.days ? Number(args.flags.days) : 7;
+    if (!Number.isFinite(days) || days <= 0) {
+      return { ok: false, message: `--days inválido: "${args.flags.days}" (esperado número > 0)`, fix_hint: 'Ex.: prismanage github sync reconcile --days 7' };
+    }
     const limit = args.flags.limit ? Number(args.flags.limit) : 30;
     const since = args.flags.since
       ? String(args.flags.since)

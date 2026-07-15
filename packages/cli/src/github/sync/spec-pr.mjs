@@ -98,7 +98,11 @@ export default {
         ].join(' | '),
       };
     }
-    const resolvedName = featureName || basename(featureDir);
+    // Nome real da feature = basename do dir resolvido. resolveFeatureDir pode
+    // ter casado por frontmatter branch/feature, então o featureName passado
+    // nem sempre é o basename — usar o basename garante que o path "Spec:" no
+    // body do PR aponte pra pasta que existe de fato.
+    const resolvedName = basename(featureDir);
     log.info(`Spec: ${featureDir}`);
 
     // 2. Título do PR <- frontmatter title do prd.md
