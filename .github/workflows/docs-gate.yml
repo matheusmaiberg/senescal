@@ -1,0 +1,32 @@
+name: docs-gate
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  docs-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: docs check conventions (blocking)
+        run: node packages/cli/bin/prismanage.mjs docs check conventions
+
+      - name: docs check prds (advisory)
+        run: node packages/cli/bin/prismanage.mjs docs check prds
