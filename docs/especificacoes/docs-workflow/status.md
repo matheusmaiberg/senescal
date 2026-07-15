@@ -23,7 +23,7 @@ tags: [spec, status]
 
 ## TL;DR
 
-Fase 1 (gating local) e Fase 2 (spec bootstrap) implementadas na branch `agent/docs-workflow`, em [PR #102](https://github.com/matheusmaiberg/prismanage.ai/pull/102). `agent sync start` agora aceita `--feature`, `--owner` e `--prefix` para criar ou validar a spec no nascimento do agente.
+Fases 1, 2 e 3 implementadas na branch `agent/docs-workflow`, em [PR #102](https://github.com/matheusmaiberg/prismanage.ai/pull/102). Gating local, spec bootstrap e integração specs↔GitHub (issue/milestone, checklist de PR, dependências nativas) estão funcionando.
 
 ## Feito ✅
 - [x] Criar spec `docs/especificacoes/docs-workflow/` — `prd.md` preenchido com problema, solução, fases e riscos.
@@ -37,12 +37,15 @@ Fase 1 (gating local) e Fase 2 (spec bootstrap) implementadas na branch `agent/d
 - [x] **TG-02 (#87):** `pre-commit` bloqueia em `error` e avisa em `warn`.
 - [x] **TG-03 (#88):** `docs check prds` no `pre-push`.
 - [x] **TG-04 (#89):** `--feature` em `agent sync start` scaffola/valida spec.
+- [x] **TG-05 (#90):** `issue`/`milestone` no `status.md` + `issues-from-spec` escreve de volta.
+- [x] **TG-06 (#91):** checklist da spec no body do PR.
+- [x] **TG-07 (#92):** `sync deps --from-specs` sincroniza depends_on/required_by com GitHub.
 
 ## Em progresso 🔄
-- [ ] [PR #102](https://github.com/matheusmaiberg/prismanage.ai/pull/102) em review (agora inclui Fase 1 + Fase 2).
+- [ ] [PR #102](https://github.com/matheusmaiberg/prismanage.ai/pull/102) em review (Fases 1–3).
 
 ## Falta ⏳
-- [ ] Implementar TG-05 a TG-14 conforme prioridade definida em [tasks.md](tasks.md).
+- [ ] Implementar TG-08 a TG-14 conforme prioridade definida em [tasks.md](tasks.md).
 
 ## Bloqueado 🚫
 - Nenhum bloqueador.
