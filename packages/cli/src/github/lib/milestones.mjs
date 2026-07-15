@@ -10,7 +10,8 @@
  *   clearActiveMilestone()                          — limpa estado
  *   createMilestone({ title, description, dueOn })  — POST REST
  *   listMilestones({ state })                       — GET REST
- *   setIssueMilestone(issueNumber, milestoneNumber) — PATCH REST
+ *   setMilestone(contentNumber, milestoneNumber)    — PATCH REST (issue OU PR)
+ *   setIssueMilestone(issueNumber, milestoneNumber) — alias legado de setMilestone
  *   resolveMilestone(titleQuery)                    — resolve número por substring
  *   getMilestoneDocPath(milestoneTitle, repoRoot)   — resolve path absoluto do doc em docs/milestones/
  */
@@ -192,18 +193,34 @@ export function createMilestone({ title, description = '', dueOn } = {}) {
 }
 
 /**
- * Atribui um milestone a uma issue via PATCH REST.
+ * Atribui um milestone a um conteúdo (issue OU PR) via PATCH REST.
+ *
+ * GitHub trata PR como issue para fins de milestone — ambos respondem a
+ * PATCH /repos/:o/:r/issues/<n>. Esse é o caminho canônico e NÃO passa por
+ * `gh pr edit --milestone`, que aciona o GraphQL de Projects (classic),
+ * deprecado e quebrando em alguns repos. (CASO 3.)
+ *
+ * @param {number} contentNumber — número da issue OU do PR
+ * @param {number} milestoneNumber
+ */
+export function setMilestone(contentNumber, milestoneNumber) {
+  assertRepoConfigured();
+  ghCli([
+    'api',
+    `repos/${REPO_OWNER}/${REPO_NAME}/issues/${contentNumber}`,
+    '-X', 'PATCH',
+    '-f', `milestone=${milestoneNumber}`,
+  ]);
+}
+
+/**
+ * Alias legado: atribui milestone a uma issue. Mantido por compatibilidade
+ * com callers existentes; delega ao canônico {@link setMilestone}.
  * @param {number} issueNumber
  * @param {number} milestoneNumber
  */
 export function setIssueMilestone(issueNumber, milestoneNumber) {
-  assertRepoConfigured();
-  ghCli([
-    'api',
-    `repos/${REPO_OWNER}/${REPO_NAME}/issues/${issueNumber}`,
-    '-X', 'PATCH',
-    '-f', `milestone=${milestoneNumber}`,
-  ]);
+  setMilestone(issueNumber, milestoneNumber);
 }
 
 // ─── Docs ─────────────────────────────────────────────────────────────────────
