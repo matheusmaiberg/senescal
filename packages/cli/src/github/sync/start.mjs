@@ -28,6 +28,8 @@ import {
   setType,
 } from '../lib/github.mjs';
 
+import { IN_FLIGHT } from '../lib/playbook.mjs';
+
 import { inferType, inferBranchPrefix } from '../lib/text.mjs';
 
 import { STATUS_OPTIONS, START_DATE_FIELD_ID, REQUIRE_MILESTONE, TYPE_OPTIONS, PROJECT_NUMBER } from '../lib/config.mjs';
@@ -36,6 +38,23 @@ import { findWorktreeForBranch } from '../../lib/git.mjs';
 import { resolve } from 'node:path';
 import { getActiveMilestone, setIssueMilestone } from '../lib/milestones.mjs';
 import { assertNonEmpty } from '../../lib/validation.mjs';
+
+/**
+ * Verifica se uma issue já está em andamento em outra worktree (lease-aware).
+ * Pura — testável sem rede.
+ * @param {{ pipelineState: string|null, worktree: { path: string }|null, force: boolean }} args
+ * @returns {{ ok: false, message: string, fix_hint: string }|null}
+ */
+export function checkLeaseConflict({ pipelineState, worktree, force }) {
+  if (force) return null;
+  if (!IN_FLIGHT.has(pipelineState)) return null;
+  if (!worktree) return null;
+  return {
+    ok: false,
+    message: `Issue já está em andamento (pipeline:${pipelineState}) na worktree ${worktree.path}`,
+    fix_hint: `Reutilize a worktree existente ou rode com --force para ignorar o lease`,
+  };
+}
 
 export default {
   name: 'github-sync-start',
@@ -50,6 +69,7 @@ export default {
   async run(ctx) {
     const { log, paths, args } = ctx;
     const { dryRun } = args;
+    const force = args.flags?.force === true;
 
     const titleQuery = args.positional[0];
     if (!titleQuery) {
@@ -107,6 +127,14 @@ export default {
 
       const prefix = inferBranchPrefix(issue.title);
       const branch = `${prefix}/issue-${issue.number}`;
+
+      // Lease-aware: recusa iniciar issue que já está em andamento em outra worktree.
+      const current = meta.pipelineState;
+      const wt = findWorktreeForBranch(repoRoot, branch);
+      const leaseConflict = checkLeaseConflict({ pipelineState: current, worktree: wt, force });
+      if (leaseConflict) {
+        return leaseConflict;
+      }
 
       if (dryRun) {
         return {

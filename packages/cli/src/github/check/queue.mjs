@@ -26,15 +26,48 @@ import {
 import { requireAuth, resolveMilestoneArg } from '../lib/plugin-kit.mjs';
 import { issueRef, truncTitle, firstSentence } from '../lib/text.mjs';
 import { repoPath } from '../lib/config.mjs';
+import { IN_FLIGHT } from '../lib/playbook.mjs';
+
+/**
+ * Seleciona a próxima issue elegível da fila: pronta, playbook ok e não em
+ * andamento por outra sessão. Pura — testável sem rede.
+ * @param {Array<{ ready: boolean, playbook_ok: boolean, in_flight: boolean }>} queue
+ * @returns {object|null}
+ */
+export function pickNext(queue) {
+  return queue.find((i) => i.ready && i.playbook_ok && !i.in_flight) ?? null;
+}
+
+/**
+ * Monta o sufixo de status exibido ao lado de cada issue na fila.
+ * Pura — testável sem rede.
+ * @param {{ in_flight: boolean, pipeline_state: string|null, playbook_ok: boolean, playbook_missing: string[], ready: boolean, open_blockers: number[] }} i
+ * @returns {string}
+ */
+export function buildStatusFlag(i) {
+  if (i.in_flight) {
+    return ` [EM ANDAMENTO — pipeline:${i.pipeline_state}, outra sessão]`;
+  }
+  if (i.pipeline_state === 'escalated') {
+    return ' [ESCALADA]';
+  }
+  if (!i.playbook_ok) {
+    return ` [playbook incompleto: ${i.playbook_missing.join('; ')}]`;
+  }
+  if (i.ready) {
+    return ' [READY]';
+  }
+  return ` [bloqueada por ${i.open_blockers.map((d) => `#${d}`).join(',')}]`;
+}
 
 /**
  * Constrói o next_command anotado com alvo (#N "título") e milestone.
  * Ramos: sync deps (comando puro, sem anotação) · playbook incompleto ·
- * próxima pronta · aguardando bloqueadores. Pura — testável sem rede.
- * @param {{ needsDepsSync: boolean, milestoneNumber: number, milestoneTitle: string|null, firstBroken: object|null, next: object|null, queue: Array<object>, titleOf: (n:number) => string|null }} args
+ * todas em andamento · próxima pronta · aguardando bloqueadores. Pura — testável sem rede.
+ * @param {{ needsDepsSync: boolean, milestoneNumber: number, milestoneTitle: string|null, firstBroken: object|null, next: object|null, queue: Array<object>, titleOf: (n:number) => string|null, allInFlight: boolean }} args
  * @returns {string|null}
  */
-export function buildQueueNextCommand({ needsDepsSync, milestoneNumber, milestoneTitle, firstBroken, next, queue, titleOf }) {
+export function buildQueueNextCommand({ needsDepsSync, milestoneNumber, milestoneTitle, firstBroken, next, queue, titleOf, allInFlight = false }) {
   const ms = milestoneTitle
     ? `milestone #${milestoneNumber} "${truncTitle(milestoneTitle)}"`
     : `milestone #${milestoneNumber}`;
@@ -43,6 +76,7 @@ export function buildQueueNextCommand({ needsDepsSync, milestoneNumber, mileston
     return `spec-planner (fable) completa a issue ${issueRef(firstBroken.number, firstBroken.title)}: falta ${firstBroken.playbook_missing.join('; ')} — ${ms}`;
   }
   if (next) return `prismanage github check playbook ${next.number} — alvo: ${issueRef(next.number, next.title)} · ${ms}`;
+  if (allInFlight) return `todas as issues prontas estão em andamento por outra sessão — ${ms}`;
   if (queue.length) {
     const blockers = queue[0].open_blockers.map((d) => issueRef(d, titleOf(d))).join(', ');
     return `aguardar fechamento de ${blockers} — ${ms}`;
@@ -199,6 +233,7 @@ export default {
         ready: openBlockers.length === 0,
         playbook_ok: playbook.ok,
         playbook_missing: playbook.missing,
+        in_flight: IN_FLIGHT.has(i.pipelineState),
       };
     });
 
@@ -213,12 +248,13 @@ export default {
 
     const byNumber = new Map(enriched.map((i) => [i.number, i]));
     const queue = order.map((n) => byNumber.get(n));
-    const next = queue.find((i) => i.ready && i.playbook_ok) ?? null;
+    const next = pickNext(queue);
 
     // Máquina de estados: o CLI recomenda o próximo comando — o agente não decide.
     const needsDepsSync = enriched.some((i) => i.depends_on.some((d) => !i.native_deps.includes(d)));
     const firstBroken = queue.find((i) => !i.playbook_ok);
-    const nextCommand = buildQueueNextCommand({ needsDepsSync, milestoneNumber, milestoneTitle, firstBroken, next, queue, titleOf });
+    const allReadyInFlight = queue.some((i) => i.ready && i.playbook_ok) && queue.every((i) => !i.ready || !i.playbook_ok || i.in_flight);
+    const nextCommand = buildQueueNextCommand({ needsDepsSync, milestoneNumber, milestoneTitle, firstBroken, next, queue, titleOf, allInFlight: allReadyInFlight });
 
     // Bloco "Porquê" (issue #32) — opt-in; 1 REST call extra SÓ com a flag.
     let why = null;
@@ -241,8 +277,7 @@ export default {
     const details = queue.map((i) => {
       const deps = i.depends_on.length ? `deps: ${i.depends_on.map((d) => `#${d}`).join(',')}` : 'sem deps';
       const state = i.pipeline_state ? ` {${i.pipeline_state}}` : '';
-      const flag = !i.playbook_ok ? ` [playbook incompleto: ${i.playbook_missing.join('; ')}]`
-                 : i.ready ? ' [READY]' : ` [bloqueada por ${i.open_blockers.map((d) => `#${d}`).join(',')}]`;
+      const flag = buildStatusFlag(i);
       return `#${i.number} ${i.title} — ${deps}${state}${flag}`;
     });
     if (umbrellas.length) details.push(`guarda-chuva ignoradas: ${umbrellas.map((u) => `#${u.number}`).join(', ')}`);
