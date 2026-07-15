@@ -4,7 +4,7 @@
  * Comando: prismanage agent check list [--json]
  */
 
-import { listAgents, worktreeStatus, aheadBehind, lastCommit, agentConfig, reconcileGc } from '../lib/worktree.mjs';
+import { listSessions, worktreeStatus, aheadBehind, lastCommit, agentConfig, reconcileGc } from '../lib/worktree.mjs';
 import { KIND } from '../lib/worktrees.mjs';
 
 export default {
@@ -16,9 +16,13 @@ export default {
   async run(ctx) {
     const cfg = agentConfig(ctx);
 
-    const agents = listAgents(ctx).map((a) => {
+    // Radar unificado (RAD-003): agentes prismanage + sessões do Claude Code,
+    // ambos do helper único listSessions. `source` distingue as duas famílias.
+    const agents = listSessions(ctx).map((a) => {
       const st = worktreeStatus(ctx, a.path);
-      const ab = a.orphan ? { ahead: 0, behind: 0 } : aheadBehind(ctx, a.branch, a.base);
+      // ahead/behind só faz sentido com branch de agente e base reais.
+      const canDiff = !a.orphan && a.branch && a.base;
+      const ab = canDiff ? aheadBehind(ctx, a.branch, a.base) : { ahead: 0, behind: 0 };
       return {
         ...a,
         ahead: ab.ahead,
@@ -27,16 +31,16 @@ export default {
         staged: st.staged,
         modified: st.modified,
         untracked: st.untracked,
-        lastCommit: a.orphan ? '' : lastCommit(ctx, a.branch),
+        lastCommit: canDiff ? lastCommit(ctx, a.branch) : '',
       };
     });
 
     // GC: reconcilia registro + `git worktree list` + diretórios em worktrees/
-    // e .claude/worktrees/ — surfaceia resíduo que `listAgents()` sozinho nunca
-    // vê (dirs vazios/dangling, worktrees ad hoc fora da convenção agent/*,
-    // registro fantasma). Ver src/agent/lib/worktrees.mjs para o porquê.
+    // e .claude/worktrees/ — surfaceia resíduo que o radar não trata como sessão
+    // (dirs vazios/dangling, registro fantasma). Ver src/agent/lib/worktrees.mjs.
+    // ACTIVE e CLAUDE_SESSION são sessões vivas (já no array `agents`), não debris.
     const { items: gcItems, summary: gcSummary } = reconcileGc(ctx);
-    const debris = gcItems.filter((i) => i.kind !== KIND.ACTIVE);
+    const debris = gcItems.filter((i) => i.kind !== KIND.ACTIVE && i.kind !== KIND.CLAUDE_SESSION);
 
     if (agents.length === 0 && debris.length === 0) {
       return {
@@ -50,13 +54,14 @@ export default {
 
     const details = agents.map((a) => {
       const tags = [];
+      if (a.source === 'claude-code') tags.push('claude-code');
       if (a.orphan) tags.push('ÓRFÃO');
       if (a.dirty) tags.push(`sujo(${a.staged}s/${a.modified}m/${a.untracked}u)`);
       if (a.ahead) tags.push(`↑${a.ahead}`);
       if (a.behind) tags.push(`↓${a.behind}`);
       const tag = tags.length ? ` [${tags.join(' ')}]` : '';
       const task = a.task ? ` — ${a.task}` : '';
-      return `${a.name}${tag}${task}  (${a.branch})`;
+      return `${a.name}${tag}${task}  (${a.branch ?? 'detached'})`;
     });
 
     if (debris.length) {

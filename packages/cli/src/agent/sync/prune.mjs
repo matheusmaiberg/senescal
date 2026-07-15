@@ -78,12 +78,15 @@ export default {
         i.kind === KIND.STALE ||
         i.kind === KIND.ORPHAN_DANGLING_GITLINK,
     );
-    const active = items.filter((i) => i.kind === KIND.ACTIVE);
+    // Sessões vivas — nunca tocadas pelo prune (RAD-007): agentes prismanage
+    // ativos + sessões do Claude Code. Reportadas como "intocadas", não como
+    // resíduo nem aviso de limpeza.
+    const untouched = items.filter((i) => i.kind === KIND.ACTIVE || i.kind === KIND.CLAUDE_SESSION);
 
     if (dryRun) {
       const details = [
         `Integração: ${cfg.integrationBranch}`,
-        `${active.length} agente(s) ativo(s) — intocado(s)`,
+        `${untouched.length} sessão(ões) viva(s) — intocada(s)`,
         ...toDelete.map((i) => `[REMOVERIA] ${i.kind} — ${i.path} (${i.reason})`),
         ...ghostRegistry.map((i) => `[LIMPARIA registro] ${i.name} (${i.reason})`),
         ...warnOnly.map((i) => `[AVISO — não remove] ${i.kind} ${i.name}${i.path ? ` — ${i.path}` : ''}: ${i.reason}`),
@@ -138,7 +141,7 @@ export default {
       return {
         ok: true,
         message: 'Nada para limpar — worktrees e registro consistentes.',
-        details: [`Integração: ${cfg.integrationBranch}`, `${active.length} agente(s) ativo(s)`],
+        details: [`Integração: ${cfg.integrationBranch}`, `${untouched.length} sessão(ões) viva(s)`],
         summary,
         removed: [],
         failed: [],
@@ -148,7 +151,7 @@ export default {
 
     const details = [
       `Integração: ${cfg.integrationBranch}`,
-      `${active.length} agente(s) ativo(s) — intocado(s)`,
+      `${untouched.length} sessão(ões) viva(s) — intocada(s)`,
       ...removed.map((r) => `removido: ${r}`),
       ...failed.map((f) => `AVISO: falha ao remover ${f}`),
       pruneRes.ok ? 'git worktree prune: ok' : `git worktree prune: aviso (${pruneRes.stderr || 'sem detalhe'})`,

@@ -29,6 +29,8 @@ import {
   registrySet,
 } from '../src/agent/lib/worktree.mjs';
 import { KIND } from '../src/agent/lib/worktrees.mjs';
+import listCmd from '../src/agent/check/list.mjs';
+import prune from '../src/agent/sync/prune.mjs';
 import { git } from '../src/lib/git.mjs';
 
 /** Cria um agente prismanage (worktrees/<name> na branch agent/<name>). */
@@ -211,4 +213,37 @@ test('RAD-004: detectOverlaps cruza agente prismanage e sessão claude tocando o
   assert.ok(shared, 'shared.txt deve aparecer em overlaps');
   assert.equal(shared.agents.length, 2, 'dois participantes');
   assert.ok(shared.agents.includes('a') && shared.agents.includes('b'));
+});
+
+// ─── TG-04 / RAD-003: check list mostra sessão claude; prune não a remove ────
+
+test('RAD-003: check list lista sessão claude-code no array agents (tag), não como debris', async () => {
+  const root = repoOnMaster('rad-list-claude-');
+  const ctx = makeCtx({ root });
+  addAgent(ctx, root, 'alive');
+  addClaudeSession(ctx, root, 'sess', 'worktree-sess');
+
+  const r = await listCmd.run(ctx);
+  assert.equal(r.ok, true);
+  // duas sessões no array agents: o agente prismanage + a sessão claude.
+  const claudeEntry = r.agents.find((a) => a.source === 'claude-code');
+  assert.ok(claudeEntry, 'sessão claude deve estar em agents');
+  assert.equal(claudeEntry.id, 'claude/sess');
+  // NÃO deve aparecer como debris/limpeza no gc.
+  assert.equal(r.gc.summary[KIND.CLAUDE_SESSION], 1);
+  assert.ok(!/item\(ns\) de limpeza/.test(r.message), 'sessão claude não é item de limpeza');
+  // contrato do hook: message preserva a substring 'agente(s) ativo'.
+  assert.match(r.message, /agente\(s\) ativo/);
+});
+
+test('RAD-007: sync prune não remove sessão claude-code (intocada, nem em warnings)', async () => {
+  const root = repoOnMaster('rad-prune-claude-');
+  const ctx = makeCtx({ root });
+  const sessPath = addClaudeSession(ctx, root, 'sess', 'worktree-sess');
+
+  const r = await prune.run(ctx);
+  assert.equal(r.ok, true);
+  assert.ok(fsSync.existsSync(sessPath), 'worktree da sessão claude deve sobreviver ao prune');
+  assert.equal(r.removed.some((x) => x.includes('sess')), false, 'não consta como removida');
+  assert.equal(r.warnings.some((w) => w.name === 'sess'), false, 'não consta como aviso de limpeza');
 });
