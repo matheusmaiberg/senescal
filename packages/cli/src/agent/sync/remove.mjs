@@ -20,6 +20,7 @@ import {
   teardownAgent,
   agentConfig,
   listAgents,
+  listSessions,
 } from '../lib/worktree.mjs';
 import { readOwnerNonce, revokeSession } from '../lib/session.mjs';
 
@@ -38,8 +39,23 @@ export default {
     const nameErr = validateName(name);
     if (nameErr) return { ok: false, message: nameErr, fix_hint: 'Uso: prismanage agent sync remove <nome> [--force]' };
 
+    // Fonte do teardown é SÓ listAgents (fronteira de segurança D-01): remove
+    // nunca alcança uma worktree fora de worktrees/.
     const agent = listAgents(ctx).find((a) => a.name === name);
-    if (!agent) return { ok: false, message: `Agente não encontrado: ${name}`, fix_hint: 'Veja: prismanage agent check list' };
+    if (!agent) {
+      // Diagnóstico (RAD-010): o nome não é agente prismanage, mas pode ser uma
+      // sessão viva do Claude Code — recusa explícita em vez de "não encontrado"
+      // enganoso, sem tocar worktree/branch/registry.
+      const claude = listSessions(ctx).find((s) => s.source === 'claude-code' && s.name === name);
+      if (claude) {
+        return {
+          ok: false,
+          message: `"${name}" é uma sessão do Claude Code (${claude.id}), não um agente prismanage — este comando não a gerencia.`,
+          fix_hint: `Encerre pela própria sessão do Claude Code, ou remova a worktree à mão: git worktree remove "${claude.path}"`,
+        };
+      }
+      return { ok: false, message: `Agente não encontrado: ${name}`, fix_hint: 'Veja: prismanage agent check list' };
+    }
 
     const branch = branchName(ctx, name);
     const ab = branchExists(ctx, branch) ? aheadBehind(ctx, branch, cfg.integrationBranch) : { ahead: 0, behind: 0 };

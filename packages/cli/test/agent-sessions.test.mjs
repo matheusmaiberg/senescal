@@ -32,6 +32,8 @@ import { KIND } from '../src/agent/lib/worktrees.mjs';
 import listCmd from '../src/agent/check/list.mjs';
 import prune from '../src/agent/sync/prune.mjs';
 import statusCmd from '../src/agent/check/status.mjs';
+import sessionCmd from '../src/agent/check/session.mjs';
+import removeCmd from '../src/agent/sync/remove.mjs';
 import { git } from '../src/lib/git.mjs';
 
 /** Cria um agente prismanage (worktrees/<name> na branch agent/<name>). */
@@ -302,4 +304,52 @@ test('RAD-005: nome único resolve sem ambiguidade', async () => {
   const r = await statusCmd.run(makeCtx({ root, positional: ['solo'] }));
   assert.equal(r.ok, true);
   assert.equal(r.id, 'agent/solo');
+});
+
+// ─── TG-06 / RAD-009: check session expõe sessions:{prismanage,claude} ───────
+
+test('RAD-009: check session inclui resumo sessions por source (caminho ok)', async () => {
+  const root = repoOnMaster('rad-session-summary-');
+  const ctx = makeCtx({ root });
+  addAgent(ctx, root, 'a');
+  addClaudeSession(ctx, root, 'b', 'worktree-b');
+
+  const r = await sessionCmd.run(makeCtx({ root, flags: { fast: true } }));
+  assert.ok(r.sessions, 'payload deve conter sessions');
+  assert.equal(r.sessions.prismanage, 1);
+  assert.equal(r.sessions.claude, 1);
+});
+
+test('RAD-009: check session em não-repo degrada com sessions zerado (nunca lança)', async () => {
+  const root = tmpDir('rad-session-nogit-');
+  const r = await sessionCmd.run(makeCtx({ root, flags: { fast: true } }));
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.sessions, { prismanage: 0, claude: 0 });
+});
+
+// ─── TG-07 / RAD-010: sync remove recusa sessão claude-code ──────────────────
+
+test('RAD-010: sync remove recusa sessão claude-code sem tocar worktree/branch', async () => {
+  const root = repoOnMaster('rad-remove-claude-');
+  const ctx = makeCtx({ root });
+  const sessPath = addClaudeSession(ctx, root, 'sess', 'worktree-sess');
+
+  const r = await removeCmd.run(makeCtx({ root, positional: ['sess'] }));
+  assert.equal(r.ok, false);
+  assert.match(r.message, /Claude Code/);
+  assert.match(r.fix_hint, /git worktree remove/);
+  // worktree e branch intactos.
+  assert.ok(fsSync.existsSync(sessPath), 'worktree da sessão claude não pode ser removida');
+  const branches = git(['branch', '--list', 'worktree-sess'], { cwd: root }).stdout;
+  assert.match(branches, /worktree-sess/);
+});
+
+test('RAD-010: sync remove segue removendo agente prismanage normal', async () => {
+  const root = repoOnMaster('rad-remove-agent-');
+  const ctx = makeCtx({ root });
+  addAgent(ctx, root, 'gone');
+
+  const r = await removeCmd.run(makeCtx({ root, positional: ['gone'] }));
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.match(r.message, /descartado/);
 });
