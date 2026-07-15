@@ -12,13 +12,14 @@
  * pretool-prismanage-lock.mjs (publicação git/gh) — cada um com uma
  * responsabilidade. Fail-open: erro -> exit 0.
  *
- * PRECISÃO — trabalha por SEGMENTO de comando, não por regex no comando inteiro.
- * Um manager só dispara em POSIÇÃO DE COMANDO (início, ou após separador de
- * shell: ; | & && || newline paren). Isso evita o footgun de bloquear
- * `git commit -m "migra de npm para pnpm"` (npm em prosa) — bug que o
- * pretool-prismanage-lock tem por casar o comando todo. As EXCEÇÕES são testadas
- * contra o próprio segmento do manager, não o comando inteiro, então uma flag
- * legítima de OUTRO segmento (`npm install && git config --global`) não vaza.
+ * PRECISÃO — token-based: quebra o comando nos separadores de shell (; | & ( )
+ * newline) e bloqueia só quando a PRIMEIRA palavra de um segmento é um manager.
+ * Um manager como argumento/prosa nunca dispara — ex.:
+ * `git commit -m "migra de npm para pnpm"` (npm não é o 1º token de segmento
+ * nenhum). Evita o footgun que o pretool-prismanage-lock tem por casar o comando
+ * inteiro. As EXCEÇÕES são testadas contra o próprio segmento, não o comando
+ * todo, então uma flag legítima de OUTRO comando encadeado
+ * (`npm install && git config --global`) não vaza.
  *
  * EXCEÇÕES (comandos legítimos que NÃO são gestão de deps do repo):
  *   - instalação GLOBAL de ferramenta: `npm install -g <pkg>` / `--global`
@@ -31,12 +32,15 @@
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-// Encontra cada invocação de manager em POSIÇÃO DE COMANDO e captura o segmento
-// dela (até o próximo separador de shell). `[^\n;&|]*` faz o segmento não cruzar
-// `&&`/`||`/`;`/`|`, isolando as flags de cada comando encadeado.
-const SEGMENT_RE = /(?:^|[\n;&|(])\s*((?:npm|yarn|bun|npx)\b[^\n;&|]*)/g;
+const MANAGERS = new Set(['npm', 'yarn', 'bun', 'npx']);
 
-// Exceções — testadas contra o SEGMENTO do manager (não o comando inteiro).
+// Separadores de shell entre comandos encadeados. Split simples e legível em
+// vez de regex esperta: um guard de segurança deve ser óbvio de ler/auditar.
+// Parênteses de subshell contam como fronteira p/ pegar `(npm install)`.
+const SEPARATORS = /[\n;&|()]+/;
+
+// Exceções — testadas contra o SEGMENTO do manager (não o comando inteiro),
+// então uma flag de OUTRO comando encadeado não vaza pra cá.
 const ALLOW = [
   /\s-g\b/, //                                   -g (install global)
   /--global\b/, //                               --global explícito
@@ -51,22 +55,28 @@ const HINTS = [
   { re: /\badd\b/, use: 'pnpm add <pkg>' },
   { re: /^npm\s+run\b/, use: 'pnpm <script> (ou pnpm run <script>)' },
   { re: /^npm\s+test\b/, use: 'pnpm test' },
-  { re: /^npm\s+exec\b|^npx\b/, use: 'pnpm exec <cmd> (ou pnpm dlx <pkg>)' },
+  { re: /^(?:npm\s+exec|npx)\b/, use: 'pnpm exec <cmd> (ou pnpm dlx <pkg>)' },
 ];
 
 /**
  * Decisão pura (exportada para teste): devolve o segmento bloqueado + a dica,
- * ou null se o comando é permitido. Bloqueia se ALGUM segmento de manager em
- * posição de comando não casar nenhuma exceção.
+ * ou null se o comando é permitido.
+ *
+ * Abordagem token-based (legível): quebra o comando nos separadores de shell e,
+ * para cada segmento, olha só a PRIMEIRA palavra. Um manager só bloqueia quando
+ * é o comando do segmento — nunca quando aparece como argumento/prosa (ex.:
+ * `git commit -m "de npm para pnpm"`, onde npm não é o 1º token de segmento
+ * nenhum). Exceções liberam o próprio segmento.
  * @param {string} cmd
  * @returns {{ segment: string, use: string } | null}
  */
 export function decide(cmd) {
-  const text = String(cmd || '');
-  SEGMENT_RE.lastIndex = 0;
-  let m;
-  while ((m = SEGMENT_RE.exec(text)) !== null) {
-    const segment = m[1].trim();
+  const segments = String(cmd || '').split(SEPARATORS);
+  for (const raw of segments) {
+    const segment = raw.trim();
+    if (!segment) continue;
+    const first = segment.split(/\s+/)[0]; // primeira palavra do segmento
+    if (!MANAGERS.has(first)) continue; //   não é comando de manager -> ignora
     if (ALLOW.some((re) => re.test(segment))) continue; // exceção legítima
     const hint = HINTS.find((h) => h.re.test(segment));
     return { segment, use: hint ? hint.use : 'pnpm <cmd>' };

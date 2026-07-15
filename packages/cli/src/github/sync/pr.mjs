@@ -33,10 +33,7 @@ import { assertNonEmpty } from '../../lib/validation.mjs';
 import { resolveFeatureDir } from '#lib/specs';
 import { getActiveMilestone, setMilestone } from '../lib/milestones.mjs';
 import { parsePrNumber, parseTasksForPR, choosePRMilestone } from '../lib/sync-helpers.mjs';
-<<<<<<< HEAD
 import { buildSpecChecklist } from '../../lib/spec-to-pr.mjs';
-=======
->>>>>>> master
 
 /**
  * Extrai o número da issue do nome da branch, seguindo o padrão do projeto
@@ -52,11 +49,7 @@ export function parseIssueNumberFromBranch(branch) {
 }
 
 export function buildPRBody(issue, meta, tasksContent, opts = {}) {
-<<<<<<< HEAD
   const { customBody, specChecklist } = opts;
-=======
-  const { customBody } = opts;
->>>>>>> master
   const lines = [`Closes #${issue.number}`];
 
   // CASO 6: --body-file preserva o body que o usuário preparou como corpo
@@ -217,10 +210,7 @@ export default {
           `Push da branch: ${branch}`,
           `Criar PR: "${issue.title}" → ${integ}${meta.labels.length ? ` [${meta.labels.join(', ')}]` : ''}`,
           customBody ? `Body: custom (--body-file ${bodyFileFlag})` : 'Body: padrão (issue)',
-<<<<<<< HEAD
           specChecklist ? 'Checklist da spec será incluído' : 'Checklist da spec não disponível',
-=======
->>>>>>> master
           `Mover para "Review" no projeto #${PROJECT_NUMBER}`,
         ],
       };
@@ -232,11 +222,7 @@ export default {
 
     // Criar PR com body via arquivo temporário (evita injection)
     log.info('Criando pull request...');
-<<<<<<< HEAD
     const prBody = buildPRBody(issue, meta, tasksContent, { customBody, specChecklist });
-=======
-    const prBody = buildPRBody(issue, meta, tasksContent, { customBody });
->>>>>>> master
     const bodyFile = join(tmpdir(), `pr-body-${process.pid}.md`);
     writeFileSync(bodyFile, prBody, 'utf-8');
 
