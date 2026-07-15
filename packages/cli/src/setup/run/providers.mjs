@@ -76,6 +76,7 @@ export default {
       protocol: provider.protocol,
       baseUrl: provider.baseUrl,
       apiKeyEnv: provider.apiKeyEnv,
+      contextWindow: provider.contextWindow ?? null,
       models: provider.models,
       prismanage_version: PRISMANAGE_VERSION,
       generated_at: new Date().toISOString(),

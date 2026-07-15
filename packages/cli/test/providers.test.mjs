@@ -22,6 +22,12 @@ test('registry expõe os 3 providers canônicos com baseUrl/apiKeyEnv', () => {
   assert.equal(PROVIDERS.zai.apiKeyEnv, 'ZAI_API_KEY');
 });
 
+test('registry declara contextWindow por provider (null = auto no oficial)', () => {
+  assert.equal(PROVIDERS.anthropic.contextWindow, null); // deixa o CC decidir (1M)
+  assert.equal(PROVIDERS['kimi-code'].contextWindow, 256000);
+  assert.equal(PROVIDERS.zai.contextWindow, 200000);
+});
+
 test('registry NUNCA contém segredo — só o nome da env var', () => {
   for (const [id, p] of Object.entries(PROVIDERS)) {
     assert.equal(typeof p.apiKeyEnv, 'string', `${id}.apiKeyEnv é string`);

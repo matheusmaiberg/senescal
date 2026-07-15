@@ -6,6 +6,11 @@
  * vivem SÓ dados (sem segredos): `apiKeyEnv` é o NOME da env var que contém a
  * chave — nunca o valor. O valor é resolvido em memória em lib/models.mjs.
  *
+ * `contextWindow` (opcional, em tokens): janela do modelo `default` da sessão.
+ * Quando presente, lib/models.mjs emite `CLAUDE_CODE_AUTO_COMPACT_WINDOW` para o
+ * auto-compact do Claude Code respeitar a janela real. `null` = deixa o Claude
+ * Code decidir (ex.: Anthropic oficial, com auto-upgrade p/ 1M).
+ *
  * Camada 0: sem dependências internas (importável sem config carregado).
  * Overrides/adições via config `agents.providers` são mesclados em camada 3
  * (lib/models.mjs) — mesma convenção de actors.mjs/personas.mjs.
@@ -20,6 +25,9 @@ export const PROVIDERS = Object.freeze({
     protocol: 'anthropic',
     baseUrl: null, // null = endpoint oficial Anthropic (Claude Code default)
     apiKeyEnv: 'ANTHROPIC_API_KEY',
+    // null = deixa o Claude Code decidir a janela (inclui auto-upgrade p/ 1M em
+    // Opus/Sonnet). Não emitimos CLAUDE_CODE_AUTO_COMPACT_WINDOW nesse caso.
+    contextWindow: null,
     // null = alias Claude nativo (sem remapeamento)
     models: { fable: null, opus: null, sonnet: null, haiku: null, default: null },
   },
@@ -27,6 +35,9 @@ export const PROVIDERS = Object.freeze({
     protocol: 'anthropic',
     baseUrl: 'https://api.kimi.com/coding',
     apiKeyEnv: 'KIMI_API_KEY',
+    // Kimi K2.x Code: janela real de 256K. O Claude Code nativo não reconhece o
+    // ID e capa o auto-compact em 200K; um gateway/router desbloqueia os 256K.
+    contextWindow: 256000,
     // Kimi Code expõe um único modelo; todos os papéis/subagentes caem nele.
     models: {
       fable: 'kimi-for-coding',
@@ -40,6 +51,8 @@ export const PROVIDERS = Object.freeze({
     protocol: 'anthropic',
     baseUrl: 'https://api.z.ai/api/anthropic',
     apiKeyEnv: 'ZAI_API_KEY',
+    // GLM-4.6+ (glm-5.2/glm-4.7 = modelo default da sessão): 200K de contexto.
+    contextWindow: 200000,
     // Z.AI/GLM tem vários modelos — mapeamento por tier (validado HTTP 200).
     models: {
       fable: 'glm-5.2',

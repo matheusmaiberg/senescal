@@ -90,12 +90,14 @@ test('(b) troca de provider refresca gerenciadas e REMOVE stale (sem --overwrite
       let s = readJson(nodePath.join(dir, '.claude', 'settings.json'));
       assert.equal(s.env.ANTHROPIC_BASE_URL, 'https://api.z.ai/api/anthropic');
       assert.equal(s.env.ANTHROPIC_DEFAULT_SONNET_MODEL, 'glm-4.7');
+      assert.equal(s.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW, '200000'); // janela do zai
 
-      // zai → anthropic: anthropic não emite baseUrl/models ⇒ devem ser REMOVIDAS
+      // zai → anthropic: anthropic não emite baseUrl/models/janela ⇒ REMOVIDAS
       await providersPlugin.run(ctx(dir, { provider: 'anthropic', env: {} }));
       s = readJson(nodePath.join(dir, '.claude', 'settings.json'));
       assert.ok(!('ANTHROPIC_BASE_URL' in s.env), 'baseUrl removida (stale)');
       assert.ok(!('ANTHROPIC_DEFAULT_SONNET_MODEL' in s.env), 'tier removido (stale)');
+      assert.ok(!('CLAUDE_CODE_AUTO_COMPACT_WINDOW' in s.env), 'janela removida (stale)');
       assert.equal(s.env.CLAUDE_CODE_SUBAGENT_MODEL, 'inherit'); // permanece
     });
   } finally { fsSync.rmSync(dir, { recursive: true, force: true }); }

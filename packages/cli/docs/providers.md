@@ -22,13 +22,21 @@ opcional no config) — **zero `if (provider === 'x')`** nos consumers.
 
 ## Registry canônico (`PROVIDERS`)
 
-| `id` | `baseUrl` | `apiKeyEnv` | `models` (fable/opus/sonnet/haiku/default) |
-|---|---|---|---|
-| `anthropic` | `null` (oficial) | `ANTHROPIC_API_KEY` | `null` (alias Claude nativo) |
-| `kimi-code` | `https://api.kimi.com/coding` | `KIMI_API_KEY` | `kimi-for-coding` (todos) |
-| `zai` | `https://api.z.ai/api/anthropic` | `ZAI_API_KEY` | `glm-5.2` / `glm-5.2` / `glm-4.7` / `glm-4.5-flash` / `glm-5.2` |
+| `id` | `baseUrl` | `apiKeyEnv` | `contextWindow` | `models` (fable/opus/sonnet/haiku/default) |
+|---|---|---|---|---|
+| `anthropic` | `null` (oficial) | `ANTHROPIC_API_KEY` | `null` (CC decide, 1M) | `null` (alias Claude nativo) |
+| `kimi-code` | `https://api.kimi.com/coding` | `KIMI_API_KEY` | `256000` | `kimi-for-coding` (todos) |
+| `zai` | `https://api.z.ai/api/anthropic` | `ZAI_API_KEY` | `200000` | `glm-5.2` / `glm-5.2` / `glm-4.7` / `glm-4.5-flash` / `glm-5.2` |
 
 `apiKeyEnv` é **sempre o nome** da env var (ex.: `ZAI_API_KEY`), **nunca** o valor.
+
+`contextWindow` (opcional, em tokens) é a janela do **modelo `default`** da sessão. Quando
+declarada, o resolver emite `CLAUDE_CODE_AUTO_COMPACT_WINDOW` para o auto-compact do Claude
+Code respeitar a janela real do provider. `null` = deixa o Claude Code decidir (ex.: Anthropic
+oficial, com auto-upgrade p/ 1M). Nota: o Claude Code **capa** esse valor na janela que ele
+assume p/ um ID desconhecido (200K) — então declarar `256000` (Kimi) documenta o real mas o
+efetivo continua 200K até haver um gateway/router que anuncie a janela. Overridável via
+`agents.providers.<id>.contextWindow`.
 
 ## Config (`agents.*` — tudo opcional, backward-compat = anthropic)
 
@@ -82,7 +90,8 @@ quando `defaultProvider !== 'anthropic'` (one-shot com o resto do `.claude/`).
 
 - `.claude/providers/active.json` — `{ provider, baseUrl, apiKeyEnv, models, prismanage_version, generated_at }`.
 - `.claude/settings.json` → `env`: `ANTHROPIC_BASE_URL`, `ANTHROPIC_MODEL`,
-  `ANTHROPIC_DEFAULT_*_MODEL`, `CLAUDE_CODE_SUBAGENT_MODEL=inherit`.
+  `ANTHROPIC_DEFAULT_*_MODEL`, `CLAUDE_CODE_AUTO_COMPACT_WINDOW` (quando o provider
+  declara `contextWindow`), `CLAUDE_CODE_SUBAGENT_MODEL=inherit`.
   **`ANTHROPIC_AUTH_TOKEN`/`ANTHROPIC_API_KEY` nunca** entram aqui.
 
 Idempotente: merge raso em `env` (só adiciona chaves ausentes); `--overwrite`
@@ -143,10 +152,10 @@ nenhuma reescrita dos consumers será necessária.
 ## Semântica de merge do `settings.json` (e troca de provider)
 
 As chaves de `env` que o prismanage gerencia (`ANTHROPIC_BASE_URL`, `ANTHROPIC_MODEL`,
-`ANTHROPIC_DEFAULT_*_MODEL`, `CLAUDE_CODE_SUBAGENT_MODEL`) são **sempre refrescadas** a
-cada `setup run providers`/`setup run claude` — trocar de provider atualiza o `baseUrl` e
-**remove** as chaves que o novo provider não emite (ex.: voltar para `anthropic` apaga
-`ANTHROPIC_BASE_URL`). Chaves do usuário (fora das gerenciadas) nunca são tocadas.
+`ANTHROPIC_DEFAULT_*_MODEL`, `CLAUDE_CODE_AUTO_COMPACT_WINDOW`, `CLAUDE_CODE_SUBAGENT_MODEL`)
+são **sempre refrescadas** a cada `setup run providers`/`setup run claude` — trocar de provider
+atualiza o `baseUrl` e **remove** as chaves que o novo provider não emite (ex.: voltar para
+`anthropic` apaga `ANTHROPIC_BASE_URL` e `CLAUDE_CODE_AUTO_COMPACT_WINDOW`). Chaves do usuário (fora das gerenciadas) nunca são tocadas.
 Segredos (`ANTHROPIC_AUTH_TOKEN`/`ANTHROPIC_API_KEY`) **nunca** entram no `settings.json`.
 A semântica vive em `lib/provider-env.mjs` (fonte única, consumida pelos dois plugins) e
 está coberta por `test/setup-run-providers.test.mjs`.

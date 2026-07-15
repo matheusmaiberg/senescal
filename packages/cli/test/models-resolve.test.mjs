@@ -95,10 +95,12 @@ test('resolveSessionEnv: anthropic oficial NÃO emite ANTHROPIC_BASE_URL', () =>
   const out = resolveSessionEnv('anthropic', { config: {}, env: {} });
   assert.ok(!('ANTHROPIC_BASE_URL' in out));
   assert.ok(!('ANTHROPIC_AUTH_TOKEN' in out)); // sem key no env → não emite
+  // contextWindow null ⇒ não emite AUTO_COMPACT_WINDOW (deixa o CC decidir, 1M)
+  assert.ok(!('CLAUDE_CODE_AUTO_COMPACT_WINDOW' in out));
   assert.equal(out.CLAUDE_CODE_SUBAGENT_MODEL, 'inherit');
 });
 
-test('resolveSessionEnv: zai emite baseUrl + tiers + token (em memória)', () => {
+test('resolveSessionEnv: zai emite baseUrl + tiers + token + janela (em memória)', () => {
   const env = { ZAI_API_KEY: 'segredo-xyz' };
   const out = resolveSessionEnv('zai', { config: {}, env });
   assert.equal(out.ANTHROPIC_BASE_URL, 'https://api.z.ai/api/anthropic');
@@ -108,7 +110,20 @@ test('resolveSessionEnv: zai emite baseUrl + tiers + token (em memória)', () =>
   assert.equal(out.ANTHROPIC_DEFAULT_SONNET_MODEL, 'glm-4.7');
   assert.equal(out.ANTHROPIC_DEFAULT_HAIKU_MODEL, 'glm-4.5-flash');
   assert.equal(out.ANTHROPIC_MODEL, 'glm-5.2');
+  assert.equal(out.CLAUDE_CODE_AUTO_COMPACT_WINDOW, '200000'); // string, janela do default
   assert.equal(out.CLAUDE_CODE_SUBAGENT_MODEL, 'inherit');
+});
+
+test('resolveSessionEnv: kimi-code emite AUTO_COMPACT_WINDOW=256000', () => {
+  const out = resolveSessionEnv('kimi-code', { config: {}, env: { KIMI_API_KEY: 'k' } });
+  assert.equal(out.ANTHROPIC_MODEL, 'kimi-for-coding');
+  assert.equal(out.CLAUDE_CODE_AUTO_COMPACT_WINDOW, '256000');
+});
+
+test('resolveSessionEnv: contextWindow é overridável via agents.providers', () => {
+  const cfg = { agents: { providers: { zai: { contextWindow: 128000 } } } };
+  const out = resolveSessionEnv('zai', { config: cfg, env: { ZAI_API_KEY: 'k' } });
+  assert.equal(out.CLAUDE_CODE_AUTO_COMPACT_WINDOW, '128000');
 });
 
 test('resolveSessionEnv: provider desconhecido falha-loud', () => {
