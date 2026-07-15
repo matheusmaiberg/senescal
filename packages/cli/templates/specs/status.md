@@ -8,6 +8,8 @@ updated: "{updated}" # YYYY-MM-DD (última edição)
 created: "{created}" # YYYY-MM-DD (não muda)
 branch: "{branch}"   # branch de trabalho
 prefix: "{prefix}"   # prefixo EARS
+issue: ""            # número da issue pai no GitHub (preenchido por issues-from-spec)
+milestone: ""        # título do milestone ativo (preenchido por issues-from-spec)
 depends_on: []       # wikilinks BASENAME: ["[[payments-production]]"] — NÃO use "[[.../status]]" (não resolve). Alimenta o graph.
 required_by: []      # idem — quem espera por esta feature
 aliases: ["{feature}-status"]

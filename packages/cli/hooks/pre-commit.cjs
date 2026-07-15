@@ -135,6 +135,9 @@ function checkMarkdownLocation() {
     // Arquivos de configuração do Claude Code são permitidos
     if (file.startsWith('.claude/')) continue;
 
+    // Templates versionados (ex.: specs do prismanage) são permitidos
+    if (file.includes('/templates/') && file.endsWith('.md')) continue;
+
     // Verifica se está dentro de docs/
     const fullPath = path.join(repoRoot, file);
     const relativeToDocs = path.relative(docsDir, fullPath);
