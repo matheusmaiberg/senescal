@@ -32,7 +32,7 @@ Predominam **unitários de função pura** (o padrão do repo: exports puros tes
 | CTX-006 | unit + integração (seam) | `test/journal-concurrency.test.mjs`, `test/journal.test.mjs` | `[x]` (TG-03/#48) |
 | CTX-007 | unit (seam) | `test/context-read.test.mjs` | `[ ]` (TG-04) |
 | CTX-008 | unit | `test/pointers.test.mjs` | `[ ]` (TG-05) |
-| CTX-009 | unit (seam) + idempotência | `test/context-write.test.mjs` | `[ ]` (TG-06) |
+| CTX-009 | unit (seam) + idempotência | `test/context-write.test.mjs` | `[x]` (TG-06/#51) |
 | CTX-010 | unit + snapshot por papel | `test/render.test.mjs` | `[ ]` (TG-08) |
 | CTX-011 | unit (cache hit/expiry) | `test/context-read.test.mjs` | `[ ]` (TG-09) |
 | CTX-012 | integração (hook) | `test/rehydrate-*.test.mjs` | `[ ]` (TG-10) |
