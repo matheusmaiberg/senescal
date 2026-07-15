@@ -9,7 +9,8 @@
  *     — antes a convenção vivia em .conventions.yml espalhados (validava ~nada).
  *
  * Comando: prismanage docs check conventions
- * severity: 'warn' — não bloqueia, educa.  when: ['manual', 'pre-commit']
+ * severity: 'warn' por padrão; violações de valores de frontmatter são 'error'.
+ * when: ['manual', 'pre-commit']
  */
 
 import fsPromises from 'node:fs/promises';
@@ -178,7 +179,18 @@ export default {
     const { log, paths } = ctx;
     const root = paths.root;
     const errors = [];
+    const results = [];
     const openQuestions = [];
+
+    function addViolation(message, severity = 'warn') {
+      errors.push(message);
+      results.push({
+        ok: false,
+        severity,
+        message,
+        details: [],
+      });
+    }
 
     // ── (A) Walker genérico de .conventions.yml — prefixo/extensão/frontmatter.
     // Mantido para regras pontuais futuras. required_files NÃO vem mais daqui:
@@ -216,16 +228,18 @@ export default {
 
         // 1. Verificação de extensão
         if (!checkExtension(filename, allowed_extensions)) {
-          errors.push(
-            `${relPath}: extensao invalida (permitidas: ${allowed_extensions.join(', ')})`
+          addViolation(
+            `${relPath}: extensao invalida (permitidas: ${allowed_extensions.join(', ')})`,
+            'warn'
           );
           continue; // Não faz mais verificações para este arquivo
         }
 
         // 2. Verificação de prefixo
         if (!checkPrefix(filename, allowed_prefixes)) {
-          errors.push(
-            `${relPath}: prefixo invalido (esperado: ${allowed_prefixes.join(' | ')})`
+          addViolation(
+            `${relPath}: prefixo invalido (esperado: ${allowed_prefixes.join(' | ')})`,
+            'warn'
           );
         }
 
@@ -242,8 +256,9 @@ export default {
 
           const { ok: fmOk, missing } = checkFrontmatter(content, required_frontmatter);
           if (!fmOk) {
-            errors.push(
-              `${relPath}: frontmatter faltando campo(s): ${missing.join(', ')}`
+            addViolation(
+              `${relPath}: frontmatter faltando campo(s): ${missing.join(', ')}`,
+              'warn'
             );
           }
         }
@@ -270,16 +285,16 @@ export default {
         const names = new Set(ents.filter((e) => e.isFile()).map((e) => e.name));
 
         const missing = (cfg.required_files ?? []).filter((f) => !names.has(f));
-        if (missing.length) errors.push(`${rel}/: faltam ${missing.join(', ')}`);
+        if (missing.length) addViolation(`${rel}/: faltam ${missing.join(', ')}`, 'warn');
 
         if (cfg.required_frontmatter?.length && names.has(cfg.frontmatter_file)) {
           let content = '';
           try { content = await readText(nodePath.join(dir, cfg.frontmatter_file)); } catch { /* vazio */ }
           const { ok: fmOk, missing: miss } = checkFrontmatter(content, cfg.required_frontmatter);
-          if (!fmOk) errors.push(`${rel}/${cfg.frontmatter_file}: frontmatter faltando ${miss.join(', ')}`);
+          if (!fmOk) addViolation(`${rel}/${cfg.frontmatter_file}: frontmatter faltando ${miss.join(', ')}`, 'warn');
 
           const { ok: valuesOk, invalid } = checkFrontmatterValues(content);
-          if (!valuesOk) errors.push(`${rel}/${cfg.frontmatter_file}: frontmatter com valores inválidos: ${invalid.join(', ')}`);
+          if (!valuesOk) addViolation(`${rel}/${cfg.frontmatter_file}: frontmatter com valores inválidos: ${invalid.join(', ')}`, 'error');
         }
       }
     }
@@ -291,6 +306,7 @@ export default {
         ok: false,
         message: `${errors.length} violação(ões) de convenção`,
         fix_hint: 'núcleo incompleto → prismanage docs make spec <feature>; frontmatter → preencha o status.md',
+        results,
         details: [
           ...errors,
           '',

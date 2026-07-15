@@ -3,11 +3,11 @@ feature: "view-layer"
 type: status
 title: "View Layer — Status"
 status: not-started  # draft | not-started | in-progress | blocked | shipped | done
-owner: ""     # quem decide o que está bloqueado por decisão de negócio
-updated: "2026-07-13" # YYYY-MM-DD (última edição)
+owner: "Matheus Maiberg"     # quem decide o que está bloqueado por decisão de negócio
+updated: "2026-07-15" # YYYY-MM-DD (última edição)
 created: "2026-07-13" # YYYY-MM-DD (não muda)
-branch: "fix/issues-from-spec-reuse-parent"   # branch de trabalho
-prefix: ""   # prefixo EARS
+branch: "agent/view-layer"   # branch de trabalho
+prefix: "VIEW"   # prefixo EARS
 depends_on: []       # wikilinks BASENAME: ["[[payments-production]]"] — NÃO use "[[.../status]]" (não resolve). Alimenta o graph.
 required_by: []      # idem — quem espera por esta feature
 aliases: ["view-layer-status"]
