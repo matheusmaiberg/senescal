@@ -205,6 +205,69 @@ export function listAgents(ctx) {
   return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/**
+ * Fonte ÚNICA de descoberta de sessões para o RADAR (decisão D-01): une os
+ * agentes prismanage (`listAgents`, branch `agent/*`) com as sessões do Claude
+ * Code (worktrees git reais sob `<principal>/.claude/worktrees/`, qualquer
+ * branch). Cada entrada carrega:
+ *   - `source`: 'prismanage' | 'claude-code'
+ *   - `id`: identificador único por source — `agent/<nome>` | `claude/<nome>`
+ *     (evita fundir um agente `x` com uma sessão claude `x`)
+ * mais os campos que `agentFiles`/`detectOverlaps` consomem (`name`, `branch`,
+ * `path`, `base`, `orphan`).
+ *
+ * As sessões claude-code NUNCA entram no registry nem nos fluxos DESTRUTIVOS
+ * (`sync remove/finish/merge` seguem consumindo `listAgents`). Este helper é só
+ * leitura-radar (`check list/status/session`).
+ *
+ * @param {object} ctx
+ * @returns {Array<{ source: string, id: string, name: string, branch: string|null,
+ *                    path: string|null, head: string|null, base: string, orphan: boolean,
+ *                    task?: string, createdAt?: string|null }>}
+ */
+export function listSessions(ctx) {
+  const cfg = agentConfig(ctx);
+  const sessions = [];
+
+  // (a) Agentes prismanage — contrato de listAgents intacto, só estampado.
+  for (const a of listAgents(ctx)) {
+    sessions.push({ ...a, source: 'prismanage', id: `${cfg.branchPrefix}${a.name}` });
+  }
+
+  // (b) Sessões do Claude Code — worktrees git reais sob a .claude/worktrees/ da
+  // principal, com qualquer branch (inclusive detached). Fonte da verdade de
+  // existência = git worktree list (nunca o registry).
+  // Comparação case-insensitive no Windows (paths); ambos vêm de path.resolve,
+  // então o separador é o nativo do OS (consistente dos dois lados).
+  const ci = process.platform === 'win32';
+  const norm = (p) => (ci ? path.resolve(p).toLowerCase() : path.resolve(p));
+  const claudeRootKey = norm(claudeWorktreesRoot(ctx));
+  for (const wt of listWorktrees(ctx)) {
+    if (!wt.path) continue;
+    const key = norm(wt.path);
+    // só worktrees ESTRITAMENTE dentro de .claude/worktrees/ (a raiz em si não é worktree)
+    if (!key.startsWith(claudeRootKey + path.sep)) continue;
+    const branch = wt.branch ?? null;
+    // Nome legível: branch sem o prefixo worktree- (convenção do harness), com
+    // fallback no basename do diretório.
+    const name = branch && branch.startsWith('worktree-')
+      ? branch.slice('worktree-'.length)
+      : path.basename(wt.path);
+    sessions.push({
+      source: 'claude-code',
+      id: `claude/${name}`,
+      name,
+      branch,
+      path: wt.path,
+      head: wt.head ?? null,
+      base: cfg.integrationBranch,
+      orphan: false,
+    });
+  }
+
+  return sessions;
+}
+
 // ── Status / diffs ───────────────────────────────────────────────────────────
 
 /** Status de sujeira da worktree (staged/modified/untracked). */
@@ -238,11 +301,15 @@ export function lastCommit(ctx, ref) {
   return git(['log', '-1', '--format=%h %s', ref], { cwd: ctx.paths.root, allowFail: true }).stdout;
 }
 
-/** Arquivos que a branch do agente tocou: commits (base...branch) + não-commitados. */
+/** Arquivos que a sessão tocou: commits (base...branch) + não-commitados.
+ * Robusto a sessões sem branch de agente (claude-code, possivelmente detached):
+ * o diff commitado só roda quando há base E branch; senão conta só o working dir. */
 export function agentFiles(ctx, agent) {
   const files = new Set();
-  // Commitados, relativos à merge-base com a base
-  if (!agent.orphan) {
+  // Commitados, relativos à merge-base com a base. Exige base e branch reais —
+  // uma sessão claude-code detached (branch null) ou sem base pula esta parte e
+  // reporta só os não-commitados, nunca `git diff null...null`.
+  if (!agent.orphan && agent.base && agent.branch) {
     const res = git(['diff', '--name-only', `${agent.base}...${agent.branch}`], {
       cwd: ctx.paths.root,
       allowFail: true,
@@ -264,18 +331,25 @@ export function agentFiles(ctx, agent) {
   return [...files];
 }
 
-/** Cruza os arquivos de todos os agentes e devolve os tocados por 2+ agentes. */
+/**
+ * Cruza os arquivos de todas as sessões e devolve os tocados por 2+ sessões.
+ * Chaveia por `id` (único por source: agent/<n> | claude/<n>) para não fundir
+ * um agente prismanage `x` com uma sessão claude `x`; o rótulo exibido em
+ * `agents` é o `name` (ou o `id` como fallback quando não há name).
+ */
 export function detectOverlaps(ctx, agents) {
-  const map = new Map(); // arquivo -> Set<nome>
+  const map = new Map(); // arquivo -> Map<id, label>
   for (const a of agents) {
+    const id = a.id ?? a.name;
+    const label = a.name ?? a.id;
     for (const f of agentFiles(ctx, a)) {
-      if (!map.has(f)) map.set(f, new Set());
-      map.get(f).add(a.name);
+      if (!map.has(f)) map.set(f, new Map());
+      map.get(f).set(id, label);
     }
   }
   const overlaps = [];
-  for (const [file, names] of map) {
-    if (names.size > 1) overlaps.push({ file, agents: [...names].sort() });
+  for (const [file, byId] of map) {
+    if (byId.size > 1) overlaps.push({ file, agents: [...byId.values()].sort() });
   }
   return overlaps.sort((a, b) => a.file.localeCompare(b.file));
 }

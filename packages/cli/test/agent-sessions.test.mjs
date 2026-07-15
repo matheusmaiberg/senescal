@@ -22,11 +22,29 @@ import {
   claudeWorktreesRoot,
   gatherGcInput,
   reconcileGc,
+  listSessions,
+  agentFiles,
+  detectOverlaps,
   worktreePath,
   registrySet,
 } from '../src/agent/lib/worktree.mjs';
 import { KIND } from '../src/agent/lib/worktrees.mjs';
 import { git } from '../src/lib/git.mjs';
+
+/** Cria um agente prismanage (worktrees/<name> na branch agent/<name>). */
+function addAgent(ctx, root, name) {
+  git(['branch', '-q', `agent/${name}`], { cwd: root });
+  git(['worktree', 'add', '-q', worktreePath(ctx, name), `agent/${name}`], { cwd: root });
+  registrySet(ctx, name, { path: worktreePath(ctx, name), branch: `agent/${name}`, base: 'master' });
+}
+
+/** Cria uma sessão claude-code (.claude/worktrees/<dir> na branch worktree-<slug>). */
+function addClaudeSession(ctx, root, dir, branch) {
+  const claudeRoot = claudeWorktreesRoot(ctx);
+  fsSync.mkdirSync(claudeRoot, { recursive: true });
+  git(['worktree', 'add', '-q', '-b', branch, nodePath.join(claudeRoot, dir), 'master'], { cwd: root });
+  return nodePath.join(claudeRoot, dir);
+}
 
 const SCRIPTS_DIR = nodePath.resolve(nodePath.dirname(fileURLToPath(import.meta.url)), '..');
 const noopLog = { info() {}, warn() {}, error() {}, success() {}, debug() {} };
@@ -120,4 +138,77 @@ test('RAD-007: worktree em .claude/worktrees/ (branch worktree-*) -> claude-sess
   assert.ok(sess, 'sessão claude deve aparecer no GC');
   assert.equal(sess.kind, KIND.CLAUDE_SESSION);
   assert.equal(sess.root, 'claude');
+});
+
+// ─── TG-03 / RAD-001, RAD-006: listSessions (fonte única) ────────────────────
+
+test('RAD-001: listSessions une agente prismanage + sessão claude-code com source/id', () => {
+  const root = repoOnMaster('rad-listsessions-');
+  const ctx = makeCtx({ root });
+  addAgent(ctx, root, 'alive');
+  addClaudeSession(ctx, root, 'featx', 'worktree-featx');
+
+  const sessions = listSessions(ctx);
+  const byId = new Map(sessions.map((s) => [s.id, s]));
+
+  const ag = byId.get('agent/alive');
+  assert.ok(ag, 'agente prismanage presente');
+  assert.equal(ag.source, 'prismanage');
+  assert.equal(ag.name, 'alive');
+
+  const cl = byId.get('claude/featx');
+  assert.ok(cl, 'sessão claude presente');
+  assert.equal(cl.source, 'claude-code');
+  assert.equal(cl.name, 'featx'); // branch worktree-featx → nome featx
+  assert.equal(cl.branch, 'worktree-featx');
+});
+
+test('RAD-001: colisão de nome agent/x vs claude/x → dois ids distintos', () => {
+  const root = repoOnMaster('rad-collision-');
+  const ctx = makeCtx({ root });
+  addAgent(ctx, root, 'x');
+  addClaudeSession(ctx, root, 'x', 'worktree-x');
+
+  const ids = listSessions(ctx).map((s) => s.id).sort();
+  assert.ok(ids.includes('agent/x'));
+  assert.ok(ids.includes('claude/x'));
+  assert.equal(new Set(ids).size, ids.length, 'ids únicos');
+});
+
+test('RAD-006: sessão claude detached (branch null) entra sem lançar; agentFiles só não-commitados', () => {
+  const root = repoOnMaster('rad-detached-');
+  const ctx = makeCtx({ root });
+  const claudeRoot = claudeWorktreesRoot(ctx);
+  fsSync.mkdirSync(claudeRoot, { recursive: true });
+  // worktree detached (sem branch)
+  const sessPath = nodePath.join(claudeRoot, 'det');
+  git(['worktree', 'add', '-q', '--detach', sessPath, 'master'], { cwd: root });
+  // um arquivo não-commitado na sessão
+  fsSync.writeFileSync(nodePath.join(sessPath, 'touched.txt'), 'x', 'utf8');
+
+  const sessions = listSessions(ctx);
+  const det = sessions.find((s) => s.source === 'claude-code');
+  assert.ok(det, 'sessão detached presente');
+  assert.equal(det.branch, null);
+
+  // agentFiles não deve lançar (branch null) e deve captar o não-commitado.
+  const files = agentFiles(ctx, det);
+  assert.ok(files.includes('touched.txt'), 'capta arquivo não-commitado da sessão');
+});
+
+test('RAD-004: detectOverlaps cruza agente prismanage e sessão claude tocando o mesmo arquivo', () => {
+  const root = repoOnMaster('rad-overlap-');
+  const ctx = makeCtx({ root });
+  addAgent(ctx, root, 'a');
+  addClaudeSession(ctx, root, 'b', 'worktree-b');
+
+  // ambos tocam shared.txt (não-commitado nas duas worktrees)
+  fsSync.writeFileSync(nodePath.join(worktreePath(ctx, 'a'), 'shared.txt'), 'from-a', 'utf8');
+  fsSync.writeFileSync(nodePath.join(claudeWorktreesRoot(ctx), 'b', 'shared.txt'), 'from-b', 'utf8');
+
+  const overlaps = detectOverlaps(ctx, listSessions(ctx));
+  const shared = overlaps.find((o) => o.file === 'shared.txt');
+  assert.ok(shared, 'shared.txt deve aparecer em overlaps');
+  assert.equal(shared.agents.length, 2, 'dois participantes');
+  assert.ok(shared.agents.includes('a') && shared.agents.includes('b'));
 });
