@@ -18,6 +18,7 @@ import {
   findContextComment,
   applyContextWrite,
   upsertContextComment,
+  editContext,
   CONTEXT_BODY_LIMIT,
   MAX_WRITE_ATTEMPTS,
 } from '../src/github/lib/context-write.mjs';
@@ -343,4 +344,128 @@ test('regra dura: applyContextWrite NUNCA usa gateway.list()[].body para derivar
   assert.equal(result.result, 'updated');
   assert.ok(!store.comments[0].body.includes('ISCA'), 'PATCH foi derivado do read estável (list), não do fresh (get)!');
   assert.equal(extractContextPayload(store.comments[0].body), 'payload novo');
+});
+
+// ─── editContext (TG-07/#52) — mutação PRESERVADORA sob D-01/CTX-006 ─────────
+
+/**
+ * Mutator observável e idempotente para os casos concorrentes (padrão sugerido
+ * pelo playbook do TG-07): anexa `line` só se ainda ausente do payload atual.
+ * `p === null` (comentário inexistente) → `line` vira o payload inicial.
+ */
+const addLine = (line) => (p) => (p === null ? line : p.includes(line) ? p : `${p}\n${line}`);
+
+/**
+ * Store com um comentário 'briefing' = 'base' e um clobber concorrente
+ * agendado no `patch`: na 1ª chamada de patch, IMEDIATAMENTE após ela (antes
+ * do read-back), o body real é sobrescrito por 'base\nlinha-B' — simula B
+ * pousando entre o PATCH de A e o read-back de verificação de A.
+ */
+function makeClobberStore() {
+  const store = makeStore([{ id: 1, body: renderContextComment('briefing', 'base') }]);
+  const realPatch = store.gateway.patch;
+  let clobbered = false;
+  store.gateway.patch = (id, newBody) => {
+    const result = realPatch(id, newBody);
+    if (!clobbered) {
+      clobbered = true;
+      const c = store.comments.find((x) => x.id === id);
+      c.body = renderContextComment('briefing', 'base\nlinha-B');
+    }
+    return result;
+  };
+  return store;
+}
+
+test('editContext Caso 1 (CTX-006): lost-update clássico — mutator recebe o get fresco, nunca o list estável', () => {
+  const store = makeStore([{ id: 1, body: renderContextComment('briefing', 'base') }]);
+
+  // B já escreveu concorrentemente: o body REAL do comentário já contém a
+  // linha de B...
+  store.comments[0].body = renderContextComment('briefing', 'base\nlinha-B');
+
+  // ...mas o list() (só usado para localizar a âncora) devolve o body STALE
+  // anterior à escrita de B — um PATCH derivado dele perderia linha-B.
+  const realList = store.gateway.list;
+  store.gateway.list = () => realList().map((c) => ({ ...c, body: renderContextComment('briefing', 'base') }));
+
+  const result = editContext(REF, 'briefing', addLine('linha-A'), { gateway: store.gateway });
+
+  assert.equal(result.result, 'updated');
+  const finalPayload = extractContextPayload(store.comments[0].body);
+  assert.ok(finalPayload.includes('linha-B'), 'linha-B (escrita concorrente, vista pelo get fresco) deve sobreviver');
+  assert.ok(finalPayload.includes('linha-A'), 'linha-A (do mutator) deve estar presente');
+});
+
+test('editContext Caso 2: clobber entre patch e read-back → retry re-invoca o mutator sobre o body do concorrente (patchCount=2)', () => {
+  const store = makeClobberStore();
+
+  const result = editContext(REF, 'briefing', addLine('linha-A'), { gateway: store.gateway });
+
+  assert.equal(result.result, 'updated');
+  assert.equal(store.patchCount, 2);
+  const finalPayload = extractContextPayload(store.comments[0].body);
+  assert.ok(finalPayload.includes('linha-A'), 'contribuição de A deve estar no body final');
+  assert.ok(finalPayload.includes('linha-B'), 'contribuição do concorrente B deve estar no body final');
+});
+
+test('editContext Caso 3: mutator idempotente re-invocado no retry não duplica linha-A', () => {
+  const store = makeClobberStore();
+
+  editContext(REF, 'briefing', addLine('linha-A'), { gateway: store.gateway });
+
+  const finalPayload = extractContextPayload(store.comments[0].body);
+  const occurrences = finalPayload.split('linha-A').length - 1;
+  assert.equal(occurrences, 1, 'linha-A não deve ser duplicada pela re-invocação do mutator no retry (idempotência)');
+});
+
+test('editContext Caso 4: mutator retorna null → skip sem PATCH; string vazia → lança', () => {
+  const store = makeStore([{ id: 1, body: renderContextComment('briefing', 'base') }]);
+
+  const skipResult = editContext(REF, 'briefing', () => null, { gateway: store.gateway });
+  assert.equal(skipResult.result, 'skipped');
+  assert.equal(skipResult.action, 'skip');
+  assert.equal(store.patchCount, 0);
+
+  assert.throws(() => editContext(REF, 'briefing', () => '', { gateway: store.gateway }));
+});
+
+test('editContext Caso 5: sem comentário existente → mutator(null) cria comentário', () => {
+  const store = makeStore([]);
+
+  const result = editContext(REF, 'briefing', addLine('linha-inicial'), { gateway: store.gateway });
+
+  assert.equal(result.result, 'created');
+  assert.equal(store.createCount, 1);
+  assert.equal(store.comments.length, 1);
+  assert.ok(store.comments[0].body.includes(buildContextMarker('briefing')));
+  assert.equal(extractContextPayload(store.comments[0].body), 'linha-inicial');
+});
+
+test('editContext Caso 6: dry-run em create/update/skip — zero writes, action/body previstos', () => {
+  // dry-run create
+  const storeCreate = makeStore([]);
+  const createResult = editContext(REF, 'briefing', addLine('linha-1'), { dryRun: true, gateway: storeCreate.gateway });
+  assert.equal(createResult.result, 'dry-run');
+  assert.equal(createResult.action, 'create');
+  assert.equal(createResult.body, renderContextComment('briefing', 'linha-1'));
+  assert.equal(storeCreate.createCount, 0);
+  assert.equal(storeCreate.patchCount, 0);
+
+  // dry-run update
+  const storeUpdate = makeStore([{ id: 1, body: renderContextComment('briefing', 'base') }]);
+  const updateResult = editContext(REF, 'briefing', addLine('linha-2'), { dryRun: true, gateway: storeUpdate.gateway });
+  assert.equal(updateResult.result, 'dry-run');
+  assert.equal(updateResult.action, 'update');
+  assert.equal(updateResult.body, renderContextComment('briefing', 'base\nlinha-2'));
+  assert.equal(storeUpdate.createCount, 0);
+  assert.equal(storeUpdate.patchCount, 0);
+
+  // dry-run skip (mutator decide não escrever)
+  const storeSkip = makeStore([{ id: 1, body: renderContextComment('briefing', 'base') }]);
+  const skipResult = editContext(REF, 'briefing', () => null, { dryRun: true, gateway: storeSkip.gateway });
+  assert.equal(skipResult.action, 'skip');
+  assert.equal(skipResult.body, null);
+  assert.equal(storeSkip.createCount, 0);
+  assert.equal(storeSkip.patchCount, 0);
 });

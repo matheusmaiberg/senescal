@@ -318,3 +318,48 @@ export function upsertContextComment(ref, section, payload, opts = {}) {
   }
   return applyContextWrite(ref, section, () => payload, opts);
 }
+
+// ─── editContext (TG-07/#52) ─────────────────────────────────────────────────
+
+/**
+ * editContext — mutação PRESERVADORA do comentário de contexto ancorado por
+ * (issue, section), sob o contrato de concorrência D-01 (CTX-006) via
+ * applyContextWrite (TG-06) — NENHUMA lógica de fetch/âncora/loop própria.
+ *
+ * Divisão semântica do módulo (estampar no doc):
+ *   - upsertContextComment = substituição DECLARATIVA (payload = estado final);
+ *     entre dois "donos" da mesma seção, o último estado declarado vence por design.
+ *   - editContext = mutação PRESERVADORA (ler-transformar-escrever); é o caminho
+ *     obrigatório quando o novo conteúdo DEPENDE do atual — o contrato D-01
+ *     garante que a escrita do concorrente entra como INPUT do mutator, nunca
+ *     é sobrescrita a partir de um read estável.
+ *
+ * @param {string} ref — "owner/repo#123" (parseRef)
+ * @param {string} section — seção-âncora (assertValidSection)
+ * @param {(currentPayload: string|null) => string|null|undefined} mutator
+ *   - recebe o payload FRESCO (re-fetch imediatamente antes do write; null se o
+ *     comentário ainda não existe — nesse caso, retornar string CRIA o comentário);
+ *   - retorna o novo payload (string não-vazia) para escrever, ou null/undefined
+ *     para não escrever nada (skip);
+ *   - PODE ser re-invocado com payload mais fresco a cada retry do loop D-01 —
+ *     escreva mutators IDEMPOTENTES (aplicar 2× = aplicar 1×; ex.: append de linha
+ *     só se ausente);
+ *   - NUNCA vê header/marcador — a ancoragem é do módulo; o mutator não consegue
+ *     corromper o marcador. Retorno string vazia/whitespace lança (apagar
+ *     comentário de contexto está fora de escopo).
+ * @param {{ dryRun?: boolean, gateway?: object }} [opts] — mesmo contrato de
+ *   applyContextWrite; dryRun nunca emite create/patch.
+ * @returns mesmo shape de applyContextWrite:
+ *   {{ result: 'created'|'updated'|'skipped'|'dry-run',
+ *      action: 'create'|'update'|'skip',
+ *      commentId: number|null, url: string|null, body: string|null }}
+ * @throws mutator não-função (fail-loud com mensagem clara); demais throws
+ *   herdados da primitiva (ref/section inválidos, limite 65536, não-convergência
+ *   após MAX_WRITE_ATTEMPTS).
+ */
+export function editContext(ref, section, mutator, opts = {}) {
+  if (typeof mutator !== 'function') {
+    throw new Error('editContext: mutator deve ser uma função (currentPayload) => novoPayload|null');
+  }
+  return applyContextWrite(ref, section, mutator, opts);
+}
