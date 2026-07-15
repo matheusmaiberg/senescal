@@ -358,10 +358,15 @@ const addLine = (line) => (p) => (p === null ? line : p.includes(line) ? p : `${
 /**
  * Store com um comentário 'briefing' = 'base' e um clobber concorrente
  * agendado no `patch`: na 1ª chamada de patch, IMEDIATAMENTE após ela (antes
- * do read-back), o body real é sobrescrito por 'base\nlinha-B' — simula B
+ * do read-back), o body real é sobrescrito por `clobberPayload` — simula B
  * pousando entre o PATCH de A e o read-back de verificação de A.
+ *
+ * `clobberPayload` default `'base\nlinha-B'` DESCARTA a escrita de A (linha-A):
+ * o read-back de A falha (linha-A sumiu) e o retry re-escreve → prova o 2º PATCH
+ * (Caso 2). Passe `'base\nlinha-A\nlinha-B'` para PRESERVAR linha-A: aí o retry vê
+ * um body que já a contém, e só um mutator idempotente evita duplicá-la (Caso 3).
  */
-function makeClobberStore() {
+function makeClobberStore(clobberPayload = 'base\nlinha-B') {
   const store = makeStore([{ id: 1, body: renderContextComment('briefing', 'base') }]);
   const realPatch = store.gateway.patch;
   let clobbered = false;
@@ -370,7 +375,7 @@ function makeClobberStore() {
     if (!clobbered) {
       clobbered = true;
       const c = store.comments.find((x) => x.id === id);
-      c.body = renderContextComment('briefing', 'base\nlinha-B');
+      c.body = renderContextComment('briefing', clobberPayload);
     }
     return result;
   };
@@ -410,7 +415,12 @@ test('editContext Caso 2: clobber entre patch e read-back → retry re-invoca o 
 });
 
 test('editContext Caso 3: mutator idempotente re-invocado no retry não duplica linha-A', () => {
-  const store = makeClobberStore();
+  // Clobber que PRESERVA linha-A: no retry, o get fresco (`base\nlinha-A\nlinha-B`)
+  // JÁ contém linha-A. Só um mutator idempotente (addLine anexa se ausente) evita
+  // re-anexá-la — um mutator ingênuo (`p => p + '\nlinha-A'`) produziria occurrences=2
+  // e reprovaria este assert. Com o clobber que descarta linha-A (Caso 2) o teste
+  // seria tautológico (occurrences=1 mesmo sem idempotência).
+  const store = makeClobberStore('base\nlinha-A\nlinha-B');
 
   editContext(REF, 'briefing', addLine('linha-A'), { gateway: store.gateway });
 
