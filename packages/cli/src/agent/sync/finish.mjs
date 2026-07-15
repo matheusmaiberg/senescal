@@ -30,11 +30,12 @@ function runDocsCheckConventions(repoRoot) {
     [join(repoRoot, 'packages/cli/bin/prismanage.mjs'), 'docs', 'check', 'conventions', '--json'],
     { cwd: repoRoot, encoding: 'utf-8', timeout: 30000 }
   );
-  if (res.status !== 0 || !res.stdout.trim()) {
+  const output = res.stdout?.trim() || '';
+  if (!output) {
     return { ok: false, status: 'error', message: 'Não foi possível rodar docs check conventions' };
   }
   try {
-    const data = JSON.parse(res.stdout);
+    const data = JSON.parse(output);
     return { ok: data.status !== 'error', status: data.status, message: data.results?.[0]?.message ?? '' };
   } catch {
     return { ok: false, status: 'error', message: 'Falha ao parsear resultado de docs check conventions' };
