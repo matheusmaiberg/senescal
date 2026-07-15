@@ -1,0 +1,37 @@
+name: docs-gate
+
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - 'docs/**'
+      - 'packages/cli/src/docs/**'
+      - 'packages/cli/hooks/**'
+      - '.github/workflows/docs-gate.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docs-gate:
+    runs-on: ubuntu-latest
+    name: Docs conventions + PRDs
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: docs check conventions
+        run: node packages/cli/bin/prismanage.mjs docs check conventions
+
+      - name: docs check prds
+        run: node packages/cli/bin/prismanage.mjs docs check prds
