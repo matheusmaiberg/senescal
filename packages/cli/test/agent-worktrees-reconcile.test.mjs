@@ -200,23 +200,49 @@ test('reconcileWorktrees: aceita mergedBranches como array OU Set', () => {
 
 // ─── worktree ad hoc fora da convenção (ex.: agente de review) ──────────────
 
-test('reconcileWorktrees: worktree em .claude/worktrees/ com branch fora de agent/* -> orphan-untracked-worktree', () => {
+// ─── sessões do Claude Code (TG-02, RAD-007/008) ─────────────────────────────
+
+test('reconcileWorktrees: worktree em .claude/worktrees/ com branch fora de agent/* -> claude-session (RAD-007)', () => {
   const input = baseInput({
     worktrees: [
       { path: ROOT, branch: 'master' },
-      { path: `${CLAUDE_ROOT}/review-pr-9`, branch: 'fix/issue-9' },
+      { path: `${CLAUDE_ROOT}/review-pr-9`, branch: 'worktree-review-pr-9' },
     ],
   });
 
   const { items } = reconcileWorktrees(input);
   assert.equal(items.length, 1);
-  assert.equal(items[0].kind, KIND.ORPHAN_UNTRACKED_WORKTREE);
+  assert.equal(items[0].kind, KIND.CLAUDE_SESSION);
   assert.equal(items[0].root, 'claude');
-  assert.equal(items[0].branch, 'fix/issue-9');
-  assert.match(items[0].reason, /fora da convenção/);
+  assert.equal(items[0].branch, 'worktree-review-pr-9');
+  assert.match(items[0].reason, /sessão do Claude Code/);
 });
 
-test('reconcileWorktrees: worktree com HEAD destacado (sem branch) fora da convenção -> orphan-untracked-worktree', () => {
+test('reconcileWorktrees: claude-session NUNCA é prunável (RAD-007)', () => {
+  const input = baseInput({
+    worktrees: [
+      { path: ROOT, branch: 'master' },
+      { path: `${CLAUDE_ROOT}/sess`, branch: 'worktree-sess' },
+    ],
+  });
+  const { items } = reconcileWorktrees(input);
+  assert.equal(isPrunable(items[0]), false);
+});
+
+test('reconcileWorktrees: claude-session com branch já mergeada -> reason anota encerramento manual (RAD-008)', () => {
+  const input = baseInput({
+    worktrees: [
+      { path: ROOT, branch: 'master' },
+      { path: `${CLAUDE_ROOT}/sess`, branch: 'worktree-sess' },
+    ],
+    mergedBranches: ['worktree-sess'],
+  });
+  const { items } = reconcileWorktrees(input);
+  assert.equal(items[0].kind, KIND.CLAUDE_SESSION);
+  assert.match(items[0].reason, /encerramento manual|absorvida/);
+});
+
+test('reconcileWorktrees: claude session com HEAD destacado -> claude-session (não lança)', () => {
   const input = baseInput({
     worktrees: [
       { path: ROOT, branch: 'master' },
@@ -226,9 +252,24 @@ test('reconcileWorktrees: worktree com HEAD destacado (sem branch) fora da conve
 
   const { items } = reconcileWorktrees(input);
   assert.equal(items.length, 1);
-  assert.equal(items[0].kind, KIND.ORPHAN_UNTRACKED_WORKTREE);
+  assert.equal(items[0].kind, KIND.CLAUDE_SESSION);
   assert.equal(items[0].branch, null);
   assert.match(items[0].reason, /HEAD destacado/);
+});
+
+test('reconcileWorktrees: worktree em worktrees/ (não .claude) com branch fora de agent/* PERMANECE orphan-untracked-worktree', () => {
+  const input = baseInput({
+    worktrees: [
+      { path: ROOT, branch: 'master' },
+      { path: `${WT_ROOT}/adhoc`, branch: 'fix/issue-9' },
+    ],
+  });
+
+  const { items } = reconcileWorktrees(input);
+  assert.equal(items.length, 1);
+  assert.equal(items[0].kind, KIND.ORPHAN_UNTRACKED_WORKTREE);
+  assert.equal(items[0].root, 'worktrees');
+  assert.match(items[0].reason, /fora da convenção/);
 });
 
 // ─── worktree efêmera de integração ──────────────────────────────────────────
@@ -351,7 +392,7 @@ test('reconcileWorktrees: summary agrega corretamente um cenário misto', () => 
 
   assert.equal(summary[KIND.ACTIVE], 1); // alive
   assert.equal(summary[KIND.STALE], 1); // done
-  assert.equal(summary[KIND.ORPHAN_UNTRACKED_WORKTREE], 1); // review-pr-1
+  assert.equal(summary[KIND.CLAUDE_SESSION], 1); // review-pr-1 (sessão claude, branch fora de agent/*)
   assert.equal(summary[KIND.ORPHAN_EMPTY], 1); // empty-one
   assert.equal(summary[KIND.ORPHAN_DANGLING], 1); // dangling-one
   assert.equal(summary[KIND.ORPHAN_REGISTRY], 1); // ghost

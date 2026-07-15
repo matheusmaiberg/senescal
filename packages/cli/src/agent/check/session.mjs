@@ -19,7 +19,23 @@
 
 import nodePath from 'node:path';
 import { git, gitConfig, isDirty, behindCount } from '#lib/git';
-import { agentConfig, listWorktrees, isBranchCheckedOut } from '../lib/worktree.mjs';
+import { agentConfig, listWorktrees, isBranchCheckedOut, listSessions } from '../lib/worktree.mjs';
+
+/**
+ * Resumo de sessões ativas por source (RAD-009), da fonte única listSessions.
+ * Best-effort: qualquer erro degrada para zeros — este check nunca deve lançar.
+ */
+function sessionsSummary(ctx) {
+  try {
+    const all = listSessions(ctx);
+    return {
+      prismanage: all.filter((s) => s.source === 'prismanage').length,
+      claude: all.filter((s) => s.source === 'claude-code').length,
+    };
+  } catch {
+    return { prismanage: 0, claude: 0 };
+  }
+}
 
 const PROTECTED = ['master', 'main', 'deploy'];
 
@@ -42,6 +58,7 @@ export default {
         ok: true,
         message: 'Nao e um repositorio git — sem risco de colisao',
         details: [],
+        sessions: { prismanage: 0, claude: 0 },
         fix_hint: null,
         open_questions: [],
       };
@@ -80,6 +97,7 @@ export default {
           `atras de ${cfg.integrationBranch}: ${behind}`,
         ],
         signals: { isMain, dirty: dirt.dirty, behind, onProtected, detached, branch },
+        sessions: sessionsSummary(ctx),
         fix_hint: null,
         open_questions: [],
       };
@@ -117,6 +135,7 @@ export default {
         `${cfg.integrationBranch} em checkout em outra worktree: ${integrationElsewhere ? 'sim' : 'nao'}`,
       ],
       signals: { isMain, dirty: dirt.dirty, behind, onProtected, detached, branch },
+      sessions: sessionsSummary(ctx),
       fix_hint: fixHint,
       open_questions: [],
     };

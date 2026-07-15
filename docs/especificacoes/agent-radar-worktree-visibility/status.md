@@ -2,11 +2,11 @@
 feature: "agent-radar-worktree-visibility"
 type: status
 title: "Radar de sessões — visibilidade das worktrees do Claude Code — Status"
-status: not-started  # draft | not-started | in-progress | blocked | shipped | done
+status: in-progress  # draft | not-started | in-progress | blocked | shipped | done
 owner: "matheusmaiberg"     # quem decide o que está bloqueado por decisão de negócio
 updated: "2026-07-15" # YYYY-MM-DD (última edição)
 created: "2026-07-15" # YYYY-MM-DD (não muda)
-branch: "worktree-agent-a0273ab6ee4e6cd0b"   # branch de trabalho (da spec; a impl terá a sua)
+branch: "worktree-caso7-radar-worktree"   # branch de implementação
 prefix: "RAD"   # prefixo EARS
 depends_on: []
 required_by: []
@@ -18,30 +18,31 @@ tags: [spec, status]
 # Radar de sessões — visibilidade das worktrees do Claude Code — STATUS (estado vivo)
 
 ## TL;DR
-Spec completa e validada; implementação não começou. O radar de colisão multi-sessão
-(`agent check list/status/session`) é cego para worktrees do Claude Code
-(`.claude/worktrees/`, branches `worktree-*`) e para execução de dentro de worktrees
-vinculadas (ancoragem em `ctx.paths.root`). Correção: helper único `listSessions` +
-ancoragem na worktree principal + KIND `claude-session`. 7 TGs, sem bloqueadores.
+Implementação COMPLETA (7 TGs) na branch `worktree-caso7-radar-worktree`. O radar de
+colisão multi-sessão (`agent check list/status/session`) agora enxerga as worktrees do
+Claude Code (`.claude/worktrees/`, branches `worktree-*`) e funciona de dentro de worktrees
+vinculadas. Helper único `listSessions` + ancoragem na worktree principal + KIND
+`claude-session`. 758 testes verde; validado em campo (4 sessões vivas: 2 prismanage + 2
+claude-code, incluindo detecção de branch já absorvida).
 
 ## Feito ✅
-- [x] Investigação do código real (paths e linhas no prd.md §3) + reprodução dupla do gap
-      (de dentro da worktree vinculada: `gc.items = []`; da principal: sessão viva rotulada
-      `orphan-untracked-worktree`)
-- [x] Spec núcleo preenchida (prd/ears/tasks/decisions/context/tests) — 11 requisitos RAD,
-      7 TGs, 3 decisões registradas
+- [x] Investigação do código real + reprodução dupla do gap
+- [x] Spec núcleo preenchida (11 requisitos RAD, 7 TGs, 3 decisões)
+- [x] TG-01 — ancoragem na worktree principal (`mainWorktreePath`) · RAD-002
+- [x] TG-02 — KIND `claude-session` (reconcile puro) · RAD-007/008
+- [x] TG-03 — `listSessions(ctx)` unificado (source/id) · RAD-001/006
+- [x] TG-04 — `check list` + `prune` consomem o helper · RAD-003/011
+- [x] TG-05 — `check status` radar unificado + resolução por id · RAD-004/005
+- [x] TG-06 — `check session` resumo por source · RAD-009
+- [x] TG-07 — guarda no `sync remove` (recusa claude) · RAD-010/011
+- [x] Verificação: 758 testes verde, lint limpo, anti-pattern check (descoberta só em lib/),
+      validação manual e2e com bin local
 
 ## Em progresso 🔄
-- (nada)
+- (nada — aguardando review/merge do PR)
 
 ## Falta ⏳
-- [ ] TG-01 — ancoragem na worktree principal · additivo
-- [ ] TG-02 — KIND `claude-session` (reconcile puro) · additivo
-- [ ] TG-03 — `listSessions(ctx)` unificado · additivo
-- [ ] TG-04 — `check list` + `prune` consomem o helper · additivo
-- [ ] TG-05 — `check status` radar unificado · additivo
-- [ ] TG-06 — `check session` resumo por source · additivo
-- [ ] TG-07 — guarda no `sync remove` · additivo
+- [ ] Review + merge do PR
 
 ## Bloqueado 🚫
 - (nada)

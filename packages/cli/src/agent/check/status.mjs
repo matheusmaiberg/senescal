@@ -8,7 +8,23 @@
  * de um agente específico.
  */
 
-import { listAgents, agentFiles, detectOverlaps } from '../lib/worktree.mjs';
+import { listSessions, agentFiles, detectOverlaps } from '../lib/worktree.mjs';
+
+/**
+ * Resolve um alvo (arg posicional) contra a lista de sessões, aceitando:
+ *   - id qualificado: `agent/<n>` | `claude/<n>` → match exato, sem ambiguidade;
+ *   - name simples: `<n>` → match por nome; se 2+ sources compartilham o nome,
+ *     é AMBÍGUO (retorna candidates para o caller decidir).
+ * @returns {{ session?: object, ambiguous?: object[] }}
+ */
+function resolveTarget(sessions, target) {
+  const byId = sessions.find((s) => s.id === target);
+  if (byId) return { session: byId };
+  const byName = sessions.filter((s) => s.name === target);
+  if (byName.length === 1) return { session: byName[0] };
+  if (byName.length > 1) return { ambiguous: byName };
+  return {};
+}
 
 export default {
   name: 'agent-check-status',
@@ -18,30 +34,39 @@ export default {
 
   async run(ctx) {
     const target = ctx.args.positional[0];
-    const agents = listAgents(ctx);
+    const agents = listSessions(ctx);
 
     if (agents.length === 0) {
       return { ok: true, message: 'Nenhum agente ativo.', details: [], overlaps: [] };
     }
 
-    // Detalhe de um agente
+    // Detalhe de uma sessão (resolvida por name ou id qualificado)
     if (target) {
-      const a = agents.find((x) => x.name === target);
+      const { session: a, ambiguous } = resolveTarget(agents, target);
+      if (ambiguous) {
+        const ids = ambiguous.map((s) => s.id).sort();
+        return {
+          ok: false,
+          message: `Nome ambíguo: "${target}" existe em ${ambiguous.length} sessões`,
+          fix_hint: `Desambigue pelo id qualificado: ${ids.join(' ou ')}`,
+        };
+      }
       if (!a) {
-        return { ok: false, message: `Agente não encontrado: ${target}`, fix_hint: 'Veja a lista: prismanage agent check list' };
+        return { ok: false, message: `Sessão não encontrada: ${target}`, fix_hint: 'Veja a lista: prismanage agent check list' };
       }
       const files = agentFiles(ctx, a);
       return {
         ok: true,
-        message: `Agente "${a.name}" tocou ${files.length} arquivo(s)`,
+        message: `Sessão "${a.name}" (${a.id}) tocou ${files.length} arquivo(s)`,
         details: files.length ? files : ['(nenhuma mudança ainda)'],
         agent: a.name,
+        id: a.id,
         files,
       };
     }
 
-    // Radar geral
-    const withFiles = agents.map((a) => ({ name: a.name, files: agentFiles(ctx, a) }));
+    // Radar geral — chaveado por id (source-safe), rótulo = name.
+    const withFiles = agents.map((a) => ({ name: a.name, id: a.id, files: agentFiles(ctx, a) }));
     const overlaps = detectOverlaps(ctx, agents);
 
     const details = withFiles.map((a) => `${a.name}: ${a.files.length} arquivo(s)`);
@@ -60,7 +85,7 @@ export default {
         : `Sem colisões entre ${agents.length} agente(s)`,
       details,
       overlaps,
-      files_by_agent: Object.fromEntries(withFiles.map((a) => [a.name, a.files])),
+      files_by_agent: Object.fromEntries(withFiles.map((a) => [a.id, a.files])),
     };
   },
 };
