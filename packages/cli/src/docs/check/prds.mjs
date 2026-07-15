@@ -22,7 +22,7 @@
  * (A validação de "arquivos obrigatórios" canônica é o docs check conventions.)
  *
  * severity: 'warn'
- * when: ['manual']
+ * when: ['manual', 'pre-push']
  */
 
 import fsSync from 'node:fs';
@@ -96,7 +96,7 @@ export default {
   name: 'docs-check-prds',
   description: 'Painel dos PRDs em docs/especificacoes/ (status, tasks, branch/PR, wikilinks Obsidian)',
   severity: 'warn',
-  when: ['manual'],
+  when: ['manual', 'pre-push'],
 
   async run(ctx) {
     const { log, paths, args } = ctx;

@@ -45,6 +45,20 @@ export function validatePR(pr, status) {
     }
 
     const checks = status.statusCheckRollup ?? [];
+
+    // Gate específico de docs: se houver um check com nome/contexto contendo
+    // "docs", ele deve estar verde. Degrada graciosamente se não houver.
+    const docsCheck = checks.find((c) => /docs/i.test(c.name || c.context || ''));
+    if (docsCheck) {
+      const docsName = docsCheck.name || docsCheck.context || 'docs gate';
+      if (docsCheck.state === 'FAILURE' || docsCheck.conclusion === 'FAILURE') {
+        return { ok: false, message: `PR #${pr.number}: ${docsName} falhou` };
+      }
+      if (docsCheck.state === 'PENDING' || docsCheck.conclusion === 'PENDING') {
+        return { ok: false, message: `PR #${pr.number}: ${docsName} ainda pendente` };
+      }
+    }
+
     const failed = checks.filter((c) => c.state === 'FAILURE' || c.conclusion === 'FAILURE');
     if (failed.length > 0) {
       const names = failed.map((c) => c.name || c.context || 'check').join(', ');

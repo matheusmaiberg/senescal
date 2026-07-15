@@ -3,11 +3,11 @@ feature: "sync-fluxo-fixes"
 type: status
 title: "Sync Fluxo Fixes — Status"
 status: not-started  # draft | not-started | in-progress | blocked | shipped | done
-owner: ""     # quem decide o que está bloqueado por decisão de negócio
+owner: "Matheus Maiberg"     # quem decide o que está bloqueado por decisão de negócio
 updated: "2026-07-15" # YYYY-MM-DD (última edição)
 created: "2026-07-15" # YYYY-MM-DD (não muda)
 branch: "worktree-sync-fluxo-fixes"   # branch de trabalho
-prefix: ""   # prefixo EARS
+prefix: "SFF"   # prefixo EARS
 depends_on: []       # wikilinks BASENAME: ["[[payments-production]]"] — NÃO use "[[.../status]]" (não resolve). Alimenta o graph.
 required_by: []      # idem — quem espera por esta feature
 aliases: ["sync-fluxo-fixes-status"]

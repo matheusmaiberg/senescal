@@ -135,6 +135,9 @@ function checkMarkdownLocation() {
     // Arquivos de configuração do Claude Code são permitidos
     if (file.startsWith('.claude/')) continue;
 
+    // Templates versionados (ex.: specs do prismanage) são permitidos
+    if (file.includes('/templates/') && file.endsWith('.md')) continue;
+
     // Verifica se está dentro de docs/
     const fullPath = path.join(repoRoot, file);
     const relativeToDocs = path.relative(docsDir, fullPath);
@@ -185,12 +188,41 @@ function step(name, fn) {
   }
 }
 
-// 📋 Convenções de documentos (severity: warn — educa, não bloqueia)
+// 📋 Convenções de documentos
+// Severity diferenciada: error bloqueia, warn apenas educa.
 step('📋 Convenções de documentos...', () => {
+  const manageScript = path.join(P.scripts, 'bin', 'prismanage.mjs');
+  let output = '';
+  let parsed = null;
   try {
-    const manageScript = path.join(P.scripts, 'bin', 'prismanage.mjs');
-    execSync(`node "${manageScript}" docs check conventions`, { stdio: 'inherit' });
-  } catch { /* warn-only */ }
+    output = execSync(`node "${manageScript}" docs check conventions --json`, {
+      encoding: 'utf-8',
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+  } catch (err) {
+    // Mesmo em falha, tentamos parsear o JSON do stdout.
+    output = err.stdout?.toString?.() ?? '';
+  }
+
+  try {
+    parsed = JSON.parse(output);
+  } catch {
+    return ['não foi possível parsear o resultado de docs check conventions'];
+  }
+
+  const status = parsed?.status;
+  if (status === 'error') {
+    const items = parsed.results?.filter((r) => !r.ok && r.severity === 'error') ?? [];
+    return items.map((r) => r.message ?? 'violação de convenção');
+  }
+
+  if (status === 'warn') {
+    const items = parsed.results?.filter((r) => !r.ok && r.severity === 'warn') ?? [];
+    for (const item of items) {
+      log.warn(`  ⚠ ${item.message ?? 'aviso de convenção'}`);
+    }
+  }
+
   return [];
 });
 

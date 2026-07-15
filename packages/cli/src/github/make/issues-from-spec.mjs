@@ -123,6 +123,42 @@ function issueBodyFile(body) {
   return path;
 }
 
+/**
+ * Atualiza os campos `issue` e `milestone` no frontmatter de status.md.
+ * Preserva formatação, comentários e ordem dos outros campos.
+ */
+function updateStatusFrontmatter(statusPath, { issueNumber, milestoneTitle }) {
+  let content;
+  try { content = readFileSync(statusPath, 'utf8'); } catch { return false; }
+
+  const fmMatch = content.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+  if (!fmMatch) return false;
+
+  let fm = fmMatch[1];
+
+  // Atualiza ou insere issue
+  if (/^issue\s*:/m.test(fm)) {
+    fm = fm.replace(/^(issue\s*:\s*).*/m, `$1${issueNumber}`);
+  } else {
+    fm += `\nissue: ${issueNumber}`;
+  }
+
+  // Atualiza ou insere milestone
+  if (milestoneTitle) {
+    if (/^milestone\s*:/m.test(fm)) {
+      fm = fm.replace(/^(milestone\s*:\s*).*/m, `$1"${milestoneTitle}"`);
+    } else {
+      fm += `\nmilestone: "${milestoneTitle}"`;
+    }
+  }
+
+  const newContent = content.replace(/^---\r?\n[\s\S]*?\r?\n---/, `---\n${fm.trim()}\n---`);
+  try {
+    writeFileSync(statusPath, newContent, 'utf8');
+    return true;
+  } catch { return false; }
+}
+
 function createIssue({ title, body, labels, assignee, milestoneTitle }) {
   const tmp = issueBodyFile(body);
   try {
@@ -362,6 +398,17 @@ export default {
       log.info(`Issue pai criada: #${parent.number}`);
       const board = await addToBoard(parent.id, parent.number, log);
       warnings.push(...board.warnings);
+    }
+
+    // Sincroniza issue/milestone de volta no status.md
+    const statusUpdated = updateStatusFrontmatter(statusPath, {
+      issueNumber: parent.number,
+      milestoneTitle,
+    });
+    if (statusUpdated) {
+      log.info(`status.md atualizado: issue=${parent.number}${milestoneTitle ? `, milestone="${milestoneTitle}"` : ''}`);
+    } else {
+      warnings.push('Não foi possível atualizar o frontmatter de status.md');
     }
 
     // ── Sub-issues ─────────────────────────────────────────────────────────────

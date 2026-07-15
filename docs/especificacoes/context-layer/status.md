@@ -4,9 +4,9 @@ type: status
 title: "Context Layer — Status"
 status: not-started  # draft | not-started | in-progress | blocked | shipped | done
 owner: "Matheus Maiberg"     # quem decide o que está bloqueado por decisão de negócio
-updated: "2026-07-13" # YYYY-MM-DD (última edição)
+updated: "2026-07-15" # YYYY-MM-DD (última edição)
 created: "2026-07-13" # YYYY-MM-DD (não muda)
-branch: "master"   # branch de trabalho
+branch: "agent/context-layer"   # branch de trabalho
 prefix: "CTX"   # prefixo EARS
 depends_on: []       # wikilinks BASENAME: ["[[payments-production]]"] — NÃO use "[[.../status]]" (não resolve). Alimenta o graph.
 required_by: []      # idem — quem espera por esta feature
