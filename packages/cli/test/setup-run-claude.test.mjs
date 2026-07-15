@@ -71,7 +71,7 @@ function walkFiles(dir, acc = []) {
   return acc;
 }
 
-test('(a) instalação limpa cria os 5 arquivos de hook', async () => {
+test('(a) instalação limpa cria os 6 arquivos de hook', async () => {
   const dir = tmpDir('src-hooks-files-');
   try {
     writeCanonical(dir, { repo: { owner: 'a', name: 'b' } });
@@ -86,7 +86,7 @@ test('(a) instalação limpa cria os 5 arquivos de hook', async () => {
   } finally { fsSync.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('(b) settings.json recebe os 5 blocos de hook nos eventos certos', async () => {
+test('(b) settings.json recebe os 6 blocos de hook nos eventos certos', async () => {
   const dir = tmpDir('src-hooks-settings-');
   try {
     writeCanonical(dir, { repo: { owner: 'a', name: 'b' } });
