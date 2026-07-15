@@ -43,7 +43,7 @@ jobs:
         run: |
           node - <<'NODE'
           const fs = require('fs');
-          const { execSync } = require('child_process');
+          const { spawnSync } = require('child_process');
 
           const raw = fs.readFileSync('audit.json', 'utf8');
           const data = JSON.parse(raw);
@@ -110,14 +110,11 @@ jobs:
           const bodyFile = `audit-body-${process.pid}.md`;
           fs.writeFileSync(bodyFile, body, 'utf8');
 
-          const assignee = '${{ vars.DOCS_AUDIT_ASSIGNEE || github.repository_owner }}';
           const args = ['issue', 'create', '--title', title, '--body-file', bodyFile];
-          if (assignee) {
-            args.push('--assignee', assignee);
-          }
 
           try {
-            const url = execSync('gh ' + args.map((a) => `"${a.replace(/"/g, '\\"')}"`).join(' '), { encoding: 'utf8' }).trim();
+            const { stdout } = spawnSync('gh', args, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
+            const url = (stdout || '').trim();
             console.log('Issue criada:', url);
           } finally {
             try { fs.unlinkSync(bodyFile); } catch { /* ignore */ }
