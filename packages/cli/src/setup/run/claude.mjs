@@ -35,6 +35,7 @@ import fsSync from 'node:fs';
 import nodePath from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { PACKAGE_ROOT } from '../../_engine/root.mjs';
+import { generateClaudeIndices } from './claude-index.mjs';
 import { loadManageConfig } from '#lib/manage-config';
 import { mergeManagedEnv, toSettingsEnv } from '#lib/provider-env';
 import { resolveProvider } from '#lib/providers';
@@ -269,6 +270,23 @@ export default {
     }
 
     // -------------------------------------------------------------------------
+    // Índices consolidados: agents.md e claude.md (auto-detect a partir dos
+    // templates; derivados — sempre regenerados, salvo em dry-run).
+    // -------------------------------------------------------------------------
+    const indexResult = generateClaudeIndices({
+      templatesDir: TEMPLATES_DIR,
+      root: paths.root,
+      subs,
+      dryRun,
+      overwrite,
+    });
+    const agentsRel = nodePath.relative(paths.root, indexResult.agents.path).split(nodePath.sep).join('/');
+    const claudeRel = nodePath.relative(paths.root, indexResult.claude.path).split(nodePath.sep).join('/');
+    const indexMsg = dryRun
+      ? `índices: adicionaria ${agentsRel} e ${claudeRel}`
+      : `índices: ${agentsRel} e ${claudeRel} regenerados`;
+
+    // -------------------------------------------------------------------------
     // Fuso horário (desacoplado): carimba env.TZ no settings.local.json — camada
     // MÁQUINA-local do Claude Code, jamais no settings.json compartilhado (não
     // vaza o fuso de um dev para o time). Toda a lógica vive em lib/timezone.mjs.
@@ -294,7 +312,7 @@ export default {
     return {
       ok: true,
       dry_run: dryRun,
-      message: `${prefix}${created.length} arquivo(s) ${dryRun ? 'seriam criados' : 'criados'}, ${skipped.length} pulado(s); ${settingsMsg}`,
+      message: `${prefix}${created.length} arquivo(s) ${dryRun ? 'seriam criados' : 'criados'}, ${skipped.length} pulado(s); ${settingsMsg}; ${indexMsg}`,
       fix_hint: stale.length
         ? `${stale.length} agent(s) desatualizado(s) vs a versão ${subs.PRISMANAGE_VERSION} do CLI — rode com --overwrite para atualizar`
         : (skipped.length && !overwrite ? 'use --overwrite para sobrescrever os pulados' : (warnings[0] || null)),
@@ -303,6 +321,7 @@ export default {
         ...(skipped.length ? [`pulados (já existem): ${skipped.join(', ')}`] : []),
         ...(stale.length ? [`⚠️ desatualizados (instalado ≠ template): ${stale.join(', ')}`] : []),
         settingsMsg,
+        indexMsg,
         ...(vscodeMsg ? [vscodeMsg] : []),
         ...(tzMsg ? [tzMsg] : []),
         `substituições: REPO=${subs.REPO || '(vazio)'}`,
