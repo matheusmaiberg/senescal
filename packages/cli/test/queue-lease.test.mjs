@@ -2,13 +2,16 @@
  * test/queue-lease.test.mjs — lease-aware queue selection (issue #114)
  *
  * Garante que issues já reservadas por outra sessão (pipeline in-flight) não
- * sejam re-escolhidas como próxima pelo `github check queue`.
+ * sejam re-escolhidas como próxima pelo `github check queue`, e que `sync start`
+ * recuse reclaim de issue em andamento.
  */
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { pickNext, buildQueueNextCommand, IN_FLIGHT } from '../src/github/check/queue.mjs';
+import { pickNext, buildQueueNextCommand, buildStatusFlag } from '../src/github/check/queue.mjs';
+import { IN_FLIGHT } from '../src/github/lib/playbook.mjs';
+import { checkLeaseConflict } from '../src/github/sync/start.mjs';
 
 function item(overrides = {}) {
   return {
@@ -72,4 +75,54 @@ test('pickNext + buildQueueNextCommand: quando só restam in-flight, next é nul
     allInFlight: allReadyInFlight,
   });
   assert.ok(cmd.includes('em andamento'), `esperava menção a "em andamento", obtido: ${cmd}`);
+});
+
+test('buildStatusFlag: prioridade in_flight > escalated > playbook > ready > bloqueada', () => {
+  assert.ok(
+    buildStatusFlag(item({ in_flight: true, pipeline_state: 'implementing' })).includes('EM ANDAMENTO'),
+    'in_flight deve ter prioridade máxima',
+  );
+  assert.equal(
+    buildStatusFlag(item({ pipeline_state: 'escalated', playbook_ok: true, ready: true })),
+    ' [ESCALADA]',
+    'escalated deve ter sufixo próprio mesmo se ready',
+  );
+  assert.ok(
+    buildStatusFlag(item({ playbook_ok: false, playbook_missing: ['falta gates'] })).includes('playbook incompleto'),
+  );
+  assert.equal(buildStatusFlag(item({ ready: true })), ' [READY]');
+  assert.ok(
+    buildStatusFlag(item({ ready: false, open_blockers: [5] })).includes('bloqueada por #5'),
+  );
+});
+
+test('checkLeaseConflict: recusa quando in-flight + worktree ativa', () => {
+  const conflict = checkLeaseConflict({
+    pipelineState: 'implementing',
+    worktree: { path: '/worktrees/114' },
+    force: false,
+  });
+  assert.equal(conflict?.ok, false);
+  assert.ok(conflict?.message.includes('em andamento'));
+});
+
+test('checkLeaseConflict: permite quando force=true', () => {
+  assert.equal(
+    checkLeaseConflict({ pipelineState: 'implementing', worktree: { path: '/worktrees/114' }, force: true }),
+    null,
+  );
+});
+
+test('checkLeaseConflict: permite quando estado não é in-flight', () => {
+  assert.equal(
+    checkLeaseConflict({ pipelineState: 'ready', worktree: { path: '/worktrees/114' }, force: false }),
+    null,
+  );
+});
+
+test('checkLeaseConflict: permite quando não há worktree (label pode ser resíduo)', () => {
+  assert.equal(
+    checkLeaseConflict({ pipelineState: 'review', worktree: null, force: false }),
+    null,
+  );
 });

@@ -26,9 +26,7 @@ import {
 import { requireAuth, resolveMilestoneArg } from '../lib/plugin-kit.mjs';
 import { issueRef, truncTitle, firstSentence } from '../lib/text.mjs';
 import { repoPath } from '../lib/config.mjs';
-
-/** Estados de pipeline que indicam issue já reservada por outra sessão. */
-export const IN_FLIGHT = new Set(['implementing', 'fix-1', 'fix-2', 'review']);
+import { IN_FLIGHT } from '../lib/playbook.mjs';
 
 /**
  * Seleciona a próxima issue elegível da fila: pronta, playbook ok e não em
@@ -38,6 +36,28 @@ export const IN_FLIGHT = new Set(['implementing', 'fix-1', 'fix-2', 'review']);
  */
 export function pickNext(queue) {
   return queue.find((i) => i.ready && i.playbook_ok && !i.in_flight) ?? null;
+}
+
+/**
+ * Monta o sufixo de status exibido ao lado de cada issue na fila.
+ * Pura — testável sem rede.
+ * @param {{ in_flight: boolean, pipeline_state: string|null, playbook_ok: boolean, playbook_missing: string[], ready: boolean, open_blockers: number[] }} i
+ * @returns {string}
+ */
+export function buildStatusFlag(i) {
+  if (i.in_flight) {
+    return ` [EM ANDAMENTO — pipeline:${i.pipeline_state}, outra sessão]`;
+  }
+  if (i.pipeline_state === 'escalated') {
+    return ' [ESCALADA]';
+  }
+  if (!i.playbook_ok) {
+    return ` [playbook incompleto: ${i.playbook_missing.join('; ')}]`;
+  }
+  if (i.ready) {
+    return ' [READY]';
+  }
+  return ` [bloqueada por ${i.open_blockers.map((d) => `#${d}`).join(',')}]`;
 }
 
 /**
@@ -257,13 +277,7 @@ export default {
     const details = queue.map((i) => {
       const deps = i.depends_on.length ? `deps: ${i.depends_on.map((d) => `#${d}`).join(',')}` : 'sem deps';
       const state = i.pipeline_state ? ` {${i.pipeline_state}}` : '';
-      const flag = i.in_flight
-        ? ` [EM ANDAMENTO — pipeline:${i.pipeline_state}, outra sessão]`
-        : !i.playbook_ok
-          ? ` [playbook incompleto: ${i.playbook_missing.join('; ')}]`
-          : i.ready
-            ? ' [READY]'
-            : ` [bloqueada por ${i.open_blockers.map((d) => `#${d}`).join(',')}]`;
+      const flag = buildStatusFlag(i);
       return `#${i.number} ${i.title} — ${deps}${state}${flag}`;
     });
     if (umbrellas.length) details.push(`guarda-chuva ignoradas: ${umbrellas.map((u) => `#${u.number}`).join(', ')}`);

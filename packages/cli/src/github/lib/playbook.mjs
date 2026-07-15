@@ -186,6 +186,9 @@ export function expandEarsRanges(text) {
 /** Estados válidos do pipeline por issue — retomável após crash de workflow. */
 export const PIPELINE_STATES = ['spec', 'ready', 'implementing', 'fix-1', 'fix-2', 'review', 'escalated'];
 
+/** Estados que indicam issue já reservada por outra sessão (lease in-flight). */
+export const IN_FLIGHT = new Set(['implementing', 'fix-1', 'fix-2', 'review']);
+
 // ─── REST (recebem owner/name — wrappers injetam config) ────────────────────
 
 /**
