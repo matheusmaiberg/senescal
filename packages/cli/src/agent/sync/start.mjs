@@ -2,19 +2,25 @@
  * agent/sync/start.mjs — Cria um agente: branch + worktree isolada.
  *
  * Comando: prismanage agent sync start <nome> [--base <ref>] [--task "descrição"]
- *          [--install] [--no-env]
+ *          [--install] [--no-env] [--feature <slug>] [--owner "..."] [--prefix ...]
  *
  * Cada agente trabalha numa worktree própria (worktrees/<nome>) na branch
  * agent/<nome>, sem atropelar o working dir principal nem outros agentes.
  *
- * --install   : após criar a worktree, roda `pnpm install --prefer-offline`
- *               e, se prisma/schema.prisma existir, `pnpm exec prisma generate`.
- *               Streaming da última linha; falha = warn (worktree fica criada).
- * --no-env    : desliga a cópia automática de .env da raiz para a worktree.
- *               Por default, copia se .env existir na raiz e NÃO existir na worktree.
+ * --feature : scaffolda/valida a spec em docs/especificacoes/<slug>/ no momento
+ *             da criação da worktree. Aborta se a spec existir com metadados
+ *             corrompidos (branch=master/main, owner="", prefix="").
+ * --owner   : dono da spec (usado com --feature).
+ * --prefix  : prefixo EARS da spec (usado com --feature).
+ * --install : após criar a worktree, roda `pnpm install --prefer-offline`
+ *             e, se prisma/schema.prisma existir, `pnpm exec prisma generate`.
+ *             Streaming da última linha; falha = warn (worktree fica criada).
+ * --no-env  : desliga a cópia automática de .env da raiz para a worktree.
+ *             Por default, copia se .env existir na raiz e NÃO existir na worktree.
  */
 
 import { existsSync, writeFileSync, readFileSync, mkdirSync, copyFileSync } from 'node:fs';
+import nodePath from 'node:path';
 import { join, isAbsolute, dirname } from 'node:path';
 import { spawn } from 'node:child_process';
 import {
@@ -29,6 +35,8 @@ import {
 import { freshBaseRef } from '../../lib/git.mjs';
 import { generateNonce, claimSession } from '../lib/session.mjs';
 import { provisionNodeModules } from '../lib/node-modules-link.mjs';
+import { specsConfig } from '#lib/specs';
+import docsMakeSpec from '../../docs/make/spec.mjs';
 
 // ─── helpers de install ───────────────────────────────────────────────────────
 
@@ -133,6 +141,79 @@ async function runInstall({ wtPath, repoRoot: _repoRoot, log }) {
   return details;
 }
 
+/**
+ * Parser mínimo de frontmatter YAML (formato --- ... ---).
+ * Só suporta chave: valor simples — suficiente para validar metadados de spec.
+ */
+function parseFrontmatter(text) {
+  const data = {};
+  const m = text.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+  if (!m) return data;
+  for (const line of m[1].split(/\r?\n/)) {
+    const kv = line.match(/^(\S[^:]*?)\s*:\s*(.+)$/);
+    if (!kv) continue;
+    let v = kv[2].trim().replace(/\s+#.*$/, '').trim();
+    v = v.replace(/^["']|["']$/g, '');
+    data[kv[1].trim()] = v;
+  }
+  return data;
+}
+
+function isEmptyOrPlaceholder(val) {
+  if (val === undefined || val === null) return true;
+  const s = String(val).trim();
+  if (s === '' || s === 'null' || s === 'undefined' || s === '""' || s === "''") return true;
+  return /^(\{|\[)?\s*(TODO|FIXME|XXX|tbd|n\/a)\s*(\}|\])?$/i.test(s);
+}
+
+/**
+ * Garante que a spec da feature exista e tenha metadados válidos.
+ * Se não existir, scaffolda via docs/make/spec.
+ * Se existir com metadados corrompidos (branch=master/main, owner/prefix vazio),
+ * aborta para evitar propagar dados ruins.
+ */
+async function ensureSpec(ctx, { feature, branch, owner, prefix }) {
+  const { log, paths } = ctx;
+  const cfg = specsConfig(ctx);
+  const specDir = nodePath.join(paths.root, cfg.root, feature);
+  const statusFile = nodePath.join(specDir, cfg.frontmatter_file);
+
+  if (existsSync(statusFile)) {
+    let content;
+    try { content = readFileSync(statusFile, 'utf8'); } catch { content = ''; }
+    const fm = parseFrontmatter(content);
+    const invalid = [];
+
+    const fmBranch = String(fm.branch ?? '').trim();
+    if (!fmBranch || fmBranch.toLowerCase() === 'master' || fmBranch.toLowerCase() === 'main') {
+      invalid.push(`branch="${fmBranch || ''}"`);
+    }
+    if (isEmptyOrPlaceholder(fm.owner)) invalid.push(`owner="${fm.owner ?? ''}"`);
+    if (isEmptyOrPlaceholder(fm.prefix)) invalid.push(`prefix="${fm.prefix ?? ''}"`);
+
+    if (invalid.length) {
+      return {
+        ok: false,
+        message: `Spec "${feature}" existe em ${nodePath.relative(paths.root, specDir).replace(/\\/g, '/')} mas tem metadados corrompidos: ${invalid.join(', ')}`,
+        fix_hint: `Corrija o frontmatter de ${cfg.frontmatter_file} ou use --overwrite em docs make spec.`,
+      };
+    }
+    return { ok: true, existed: true, message: `Spec "${feature}" já existe e está íntegra` };
+  }
+
+  const specCtx = {
+    log,
+    paths,
+    config: ctx.config,
+    args: {
+      dryRun: false,
+      positional: [feature],
+      flags: { owner: owner ?? '', prefix: prefix ?? '', branch: branch ?? '' },
+    },
+  };
+  return docsMakeSpec.run(specCtx);
+}
+
 export default {
   name: 'agent-sync-start',
   description: 'Cria uma branch + worktree isolada para um agente trabalhar em paralelo',
@@ -162,6 +243,17 @@ export default {
     const doInstall = flags.install === true;
     const noEnv = flags['no-env'] === true;
     const noNodeModules = flags['no-node-modules'] === true;
+    const feature = typeof flags.feature === 'string' ? flags.feature.trim() : '';
+    const specOwner = typeof flags.owner === 'string' ? flags.owner.trim() : '';
+    const specPrefix = typeof flags.prefix === 'string' ? flags.prefix.trim() : '';
+
+    if (feature && !/^[a-z0-9-]+$/.test(feature)) {
+      return {
+        ok: false,
+        message: `--feature deve ser kebab-case: "${feature}"`,
+        fix_hint: 'Ex.: context-layer, payments-production',
+      };
+    }
 
     if (branchExists(ctx, branch)) {
       return {
@@ -185,6 +277,7 @@ export default {
           `Branch: ${branch} (a partir de ${baseLabel})`,
           `Worktree: ${wtPath}`,
           task ? `Tarefa: ${task}` : 'Sem descrição de tarefa',
+          feature ? `Spec: docs/especificacoes/${feature}/ (${specOwner ? `owner="${specOwner}"` : 'owner padrão'}; ${specPrefix ? `prefix="${specPrefix}"` : 'prefix padrão'}; branch="${branch}")` : null,
           doInstall ? 'pnpm install --prefer-offline (+ prisma generate se schema existir)' : null,
         ].filter(Boolean),
       };
@@ -205,6 +298,36 @@ export default {
     }
 
     registrySet(ctx, name, { base, task, branch, path: wtPath, createdAt: new Date().toISOString() });
+
+    // Acumula detalhes opcionais (.env, node_modules, install, spec) p/ exibir no final.
+    const extraDetails = [];
+
+    // ── Spec bootstrap (opcional, via --feature) ───────────────────────────────
+    // Cria ou valida a spec no momento do nascimento do agente, eliminando
+    // placeholders vazios na origem.
+    if (feature) {
+      const specResult = await ensureSpec(ctx, {
+        feature,
+        branch,
+        owner: specOwner,
+        prefix: specPrefix,
+      });
+      if (!specResult.ok) {
+        // Não removemos a worktree — o chamador decide se quer preservar ou
+        // destruir. Retornamos erro claro com instrução.
+        return {
+          ok: false,
+          message: specResult.message,
+          fix_hint: specResult.fix_hint,
+          details: [
+            `Worktree criada em ${wtPath}`,
+            `Branch ${branch} criada`,
+            'Corrija a spec e reexecute, ou remova a worktree manualmente.',
+          ],
+        };
+      }
+      extraDetails.push(`spec: ${specResult.message}`);
+    }
 
     // .agent-owner: marca a posse da worktree com nonce único por sessão.
     // O pre-commit BLOQUEIA commits de qualquer sessão que não possua o nonce
@@ -242,7 +365,6 @@ export default {
     } catch { /* best-effort — não impede a criação da worktree */ }
 
     // ── Cópia de .env (best-effort, default ativo; --no-env desliga) ──────────
-    const extraDetails = [];
     if (!noEnv) {
       const rootEnv = join(paths.root, '.env');
       const wtEnv = join(wtPath, '.env');
