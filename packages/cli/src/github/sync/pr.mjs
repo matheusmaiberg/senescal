@@ -31,20 +31,9 @@ import { getCurrentBranch, sh } from '../lib/sh.mjs';
 import { STATUS_OPTIONS, PROJECT_NUMBER } from '../lib/config.mjs';
 import { assertNonEmpty } from '../../lib/validation.mjs';
 import { resolveFeatureDir } from '#lib/specs';
-import { getActiveMilestone } from '../lib/milestones.mjs';
-import { parsePrNumber } from '../lib/sync-helpers.mjs';
+import { getActiveMilestone, setMilestone } from '../lib/milestones.mjs';
+import { parsePrNumber, parseTasksForPR, choosePRMilestone } from '../lib/sync-helpers.mjs';
 import { buildSpecChecklist } from '../../lib/spec-to-pr.mjs';
-
-/**
- * Extrai linhas de tarefas (checkboxes) de um tasks.md.
- * Retorna null se não houver tarefas.
- */
-function parseTasksForPR(tasksContent) {
-  const lines = tasksContent.split(/\r?\n/);
-  const taskLines = lines.filter((l) => /^\s*[-*]\s+\[[ xX~!]\]/.test(l));
-  if (taskLines.length === 0) return null;
-  return taskLines.map((l) => l.trim()).join('\n');
-}
 
 /**
  * Extrai o número da issue do nome da branch, seguindo o padrão do projeto
@@ -59,9 +48,15 @@ export function parseIssueNumberFromBranch(branch) {
   return m ? Number(m[1]) : null;
 }
 
-function buildPRBody(issue, meta, tasksContent, specChecklist) {
+export function buildPRBody(issue, meta, tasksContent, opts = {}) {
+  const { customBody, specChecklist } = opts;
   const lines = [`Closes #${issue.number}`];
-  if (meta.body?.trim()) {
+
+  // CASO 6: --body-file preserva o body que o usuário preparou como corpo
+  // principal. Sem --body-file, cai no body da issue (Contexto).
+  if (customBody && customBody.trim()) {
+    lines.push('', customBody.trim());
+  } else if (meta.body?.trim()) {
     lines.push('', '## Contexto', '', meta.body.trim());
   }
 
@@ -193,6 +188,18 @@ export default {
       /* best-effort: sem tasks.md continua com body padrão */
     }
 
+    // CASO 6: --body-file preserva o body que o usuário preparou (prepend Closes #N + tasks)
+    const bodyFileFlag = args.flags['body-file'];
+    let customBody = '';
+    if (bodyFileFlag) {
+      try {
+        customBody = readFileSync(bodyFileFlag, 'utf8');
+        log.info(`Body custom lido de --body-file: ${bodyFileFlag}`);
+      } catch (err) {
+        return { ok: false, message: `Não foi possível ler --body-file "${bodyFileFlag}": ${err.message}`, fix_hint: 'Confira o caminho do arquivo de body' };
+      }
+    }
+
     if (dryRun) {
       log.warn('Modo --dry-run: nenhuma ação executada');
       return {
@@ -202,6 +209,8 @@ export default {
         details: [
           `Push da branch: ${branch}`,
           `Criar PR: "${issue.title}" → ${integ}${meta.labels.length ? ` [${meta.labels.join(', ')}]` : ''}`,
+          customBody ? `Body: custom (--body-file ${bodyFileFlag})` : 'Body: padrão (issue)',
+          specChecklist ? 'Checklist da spec será incluído' : 'Checklist da spec não disponível',
           `Mover para "Review" no projeto #${PROJECT_NUMBER}`,
         ],
       };
@@ -213,7 +222,7 @@ export default {
 
     // Criar PR com body via arquivo temporário (evita injection)
     log.info('Criando pull request...');
-    const prBody = buildPRBody(issue, meta, tasksContent, specChecklist);
+    const prBody = buildPRBody(issue, meta, tasksContent, { customBody, specChecklist });
     const bodyFile = join(tmpdir(), `pr-body-${process.pid}.md`);
     writeFileSync(bodyFile, prBody, 'utf-8');
 
@@ -237,14 +246,15 @@ export default {
     }
     log.info(`PR criado: ${prUrl}`);
 
-    // Aplicar milestone no PR: prioridade para o milestone ativo local,
-    // fallback para o milestone já atribuído à issue.
-    const activeMilestone = getActiveMilestone();
-    const milestoneToApply = activeMilestone ?? meta.milestone;
+    // Aplicar milestone no PR: prioriza o milestone da ISSUE resolvida; só cai
+    // no ativo do contexto se a issue não tiver um (CASO 2). Via REST PATCH
+    // issues/<n> (PR = issue p/ milestone) — evita gh pr edit --milestone, que
+    // aciona GraphQL de Projects classic deprecado (CASO 3).
+    const milestoneToApply = choosePRMilestone(meta.milestone, getActiveMilestone());
     if (milestoneToApply) {
-      log.info(`Aplicando milestone "${milestoneToApply.title}" no PR...`);
+      log.info(`Aplicando milestone "${milestoneToApply.title}" (#${milestoneToApply.number}) no PR...`);
       try {
-        sh('gh', ['pr', 'edit', String(prNumber), '--milestone', milestoneToApply.title], { cwd: repoRoot });
+        setMilestone(prNumber, milestoneToApply.number);
       } catch (err) {
         log.warn(`Não foi possível aplicar milestone no PR: ${err.message}`);
       }

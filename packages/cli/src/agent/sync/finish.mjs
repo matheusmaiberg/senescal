@@ -10,6 +10,7 @@
 
 import { join } from 'node:path';
 import { rmSync, existsSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import {
   validateName,
   branchExists,
@@ -23,6 +24,23 @@ import {
 } from '../lib/worktree.mjs';
 import { readOwnerNonce, revokeSession } from '../lib/session.mjs';
 
+function runDocsCheckConventions(repoRoot) {
+  const res = spawnSync(
+    'node',
+    [join(repoRoot, 'packages/cli/bin/prismanage.mjs'), 'docs', 'check', 'conventions', '--json'],
+    { cwd: repoRoot, encoding: 'utf-8', timeout: 30000 }
+  );
+  if (res.status !== 0 || !res.stdout.trim()) {
+    return { ok: false, status: 'error', message: 'Não foi possível rodar docs check conventions' };
+  }
+  try {
+    const data = JSON.parse(res.stdout);
+    return { ok: data.status !== 'error', status: data.status, message: data.results?.[0]?.message ?? '' };
+  } catch {
+    return { ok: false, status: 'error', message: 'Falha ao parsear resultado de docs check conventions' };
+  }
+}
+
 export default {
   name: 'agent-sync-finish',
   description: 'Integra a branch do agente e encerra (remove worktree + apaga branch)',
@@ -32,6 +50,7 @@ export default {
   async run(ctx) {
     const name = ctx.args.positional[0];
     const { dryRun, flags } = ctx.args;
+    const { log, paths } = ctx;
     const force = flags.force === true;
     const cfg = agentConfig(ctx);
 
@@ -51,6 +70,20 @@ export default {
         details: [`staged ${wtSt.staged} · modificados ${wtSt.modified} · novos ${wtSt.untracked}`],
         fix_hint: 'Commite na worktree antes de encerrar, ou use --force pra descartar as pendências.',
       };
+    }
+
+    // ── Gate de documentação ───────────────────────────────────────────────────
+    // docs check conventions deve passar (sem error) antes de integrar.
+    const docsCheck = runDocsCheckConventions(ctx.paths.root);
+    if (!docsCheck.ok) {
+      return {
+        ok: false,
+        message: `Documentação não passou em conventions (${docsCheck.status}): ${docsCheck.message}`,
+        fix_hint: 'Corrija as violações de docs antes de encerrar: prismanage docs check conventions',
+      };
+    }
+    if (docsCheck.status === 'warn') {
+      log.warn('docs check conventions reportou avisos, mas nenhum error — prosseguindo.');
     }
 
     if (dryRun) {
