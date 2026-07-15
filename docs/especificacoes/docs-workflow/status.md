@@ -9,6 +9,7 @@ created: "2026-07-15"
 branch: "agent/docs-workflow"
 prefix: "DOC"
 issue: 85
+pr: 102
 milestone: "docs-workflow/f1"
 labels: ["spec", "docs-workflow"]
 depends_on: []
@@ -22,7 +23,7 @@ tags: [spec, status]
 
 ## TL;DR
 
-Fase 1 (gating local) implementada na branch `agent/docs-workflow`. `docs check conventions` agora emite severidade por violação (`error` para valores inválidos de frontmatter, `warn` para estrutura incompleta). `pre-commit` bloqueia em `error` e avisa em `warn`. `docs check prds` agora roda no `pre-push`.
+Fase 1 (gating local) implementada e em review: [PR #102](https://github.com/matheusmaiberg/prismanage.ai/pull/102). `docs check conventions` agora emite severidade por violação (`error` para valores inválidos de frontmatter, `warn` para estrutura incompleta). `pre-commit` bloqueia em `error` e avisa em `warn`. `docs check prds` agora roda no `pre-push`.
 
 ## Feito ✅
 - [x] Criar spec `docs/especificacoes/docs-workflow/` — `prd.md` preenchido com problema, solução, fases e riscos.
@@ -35,9 +36,10 @@ Fase 1 (gating local) implementada na branch `agent/docs-workflow`. `docs check 
 - [x] **TG-01 (#86):** severidade diferenciada em `docs check conventions`.
 - [x] **TG-02 (#87):** `pre-commit` bloqueia em `error` e avisa em `warn`.
 - [x] **TG-03 (#88):** `docs check prds` no `pre-push`.
+- [x] Commit e push da Fase 1.
 
 ## Em progresso 🔄
-- [ ] Revisão final e commit da Fase 1.
+- [ ] [PR #102](https://github.com/matheusmaiberg/prismanage.ai/pull/102) em review.
 
 ## Falta ⏳
 - [ ] Implementar TG-04 a TG-14 conforme prioridade definida em [tasks.md](tasks.md).
