@@ -269,6 +269,19 @@ step('🔍 console.log de debug (staged)...', () => {
   return errors;
 });
 
+// 🚧 Marcadores de conflito de merge NÃO-resolvidos — bloqueia na origem (commit
+// local), antes de chegar a PR. Script separado (check-conflict-markers.mjs) com
+// função pura exportada p/ teste. Regressão 2026-07: PRs #102→#107 carregaram
+// sync/pr.mjs com 12 marcadores commitados que nenhum gate pegou.
+step('🚧 Marcadores de conflito...', () => {
+  try {
+    execSync('node "' + __dirname + '/check-conflict-markers.mjs"', { stdio: 'inherit' });
+    return [];
+  } catch {
+    return ['marcadores de conflito não-resolvidos (detalhes acima)'];
+  }
+});
+
 // 🎨 Prettier via lint-staged (só se o projeto configura)
 step('🎨 Formatação (lint-staged)...', () => {
   const appPkgPath = fs.existsSync(path.join(APP_DIR, 'package.json'))

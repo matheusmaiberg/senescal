@@ -18,6 +18,7 @@ import { ghCli, getCurrentBranch } from '../lib/sh.mjs';
 import { git, gitConfig } from '../../lib/git.mjs';
 import { classifyPRAction } from '../lib/sync-helpers.mjs';
 import { reconcileMergedPR } from '../lib/reconcile.mjs';
+import { scanDiffForConflictMarkers } from '../lib/conflict-markers.mjs';
 
 function getPRStatus(prNumber) {
   const raw = ghCli([
@@ -73,6 +74,28 @@ export function validatePR(pr, status) {
   }
 
   return { ok: true, action: action.action };
+}
+
+/**
+ * Camada 2: escaneia o diff do PR por marcadores de conflito NÃO-resolvidos antes
+ * do merge. Defesa em profundidade — `mergeable` do GitHub não pega marcadores
+ * commitados como texto (regressão #102→#107). Fail-open: se o diff estiver
+ * indisponível (offline/timeout), NÃO bloqueia — a Camada 1 (pre-commit) já é o
+ * gate duro na origem; aqui só avisamos.
+ */
+function checkPRConflictMarkers(prNumber) {
+  let diff;
+  try {
+    diff = ghCli(['pr', 'diff', String(prNumber)]);
+  } catch (err) {
+    return { ok: true, skipped: true, message: `scan de marcadores pulado (diff indisponível): ${String(err.message || err).split('\n')[0]}` };
+  }
+  const hits = scanDiffForConflictMarkers(diff);
+  if (hits.length) {
+    const where = hits.slice(0, 5).map((h) => `diff:${h.line}`).join(', ');
+    return { ok: false, message: `PR #${prNumber} introduz marcadores de conflito não-resolvidos (${hits.length} ocorr.: ${where})` };
+  }
+  return { ok: true };
 }
 
 export default {
@@ -169,6 +192,16 @@ export default {
       };
     }
     const action = validation.action; // 'merge' | 'reconcile'
+
+    // Camada 2: marcadores de conflito no diff do PR (só ao mergear; reconcile já
+    // passou por isso quando mergeou). Fail-open se o diff estiver indisponível.
+    if (action === 'merge') {
+      const markerCheck = checkPRConflictMarkers(pr.number);
+      if (markerCheck.skipped) log.warn(markerCheck.message);
+      if (!markerCheck.ok) {
+        return { ok: false, message: markerCheck.message, fix_hint: 'Resolva os marcadores de conflito no diff antes de mergear' };
+      }
+    }
 
     if (dryRun) {
       log.warn('Modo --dry-run: nenhuma ação executada');
