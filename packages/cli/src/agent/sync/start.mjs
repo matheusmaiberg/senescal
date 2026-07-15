@@ -31,6 +31,7 @@ import {
   branchExists,
   registrySet,
   git,
+  requireDetachedMain,
 } from '../lib/worktree.mjs';
 import { freshBaseRef } from '../../lib/git.mjs';
 import { generateNonce, claimSession } from '../lib/session.mjs';
@@ -232,6 +233,15 @@ export default {
         message: nameErr,
         fix_hint: 'Uso: prismanage agent sync start <nome> [--base <ref>] [--task "descrição"] [--no-sync]',
       };
+    }
+
+    const force = args.flags?.force === true;
+
+    // Gate master-fixo: só criamos worktree a partir do dir principal detached no
+    // topo da integration branch. Força o operador a deixar a main livre.
+    const detachedGate = requireDetachedMain(ctx, { force });
+    if (detachedGate) {
+      return detachedGate;
     }
 
     const cfg = agentConfig(ctx);

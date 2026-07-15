@@ -9,14 +9,14 @@
  *   rebase/checkout/switch/reset --hard) quando o dir principal esta SUJO — o
  *   caso que gerou o stash-pop conflitante no calendar.tsx.
  *
- *   Gate 2 (comecar isolado): BLOQUEIA INICIAR trabalho (git checkout -b /
- *   switch -c / commit) no dir principal quando ele esta numa BRANCH PROTEGIDA
- *   ou ATRAS da integracao — os sinais de que 2 sessoes vao se atropelar no
- *   mesmo HEAD (foi o que embaralhou os commits do #47: um `git checkout -b` em
- *   cima de master enquanto outra sessao trabalhava). Redireciona para
- *   `agent sync start`, que da uma worktree isolada E registra no radar.
- *   NAO dispara em `dirty` sozinho: ter mudancas nao-commitadas e normal ao
- *   commitar numa worktree solo — esse caso e do Gate 1 (verbos de sync).
+ *   Gate 2 (comecar isolado/detached): BLOQUEIA INICIAR trabalho (git checkout -b /
+ *   switch -c / commit) no dir principal quando ele esta numa BRANCH PROTEGIDA,
+ *   ATRAS da integracao, ou NAO ESTIVER DETACHED no topo dela — os sinais de que
+ *   2 sessoes vao se atropelar no mesmo HEAD (foi o que embaralhou os commits do
+ *   #47: um `git checkout -b` em cima de master enquanto outra sessao trabalhava).
+ *   Redireciona para `agent sync start`, que da uma worktree isolada E registra
+ *   no radar. NAO dispara em `dirty` sozinho: ter mudancas nao-commitadas e normal
+ *   ao commitar numa worktree solo — esse caso e do Gate 1 (verbos de sync).
  *
  * Fail-open: qualquer erro -> exit 0 (permite). So nega com sinais explicitos.
  */
@@ -89,12 +89,14 @@ try {
   }
 
   // Gate 2: iniciar trabalho (branch/commit) no dir principal em branch
-  // protegida ou atras da integracao -> comece isolado.
-  if (starting && (res.signals.onProtected === true || res.signals.behind > 0)) {
+  // protegida, atras da integracao, ou nao detached no topo dela -> comece isolado.
+  if (starting && (res.signals.onProtected === true || res.signals.behind > 0 || res.signals.detached === false)) {
+    const reason = res.signals.detached === false
+      ? `não está detached no topo de ${res.signals.branch || 'master/main'}`
+      : 'risco de colisão multi-sessão — 2 sessões dividem o mesmo HEAD e uma atropela a outra (foi o que embaralhou os commits do #47)';
     deny(
       `prismanage: iniciar trabalho (branch/commit) no working dir PRINCIPAL com ` +
-      `risco de colisão multi-sessão — 2 sessões dividem o mesmo HEAD e uma ` +
-      `atropela a outra (foi o que embaralhou os commits do #47). Comece isolado: ` +
+      `${reason}. Comece isolado: ` +
       `prismanage agent sync start <issue> (worktree própria + registro no radar). ` +
       `Numa worktree isolada este gate não dispara. ${res.fix_hint || ''}`
     );
