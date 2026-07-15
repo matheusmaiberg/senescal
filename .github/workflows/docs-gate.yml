@@ -29,4 +29,5 @@ jobs:
         run: node packages/cli/bin/prismanage.mjs docs check conventions
 
       - name: docs check prds (advisory)
+        continue-on-error: true
         run: node packages/cli/bin/prismanage.mjs docs check prds
