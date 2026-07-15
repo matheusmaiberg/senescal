@@ -67,7 +67,7 @@ try {
       '⚠️ [prismanage] CLI não encontrado no PATH desta máquina — os hooks de ' +
       'sessão (colisão multi-sessão, rehydrate pós /clear) vão rodar mudos até isso ' +
       'ser corrigido.\n' +
-      '→ npm install -g prismanage  (ou, a partir do monorepo: cd packages/cli && npm link)\n'
+      '→ pnpm add -g prismanage  (ou, a partir do monorepo: cd packages/cli && pnpm link --global)\n'
     );
     process.exit(0);
   }

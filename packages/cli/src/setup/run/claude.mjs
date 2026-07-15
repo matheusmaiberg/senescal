@@ -20,8 +20,8 @@
  * Idempotente: pula arquivos que já existem (a menos de --overwrite). O
  * settings.json do Claude é MESCLADO (só adiciona os hooks do prismanage —
  * session-guard/session-rehydrate/pretool-guard/pretool-prismanage-lock/
- * posttool-clear-hint — sem clobberar hooks existentes). --dry-run reporta o
- * que faria sem escrever nada.
+ * pretool-package-manager/posttool-clear-hint — sem clobberar hooks
+ * existentes). --dry-run reporta o que faria sem escrever nada.
  *
  * Pré-requisito: os hooks invocam o comando `prismanage` via PATH (spawnSync
  * com shell:true) — o CLI precisa estar resolvível globalmente na máquina
@@ -157,10 +157,10 @@ export default {
     if (!dryRun && !isPrismanageOnPath()) {
       warnings.push(
         '`prismanage` não resolve no PATH desta máquina — os hooks recém-instalados ' +
-        '(session-guard/session-rehydrate/pretool-guard/pretool-prismanage-lock) vão ' +
-        'rodar mudos até isso ser corrigido: npm install -g prismanage (ou, no ' +
-        'monorepo, cd packages/cli && npm link). Rode "prismanage setup check cli" ' +
-        'pra confirmar.'
+        '(session-guard/session-rehydrate/pretool-guard/pretool-prismanage-lock/' +
+        'pretool-package-manager) vão rodar mudos até isso ser corrigido: ' +
+        'pnpm add -g prismanage (ou, no monorepo, cd packages/cli && pnpm link --global). ' +
+        'Rode "prismanage setup check cli" pra confirmar.'
       );
     }
 
@@ -306,7 +306,7 @@ export default {
         ...(vscodeMsg ? [vscodeMsg] : []),
         ...(tzMsg ? [tzMsg] : []),
         `substituições: REPO=${subs.REPO || '(vazio)'}`,
-        'lembrete: os hooks invocam o comando `prismanage` via PATH — garanta o CLI instalado globalmente (npm install -g prismanage ou npm link)',
+        'lembrete: os hooks invocam o comando `prismanage` via PATH — garanta o CLI instalado globalmente (pnpm add -g prismanage ou pnpm link --global)',
         ...warnings,
       ],
       steps: [],

@@ -131,14 +131,15 @@ Prismanage foi feito para **desenvolvedores solo ou pequenos times** que:
 ## Instalação
 
 ```bash
-npm install -g prismanage
+pnpm add -g prismanage   # ou: npm install -g prismanage
 ```
 
-Ou, para desenvolvimento:
+Ou, para desenvolvimento (o monorepo usa **pnpm**):
 
 ```bash
 git clone https://github.com/matheusmaiberg/prismanage.ai.git
-cd prismanage.ai/packages/cli && npm link
+cd prismanage.ai && pnpm install
+cd packages/cli && pnpm link --global
 ```
 
 ---
