@@ -38,6 +38,7 @@ import { findWorktreeForBranch } from '../../lib/git.mjs';
 import { resolve } from 'node:path';
 import { getActiveMilestone, setIssueMilestone } from '../lib/milestones.mjs';
 import { assertNonEmpty } from '../../lib/validation.mjs';
+import { requireDetachedMain } from '../../agent/lib/worktree.mjs';
 
 /**
  * Verifica se uma issue já está em andamento em outra worktree (lease-aware).
@@ -91,6 +92,14 @@ export default {
     }
 
     const repoRoot = paths.root;
+
+    // Gate master-fixo: agentes só iniciam trabalho no working dir principal se
+    // ele estiver detached no topo da branch de integração. Worktree isolada é
+    // dona da própria árvore e passa direto.
+    const detachedGate = requireDetachedMain(ctx, { force });
+    if (detachedGate) {
+      return detachedGate;
+    }
 
     // Gate opt-in: REQUIRE_MILESTONE bloqueia se não houver milestone ativo
     if (REQUIRE_MILESTONE) {

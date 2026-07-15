@@ -165,6 +165,70 @@ export function branchExists(ctx, branch) {
 }
 
 /**
+ * Verifica se o working dir principal está detached no TOPO da branch de
+ * integração. No modelo master-fixo, agentes só devem iniciar trabalho nesse
+ * estado; isso libera o ref de integração para merges sempre-ff e evita que
+ * sessões paralelas corrompam a main.
+ *
+ * - Worktree isolada (!isMain) -> dono da própria árvore, permite.
+ * - Dir principal attached em qualquer branch -> bloqueia.
+ * - Dir principal detached, mas não no topo da integration branch -> bloqueia.
+ * - force=true -> log.warn e permite (escape hatch).
+ *
+ * @param {object} ctx
+ * @param {{ force?: boolean }} [opts]
+ * @returns {{ ok: false, message: string, fix_hint: string }|null}
+ */
+export function requireDetachedMain(ctx, { force = false } = {}) {
+  const cfg = agentConfig(ctx);
+  const root = ctx.paths.root;
+
+  const wts = listWorktrees(ctx);
+  const isMain = wts.length > 0 && path.resolve(wts[0].path) === path.resolve(root);
+
+  // Worktree isolada: o agente é dono da própria árvore.
+  if (!isMain) return null;
+
+  const branchRes = git(['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: root, allowFail: true });
+  const branch = branchRes.ok && branchRes.stdout ? branchRes.stdout : 'HEAD';
+  const detached = branch === 'HEAD';
+
+  const headRes = git(['rev-parse', 'HEAD'], { cwd: root, allowFail: true });
+  const headSha = headRes.ok ? headRes.stdout.trim() : null;
+
+  const intb = cfg.integrationBranch;
+  const intRes = git(['rev-parse', intb], { cwd: root, allowFail: true });
+  const intSha = intRes.ok ? intRes.stdout.trim() : null;
+
+  const atIntegrationTip = detached && headSha && intSha && headSha === intSha;
+
+  if (atIntegrationTip) return null;
+
+  if (force) {
+    ctx.log?.warn?.(
+      `requireDetachedMain: ignorado via --force (branch=${branch}, head=${headSha?.slice(0, 8) ?? '?'}, ` +
+        `integration=${intb}@${intSha?.slice(0, 8) ?? '?'})`,
+    );
+    return null;
+  }
+
+  let message;
+  let fixHint;
+  if (!detached) {
+    message = `Working dir principal está na branch "${branch}". Agentes devem trabalhar detached no topo de ${intb}.`;
+    fixHint = `Rode "prismanage agent sync detach" para colocar o diretório principal em detached HEAD no topo de ${intb}, ou use uma worktree isolada.`;
+  } else if (!intSha) {
+    message = `Working dir principal está detached, mas a branch de integração "${intb}" não existe localmente.`;
+    fixHint = `Atualize os refs: git fetch origin ${intb}:${intb}.`;
+  } else {
+    message = `Working dir principal está detached, mas não no topo de ${intb} (${intSha.slice(0, 8)}).`;
+    fixHint = `Rode "prismanage agent sync detach" para re-posicionar o diretório principal no topo de ${intb}.`;
+  }
+
+  return { ok: false, message, fix_hint: fixHint };
+}
+
+/**
  * Reconcilia worktrees (fonte da verdade) + registry (metadata) numa lista de
  * agentes. Worktree com branch `agent/*` vira agente; entrada de registry sem
  * worktree vira agente "órfão" (limpável).
