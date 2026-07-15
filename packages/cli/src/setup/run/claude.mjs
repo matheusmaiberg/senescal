@@ -44,6 +44,7 @@ import {
   resolveSessionEnv,
 } from '#lib/models';
 import { provisionVsCodeProfiles } from '../../lib/vscode-profiles.mjs';
+import { provisionTimezone } from '#lib/timezone';
 
 const TEMPLATES_DIR = nodePath.join(PACKAGE_ROOT, 'templates', 'claude');
 const SETTINGS_SNIPPET = 'settings.snippet.json';
@@ -267,6 +268,26 @@ export default {
       settingsMsg = `settings.json: ${parts.join(' + ') || 'sem mudanças'}`;
     }
 
+    // -------------------------------------------------------------------------
+    // Fuso horário (desacoplado): carimba env.TZ no settings.local.json — camada
+    // MÁQUINA-local do Claude Code, jamais no settings.json compartilhado (não
+    // vaza o fuso de um dev para o time). Toda a lógica vive em lib/timezone.mjs.
+    // -------------------------------------------------------------------------
+    let tzMsg = null;
+    try {
+      const tz = provisionTimezone(paths.root, { dryRun, overwrite });
+      if (!tz.tz) {
+        tzMsg = 'fuso: runtime não resolveu um fuso IANA — env.TZ não definido';
+      } else if (tz.changed) {
+        tzMsg = `${dryRun ? '[dry-run] ' : ''}settings.local.json: env.TZ = ${tz.value}`;
+      } else {
+        tzMsg = `settings.local.json: env.TZ já = ${tz.value} (mantido)`;
+      }
+    } catch (e) {
+      warnings.push(`fuso: não foi possível provisionar env.TZ — ${e.message}`);
+      tzMsg = `fuso: falha ao provisionar (${e.message})`;
+    }
+
     const prefix = dryRun ? '[dry-run] ' : '';
     if (!dryRun) log.info(`Recursos Claude provisionados em ${nodePath.join(paths.root, '.claude')}`);
 
@@ -283,6 +304,7 @@ export default {
         ...(stale.length ? [`⚠️ desatualizados (instalado ≠ template): ${stale.join(', ')}`] : []),
         settingsMsg,
         ...(vscodeMsg ? [vscodeMsg] : []),
+        ...(tzMsg ? [tzMsg] : []),
         `substituições: REPO=${subs.REPO || '(vazio)'}`,
         'lembrete: os hooks invocam o comando `prismanage` via PATH — garanta o CLI instalado globalmente (npm install -g prismanage ou npm link)',
         ...warnings,
