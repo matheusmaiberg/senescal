@@ -152,13 +152,16 @@ test('prune (real): remove SÓ dirs vazios/dangling + registro fantasma; nunca t
     assert.match(wtList, /agent\/done/);
     assert.match(wtList, /fix\/issue-9/);
 
-    // Avisos presentes pros itens que exigem ação manual.
+    // Avisos presentes pros itens que exigem ação manual. review-pr-9 é uma
+    // worktree sob .claude/worktrees/ → agora classificada como claude-session
+    // (sessão viva, intocada), não mais como orphan warn (RAD-007).
     const warnNames = r.warnings.map((w) => w.name).sort();
-    assert.deepEqual(warnNames, ['done', 'review-pr-9']);
+    assert.deepEqual(warnNames, ['done']);
     const doneWarning = r.warnings.find((w) => w.name === 'done');
     assert.equal(doneWarning.kind, KIND.STALE);
-    const reviewWarning = r.warnings.find((w) => w.name === 'review-pr-9');
-    assert.equal(reviewWarning.kind, KIND.ORPHAN_UNTRACKED_WORKTREE);
+    // review-pr-9 NÃO consta em warnings nem removed (sessão claude intocada).
+    assert.equal(r.warnings.some((w) => w.name === 'review-pr-9'), false);
+    assert.equal(r.removed.some((x) => x.includes('review-pr-9')), false);
   } finally {
     fsSync.rmSync(root, { recursive: true, force: true });
   }
@@ -209,7 +212,7 @@ test('prune (real): idempotente — 2ª chamada não remove nada de novo, mas ma
     assert.equal(r2.ok, true);
     assert.equal(r2.removed.length, 0);
     assert.equal(r2.failed.length, 0);
-    assert.equal(r2.warnings.length, 2); // done + review-pr-9 continuam pendentes de ação manual
+    assert.equal(r2.warnings.length, 1); // só 'done' (stale); review-pr-9 virou claude-session (intocada)
   } finally {
     fsSync.rmSync(root, { recursive: true, force: true });
   }

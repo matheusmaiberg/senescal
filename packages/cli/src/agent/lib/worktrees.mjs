@@ -33,6 +33,10 @@
  *   - stale                     — worktree git real, branch `agent/*` já
  *                                 mergeada na branch de integração — pronta
  *                                 pra encerrar (`agent sync finish`/`remove`).
+ *   - claude-session            — worktree git real sob `.claude/worktrees/`
+ *                                 com branch fora da convenção `agent/*`: uma
+ *                                 sessão VIVA do Claude Code. NUNCA prunável;
+ *                                 reportada como intocada, não como resíduo.
  *   - orphan-untracked-worktree — worktree git real dentro de `worktrees/` ou
  *                                 `.claude/worktrees/`, mas SEM entrada no
  *                                 registro (registro zerado/perdido, ou
@@ -54,6 +58,7 @@ import path from 'node:path';
 export const KIND = Object.freeze({
   ACTIVE: 'active',
   STALE: 'stale',
+  CLAUDE_SESSION: 'claude-session',
   ORPHAN_UNTRACKED_WORKTREE: 'orphan-untracked-worktree',
   ORPHAN_EMPTY: 'orphan-empty',
   ORPHAN_DANGLING: 'orphan-dangling',
@@ -172,6 +177,27 @@ export function reconcileWorktrees(input = {}) {
     const isMerged = isAgentBranch && merged.has(branch);
     const registered = isAgentBranch && registryByName.has(name);
     if (isAgentBranch) claimedNames.add(name);
+
+    // Sessão VIVA do Claude Code: worktree real sob .claude/worktrees/ com branch
+    // fora de agent/* (RAD-007). NUNCA prunável — reportada como intocada. Antes
+    // caía em orphan-untracked-worktree (warn-only, mas semanticamente "resíduo").
+    if (root === 'claude' && !isAgentBranch) {
+      const mergedNote = branch && merged.has(branch)
+        ? ` — a branch já foi absorvida em "${integrationBranch}"; candidata a encerramento manual (git worktree remove)`
+        : '';
+      items.push({
+        kind: KIND.CLAUDE_SESSION,
+        name,
+        path: wt.path,
+        branch,
+        registered: false,
+        root,
+        reason: branch
+          ? `sessão do Claude Code em "${wt.path}" (branch "${branch}") — worktree viva, não é resíduo${mergedNote}`
+          : `sessão do Claude Code em "${wt.path}" com HEAD destacado — worktree viva, não é resíduo`,
+      });
+      continue;
+    }
 
     if (isMerged) {
       items.push({

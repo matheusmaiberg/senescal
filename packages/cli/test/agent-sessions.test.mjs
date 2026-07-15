@@ -21,9 +21,11 @@ import {
   worktreesRoot,
   claudeWorktreesRoot,
   gatherGcInput,
+  reconcileGc,
   worktreePath,
   registrySet,
 } from '../src/agent/lib/worktree.mjs';
+import { KIND } from '../src/agent/lib/worktrees.mjs';
 import { git } from '../src/lib/git.mjs';
 
 const SCRIPTS_DIR = nodePath.resolve(nodePath.dirname(fileURLToPath(import.meta.url)), '..');
@@ -101,4 +103,21 @@ test('RAD-002 fallback: fora de repo git usa ctx.paths.root', () => {
   // Sem repo git, listWorktrees devolve [] → mainWorktreePath cai em ctx.paths.root.
   assert.equal(nodePath.resolve(mainWorktreePath(ctx)), nodePath.resolve(root));
   assert.equal(nodePath.resolve(worktreesRoot(ctx)), nodePath.resolve(nodePath.join(root, 'worktrees')));
+});
+
+// ─── TG-02 / RAD-007: sessão claude-code via reconcileGc (integração real) ───
+
+test('RAD-007: worktree em .claude/worktrees/ (branch worktree-*) -> claude-session no reconcileGc', () => {
+  const root = repoOnMaster('rad-claude-session-');
+  const ctx = makeCtx({ root });
+
+  const claudeRoot = claudeWorktreesRoot(ctx);
+  fsSync.mkdirSync(claudeRoot, { recursive: true });
+  git(['worktree', 'add', '-q', '-b', 'worktree-sess', nodePath.join(claudeRoot, 'sess'), 'master'], { cwd: root });
+
+  const { items } = reconcileGc(ctx);
+  const sess = items.find((i) => i.name === 'sess');
+  assert.ok(sess, 'sessão claude deve aparecer no GC');
+  assert.equal(sess.kind, KIND.CLAUDE_SESSION);
+  assert.equal(sess.root, 'claude');
 });

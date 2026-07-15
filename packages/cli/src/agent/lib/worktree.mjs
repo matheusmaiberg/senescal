@@ -488,8 +488,12 @@ export function gatherGcInput(ctx) {
     const r = git(['rev-list', '--first-parent', cfg.integrationBranch], { cwd: root, allowFail: true });
     return new Set(r.ok ? r.stdout.split('\n').map((s) => s.trim()).filter(Boolean) : []);
   })();
+  // Considera as branches das worktrees reais (exceto a principal, sem branch).
+  // Inclui branches NÃO-agent/* (sessões do Claude Code) para o RAD-008: uma
+  // sessão claude cuja branch já foi absorvida na integração é anotada como
+  // candidata a encerramento manual — mesmo critério de merged dos agentes.
   for (const wt of worktrees) {
-    if (!wt.branch || !wt.branch.startsWith(cfg.branchPrefix)) continue;
+    if (!wt.branch) continue;
     const isAncestor = git(['merge-base', '--is-ancestor', wt.branch, cfg.integrationBranch], {
       cwd: root,
       allowFail: true,
