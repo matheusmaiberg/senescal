@@ -44,7 +44,10 @@ export async function checkGhAsync() {
     const login = await ghCliAsync(['api', 'user', '--jq', '.login'], { timeout: 10000 });
     return { name: 'gh', ok: true, detail: `autenticado como ${login}`, login };
   } catch (err) {
-    return { name: 'gh', ok: false, detail: `token presente mas inválido: ${err.message.split('\n')[0]}`, fix: 'gh auth refresh' };
+    // prefixo shAsync( → sh( : o detail é contrato de output (byte-idêntico à
+    // versão síncrona); o transporte não pode vazar para o usuário.
+    const firstLine = err.message.split('\n')[0].replace(/^shAsync\(/, 'sh(');
+    return { name: 'gh', ok: false, detail: `token presente mas inválido: ${firstLine}`, fix: 'gh auth refresh' };
   }
 }
 
