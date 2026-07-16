@@ -8,7 +8,7 @@
  * Comando: prismanage setup check tokens
  */
 
-import { checkGh, checkNpm, checkPersonaTokens } from '../../lib/tokens.mjs';
+import { checkGhAsync, checkNpmAsync, checkPersonaTokens } from '../../lib/tokens.mjs';
 
 export default {
   name: 'setup-check-tokens',
@@ -22,7 +22,15 @@ export default {
     const { log, paths } = ctx;
 
     log.info('Validando credenciais…');
-    const results = [checkGh(), checkNpm(paths.root), ...checkPersonaTokens()];
+    // gh ∥ npm são independentes (sem dado compartilhado) → rodam concorrentes;
+    // personas são leitura síncrona de config (instantâneas), envoltas em
+    // Promise.resolve só para manter o array homogêneo. Ordem preservada para
+    // output byte-idêntico (gh, npm, …personas).
+    const results = await Promise.all([
+      checkGhAsync(),
+      checkNpmAsync(paths.root),
+      ...checkPersonaTokens().map((p) => Promise.resolve(p)),
+    ]);
 
     const details = results.map((r) => `${r.ok ? '✓' : r.optional ? '·' : '✗'} ${r.name}: ${r.detail}${r.fix ? ` — fix: ${r.fix}` : ''}`);
     const broken = results.filter((r) => !r.ok && !r.optional);

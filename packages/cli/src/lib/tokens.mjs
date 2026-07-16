@@ -7,7 +7,7 @@
  */
 
 import { requireToken } from '../github/lib/auth.mjs';
-import { sh, ghCli } from '../github/lib/sh.mjs';
+import { sh, ghCli, shAsync, ghCliAsync } from '../github/lib/sh.mjs';
 import { resolvePersonas } from '../github/lib/github.mjs';
 import { readDotEnv } from './env-loader.mjs';
 import { validatePersona } from './personas.mjs';
@@ -24,6 +24,24 @@ export function checkGh() {
   if (!auth.ok) return { name: 'gh', ok: false, detail: auth.error, fix: 'gh auth login' };
   try {
     const login = ghCli(['api', 'user', '--jq', '.login'], { timeout: 10000 });
+    return { name: 'gh', ok: true, detail: `autenticado como ${login}`, login };
+  } catch (err) {
+    return { name: 'gh', ok: false, detail: `token presente mas inválido: ${err.message.split('\n')[0]}`, fix: 'gh auth refresh' };
+  }
+}
+
+/**
+ * Contraparte assíncrona de checkGh() — mesmo shape de retorno.
+ * Feita para rodar concorrente com checkNpmAsync() no preflight (setup/check),
+ * cortando a latência de ~1,3s para <0,9s. Não reutiliza getAuthenticatedLogin()
+ * (github.mjs): aquele é síncrono+cacheado para o diário, e roteá-lo aqui
+ * reintroduziria a serialização que estamos eliminando.
+ */
+export async function checkGhAsync() {
+  const auth = requireToken();
+  if (!auth.ok) return { name: 'gh', ok: false, detail: auth.error, fix: 'gh auth login' };
+  try {
+    const login = await ghCliAsync(['api', 'user', '--jq', '.login'], { timeout: 10000 });
     return { name: 'gh', ok: true, detail: `autenticado como ${login}`, login };
   } catch (err) {
     return { name: 'gh', ok: false, detail: `token presente mas inválido: ${err.message.split('\n')[0]}`, fix: 'gh auth refresh' };
@@ -83,6 +101,29 @@ export function checkNpm(root, { optional = true } = {}) {
   }
   try {
     const raw = sh('curl', [
+      '-s', '-f',
+      'https://registry.npmjs.org/-/whoami',
+      '-H', `Authorization: Bearer ${token}`,
+    ], { timeout: 10000 });
+    const who = JSON.parse(raw)?.username;
+    return { name: 'npm', ok: !!who, detail: who ? `autenticado como ${who}` : 'resposta sem username', fix: who ? null : 'rotacione o token no npmjs.com', username: who };
+  } catch {
+    return { name: 'npm', ok: false, detail: 'token rejeitado pelo registry', fix: 'rotacione o token no npmjs.com' };
+  }
+}
+
+/**
+ * Contraparte assíncrona de checkNpm() — mesmo shape de retorno (incl. `optional`).
+ * Roda concorrente com checkGhAsync() no preflight. A versão síncrona permanece
+ * para release/lib/ready (gate de release, em série por contrato).
+ */
+export async function checkNpmAsync(root, { optional = true } = {}) {
+  const token = resolveNpmToken(root);
+  if (!token) {
+    return { name: 'npm', ok: false, detail: 'NPM_TOKEN ausente (env e .env)', fix: 'adicione NPM_TOKEN=... ao .env da raiz', optional };
+  }
+  try {
+    const raw = await shAsync('curl', [
       '-s', '-f',
       'https://registry.npmjs.org/-/whoami',
       '-H', `Authorization: Bearer ${token}`,
