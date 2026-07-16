@@ -5,10 +5,11 @@
  * fila de execução, dependências, formato playbook, gates, EARS.
  * Zero IA — regex e ordenação estáveis; mesmo input → mesmo output.
  *
- * Dep: lib/sh.mjs (ghCli). Config injetada pelos wrappers em github.mjs.
+ * Dep: lib/sh.mjs (ghCli), lib/transport/graphql.mjs (execRESTAsync). Config injetada pelos wrappers em github.mjs.
  */
 
 import { ghCli, ghCliAsync } from './sh.mjs';
+import { execRESTAsync } from './transport/graphql.mjs';
 
 // ─── Parsing puro (sem rede) ─────────────────────────────────────────────────
 
@@ -249,11 +250,10 @@ export function getNativeBlockedBy(repoOwner, repoName, issueNumber) {
  * @returns {Promise<Array<{ number: number, state: string }>>}
  */
 export async function getNativeBlockedByAsync(repoOwner, repoName, issueNumber) {
-  const raw = await ghCliAsync([
-    'api',
+  const items = await execRESTAsync(
     `repos/${repoOwner}/${repoName}/issues/${issueNumber}/dependencies/blocked_by?per_page=100`,
-  ]);
-  return JSON.parse(raw).map((i) => ({ number: i.number, state: i.state }));
+  );
+  return items.map((i) => ({ number: i.number, state: i.state }));
 }
 
 /**
