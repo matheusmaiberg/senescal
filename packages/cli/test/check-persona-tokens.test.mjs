@@ -63,16 +63,53 @@ test('checkPersonaTokens: sem agents.personas — 1 item optional:true, ok:true'
   }
 });
 
-test('checkPersonaTokens: persona mal configurada (faltam campos) — ok:false com detail listando campos', () => {
-  const dir = tmpDir('cpt-invalid-');
+test('checkPersonaTokens: persona leve (só name) — ok:true, optional:true, detail contém "persona leve"', () => {
+  const dir = tmpDir('cpt-leve-');
   try {
-    writeCanonical(dir, { repo: { owner: 'a', name: 'b' }, agents: { personas: { 'pr-reviewer': { name: 'F' } } } });
+    writeCanonical(dir, {
+      repo: { owner: 'a', name: 'b' },
+      agents: { personas: { 'pr-reviewer': { name: 'Daniela' } } },
+    });
+    withIsolatedEnv(dir, () => {
+      const results = checkPersonaTokens();
+      assert.equal(results.length, 1);
+      assert.equal(results[0].ok, true);
+      assert.equal(results[0].optional, true);
+      assert.ok(results[0].detail.includes('persona leve'));
+      assert.ok(results[0].detail.includes('Daniela'));
+    });
+  } finally {
+    fsSync.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('checkPersonaTokens: persona com tokenEnv sem githubLogin — ok:false citando githubLogin', () => {
+  const dir = tmpDir('cpt-tokenv-sem-login-');
+  try {
+    writeCanonical(dir, {
+      repo: { owner: 'a', name: 'b' },
+      agents: { personas: { 'pr-reviewer': { name: 'Eduardo', tokenEnv: 'PRISMANAGE_TEST_CPT_EDUARDO' } } },
+    });
     withIsolatedEnv(dir, () => {
       const results = checkPersonaTokens();
       assert.equal(results.length, 1);
       assert.equal(results[0].ok, false);
       assert.ok(results[0].detail.includes('githubLogin'));
-      assert.ok(results[0].detail.includes('tokenEnv'));
+    });
+  } finally {
+    fsSync.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('checkPersonaTokens: persona sem name — ok:false citando name', () => {
+  const dir = tmpDir('cpt-invalid-');
+  try {
+    writeCanonical(dir, { repo: { owner: 'a', name: 'b' }, agents: { personas: { 'pr-reviewer': { githubLogin: 'f', tokenEnv: 'T' } } } });
+    withIsolatedEnv(dir, () => {
+      const results = checkPersonaTokens();
+      assert.equal(results.length, 1);
+      assert.equal(results[0].ok, false);
+      assert.ok(results[0].detail.includes('name'));
     });
   } finally {
     fsSync.rmSync(dir, { recursive: true, force: true });

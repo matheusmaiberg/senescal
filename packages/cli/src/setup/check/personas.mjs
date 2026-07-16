@@ -53,7 +53,10 @@ export default {
     for (const role of roles) {
       const persona = personas[role];
       const login = persona?.githubLogin;
-      if (!login) continue; // já reportado como campo faltante acima
+      if (!login) {
+        ok(`persona:${role} — leve (sem conta própria): assina "${persona?.name}" com a sessão gh do dono`);
+        continue;
+      }
 
       try {
         ghCli(['api', `users/${login}`, '-q', '.login'], { timeout: 10000 });

@@ -258,8 +258,8 @@ export function renderPersonaLabel(role) {
 
 /**
  * Resolve o token PAT da persona de um papel via env var (nunca lido de config).
- * `null` = sem persona configurada para o papel — o caller deve usar
- * requireToken() (comportamento de hoje, identidade única do `gh auth login`).
+ * `null` = sem persona configurada OU persona leve (só nome, ± title/voice/githubLogin) —
+ * o caller deve usar requireToken() (identidade única do `gh auth login`).
  *
  * @param {string} role
  * @returns {string|null}
@@ -271,6 +271,7 @@ export function resolvePersonaToken(role) {
   const persona = getPersonaForRole(role);
   if (!persona) return null;
   validatePersona(role, persona);
+  if (!persona.tokenEnv) return null; // persona leve: assina pelo nome, posta com a sessão `gh auth` do dono
   const token = process.env[persona.tokenEnv];
   if (!token) {
     throw new Error(

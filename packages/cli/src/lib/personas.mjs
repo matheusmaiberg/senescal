@@ -8,6 +8,10 @@
  * projeto consumidor (override em camada 3 — ver resolvePersonas() em
  * github/lib/github.mjs).
  *
+ * Conta própria (githubLogin + tokenEnv) é OPCIONAL: persona leve (só nome, ±
+ * title/voice) assina pelo nome e posta com a sessão `gh auth` do dono. Modo
+ * completo (tokenEnv declarado) é atômico: exige githubLogin.
+ *
  * Fica em lib/ (não github/lib/) porque é consumido cross-domain (github/,
  * agent/, setup/) — mesmo motivo de manage-config.mjs/tokens.mjs já estarem aqui.
  *
@@ -17,7 +21,7 @@
 /** @type {Readonly<Record<string, object>>} */
 export const PERSONAS_DEFAULT = Object.freeze({});
 
-const REQUIRED_FIELDS = ['name', 'githubLogin', 'tokenEnv'];
+const REQUIRED_FIELDS = ['name'];
 
 /**
  * @param {string} role
@@ -45,10 +49,13 @@ export function renderPersonaLabel(role, personas = PERSONAS_DEFAULT) {
 /**
  * @param {string} role
  * @param {object} persona
- * @throws {Error} se a persona existir mas faltar campo obrigatório (name/githubLogin/tokenEnv)
+ * @throws {Error} se faltar `name`, ou se `tokenEnv` for declarado sem `githubLogin`
+ *   (modo completo é atômico). Persona leve (só nome, ± title/voice/githubLogin)
+ *   é VÁLIDA: assina pelo nome e posta com a sessão `gh auth` do dono.
  */
 export function validatePersona(role, persona) {
   const missing = REQUIRED_FIELDS.filter((k) => !persona?.[k]);
+  if (persona?.tokenEnv && !persona?.githubLogin) missing.push('githubLogin');
   if (missing.length > 0) {
     throw new Error(
       `Persona "${role}" mal configurada em agents.personas — faltam campos: ${missing.join(', ')}`,

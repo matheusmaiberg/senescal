@@ -67,6 +67,23 @@ test('setup check personas: sem agents.personas — ok:true, mensagem de single-
   }
 });
 
+test('setup check personas: 1 persona leve — ok:true, detail contém "leve (sem conta própria)"', async () => {
+  const dir = tmpDir('scp-leve-');
+  try {
+    writeCanonical(dir, {
+      repo: { owner: 'a', name: 'b' },
+      agents: { personas: { 'pr-reviewer': { name: 'Fernanda' } } },
+    });
+    await withIsolatedEnv(dir, async () => {
+      const result = await personasCheckPlugin.run();
+      assert.equal(result.ok, true);
+      assert.ok(result.details.some(d => d.includes('leve (sem conta própria)') && d.includes('Fernanda')));
+    });
+  } finally {
+    fsSync.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('setup check personas: token ausente — ok:false (não depende de rede)', async () => {
   const dir = tmpDir('scp-missing-token-');
   try {

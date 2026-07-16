@@ -10,6 +10,7 @@ import { requireToken } from '../github/lib/auth.mjs';
 import { sh, ghCli } from '../github/lib/sh.mjs';
 import { resolvePersonas } from '../github/lib/github.mjs';
 import { readDotEnv } from './env-loader.mjs';
+import { validatePersona } from './personas.mjs';
 
 export { readDotEnv } from './env-loader.mjs';
 
@@ -50,12 +51,20 @@ export function checkPersonaTokens() {
 
   return roles.map((role) => {
     const persona = personas[role];
-    const missingFields = ['name', 'githubLogin', 'tokenEnv'].filter((k) => !persona?.[k]);
-    if (missingFields.length > 0) {
+    try {
+      validatePersona(role, persona);
+    } catch (err) {
       return {
         name: `persona:${role}`, ok: false,
-        detail: `faltam campos: ${missingFields.join(', ')}`,
+        detail: err.message,
         fix: 'preencha agents.personas no manage.config.json',
+      };
+    }
+    if (!persona.tokenEnv) {
+      return {
+        name: `persona:${role}`, ok: true,
+        detail: `persona leve (${persona.name}) — assina pelo nome, posta com a sessão gh do dono`,
+        optional: true,
       };
     }
     const has = !!process.env[persona.tokenEnv];
