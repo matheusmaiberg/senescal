@@ -61,6 +61,61 @@ function shellEnv(extra) {
   return { ...process.env, LC_ALL: 'C', LANG: 'C', LANGUAGE: 'C', ...extra };
 }
 
+// ─── transient retry ──────────────────────────────────────────────────────────
+
+const MAX_TRANSIENT_ATTEMPTS = 3;
+const TRANSIENT_BACKOFF_MS = [400, 1200]; // espera entre tentativa 1→2 e 2→3
+
+/**
+ * Detecta erros transientes que merecem retry automático: HTTP 5xx do GitHub
+ * (incl. a "Unicorn page" que o gh devolve nos endpoints de labels) e falhas de
+ * rede. Erros 4xx e falhas lógicas NÃO são transientes — propagam imediatamente.
+ *
+ * GitHub ocasionalmente devolve 503 nos endpoints de labels; o gh transforma a
+ * página HTML em `invalid character '<'` (decode de JSON). Sem retry isso
+ * derruba `sync state` com o opaco "Erro não mapeado no plugin" (issue #144).
+ *
+ * Timeout do spawn (signal) é deliberadamente excluído: raramente se recupera
+ * rápido e multiplicaria a espera (30s × 3).
+ *
+ * @param {Error|{message?: string}} err
+ * @returns {boolean}
+ */
+export function isTransientError(err) {
+  const m = String(err?.message ?? '');
+  return /HTTP 5\d\d|invalid character '<'|Unexpected token '<'|ECONNRESET|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ENETUNREACH|socket hang up|getaddrinfo|temporary failure/i.test(m);
+}
+
+function backoffMs(attempt) {
+  return TRANSIENT_BACKOFF_MS[attempt - 1] ?? 1000;
+}
+
+/**
+ * Backoff síncrono. `sh` já é totalmente bloqueante (spawnSync congela o event
+ * loop), então bloquear a thread por mais alguns ms é consistente com o contrato
+ * síncrono — não introduz uma nova espécie de espera. Atomics.wait é a forma
+ * canônica de dormir sincronamente em Node sem spinner de CPU. Fallback
+ * imediato (sem delay) se SharedArrayBuffer/Atomics não existirem no ambiente.
+ */
+function sleepSync(ms) {
+  try {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+  } catch {
+    /* sem Atomics disponível: retry imediato — melhor que nada */
+  }
+}
+
+function sleepAsync(ms) {
+  return new Promise((r) => setTimeout(r, ms));
+}
+
+/** Avisa no stderr a cada retry (raro; explica latência extra num outage). */
+function retryNotice(program, args, attempt, err) {
+  const firstLine = String(err?.message ?? '').split('\n')[0].slice(0, 100);
+  const label = `${program} ${args.slice(0, 3).join(' ')}`.slice(0, 60);
+  process.stderr.write(`[sh] erro transitório em \`${label}\` (${firstLine}); retry ${attempt + 1}/${MAX_TRANSIENT_ATTEMPTS}…\n`);
+}
+
 // ─── sh ───────────────────────────────────────────────────────────────────────
 
 /**
@@ -75,34 +130,42 @@ function shellEnv(extra) {
  */
 export function sh(program, args, opts = {}) {
   const { cwd, timeout = DEFAULT_TIMEOUT_MS, input, env } = opts;
-  const t0 = PROFILE ? Date.now() : 0;
-  const result = spawnSync(program, args, {
-    encoding: 'utf-8',
-    cwd,
-    timeout,
-    input,
-    stdio: ['pipe', 'pipe', 'pipe'],
-    env: shellEnv(env),
-  });
-  if (PROFILE) profileRecord(program, args, Date.now() - t0);
+  let lastErr;
+  for (let attempt = 1; attempt <= MAX_TRANSIENT_ATTEMPTS; attempt++) {
+    const t0 = PROFILE ? Date.now() : 0;
+    const result = spawnSync(program, args, {
+      encoding: 'utf-8',
+      cwd,
+      timeout,
+      input,
+      stdio: ['pipe', 'pipe', 'pipe'],
+      env: shellEnv(env),
+    });
+    if (PROFILE) profileRecord(program, args, Date.now() - t0);
 
-  if (result.error) {
-    throw new Error(`sh(${program}): ${result.error.message}`);
-  }
-  if (result.signal) {
-    throw new Error(`sh(${program} ${args.join(' ')}) terminado por sinal ${result.signal} (timeout ${timeout}ms?)`);
-  }
-  if (result.status !== 0) {
-    const stderr = result.stderr?.trim() ?? '';
-    const stdout = result.stdout?.trim() ?? '';
-    throw new Error(
-      `sh(${program} ${args.join(' ')}) saiu com status ${result.status}` +
-      (stderr ? `\nstderr: ${stderr}` : '') +
-      (stdout ? `\nstdout: ${stdout}` : '')
-    );
-  }
+    if (result.error) {
+      lastErr = new Error(`sh(${program}): ${result.error.message}`);
+    } else if (result.signal) {
+      lastErr = new Error(`sh(${program} ${args.join(' ')}) terminado por sinal ${result.signal} (timeout ${timeout}ms?)`);
+    } else if (result.status !== 0) {
+      const stderr = result.stderr?.trim() ?? '';
+      const stdout = result.stdout?.trim() ?? '';
+      lastErr = new Error(
+        `sh(${program} ${args.join(' ')}) saiu com status ${result.status}` +
+        (stderr ? `\nstderr: ${stderr}` : '') +
+        (stdout ? `\nstdout: ${stdout}` : '')
+      );
+    } else {
+      return (result.stdout ?? '').trim();
+    }
 
-  return (result.stdout ?? '').trim();
+    // Não-transiente (4xx, falha lógica, signal) ou última tentativa: propaga.
+    // A mensagem de erro é byte-idêntica à versão sem retry.
+    if (attempt === MAX_TRANSIENT_ATTEMPTS || !isTransientError(lastErr)) throw lastErr;
+    retryNotice(program, args, attempt, lastErr);
+    sleepSync(backoffMs(attempt));
+  }
+  throw lastErr;
 }
 
 // ─── git ──────────────────────────────────────────────────────────────────────
@@ -154,6 +217,28 @@ export const getCurrentBranch = memoizeSync(function getCurrentBranch(repoRoot) 
  */
 export function shAsync(program, args, opts = {}) {
   const { cwd, timeout = DEFAULT_TIMEOUT_MS, input, env } = opts;
+  return (async () => {
+    let lastErr;
+    for (let attempt = 1; attempt <= MAX_TRANSIENT_ATTEMPTS; attempt++) {
+      try {
+        return await spawnOnceAsync(program, args, { cwd, timeout, input, env });
+      } catch (err) {
+        lastErr = err;
+        if (attempt === MAX_TRANSIENT_ATTEMPTS || !isTransientError(err)) throw err;
+        retryNotice(program, args, attempt, err);
+        await sleepAsync(backoffMs(attempt));
+      }
+    }
+    throw lastErr;
+  })();
+}
+
+/**
+ * Spawn único (uma tentativa) — o corpo que era `shAsync` antes do retry.
+ * Extraído para que `shAsync` possa envolvê-lo num loop de retry transiente
+ * preservando byte-a-byte o formato de erro e o perfil de cada tentativa.
+ */
+function spawnOnceAsync(program, args, { cwd, timeout, input, env }) {
   const t0 = PROFILE ? Date.now() : 0;
   return new Promise((resolve, reject) => {
     const child = spawn(program, args, {

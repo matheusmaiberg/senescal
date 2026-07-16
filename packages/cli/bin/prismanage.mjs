@@ -370,6 +370,14 @@ async function run(argv) {
 
       if (result.unexpected) {
         console.log(`\n${red('[ATENÇÃO] Erro inesperado capturado pelo engine.')}`);
+        // Surfaceia a causa raiz (raw_error) — antes ficava só em --json. Num
+        // 503 do GitHub, isto mostra o "HTTP 503"/"invalid character '<'" em vez
+        // do opaco "Erro não mapeado no plugin" (issue #144).
+        const raw = result.results[0]?.raw_error;
+        if (raw) {
+          const lines = String(raw).split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 4);
+          for (const l of lines) console.log(`  ${gray(l)}`);
+        }
         console.log('Reporte ao mantenedor antes de tomar ação corretiva.');
       }
     }
