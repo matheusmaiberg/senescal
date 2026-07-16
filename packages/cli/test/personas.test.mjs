@@ -110,11 +110,65 @@ test('validatePersona: não lança quando os 3 campos obrigatórios estão prese
   assert.doesNotThrow(() => validatePersona('pr-reviewer', { name: 'F', githubLogin: 'f', tokenEnv: 'T' }));
 });
 
-test('validatePersona: lança listando os campos faltantes', () => {
+test('validatePersona: persona leve (só name) — não lança', () => {
+  assert.doesNotThrow(() => validatePersona('pr-reviewer', { name: 'F' }));
+});
+
+test('validatePersona: persona leve (name + githubLogin sem tokenEnv) — não lança', () => {
+  assert.doesNotThrow(() => validatePersona('pr-reviewer', { name: 'F', githubLogin: 'f' }));
+});
+
+test('validatePersona: lança quando falta name', () => {
   assert.throws(
-    () => validatePersona('pr-reviewer', { name: 'F' }),
-    (err) => err instanceof Error && err.message.includes('githubLogin') && err.message.includes('tokenEnv'),
+    () => validatePersona('pr-reviewer', { githubLogin: 'f', tokenEnv: 'T' }),
+    (err) => err instanceof Error && err.message.includes('name'),
   );
+});
+
+test('validatePersona: lança quando tokenEnv está declarado sem githubLogin (modo completo é atômico)', () => {
+  assert.throws(
+    () => validatePersona('pr-reviewer', { name: 'F', tokenEnv: 'T' }),
+    (err) => err instanceof Error && err.message.includes('githubLogin'),
+  );
+});
+
+test('validatePersona: lança quando falta name e tem tokenEnv sem githubLogin', () => {
+  assert.throws(
+    () => validatePersona('pr-reviewer', { tokenEnv: 'T' }),
+    (err) => err instanceof Error && err.message.includes('name') && err.message.includes('githubLogin'),
+  );
+});
+
+test('resolvePersonaToken: persona leve (só name) — retorna null', () => {
+  const dir = tmpDir('persona-token-leve-');
+  try {
+    writeCanonical(dir, {
+      repo: { owner: 'a', name: 'b' },
+      agents: { personas: { 'pr-reviewer': { name: 'Ana' } } },
+    });
+    withIsolatedEnv(dir, () => {
+      assert.equal(resolvePersonaToken('pr-reviewer'), null);
+    });
+  } finally {
+    fsSync.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('resolveCommentIdentity: persona leve — signature="Nome", shOpts={}', () => {
+  const dir = tmpDir('identity-leve-');
+  try {
+    writeCanonical(dir, {
+      repo: { owner: 'a', name: 'b' },
+      agents: { personas: { 'pr-reviewer': { name: 'Carlos', title: 'Revisor' } } },
+    });
+    withIsolatedEnv(dir, () => {
+      const { signature, shOpts } = resolveCommentIdentity('pr-reviewer');
+      assert.equal(signature, 'Carlos (Revisor)');
+      assert.deepEqual(shOpts, {});
+    });
+  } finally {
+    fsSync.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 // ─── (b) Camada 3 — github.mjs (resolvers, com config isolada) ────────────────
