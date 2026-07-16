@@ -32,7 +32,7 @@ export const ROSTER = Object.freeze({
  * @returns {Readonly<RosterEntry>|null}
  */
 export function getRosterEntry(role) {
-  return ROSTER[role] ?? null;
+  return Object.prototype.hasOwnProperty.call(ROSTER, role) ? ROSTER[role] : null;
 }
 
 /**
@@ -41,6 +41,7 @@ export function getRosterEntry(role) {
  * @returns {string|null}
  */
 export function findRoleByClaudeAgent(claudeAgent) {
+  if (claudeAgent == null) return null;
   for (const [role, entry] of Object.entries(ROSTER)) {
     if (entry.claudeAgent === claudeAgent) return role;
   }

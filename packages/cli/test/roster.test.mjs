@@ -22,7 +22,7 @@ test('ROSTER: contém exatamente os 6 papéis esperados', () => {
 
 test('AP-006: cores todas distintas', () => {
   const cores = Object.values(ROSTER).map((e) => e.color);
-  assert.equal(new Set(cores).size, 6);
+  assert.equal(new Set(cores).size, cores.length);
 });
 
 test('ROSTER: valores exatos por papel', () => {
@@ -80,6 +80,11 @@ test('getRosterEntry: papel desconhecido retorna null', () => {
   assert.equal(getRosterEntry('nao-existe'), null);
 });
 
+test('getRosterEntry: guarda de prototype — "__proto__" e "constructor" retornam null', () => {
+  assert.equal(getRosterEntry('__proto__'), null);
+  assert.equal(getRosterEntry('constructor'), null);
+});
+
 // ─── findRoleByClaudeAgent ───────────────────────────────────────────────────
 
 test('findRoleByClaudeAgent: claudeAgent conhecido retorna papel correto', () => {
@@ -88,4 +93,8 @@ test('findRoleByClaudeAgent: claudeAgent conhecido retorna papel correto', () =>
 
 test('findRoleByClaudeAgent: claudeAgent inexistente retorna null', () => {
   assert.equal(findRoleByClaudeAgent('inexistente'), null);
+});
+
+test('findRoleByClaudeAgent: null não deve casar com quality-gate (claudeAgent: null)', () => {
+  assert.equal(findRoleByClaudeAgent(null), null);
 });
