@@ -1,0 +1,299 @@
+/**
+ * agent/lib/session-registry.mjs — Registry de sessões ativas + round-robin de personas.
+ *
+ * TG-16 (spec agent-comms, decisão D-06): cada janela/sessão do Claude assume
+ * automaticamente uma persona via round-robin, registrada num arquivo local
+ * (`.prismanage/sessions.json`, gitignored) compartilhado por todas as
+ * worktrees do repositório.
+ *
+ * Arquitetura — ports & adapters (ISP):
+ *   - Port `PersonaSource` (capacidade segregada): só sabe LISTAR personas.
+ *     Implementação padrão: `ConfigPersonaSource` (lê `agents.personas` do
+ *     config do projeto — multi-projeto, nada hardcoded).
+ *   - Port `SessionRegistry` (contrato em JSDoc): register / list / isActive /
+ *     remove / assignRoundRobin.
+ *   - Adapter `JsonFileSessionRegistry`: persiste em JSON local. Trocável por
+ *     outro backend (sqlite, serviço) sem tocar nos consumidores.
+ *
+ * Round-robin: primeira persona (na ordem do config) NÃO ativa no registry.
+ * Provider hint best-effort: persona livre com `preferred_provider` igual ao
+ * provider detectado tem prioridade sobre a ordem.
+ *
+ * First-run: arquivo ausente ⇒ tratado como vazio (nunca lança); o primeiro
+ * register cria o arquivo.
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { PROVIDERS } from '#lib/providers';
+
+// ─── Detecção de provider (best-effort, via env) ─────────────────────────────
+
+/**
+ * Detecta o provider da sessão atual pelo ambiente. Best-effort e determinístico:
+ *   1. `ANTHROPIC_BASE_URL` casando com o baseUrl de um provider do registry
+ *      (#lib/providers) → o id desse provider (ex.: 'zai', 'kimi-code');
+ *   2. qualquer env `ANTHROPIC_*` presente → 'anthropic';
+ *   3. senão → 'unknown'.
+ *
+ * @param {NodeJS.ProcessEnv} [env]
+ * @param {Readonly<Record<string, object>>} [providers]
+ * @returns {string}
+ */
+export function detectProvider(env = process.env, providers = PROVIDERS) {
+  const baseUrl = env.ANTHROPIC_BASE_URL;
+  if (baseUrl) {
+    for (const [id, p] of Object.entries(providers)) {
+      if (p.baseUrl && baseUrl.startsWith(p.baseUrl)) return id;
+    }
+  }
+  if (Object.keys(env).some((k) => k.startsWith('ANTHROPIC_') && env[k])) return 'anthropic';
+  return 'unknown';
+}
+
+// ─── Schema ──────────────────────────────────────────────────────────────────
+
+/**
+ * @typedef {object} Persona
+ * @property {string} role    — chave em `agents.personas` (ex.: 'orquestrador')
+ * @property {string} name    — nome exibível (ex.: 'Otto Rios')
+ * @property {string|null} title
+ * @property {string|null} voice
+ * @property {string|null} preferred_provider — provider preferido (best-effort)
+ */
+
+/**
+ * @typedef {object} SessionRecord
+ * @property {string} id             — session_id (UUID do transcript)
+ * @property {string} persona        — role da persona atribuída
+ * @property {string} persona_name   — nome exibível da persona
+ * @property {string} provider       — 'anthropic' | 'zai' | 'kimi-code' | 'unknown' | ...
+ * @property {string|null} worktree_path
+ * @property {string} started_at     — ISO 8601
+ * @property {string} last_heartbeat — ISO 8601
+ */
+
+/**
+ * Port SessionRegistry — contrato que qualquer adapter deve honrar.
+ * @typedef {object} SessionRegistry
+ * @property {(sessionId: string, opts?: { provider?: string, worktreePath?: string|null }) =>
+ *   { session: SessionRecord|null, persona: Persona|null, reused: boolean }} register
+ * @property {() => SessionRecord[]} list
+ * @property {(sessionId: string) => boolean} isActive
+ * @property {(sessionId: string) => boolean} remove
+ * @property {(providerHint?: string|null) => Persona|null} assignRoundRobin
+ */
+
+// ─── Port: PersonaSource (ISP — capacidade segregada do registry) ────────────
+
+/**
+ * Fonte de personas a partir do config do projeto (`agents.personas`).
+ * Multi-projeto por construção: recebe o objeto config, não lê arquivo fixo.
+ */
+export class ConfigPersonaSource {
+  /** @param {object} config — ctx.config (ou objeto equivalente em teste) */
+  constructor(config) {
+    this._personas = config?.agents?.personas ?? {};
+  }
+
+  /**
+   * Personas na ordem declarada no config (ordem = prioridade do round-robin).
+   * @returns {Persona[]}
+   */
+  list() {
+    return Object.entries(this._personas).map(([role, p]) => ({
+      role,
+      name: p?.name ?? role,
+      title: p?.title ?? null,
+      voice: p?.voice ?? null,
+      preferred_provider: p?.preferred_provider ?? p?.preferredProvider ?? null,
+    }));
+  }
+}
+
+// ─── Adapter: JsonFileSessionRegistry ────────────────────────────────────────
+
+const DEFAULT_TTL_MS = 24 * 60 * 60 * 1000; // 24h — sessão sem heartbeat some
+
+/**
+ * Adapter JSON-file do port SessionRegistry.
+ * Schema do arquivo: `{ "sessions": SessionRecord[] }`.
+ *
+ * @implements {SessionRegistry}
+ */
+export class JsonFileSessionRegistry {
+  /**
+   * @param {{ filePath: string,
+   *           personaSource: { list(): Persona[] },
+   *           ttlMs?: number,
+   *           now?: () => number }} opts
+   */
+  constructor({ filePath, personaSource, ttlMs = DEFAULT_TTL_MS, now = Date.now }) {
+    this.filePath = filePath;
+    this.personaSource = personaSource;
+    this.ttlMs = ttlMs;
+    this.now = now;
+  }
+
+  /** @returns {SessionRecord[]} — arquivo ausente/corrompido ⇒ [] (first-run) */
+  _read() {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(this.filePath, 'utf-8'));
+      return Array.isArray(parsed?.sessions) ? parsed.sessions : [];
+    } catch {
+      return [];
+    }
+  }
+
+  /** Escrita atômica best-effort (tmp + rename; fallback: escrita direta). */
+  _write(sessions) {
+    const payload = JSON.stringify({ sessions }, null, 2) + '\n';
+    fs.mkdirSync(path.dirname(this.filePath), { recursive: true });
+    const tmp = `${this.filePath}.${process.pid}.tmp`;
+    try {
+      fs.writeFileSync(tmp, payload, 'utf-8');
+      fs.renameSync(tmp, this.filePath);
+    } catch {
+      try { fs.rmSync(tmp, { force: true }); } catch { /* best-effort */ }
+      fs.writeFileSync(this.filePath, payload, 'utf-8');
+    }
+  }
+
+  /** Remove sessões cujo heartbeat estourou o TTL (sessão morta sem Stop hook). */
+  _pruneStale(sessions) {
+    const cutoff = this.now() - this.ttlMs;
+    return sessions.filter((s) => {
+      const beat = Date.parse(s.last_heartbeat ?? s.started_at ?? '');
+      return Number.isFinite(beat) && beat >= cutoff;
+    });
+  }
+
+  /** @param {string} role @returns {Persona|null} */
+  _personaByRole(role) {
+    return this.personaSource.list().find((p) => p.role === role) ?? null;
+  }
+
+  /**
+   * Registra a sessão e atribui persona via round-robin (idempotente: re-register
+   * do mesmo id atualiza heartbeat e devolve a MESMA persona, `reused: true`).
+   * Sem persona livre ⇒ `{ session: null, persona: null }` (fail-open, não lança).
+   *
+   * @param {string} sessionId
+   * @param {{ provider?: string, worktreePath?: string|null }} [opts]
+   * @returns {{ session: SessionRecord|null, persona: Persona|null, reused: boolean }}
+   */
+  register(sessionId, { provider = 'unknown', worktreePath = null } = {}) {
+    const nowIso = new Date(this.now()).toISOString();
+    const sessions = this._pruneStale(this._read());
+
+    const existing = sessions.find((s) => s.id === sessionId);
+    if (existing) {
+      existing.last_heartbeat = nowIso;
+      if (provider !== 'unknown') existing.provider = provider;
+      if (worktreePath) existing.worktree_path = worktreePath;
+      const persona = this._personaByRole(existing.persona);
+      if (persona) {
+        this._write(sessions);
+        return { session: existing, persona, reused: true };
+      }
+      // Persona sumiu do config (renomeada/removida) → re-atribui do zero.
+      this._write(sessions.filter((s) => s.id !== sessionId));
+      return this.register(sessionId, { provider, worktreePath });
+    }
+
+    const persona = this._assignFrom(sessions, provider);
+    if (!persona) {
+      // Mais sessões que personas: registra nada (não inventa identidade).
+      this._write(sessions);
+      return { session: null, persona: null, reused: false };
+    }
+
+    /** @type {SessionRecord} */
+    const record = {
+      id: sessionId,
+      persona: persona.role,
+      persona_name: persona.name,
+      provider,
+      worktree_path: worktreePath,
+      started_at: nowIso,
+      last_heartbeat: nowIso,
+    };
+    sessions.push(record);
+    this._write(sessions);
+    return { session: record, persona, reused: false };
+  }
+
+  /** @returns {SessionRecord[]} */
+  list() {
+    return this._read();
+  }
+
+  /** @param {string} sessionId @returns {boolean} */
+  isActive(sessionId) {
+    return this._read().some((s) => s.id === sessionId);
+  }
+
+  /**
+   * Remove a sessão (libera a persona para o próximo round-robin).
+   * @param {string} sessionId
+   * @returns {boolean} true se removeu; false se não existia
+   */
+  remove(sessionId) {
+    const sessions = this._read();
+    const filtered = sessions.filter((s) => s.id !== sessionId);
+    if (filtered.length === sessions.length) return false;
+    this._write(filtered);
+    return true;
+  }
+
+  /**
+   * Primeira persona livre (não ativa no registry), na ordem do config.
+   * Provider hint best-effort: persona livre com `preferred_provider` que casa
+   * com o hint tem prioridade.
+   * @param {string|null} [providerHint]
+   * @returns {Persona|null}
+   */
+  assignRoundRobin(providerHint = null) {
+    return this._assignFrom(this._pruneStale(this._read()), providerHint);
+  }
+
+  /** @param {SessionRecord[]} sessions @param {string|null} providerHint */
+  _assignFrom(sessions, providerHint) {
+    const inUse = new Set(sessions.map((s) => s.persona));
+    const free = this.personaSource.list().filter((p) => !inUse.has(p.role));
+    if (free.length === 0) return null;
+    if (providerHint && providerHint !== 'unknown') {
+      const preferred = free.find((p) => p.preferred_provider === providerHint);
+      if (preferred) return preferred;
+    }
+    return free[0];
+  }
+}
+
+// ─── Factory (wiring padrão para plugins do CLI) ─────────────────────────────
+
+/** Caminho canônico do registry: `<worktree principal>/.prismanage/sessions.json`. */
+export function sessionsFilePath(rootPath) {
+  return path.join(rootPath, '.prismanage', 'sessions.json');
+}
+
+/**
+ * Cria o registry padrão do projeto: personas de `config.agents.personas`,
+ * arquivo em `<rootPath>/.prismanage/sessions.json`.
+ *
+ * `rootPath` deve ser a worktree PRINCIPAL (decisão D-02: um repo, um registry —
+ * todas as sessões/worktrees compartilham o mesmo arquivo). Os plugins resolvem
+ * isso via `mainWorktreePath(ctx)`.
+ *
+ * @param {string} rootPath
+ * @param {object} config — objeto de config do projeto (ctx.config)
+ * @param {{ ttlMs?: number, now?: () => number }} [opts]
+ * @returns {JsonFileSessionRegistry}
+ */
+export function createSessionRegistry(rootPath, config, opts = {}) {
+  return new JsonFileSessionRegistry({
+    filePath: sessionsFilePath(rootPath),
+    personaSource: new ConfigPersonaSource(config),
+    ...opts,
+  });
+}
