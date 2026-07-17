@@ -190,6 +190,17 @@ export const PIPELINE_STATES = ['spec', 'ready', 'implementing', 'fix-1', 'fix-2
 /** Estados que indicam issue já reservada por outra sessão (lease in-flight). */
 export const IN_FLIGHT = new Set(['implementing', 'fix-1', 'fix-2', 'review']);
 
+/**
+ * Deriva o estado do pipeline a partir dos NOMES das labels.
+ * Fonte única (DRY) — toda superfície de leitura extrai pipeline:* daqui,
+ * nunca re-deriva inline (regressão: cada cópia dessincroniza o state canônico).
+ * @param {string[]} labelNames
+ * @returns {string|null} ex.: 'implementing' | 'review' | null
+ */
+export function pipelineStateOf(labelNames) {
+  return (labelNames ?? []).find((n) => n.startsWith('pipeline:'))?.slice('pipeline:'.length) ?? null;
+}
+
 // ─── REST (recebem owner/name — wrappers injetam config) ────────────────────
 
 /**
@@ -221,7 +232,7 @@ export function listMilestoneIssues(repoOwner, repoName, milestoneNumber, { stat
       state: i.state,
       id: i.id,
       labels: (i.labels ?? []).map((l) => l.name),
-      pipelineState: (i.labels ?? []).map((l) => l.name).find((n) => n.startsWith('pipeline:'))?.slice('pipeline:'.length) ?? null,
+      pipelineState: pipelineStateOf((i.labels ?? []).map((l) => l.name)),
       isUmbrella: (i.sub_issues_summary?.total ?? 0) > 0,
     }));
 }

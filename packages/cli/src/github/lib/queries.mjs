@@ -9,6 +9,7 @@
 
 import { execGraphQL, execGraphQLAsync } from './transport/graphql.mjs';
 import { ghCli } from './sh.mjs';
+import { pipelineStateOf } from './playbook.mjs';
 
 // ─── fetchAllProjectItems ────────────────────────────────────────────────────
 
@@ -430,7 +431,7 @@ export function findProjectItemForIssue(projectId, issueNumber) {
  * @param {string} repoName    — nome do repositorio
  * @param {number} issueNumber — numero da issue
  * @param {string} [projectId] — node-id do ProjectV2 para resolver itemId
- * @returns {{ number: number, title: string, body: string, labels: string[], assignees: string[], milestone: { number: number, title: string }|null, itemId?: string|null, status?: string|null }}
+ * @returns {{ number: number, title: string, body: string, state: string, pipelineState: string|null, labels: string[], assignees: string[], milestone: { number: number, title: string }|null, itemId?: string|null, status?: string|null }}
  */
 export function findIssueWithMetadata(repoOwner, repoName, issueNumber, projectId) {
   const data = JSON.parse(
@@ -452,6 +453,8 @@ export function findIssueWithMetadata(repoOwner, repoName, issueNumber, projectI
     number: data.number,
     title: data.title ?? '',
     body: data.body ?? '',
+    state: data.state ?? 'open', // 'open' | 'closed' — state CANÔNICO (fail-open se REST omitir)
+    pipelineState: pipelineStateOf((data.labels ?? []).map((l) => l.name)),
     labels: (data.labels ?? []).map((l) => l.name),
     assignees: (data.assignees ?? []).map((a) => a.login),
     milestone: data.milestone

@@ -8,7 +8,7 @@
  */
 
 import { validatePlaybook, parseDependsOn, parseGatesBlock } from '../lib/github.mjs';
-import { requireAuth, requireIssueArg, fail, succeed } from '../lib/plugin-kit.mjs';
+import { requireAuth, requireIssueArg, requireOpenIssue, fail, succeed } from '../lib/plugin-kit.mjs';
 
 export default {
   name: 'github-check-playbook',
@@ -30,6 +30,10 @@ export default {
     const res = requireIssueArg(args, 'check playbook', { withBody: true });
     if (res.fail) return res.fail;
     const { issue, meta } = res;
+
+    // Gate de state canônico (SFF-002): playbook de issue CLOSED não se aplica.
+    const closed = requireOpenIssue({ number: issue.number, state: meta.state }, 'check playbook');
+    if (closed.fail) return closed.fail;
 
     log.info(`Validando playbook da #${issue.number}…`);
     const body = meta.body ?? '';
