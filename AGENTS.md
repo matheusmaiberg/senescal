@@ -65,9 +65,8 @@ prismanage github check queue
 | `orquestrador` | coordena fila, estados e merges (com confirmação humana) | implementar no dir principal |
 
 ## Armadilhas ativas (até o milestone #18 mergear)
-> **Manter esta seção verdadeira é parte do DoD de cada fix:** o PR que mergear #162/#163/#164 DEVE remover/reescrever o item correspondente aqui. (#161 mergeado em 2026-07-17 — item removido; o CLI agora recusa issue CLOSED nativamente.)
+> **Manter esta seção verdadeira é parte do DoD de cada fix:** o PR que mergear #162/#164 DEVE remover/reescrever o item correspondente aqui. (#161 mergeado em 2026-07-17 — item removido; o CLI agora recusa issue CLOSED nativamente. #163 resolvido no PR #169 — hooks decidem por tokenizador ciente de aspas em `templates/claude/hooks/lib/command-verbs.mjs`, não mais por regex cru; item removido.)
 - **Fuzzy-close no done (#162):** PR de spec/umbrella pode fechar sub-issues em cascata — PR de docs mergeia manualmente até o fix.
-- **Hooks por regex (#163):** literais `npm`/`npx`/verbos de publicação em grep, echo ou MENSAGEM DE COMMIT disparam bloqueio falso. Use a tool **Grep** (não `grep` no Bash) e não escreva esses literais em mensagens.
 - **Bin local vs global:** para testar plugin ALTERADO: `node packages/cli/bin/prismanage.mjs ...`; o global serve para operações GitHub.
 - **`--help` fraco:** só mostra flags globais (gap L5) — na dúvida, `prismanage list <domain>` e os exemplos deste arquivo; não invente flags.
 
