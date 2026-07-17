@@ -48,7 +48,7 @@ prismanage github check queue
 ## Ciclo por issue
 `queue → playbook → worktree → implementar → gates → commit → push → pr → review → done`
 1. `prismanage github check queue` — pegue SÓ a issue do `→ próximo:`.
-2. `gh issue view N --repo matheusmaiberg/prismanage.ai --json state,body` — **se CLOSED, PARE** (state drift conhecido; fix na #161). O body-playbook é O contrato: tudo que você precisa está nele.
+2. `gh issue view N --repo matheusmaiberg/prismanage.ai --json state,body` — o body-playbook é O contrato: tudo que você precisa está nele. (O CLI recusa issue CLOSED em `check playbook`/`sync start` desde o fix #161.)
 3. `prismanage agent sync start issue-N --task "..."` → `cd worktrees/issue-N` → `git checkout -b <tipo>/issue-N`.
 4. `prismanage github sync state N implementing --note "..." --actor implementor`
 5. Implemente SÓ o que o playbook manda. Ambiguidade → `prismanage github sync journal N --stage implementing --text "<dúvida>" --actor implementor` e **PARE** (re-especificar é papel do planejador).
@@ -65,8 +65,7 @@ prismanage github check queue
 | `orquestrador` | coordena fila, estados e merges (com confirmação humana) | implementar no dir principal |
 
 ## Armadilhas ativas (até o milestone #18 mergear)
-> **Manter esta seção verdadeira é parte do DoD de cada fix:** o PR que mergear #161/#162/#163/#164 DEVE remover/reescrever o item correspondente aqui.
-- **State drift (#161):** checks podem mostrar issue CLOSED como In Progress — sempre confirme `state` antes de agir.
+> **Manter esta seção verdadeira é parte do DoD de cada fix:** o PR que mergear #162/#163/#164 DEVE remover/reescrever o item correspondente aqui. (#161 mergeado em 2026-07-17 — item removido; o CLI agora recusa issue CLOSED nativamente.)
 - **Fuzzy-close no done (#162):** PR de spec/umbrella pode fechar sub-issues em cascata — PR de docs mergeia manualmente até o fix.
 - **Hooks por regex (#163):** literais `npm`/`npx`/verbos de publicação em grep, echo ou MENSAGEM DE COMMIT disparam bloqueio falso. Use a tool **Grep** (não `grep` no Bash) e não escreva esses literais em mensagens.
 - **Bin local vs global:** para testar plugin ALTERADO: `node packages/cli/bin/prismanage.mjs ...`; o global serve para operações GitHub.
