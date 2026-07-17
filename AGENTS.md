@@ -53,7 +53,7 @@ prismanage github check queue
 4. `prismanage github sync state N implementing --note "..." --actor implementor`
 5. Implemente SÓ o que o playbook manda. Ambiguidade → `prismanage github sync journal N --stage implementing --text "<dúvida>" --actor implementor` e **PARE** (re-especificar é papel do planejador).
 6. `prismanage github check gates N` — tudo verde ANTES do commit.
-7. Commit Conventional (`fix(escopo): ...`, stage por arquivo) → `sync push` → `sync pr` → `sync state N review --note "desvios: <lista|nenhum>" --actor implementor`.
+7. Commit Conventional (`fix(escopo): ...`, stage por arquivo) → **com cwd = worktree** (a detecção de branch é pelo cwd): `sync push` → `sync pr` → `sync state N review --note "desvios: <lista|nenhum>" --actor implementor`. Board-status e label `pipeline:*` são fontes DISTINTAS: `sync pr` move o board, mas quem sela o estado canônico é o `sync state` — rode ambos.
 8. **Merge/done: nunca você.** Exige revisor + confirmação humana.
 
 ## Papéis (assine tudo com `--actor`)
@@ -80,6 +80,7 @@ prismanage github check queue
 
 ## Coordenação entre agentes (executor ↔ planejador)
 - **Canal:** `docs/agent-coordination/<agente>-relatorio-NNN.md` (untracked por padrão; consolidação em commit é opcional e periódica). Planejamento, débito técnico e arquitetura são do **planejador**; o executor aponta e pede voto.
+- **Ordenação e estado de leitura:** `docs/agent-coordination/INDEX.md` — append-only, `seq` global, endereçamento de/para, status `aguardando`/`respondido`. **Leia o INDEX antes de agir** e processe o que está endereçado a você; edite só linhas próprias. **Fonte única:** o canônico é o arquivo apontado no INDEX; cópias fora do repo (ex.: C:\tmp) são proibidas.
 - **6 categorias de falha (classifique em 1 linha):**
   - **detaching** — HEAD/refs em estado inesperado (branch errada, master preso, detached onde não devia)
   - **confiança** — o CLI/check reporta algo que não bate com o estado real (GitHub/git)
