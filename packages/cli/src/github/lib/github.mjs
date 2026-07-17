@@ -74,6 +74,7 @@ import {
   findIssue as _findIssue,
   findIssueByNumber as _findIssueByNumber,
   findRepoIssueByNumber as _findRepoIssueByNumber,
+  findRepoIssueByNumberREST as _findRepoIssueByNumberREST,
   findRepoIssueByTitle as _findRepoIssueByTitle,
   findPR as _findPR,
   findProjectItemForPR as _findProjectItemForPR,
@@ -460,19 +461,56 @@ export function findIssueByNumber(issueNumber) {
  * para mover status no projeto), mas issues fora do board também são resolvidas
  * (`itemId: null`, `source: 'repo'`).
  *
+ * CAMINHO NUMÉRICO — degradação graceful sem `read:project`:
+ * A query GraphQL `findIssueProjectItem` toca `issue.projectItems`, que exige o
+ * escopo `read:project` (ou `project`). Tokens sem esse escopo recebem
+ * `INSUFFICIENT_SCOPES` já na resolução da issue, derrubando `sync state <n>`,
+ * `check gates <n>`, etc. antes de qualquer efeito útil. O board-mirror
+ * (`ensureProjectItemForIssue`) já degrada graceful nesse caso; esta função
+ * faz o mesmo: falha da query de project → fallback REST
+ * (`GET repos/:o/:r/issues/:n`, só precisa de `repo`), retornando o contrato
+ * off-board `{ itemId: null, source: 'repo' }`. Se a issue realmente não
+ * existir, o REST lança "não encontrada" — o erro não é engolido.
+ *
  * @param {string|number} ref — número (`15`, `"#15"`) ou substring do título
+ * @param {{ findProjectItem?: (n:number)=>any, findRepoIssueREST?: (n:number)=>any }} [_deps]
+ *   Seam de teste: injeta as funções de lookup (defaults chamam a camada 2 real).
+ *   Callers de produção não passam `_deps`.
  * @returns {{ itemId: string|null, issueId, number, title, url, source: 'project'|'repo' }}
  * @throws se não encontrada (ou ambígua, no caso de título)
  */
-export function resolveIssueRef(ref) {
+export function resolveIssueRef(ref, _deps = {}) {
+  const findProjectItem = _deps.findProjectItem
+    ?? ((n) => _findIssueProjectItem(REPO_OWNER, REPO_NAME, n, getProjectId()));
+  const findRepoIssueREST = _deps.findRepoIssueREST
+    ?? ((n) => _findRepoIssueByNumberREST(REPO_OWNER, REPO_NAME, n));
+
   const raw = String(ref).trim();
   const numeric = raw.replace(/^#/, '');
 
   if (/^\d+$/.test(numeric)) {
     const number = Number(numeric);
     // findIssueProjectItem: 1 query (caminho reverso) em vez de 2 tentativas
-    // (paginar board + fallback repo). Retorna itemId=null se não está no board.
-    const found = _findIssueProjectItem(REPO_OWNER, REPO_NAME, number, getProjectId());
+    // (paginar board + fallback repo). Retorna itemId=null se a issue existe
+    // mas não está no board; retorna null se a issue não existe no repositório.
+    let found = null;
+    try {
+      found = findProjectItem(number);
+    } catch {
+      // Sem `read:project` (INSUFFICIENT_SCOPES) — ou, defensivamente, qualquer
+      // falha da query de project — degrada para REST (só precisa de `repo`).
+      // O REST lança "não encontrada" se a issue não existir; o erro é surfado,
+      // não engolido. Retorna o contrato off-board (itemId=null, source='repo').
+      const rest = findRepoIssueREST(number);
+      return {
+        itemId: null,
+        issueId: rest.issueId,
+        number: rest.number,
+        title: rest.title,
+        url: rest.url,
+        source: 'repo',
+      };
+    }
     if (!found) {
       throw new Error(`Issue #${number} não encontrada em ${REPO_OWNER}/${REPO_NAME}`);
     }
