@@ -93,6 +93,19 @@ test('manager só no início do segmento — "foonpm install" não casa', () => 
   assert.equal(decide('foonpm install'), null); // primeira palavra é "foonpm", não "npm"
 });
 
+// ── regressão tokenizador #163 (literais entre aspas) ──────────────────────────
+// Antes do tokenizador compartilhado, o `|` dentro das aspas do grep criava um
+// segmento cuja 1ª palavra era `npx` → falso-positivo diário. Idem p/ literais em
+// mensagem de commit. Aspas mascaradas ANTES de segmentar mata ambos.
+
+test('#163: grep com alternation entre aspas NÃO dispara', () => {
+  assert.equal(decide('grep -nE "foo|npx tsc" file.mjs'), null);
+});
+
+test('#163: npx/npm em mensagem de commit NÃO dispara', () => {
+  assert.equal(decide('git commit -m "docs: npx no exemplo; npm tambem"'), null);
+});
+
 // ── entrada vazia/nula ───────────────────────────────────────────────────────
 
 test('comando vazio/nulo → permitido (não lança)', () => {

@@ -31,13 +31,9 @@
 
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { commandSegments } from './lib/command-verbs.mjs';
 
 const MANAGERS = new Set(['npm', 'yarn', 'bun', 'npx']);
-
-// Separadores de shell entre comandos encadeados. Split simples e legível em
-// vez de regex esperta: um guard de segurança deve ser óbvio de ler/auditar.
-// Parênteses de subshell contam como fronteira p/ pegar `(npm install)`.
-const SEPARATORS = /[\n;&|()]+/;
 
 // Exceções — testadas contra o SEGMENTO do manager (não o comando inteiro),
 // então uma flag de OUTRO comando encadeado não vaza pra cá.
@@ -71,10 +67,7 @@ const HINTS = [
  * @returns {{ segment: string, use: string } | null}
  */
 export function decide(cmd) {
-  const segments = String(cmd || '').split(SEPARATORS);
-  for (const raw of segments) {
-    const segment = raw.trim();
-    if (!segment) continue;
+  for (const segment of commandSegments(cmd)) {
     const first = segment.split(/\s+/)[0]; // primeira palavra do segmento
     if (!MANAGERS.has(first)) continue; //   não é comando de manager -> ignora
     if (ALLOW.some((re) => re.test(segment))) continue; // exceção legítima

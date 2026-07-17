@@ -88,6 +88,22 @@ test('(a) instalação limpa cria os 6 arquivos de hook', async () => {
   } finally { fsSync.rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('(a2) instalação copia hooks/lib/ recursivamente (command-verbs.mjs — #163)', async () => {
+  const dir = tmpDir('src-hooks-lib-');
+  try {
+    writeCanonical(dir, { repo: { owner: 'a', name: 'b' } });
+    await withRoot(dir, async () => {
+      const r = await claudePlugin.run(ctx(dir));
+      assert.equal(r.ok, true);
+      // O módulo compartilhado importado pelos 4 hooks mora em hooks/lib/. Se o
+      // provisionamento de hooks/ não for recursivo, os hooks quebram em runtime
+      // (ImportError) e nenhum dos testes flat acima percebe. Assert determinístico.
+      const libFile = nodePath.join(dir, '.claude', 'hooks', 'lib', 'command-verbs.mjs');
+      assert.ok(fsSync.existsSync(libFile), 'esperava hooks/lib/command-verbs.mjs copiado (recursão de hooks/)');
+    });
+  } finally { fsSync.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('(b) settings.json recebe os 6 blocos de hook nos eventos certos', async () => {
   const dir = tmpDir('src-hooks-settings-');
   try {
