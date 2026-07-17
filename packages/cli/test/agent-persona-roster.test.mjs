@@ -248,6 +248,25 @@ test('AP-003: as cores dos 6 papéis do roster são distintas em check roster', 
   }
 });
 
+test('AP-003 (fix): detail do roster sem actor_label não interpola "null" — vira "(sem persona)"; com actor_label mantém sufixo de cor', async () => {
+  const dir = tmpDir('roster-detail-no-null-');
+  try {
+    writeCanonical(dir, { repo: { owner: 'a', name: 'b' } });
+    await withIsolatedEnv(dir, async () => {
+      const result = await rosterPlugin.run(ctxWith());
+
+      const testAuthorDetail = result.details.find((d) => d.startsWith('test-author:'));
+      assert.equal(testAuthorDetail, 'test-author: (sem persona) · orange');
+      assert.ok(!testAuthorDetail.includes('null'));
+
+      const specPlannerDetail = result.details.find((d) => d.startsWith('spec-planner:'));
+      assert.equal(specPlannerDetail, 'spec-planner: (sem persona — spec-planner · fable) · cyan');
+    });
+  } finally {
+    fsSync.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('roster: com 2 personas de group "implementor" (+ journal.actors), filtro retorna as 2', async () => {
   const dir = tmpDir('roster-implementor-split-');
   try {

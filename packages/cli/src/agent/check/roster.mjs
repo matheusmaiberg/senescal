@@ -53,9 +53,10 @@ export default {
     return {
       ok: true,
       message: `${roster.length} papel(is)${roleGroup ? ` no grupo "${roleGroup}"` : ''}`,
-      details: roster.map((r) =>
-        `${r.role}${r.group ? ` [${r.group}]` : ''}: ${r.has_persona ? r.name : `(sem persona — ${r.actor_label})`}${r.color ? ` · ${r.color}` : ''}`,
-      ),
+      details: roster.map((r) => {
+        const noPersonaTag = r.actor_label ? `(sem persona — ${r.actor_label})` : '(sem persona)';
+        return `${r.role}${r.group ? ` [${r.group}]` : ''}: ${r.has_persona ? r.name : noPersonaTag}${r.color ? ` · ${r.color}` : ''}`;
+      }),
       roster,
     };
   },
