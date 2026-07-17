@@ -319,3 +319,21 @@ export function setPipelineState(repoOwner, repoName, issueNumber, state) {
   }
   return { previous: previous === labelName ? null : previous };
 }
+
+/**
+ * Remove QUALQUER label pipeline:* da issue (estado terminal = state CLOSED da
+ * própria issue; nunca criamos pipeline:done — D-04). Idempotente.
+ * @returns {{ removed: string[] }} nomes das labels removidas (vazio se não havia)
+ */
+export function clearPipelineState(repoOwner, repoName, issueNumber) {
+  const raw = ghCli(['api', `repos/${repoOwner}/${repoName}/issues/${issueNumber}/labels`]);
+  const current = JSON.parse(raw).map((l) => l.name);
+  const targets = current.filter((l) => l.startsWith('pipeline:'));
+  for (const l of targets) {
+    ghCli([
+      'api', `repos/${repoOwner}/${repoName}/issues/${issueNumber}/labels/${encodeURIComponent(l)}`,
+      '-X', 'DELETE',
+    ]);
+  }
+  return { removed: targets };
+}

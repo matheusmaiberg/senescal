@@ -1,70 +1,87 @@
 /**
  * github/lib/reconcile.mjs — Reconciliação pós-merge de um PR
  *
- * Resolve as issues vinculadas (Closes/Resolves/Fixes #N), move o PR e as
- * issues para Done no projeto e fecha sub-issues abertas da issue pai.
+ * Resolve as issues vinculadas (Closes/Resolves/Fixes #N) de forma
+ * DETERMINÍSTICA, move o PR e as issues para Done no projeto e limpa a label
+ * pipeline:* órfã (estado terminal = state CLOSED da própria issue — SFF-012/D-04).
  * Idempotente: pode ser chamado logo após o merge (sync done) OU depois, para
  * um PR já mergeado por workflow/app que o dev não acompanhou (sync reconcile).
  *
  * Extraído de sync/done.mjs (CASO 5) para reuso entre done e reconcile.
+ *
+ * SFF-010: fuzzy por título removido (D-07). SFF-011: cascata de sub-issues
+ * removida (só as referenciadas via Closes #A,#B são fechadas — pelo próprio
+ * merge do GitHub). SFF-012: clearPipelineState no caminho de Done.
  */
 
 import {
-  findIssue,
   findProjectItemForPR,
   ensureProjectItemForIssue,
   moveToStatus,
-  execGraphQLSubIssues,
+  clearPipelineState,
 } from './github.mjs';
-import { ghCli, sh } from './sh.mjs';
+import { ghCli } from './sh.mjs';
 import { STATUS_OPTIONS } from './config.mjs';
 
 /**
- * Resolve os números das issues vinculadas a um PR (fechamento determinístico):
- * (a) closingIssuesReferences via gh pr view; (b) padrão issue-(\d+) no head
- * ref; (c) fuzzy por título (último recurso).
+ * Issues EXPLICITAMENTE vinculadas a um PR — determinístico, zero heurística (SFF-010).
+ * (a) closingIssuesReferences (Closes/Fixes/Resolves #N no body/commits);
+ * (b) fallback: padrão issue-(\d+) no head ref.
+ * Título do PR NUNCA é usado (D-07: fuzzy removido sem flag de compat).
+ * Pura — testável sem rede.
+ * @param {{ closingRefs?: Array<{ number?: number }>, headRefName?: string|null }} args
+ * @returns {number[]} únicos, ordem de descoberta
+ */
+export function explicitLinkedIssues({ closingRefs, headRefName }) {
+  const nums = [];
+  for (const ref of closingRefs ?? []) {
+    if (ref?.number && !nums.includes(ref.number)) nums.push(ref.number);
+  }
+  if (nums.length === 0 && headRefName) {
+    const m = String(headRefName).match(/issue-(\d+)/i);
+    if (m) nums.push(Number(m[1]));
+  }
+  return nums;
+}
+
+/**
+ * Resolve os números das issues vinculadas a um PR (fechamento determinístico).
+ * Wrapper de rede em torno de `explicitLinkedIssues`: faz o `gh pr view` e repassa
+ * os campos brutos. SE vazio → nada a fechar/mover (fechamento determinístico,
+ * sem fuzzy por título). Mantém `prTitle` na assinatura por compat de chamada
+ * (consumidores em sync/done e sync/reconcile passam), mas NÃO o usa.
  *
  * @param {number} prNumber
- * @param {string} prTitle
+ * @param {string} prTitle — NÃO usado (fuzzy removido em SFF-010/D-07); mantido por compat.
  * @param {{ log: object, repoRoot: string }} opts
  * @returns {Promise<number[]>}
  */
 export async function resolveLinkedIssues(prNumber, prTitle, { log, repoRoot }) {
-  const issueNumbers = [];
+  void prTitle; // compat de assinatura; título nunca é usado (SFF-010).
   try {
     const prData = JSON.parse(
       ghCli(['pr', 'view', String(prNumber), '--json', 'closingIssuesReferences,headRefName'], { cwd: repoRoot }),
     );
-    const closingRefs = prData.closingIssuesReferences ?? [];
-    for (const ref of closingRefs) {
-      if (ref.number) issueNumbers.push(ref.number);
+    const nums = explicitLinkedIssues({
+      closingRefs: prData.closingIssuesReferences ?? [],
+      headRefName: prData.headRefName,
+    });
+    if (nums.length === 0) {
+      log.info('PR sem issues explicitamente referenciadas — nada a fechar/mover (fechamento determinístico)');
     }
-
-    if (issueNumbers.length === 0 && prData.headRefName) {
-      const m = prData.headRefName.match(/issue-(\d+)/i);
-      if (m) issueNumbers.push(Number(m[1]));
-    }
-
-    if (issueNumbers.length === 0) {
-      log.warn(
-        `Nenhuma issue via closingIssuesReferences nem branch — tentando fuzzy por título "${prTitle}" (último recurso)`,
-      );
-      try {
-        issueNumbers.push(findIssue(prTitle).number);
-      } catch (err) {
-        log.warn(`Fuzzy por título também falhou: ${err.message}`);
-      }
-    }
+    return nums;
   } catch (err) {
     log.warn(`Erro ao resolver issues vinculadas: ${err.message}`);
+    return [];
   }
-  return issueNumbers;
 }
 
 /**
- * Reconcilia um PR merged: move issues/PR para Done e fecha sub-issues.
+ * Reconcilia um PR merged: move issues/PR para Done e limpa label pipeline:* órfã.
+ * NÃO fecha sub-issues em cascata (SFF-011) — só as referenciadas pelo próprio PR
+ * (Closes #A,#B) são fechadas, e isso o GitHub faz no merge.
  * @param {number} prNumber
- * @param {string} prTitle
+ * @param {string} prTitle — repassado a resolveLinkedIssues (compat); não usado.
  * @param {{ log: object, repoRoot: string }} opts
  * @returns {Promise<{ firstIssueNumber: number|null }>}
  */
@@ -82,6 +99,13 @@ export async function reconcileMergedPR(prNumber, prTitle, { log, repoRoot }) {
     } catch (err) {
       log.warn(`Não foi possível mover issue #${num} para Done: ${err.message}`);
     }
+    // SFF-012 / D-04: estado terminal = state CLOSED; remove label pipeline:* órfã. Best-effort.
+    try {
+      const { removed } = clearPipelineState(num);
+      if (removed.length) log.info(`Issue #${num}: label ${removed.join(', ')} removida (estado terminal = CLOSED)`);
+    } catch (err) {
+      log.warn(`Não foi possível limpar pipeline:* da #${num}: ${err.message}`);
+    }
   }
 
   log.info('Movendo PR para "Done" no projeto...');
@@ -90,40 +114,6 @@ export async function reconcileMergedPR(prNumber, prTitle, { log, repoRoot }) {
     await moveToStatus(prItem.itemId, STATUS_OPTIONS.done);
   } catch (err) {
     log.warn(`Não foi possível mover PR #${prNumber} para Done: ${err.message}`);
-  }
-
-  if (firstIssueNumber) {
-    log.info('Fechando sub-issues abertas...');
-    try {
-      const query = `
-        query($id: ID!) {
-          node(id: $id) {
-            ... on Issue {
-              subIssues(first: 100) {
-                nodes { number state }
-              }
-            }
-          }
-        }
-      `;
-      const issueNodeId = JSON.parse(
-        ghCli(['issue', 'view', String(firstIssueNumber), '--json', 'id'], { cwd: repoRoot }),
-      ).id;
-      const result = execGraphQLSubIssues(query, { id: issueNodeId });
-      const subIssues = result?.data?.node?.subIssues?.nodes ?? [];
-      for (const sub of subIssues) {
-        if (sub.state === 'OPEN') {
-          try {
-            sh('gh', ['issue', 'close', String(sub.number)], { cwd: repoRoot });
-            log.info(`Sub-issue #${sub.number} fechada`);
-          } catch (err) {
-            log.warn(`Não foi possível fechar sub-issue #${sub.number}: ${err.message}`);
-          }
-        }
-      }
-    } catch (err) {
-      log.warn(`Não foi possível listar/fechar sub-issues: ${err.message}`);
-    }
   }
 
   return { firstIssueNumber };

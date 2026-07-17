@@ -124,10 +124,15 @@ import {
   getNativeBlockedByAsync as _getNativeBlockedByAsync,
   addNativeBlockedBy as _addNativeBlockedBy,
   setPipelineState as _setPipelineState,
+  clearPipelineState as _clearPipelineState,
 } from './playbook.mjs';
 
 export function setPipelineState(issueNumber, state) {
   return _setPipelineState(REPO_OWNER, REPO_NAME, issueNumber, state);
+}
+
+export function clearPipelineState(issueNumber) {
+  return _clearPipelineState(REPO_OWNER, REPO_NAME, issueNumber);
 }
 
 export function listMilestoneIssues(milestoneNumber, opts) {
