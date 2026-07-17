@@ -1,0 +1,92 @@
+# AGENTS.md — prismanage.ai · manual operacional para agentes
+
+> Leia UMA vez por sessão; depois opere só com os comandos daqui.
+> **Regra nº 0: o CLI decide, o agente executa.** Todo comando emite `→ próximo:` — siga-o em vez de redescobrir o pipeline.
+
+## O repo em 6 linhas
+- Monorepo **pnpm** (npm/npx/yarn bloqueados por hook). CLI = `packages/cli/`.
+- Branch base **`master`**. Branches de trabalho: `<tipo>/issue-<N>` (feat|fix|refactor|docs|chore).
+- **Modelo master-fixo:** `master` nunca é checked-out por quem trabalha. O dir principal fica **detached no topo de master — isso é o estado NORMAL do orquestrador**, não um erro. Trabalho real acontece em worktree própria (`agent sync start`).
+- Ambiente **Windows** — nunca paths unix; testes SEMPRE `cd packages/cli && node --test test/<arquivo>.mjs` (nunca diretório).
+- Specs em `docs/especificacoes/<feature>/` (prd/ears/tasks/status/decisions/context).
+- O estado do pipeline vive no **GitHub** (labels `pipeline:*`, board, milestone) — nunca em memória de sessão.
+
+## Início de sessão (sempre, nesta ordem — 3 comandos e nada mais)
+```bash
+prismanage setup check tokens
+prismanage github check context
+prismanage github check queue
+```
+
+## Regras de ouro (nunca → use)
+| Nunca | Use |
+|---|---|
+| `git push` | `prismanage github sync push` |
+| criar PR na mão | `prismanage github sync pr` (issue) · `sync spec-pr` (spec sem issue) |
+| listar PR/review na mão | `prismanage github check reviews` |
+| criar issue na mão | `prismanage github make issue --body-file <tmp> [--milestone N] [--depends-on "#N"]` |
+| `git add -A` / `git add .` | `git add <arquivo1> <arquivo2>` (por arquivo, sempre) |
+| `--no-verify` | investigar o hook que falhou |
+| merge squash | merge normal (o `sync done` já faz certo) |
+| `--json` | saída plana (já é feita p/ IA; `--json` só em pipe de script) |
+| trabalhar no dir principal | worktree isolada (`agent sync start`) |
+| `rm -rf` em worktree | `prismanage agent sync remove <nome>` (node_modules é junction — rm -rf apaga o real) |
+| `github sync start N` | `prismanage agent sync start issue-N` + branch na worktree (sync start no dir principal deadlocka; fix rastreado na #164) |
+
+## Arquitetura: onde olhar (mapa de camadas — pare de rastrear imports no escuro)
+| Camada | Path | O que faz |
+|---|---|---|
+| Runner/dispatch/help | `packages/cli/bin/prismanage.mjs` | resolve `<domain> <action> <sub>`, help, flags globais |
+| Plugins | `packages/cli/src/<domain>/<action>/<sub>.mjs` | um arquivo por subcommand (github, agent, docs, wrangler, setup) |
+| Facade GitHub | `packages/cli/src/github/lib/github.mjs` | wrappers de 1-arg (resolvem owner/repo) que re-exportam a fonte |
+| Fonte GitHub | `packages/cli/src/github/lib/queries.mjs` · `mutations.mjs` | GraphQL/REST multi-arg — a implementação real |
+| Kit transversal | `packages/cli/src/lib/` | sh/transport, cache, context packet, render, personas |
+| Templates Claude | `packages/cli/templates/claude/` | hooks/agents/settings — **fix de hook = editar o TEMPLATE** + `prismanage setup run claude --overwrite` |
+
+**Regra wrapper→fonte:** toda leitura/escrita GitHub tem facade 1-arg em `lib/github.mjs` delegando à fonte multi-arg em `queries.mjs`/`mutations.mjs`. **Edite a FONTE — os wrappers propagam aos callers.** Os playbooks citam `arquivo:linha`; leia só o trecho citado, não o arquivo inteiro.
+
+## Ciclo por issue
+`queue → playbook → worktree → implementar → gates → commit → push → pr → review → done`
+1. `prismanage github check queue` — pegue SÓ a issue do `→ próximo:`.
+2. `gh issue view N --repo matheusmaiberg/prismanage.ai --json state,body` — **se CLOSED, PARE** (state drift conhecido; fix na #161). O body-playbook é O contrato: tudo que você precisa está nele.
+3. `prismanage agent sync start issue-N --task "..."` → `cd worktrees/issue-N` → `git checkout -b <tipo>/issue-N`.
+4. `prismanage github sync state N implementing --note "..." --actor implementor`
+5. Implemente SÓ o que o playbook manda. Ambiguidade → `prismanage github sync journal N --stage implementing --text "<dúvida>" --actor implementor` e **PARE** (re-especificar é papel do planejador).
+6. `prismanage github check gates N` — tudo verde ANTES do commit.
+7. Commit Conventional (`fix(escopo): ...`, stage por arquivo) → `sync push` → `sync pr` → `sync state N review --note "desvios: <lista|nenhum>" --actor implementor`.
+8. **Merge/done: nunca você.** Exige revisor + confirmação humana.
+
+## Papéis (assine tudo com `--actor`)
+| Papel | Faz | Nunca faz |
+|---|---|---|
+| `spec-planner` | lê código real; escreve spec e issue-playbook citando `arquivo:linha` + contrato (não replica código além do necessário) | código de produção |
+| `implementor` | segue o playbook à risca; gates; commit; PR; para em ambiguidade | merge, decidir arquitetura, tocar issue de outro |
+| `pr-reviewer` | revisa diff; `sync review N --verdict ... --cycle N --body-file ...` | merge |
+| `orquestrador` | coordena fila, estados e merges (com confirmação humana) | implementar no dir principal |
+
+## Armadilhas ativas (até o milestone #18 mergear)
+> **Manter esta seção verdadeira é parte do DoD de cada fix:** o PR que mergear #161/#162/#163/#164 DEVE remover/reescrever o item correspondente aqui.
+- **State drift (#161):** checks podem mostrar issue CLOSED como In Progress — sempre confirme `state` antes de agir.
+- **Fuzzy-close no done (#162):** PR de spec/umbrella pode fechar sub-issues em cascata — PR de docs mergeia manualmente até o fix.
+- **Hooks por regex (#163):** literais `npm`/`npx`/verbos de publicação em grep, echo ou MENSAGEM DE COMMIT disparam bloqueio falso. Use a tool **Grep** (não `grep` no Bash) e não escreva esses literais em mensagens.
+- **Bin local vs global:** para testar plugin ALTERADO: `node packages/cli/bin/prismanage.mjs ...`; o global serve para operações GitHub.
+- **`--help` fraco:** só mostra flags globais (gap L5) — na dúvida, `prismanage list <domain>` e os exemplos deste arquivo; não invente flags.
+
+## Economia de tokens
+- Handoff por **ponteiro**, nunca colando conteúdo ("leia o comentário review c1 da issue #N").
+- Texto longo SEMPRE via `--body-file` (zero interpolação de shell).
+- Não re-pergunte o que o comando já respondeu; não rode checks duplicados.
+- 1 issue = 1 sessão = 1 worktree. Terminou → estado no GitHub → limpe o contexto.
+
+## Coordenação entre agentes (executor ↔ planejador)
+- **Canal:** `docs/agent-coordination/<agente>-relatorio-NNN.md` (untracked por padrão; consolidação em commit é opcional e periódica). Planejamento, débito técnico e arquitetura são do **planejador**; o executor aponta e pede voto.
+- **6 categorias de falha (classifique em 1 linha):**
+  - **detaching** — HEAD/refs em estado inesperado (branch errada, master preso, detached onde não devia)
+  - **confiança** — o CLI/check reporta algo que não bate com o estado real (GitHub/git)
+  - **árvore suja** — arquivo na worktree errada, stage indevido, resíduo no dir principal
+  - **lógica** — comportamento do código/fluxo contradiz a especificação
+  - **contexto** — informação faltante/ambígua no handoff (playbook/spec/manual)
+  - **desperdício** — tokens/tempo que um artefato melhor teria evitado
+- **Voto de replanejamento:** acione quando o playbook não cobre a realidade encontrada OU quando um trade-off novo entraria no sistema sem decisão registrada. Máx. **2 ciclos** por issue; no 3º impasse, escala ao humano.
+- **Loop:** executa → falha? classifica + reporta → planejador vota (`mantém` | `replaneja`) → executor retoma. Falha nova do CLI/fluxo NÃO se conserta inline: registre no journal da issue (`--actor implementor`) e reporte.
+- **Inventário canônico de falhas:** `docs/especificacoes/sync-fluxo-fixes/inventario.md` (versionado no repo).
