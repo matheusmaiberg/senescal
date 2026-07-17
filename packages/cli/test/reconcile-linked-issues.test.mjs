@@ -85,9 +85,11 @@ test('INVARIANTE cascata: reconcile.mjs não fecha sub-issues nem usa fuzzy (gua
 test('CONTRATO clearPipelineState: exportada, remove pipeline:* via DELETE, retorna removed', () => {
   const src = readFileSync(PLAYBOOK_SRC, 'utf8');
   assert.match(src, /export function clearPipelineState\s*\(/, 'clearPipelineState exportada em playbook.mjs');
-  // Filtra labels pipeline:* e faz DELETE de cada uma — estado terminal, sem criar pipeline:done.
+  // Filtra labels pipeline:* e delega a remoção ao helper removePipelineLabel
+  // (DRY pós-review-c1: o DELETE vive em removePipelineLabel, compartilhado com
+  // setPipelineState) — estado terminal, sem criar pipeline:done.
   const fn = src.match(/export function clearPipelineState[\s\S]*?\n}/)?.[0] ?? '';
   assert.match(fn, /startsWith\(['"]pipeline:/, 'filtra labels pipeline:*');
-  assert.match(fn, /'-X',\s*'DELETE'/, 'remove via DELETE');
+  assert.match(fn, /removePipelineLabel/, 'remove pipeline:* via helper removePipelineLabel (DELETE compartilhado — DRY)');
   assert.match(fn, /removed:\s*targets/, 'retorna { removed: targets }');
 });

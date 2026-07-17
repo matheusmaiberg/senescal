@@ -281,7 +281,7 @@ export default {
       log.info(`Sync local de ${integ} desabilitado (worktree secundaria); pulando checkout/ff-only`);
     }
 
-    // Reconciliação pós-merge: resolve Closes #N, move board e fecha sub-issues.
+    // Reconciliação pós-merge: resolve Closes #N, move board e limpa label pipeline:* órfã.
     // Extraído em lib/reconcile.mjs (reuso por sync reconcile standalone).
     await reconcileMergedPR(pr.number, pr.title, { log, repoRoot });
 
