@@ -173,6 +173,47 @@ export function findRepoIssueByNumber(repoOwner, repoName, issueNumber) {
   return { itemId: null, issueId: issue.id, number: issue.number, title: issue.title, url: issue.url };
 }
 
+// ─── findRepoIssueByNumberREST ────────────────────────────────────────────────
+
+/**
+ * Busca uma issue direto no repositório pelo número exato via REST — independe
+ * do Projects board e do escopo `read:project`. Usada como fallback quando o
+ * token não tem `read:project` (ou `project`) e a query GraphQL via
+ * `findIssueProjectItem` (que toca `issue.projectItems`) falha com
+ * INSUFFICIENT_SCOPES — token com apenas `repo`/`read:org` resolve este caminho.
+ *
+ * Mesmo contrato de retorno do `findRepoIssueByNumber` (GraphQL), mas usando o
+ * endpoint REST `GET repos/:owner/:repo/issues/:n` (mesmo transporte de
+ * `findIssueWithMetadata`). `node_id` (REST) == `id` (GraphQL node) — é o
+ * mesmo node-id da issue.
+ *
+ * @param {string} repoOwner    — dono do repositório
+ * @param {string} repoName     — nome do repositório
+ * @param {number} issueNumber  — número da issue
+ * @returns {{ itemId: null, issueId: string|null, number: number, title: string, url: string }}
+ * @throws se não encontrada (REST 404) ou falha de rede — o caller NÃO engole.
+ */
+export function findRepoIssueByNumberREST(repoOwner, repoName, issueNumber) {
+  let data;
+  try {
+    data = JSON.parse(
+      ghCli(['api', `repos/${repoOwner}/${repoName}/issues/${issueNumber}`], { timeout: 15000 }),
+    );
+  } catch (err) {
+    throw new Error(`Issue #${issueNumber} não encontrada em ${repoOwner}/${repoName}: ${err.message}`);
+  }
+  if (!data || data.number == null) {
+    throw new Error(`Issue #${issueNumber} não encontrada em ${repoOwner}/${repoName}`);
+  }
+  return {
+    itemId: null,
+    issueId: data.node_id ?? null,
+    number: data.number,
+    title: data.title ?? '',
+    url: data.html_url ?? '',
+  };
+}
+
 // ─── batchGetIssueInfos ──────────────────────────────────────────────────────
 
 /**
