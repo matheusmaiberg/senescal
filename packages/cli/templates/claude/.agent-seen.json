@@ -1,0 +1,16 @@
+[
+  "agent:github-implementor",
+  "agent:pr-reviewer",
+  "agent:prismanage-orchestrator",
+  "agent:spec-planner",
+  "command:prismanage",
+  "hook:posttool-clear-hint",
+  "hook:pretool-guard",
+  "hook:pretool-package-manager",
+  "hook:pretool-prismanage-lock",
+  "hook:session-guard",
+  "hook:session-rehydrate",
+  "skill:prismanage",
+  "skill:prismanage-guard",
+  "skill:prismanage-orchestrator"
+]
