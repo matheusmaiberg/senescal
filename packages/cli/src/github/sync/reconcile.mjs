@@ -4,9 +4,9 @@
  * Comando: prismanage github sync reconcile [--days N | --since YYYY-MM-DD] [--limit N]
  *
  * Para cada PR merged no período, roda a reconciliação pós-merge (resolve
- * Closes #N, move board, fecha sub-issues) e sincroniza a branch de integração.
- * Útil quando o merge veio por workflow/app de auto-merge e o sync done não
- * acompanhou — fecha o ciclo do CASO 5.
+ * Closes #N, move board, limpa label pipeline:* órfã) e sincroniza a branch de
+ * integração. Útil quando o merge veio por workflow/app de auto-merge e o sync
+ * done não acompanhou — fecha o ciclo do CASO 5.
  */
 
 import { requireToken } from '../lib/github.mjs';
@@ -16,7 +16,7 @@ import { git, gitConfig, isWorktree } from '../../lib/git.mjs';
 
 export default {
   name: 'github-sync-reconcile',
-  description: 'Varre PRs merged recentemente e reconcilia (fecha Closes #N, move board)',
+  description: 'Varre PRs merged recentemente e reconcilia (resolve Closes #N, move board, limpa pipeline:* órfã)',
   when: ['manual'],
   supports_dry_run: true,
 
@@ -68,7 +68,7 @@ export default {
         details: [
           `Busca: ${search}`,
           ...prs.map((p) => `PR #${p.number}: ${p.title}`),
-          'Ação por PR: resolver Closes #N, mover board, fechar sub-issues',
+          'Ação por PR: resolver Closes #N, mover board, limpar label pipeline:* órfã',
         ],
       };
     }

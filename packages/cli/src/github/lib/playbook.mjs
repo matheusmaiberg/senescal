@@ -292,6 +292,20 @@ export function ensureLabel(repoOwner, repoName, name, color = 'ededed') {
   }
 }
 
+/** Lista os nomes das labels atuais de uma issue (helper privado — DRY). */
+function listIssueLabels(repoOwner, repoName, issueNumber) {
+  const raw = ghCli(['api', `repos/${repoOwner}/${repoName}/issues/${issueNumber}/labels`]);
+  return JSON.parse(raw).map((l) => l.name);
+}
+
+/** Remove uma label pipeline:* da issue (helper privado — DRY; idempotente). */
+function removePipelineLabel(repoOwner, repoName, issueNumber, label) {
+  ghCli([
+    'api', `repos/${repoOwner}/${repoName}/issues/${issueNumber}/labels/${encodeURIComponent(label)}`,
+    '-X', 'DELETE',
+  ]);
+}
+
 /**
  * Seta o estado do pipeline de uma issue como label EXCLUSIVA `pipeline:<state>`
  * (remove as demais pipeline:*). Estado vive no GitHub → pipeline retomável.
@@ -301,15 +315,11 @@ export function setPipelineState(repoOwner, repoName, issueNumber, state) {
   const labelName = `pipeline:${state}`;
   ensureLabel(repoOwner, repoName, labelName, '1d76db');
 
-  const raw = ghCli(['api', `repos/${repoOwner}/${repoName}/issues/${issueNumber}/labels`]);
-  const current = JSON.parse(raw).map((l) => l.name);
+  const current = listIssueLabels(repoOwner, repoName, issueNumber);
   const previous = current.find((l) => l.startsWith('pipeline:')) ?? null;
 
   for (const l of current.filter((l) => l.startsWith('pipeline:') && l !== labelName)) {
-    ghCli([
-      'api', `repos/${repoOwner}/${repoName}/issues/${issueNumber}/labels/${encodeURIComponent(l)}`,
-      '-X', 'DELETE',
-    ]);
+    removePipelineLabel(repoOwner, repoName, issueNumber, l);
   }
   if (!current.includes(labelName)) {
     ghCli([
@@ -318,4 +328,17 @@ export function setPipelineState(repoOwner, repoName, issueNumber, state) {
     ]);
   }
   return { previous: previous === labelName ? null : previous };
+}
+
+/**
+ * Remove QUALQUER label pipeline:* da issue (estado terminal = state CLOSED da
+ * própria issue; nunca criamos pipeline:done — D-04). Idempotente.
+ * @returns {{ removed: string[] }} nomes das labels removidas (vazio se não havia)
+ */
+export function clearPipelineState(repoOwner, repoName, issueNumber) {
+  const targets = listIssueLabels(repoOwner, repoName, issueNumber).filter((l) => l.startsWith('pipeline:'));
+  for (const l of targets) {
+    removePipelineLabel(repoOwner, repoName, issueNumber, l);
+  }
+  return { removed: targets };
 }
