@@ -117,14 +117,12 @@ export function renderAgentsMd(agentsDir, subs) {
     const content = fsSync.readFileSync(nodePath.join(agentsDir, file), 'utf8');
     const { data } = extractFrontmatter(content);
     const name = data.name || file.replace(/\.md$/, '');
-    const model = data.model || '—';
     const tools = Array.isArray(data.tools) ? data.tools.join(', ') : (data.tools || '—');
     const version = applyTokensToString(data.prismanage_version || '—', subs);
     const revision = data.agent_revision ?? '—';
     const description = applyTokensToString(data.description || '', subs);
 
     lines.push(`## \`${name}\``, '');
-    lines.push(`- **Modelo:** ${model}`);
     lines.push(`- **Tools:** ${tools}`);
     lines.push(`- **Versão:** ${version} · Revisão: ${revision}`);
     if (description) {

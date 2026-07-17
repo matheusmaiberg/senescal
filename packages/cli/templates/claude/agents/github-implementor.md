@@ -8,7 +8,6 @@ description: |
   Examples:
   - Implementar a issue #356 com título e corpo fornecidos pelo orquestrador
   - Executar implementação de refactor/feat/fix seguindo checklist prismanage
-model: sonnet
 color: {{AGENT_COLOR}}
 tools: ["Read", "Write", "Edit", "Bash", "Glob", "Grep"]
 prismanage_version: {{PRISMANAGE_VERSION}}
