@@ -259,6 +259,28 @@ export function boardIssueNumber(t) {
 }
 
 /**
+ * Particiona itens In Progress do board pelo state CANÔNICO da issue (SFF-001).
+ * Detecta drift: item marcado "In Progress" no board cuja issue está CLOSED.
+ *
+ * stateOf(n) → 'open' | 'closed' | 'unknown'. **unknown = fetch falhou ⇒ trata
+ * como active** (fail-open: nunca acusa drift sem confirmação — evita falso
+ * positivo que paralisaria o fluxo num_fetch_intermitente).
+ *
+ * @param {Array<{ number?: string|number, title?: string }>} items
+ * @param {(n: number) => string} stateOf — resolve o state canônico pelo número
+ * @returns {{ active: Array<object>, drift: Array<object> }}
+ */
+export function partitionBoardDrift(items, stateOf) {
+  const active = [];
+  const drift = [];
+  for (const t of items ?? []) {
+    const n = boardIssueNumber(t);
+    (n && stateOf(n) === 'closed' ? drift : active).push(t);
+  }
+  return { active, drift };
+}
+
+/**
  * Formata a "última ação" a partir do PR mergeado mais recente e/ou da
  * última entrada do diário da issue In Progress — a mais RECENTE vence.
  * Entrada de diário sem hora assume 00:00Z (mesma convenção de lib/cycle.mjs).
@@ -469,6 +491,25 @@ export default {
       }
     } catch { /* best-effort */ }
 
+    // ── 2b. Drift de board (SFF-001): issue CLOSED mas "In Progress" no board. ─
+    // Busca o state CANÔNICO de cada In Progress em paralelo (best-effort, zero
+    // spawn extra — reaproveita execRESTAsync). Falha de fetch ⇒ 'unknown' ⇒ fica
+    // em active (nunca acusa drift sem confirmação). regressão #95.
+    const stateByNumber = new Map();
+    await Promise.all(inProgress.map(async (t) => {
+      const n = boardIssueNumber(t);
+      if (!n) return;
+      try {
+        const data = await execRESTAsync(repoPath('issues', n), { paginate: false });
+        stateByNumber.set(n, data?.[0]?.state ?? 'unknown');
+      } catch { stateByNumber.set(n, 'unknown'); }
+    }));
+    const { active: activeInProgress, drift } = partitionBoardDrift(
+      inProgress,
+      (n) => stateByNumber.get(n) ?? 'unknown',
+    );
+    inProgress = activeInProgress;
+
     // ── 3. Reviews + 5. Jobs de CI em paralelo ────────────────────────────────
 
     // Branch viva = atual, integração, ou com PR aberto. Qualquer falha de CI em
@@ -593,6 +634,15 @@ export default {
       details.push(`Board: nenhuma task In Progress`);
     }
 
+    // Board drift (SFF-001): items CLOSED ainda marcados "In Progress" no board.
+    if (drift.length) {
+      for (const t of drift) {
+        const tNum = boardIssueNumber(t);
+        const num = tNum ? `#${tNum} ` : '';
+        details.push(`⚠ Board drift: ${num}${t.title} está CLOSED mas In Progress no board → prismanage github sync reconcile`);
+      }
+    }
+
     const lastAction = formatLastAction(lastMergedPr, lastJournal);
     details.push('');
     details.push(`Última ação: ${lastAction ?? 'indisponível (sem PR mergeado nem entrada de diário)'}`);
@@ -674,6 +724,7 @@ export default {
     // espelha esta mensagem, então PRs prontos p/ merge viram a 1ª coisa que o agente vê.
     const parts = [branchLabel, prLabel, taskLabel, reviewLabel, buildLabel, ciLabel];
     if (lastAction) parts.push(`últ. ação: ${lastAction}`);
+    if (drift.length) parts.push(`${drift.length} drift board`);
     if (mergeReady.length) {
       const shown = mergeReady.slice(0, 3).map((p) => issueRef(p.number, p.title, 30)).join(', ');
       const extra = mergeReady.length > 3 ? ` +${mergeReady.length - 3}` : '';

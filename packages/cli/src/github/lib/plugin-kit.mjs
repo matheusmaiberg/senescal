@@ -87,3 +87,25 @@ export function requireIssueArg(args, commandLabel, { withBody = false } = {}) {
   const meta = findIssueWithMetadata(issue.number);
   return { issue, meta };
 }
+
+/**
+ * Gate de state CANÔNICO: falha se a issue está CLOSED.
+ * Previne o drift de estado (regressão #95: issue CLOSED reportada como
+ * executável/In Progress). Fail-open: state ausente/inesperado ⇒ trata como 'open'
+ * (nunca bloqueia sem confirmação — REST pode omitir o campo).
+ * Uso: const gate = requireOpenIssue(meta, 'check playbook'); if (gate.fail) return gate.fail;
+ *
+ * @param {{ number: number, state?: string }} meta — meta de findIssueWithMetadata
+ * @param {string} commandLabel — rótulo do comando chamador (p/ mensagem)
+ * @returns {{ fail?: object }} vazio se OK; { fail } se CLOSED
+ */
+export function requireOpenIssue(meta, commandLabel) {
+  if ((meta?.state ?? 'open') !== 'closed') return {};
+  return {
+    fail: fail(
+      `Issue #${meta.number} está CLOSED — ${commandLabel} não se aplica a issue fechada`,
+      'Escolha a próxima da fila: prismanage github check queue',
+      { issue_state: 'closed' },
+    ),
+  };
+}

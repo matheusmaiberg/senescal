@@ -30,6 +30,8 @@ import {
 
 import { IN_FLIGHT } from '../lib/playbook.mjs';
 
+import { requireOpenIssue } from '../lib/plugin-kit.mjs';
+
 import { inferType, inferBranchPrefix } from '../lib/text.mjs';
 
 import { STATUS_OPTIONS, START_DATE_FIELD_ID, REQUIRE_MILESTONE, TYPE_OPTIONS, PROJECT_NUMBER } from '../lib/config.mjs';
@@ -126,6 +128,11 @@ export default {
       }
 
       const meta = findIssueWithMetadata(issue.number);
+
+      // Gate de state canônico (SFF-003): não inicia issue CLOSED no modo numérico.
+      const closed = requireOpenIssue({ number: issue.number, state: meta.state }, 'sync start');
+      if (closed.fail) return closed.fail;
+
       if (REQUIRE_MILESTONE && !meta.milestone) {
         return {
           ok: false,

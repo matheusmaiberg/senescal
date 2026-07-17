@@ -114,6 +114,7 @@ export {
   extractSection,
   REQUIRED_PLAYBOOK_SECTIONS,
   PIPELINE_STATES,
+  pipelineStateOf,
 } from './playbook.mjs';
 
 import {

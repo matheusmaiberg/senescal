@@ -29,6 +29,13 @@ import { repoPath } from '../lib/config.mjs';
 import { IN_FLIGHT } from '../lib/playbook.mjs';
 
 /**
+ * Estado das issues que entram na fila — CLOSED nunca entra (SFF-006).
+ * Regressão #95 / PR #113: issue fechada aparecia como executável. Trava o
+ * contrato da fila num símbolo (testável) em vez de literal solto.
+ */
+export const QUEUE_ISSUE_STATE = 'open';
+
+/**
  * Seleciona a próxima issue elegível da fila: pronta, playbook ok e não em
  * andamento por outra sessão. Pura — testável sem rede.
  * @param {Array<{ ready: boolean, playbook_ok: boolean, in_flight: boolean }>} queue
@@ -173,7 +180,7 @@ export default {
 
     log.info(`Montando fila do milestone #${milestoneNumber}…`);
 
-    const all = listMilestoneIssues(milestoneNumber, { state: 'open' });
+    const all = listMilestoneIssues(milestoneNumber, { state: QUEUE_ISSUE_STATE });
     const workItems = all.filter((i) => !i.isUmbrella);
     const umbrellas = all.filter((i) => i.isUmbrella);
 
