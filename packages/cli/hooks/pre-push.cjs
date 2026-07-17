@@ -7,7 +7,12 @@
  * Regras especiais:
  *   (a) Deleções de branch remota (local_sha zerado no stdin) → sempre permitidas.
  *   (b) Primeira publicação de uma branch com issue-<N> aberta → permitida (PR nasce depois).
- *   (c) Mensagens sem path vendorizado — sugere `prismanage github sync pr`.
+ *   (c) Push de branch já no remote, sem PR, mas com issue-<N> aberta → permitido
+ *       (fluxo sync pr: push interno antes do create — fix #146).
+ *
+ * A DECISÃO (allow/block) é delegada à pure function decidePushPermission
+ * (lib/permission.cjs), testável sem IO. Este script apenas reúne as entradas
+ * (remoteExists, openPRs, hasOpenIssue) e age conforme o veredicto.
  */
 const { spawnSync } = require("child_process");
 const fs = require("fs");
@@ -15,6 +20,10 @@ const path = require("path");
 const { pathToFileURL } = require("url");
 const { defaultLogger: log } = require("./lib/logger.cjs");
 const { execSync } = require("child_process");
+const {
+  issueNumberFromBranch,
+  decidePushPermission,
+} = require("./lib/permission.cjs");
 
 const ZERO_SHA = "0000000000000000000000000000000000000000";
 
@@ -52,8 +61,6 @@ function isPushDeletionOnly() {
 }
 
 const prismanage = path.join(__dirname, "../bin/prismanage.mjs");
-
-const PROTECTED_BRANCHES = ["master", "main", "deploy"];
 
 // FONTE ÚNICA: lê owner/repo do manage.config.json (bloco `repo`). env > config.
 // Sem fallback mágico de projeto antigo — se ausente, falha cedo e claro.
@@ -94,15 +101,17 @@ function getOpenPRsForBranch(branch) {
 
 /**
  * Verifica se a branch tem o padrão issue-<N> e se essa issue está aberta no repo.
- * Usado para permitir o primeiro push (chicken-and-egg: PR não existe ainda).
+ * Usado para permitir pushes chicken-and-egg (PR ainda não existe): primeiro
+ * publish E re-push no meio de um `sync pr` (branch já no remote, sem PR).
+ * Retorna false para branches sem issue-<N> ou com issue fechada — preserves
+ * orphan-push protection.
  */
 function branchHasOpenIssue(branch) {
-  const m = String(branch).match(/issue-(\d+)/i);
-  if (!m) return false;
-  const issueNumber = m[1];
+  const issueNumber = issueNumberFromBranch(branch);
+  if (issueNumber === null) return false;
   const result = spawnSync(
     "gh",
-    ["issue", "view", issueNumber, "--repo", `${OWNER}/${REPO}`, "--json", "state", "--jq", ".state"],
+    ["issue", "view", String(issueNumber), "--repo", `${OWNER}/${REPO}`, "--json", "state", "--jq", ".state"],
     { encoding: "utf-8", shell: false, timeout: 10000 }
   );
   if (result.status !== 0) return false;
@@ -110,78 +119,67 @@ function branchHasOpenIssue(branch) {
 }
 
 async function main() {
-  // (a) Deleções: stdin com local_sha zerado → exit 0 imediatamente
-  if (isPushDeletionOnly()) {
+  // (a) Deleções: short-circuit antes de qualquer IO (preserva comportamento
+  //     original — evita getBranch/ls-remote durante `push --delete`).
+  const isDeletionOnly = isPushDeletionOnly();
+  if (isDeletionOnly) {
     process.exit(0);
   }
 
   const branch = getBranch();
 
-  // BLOQUEIO 1: push direto para master/main/deploy
-  if (PROTECTED_BRANCHES.includes(branch)) {
-    log.error("PUSH BLOQUEADO — Push direto para '" + branch + "' e proibido.");
-    log.info("");
-    log.info("Todo codigo deve chegar a master via Pull Request.");
-    log.info("");
-    log.info("Fluxo correto:");
-    log.info("  1. Trabalhe numa branch:  git checkout -b feat/minha-feature");
-    log.info("  2. Commit:                git commit -m \"feat: descricao\"");
-    log.info("  3. Push da branch:        git push -u origin feat/minha-feature");
-    log.info("  4. Abrir PR:              prismanage github sync pr \"substring\"");
-    log.info("  5. Merge apos review:     prismanage github sync done \"substring\"");
-    log.info("");
-    log.info("Para HOTFIX de producao (somente emergencias):");
-    log.info("   git push --no-verify  # pula hooks intencionalmente");
-    log.info("");
-    process.exit(1);
-  }
-
-  // Primeiro push: branch ainda não existe remotamente
+  // Branch já existe no remote? (distingue primeiro push de re-push)
   const remoteCheck = spawnSync("git", ["ls-remote", "--heads", "origin", branch], { encoding: "utf-8" });
-  if (!remoteCheck.stdout.trim()) {
-    // (b) Se a branch tem issue-<N> com issue aberta → permitir (PR nasce depois)
-    if (branchHasOpenIssue(branch)) {
-      log.info(`Primeiro push da branch '${branch}' (issue detectada) — crie o PR em seguida:`);
-      log.info(`   prismanage github sync pr`);
-      process.exit(0);
+  const remoteExists = !!remoteCheck.stdout.trim();
+
+  // PRs abertos para a branch — só consulta se a branch já está no remote
+  // (primeiro push nunca tem PR). null = consulta falhou.
+  let openPRs = null;
+  if (remoteExists) {
+    openPRs = getOpenPRsForBranch(branch);
+  }
+
+  // Issue aberta vinculada à branch — só consulta gh se a branch casa issue-<N>
+  // e se estamos num caminho que precisa da exceção chicken-and-egg.
+  let hasOpenIssue = false;
+  const issueNumber = issueNumberFromBranch(branch);
+  if (issueNumber !== null) {
+    // Primeiro push usa a exceção; branch existente só usa se não há PR.
+    const needsIssueCheck = !remoteExists || !openPRs || openPRs.length === 0;
+    if (needsIssueCheck) {
+      hasOpenIssue = branchHasOpenIssue(branch);
     }
-
-    // Branch sem issue-N: aviso mas permite (usuário pode criar PR manualmente)
-    log.info(`Primeiro push da branch '${branch}' — crie o PR em seguida:`);
-    log.info(`   prismanage github sync pr "<substring-titulo>"`);
-    process.exit(0);
   }
 
-  // BLOQUEIO 2: branch sem PR aberto
-  const prs = getOpenPRsForBranch(branch);
-  if (prs === null) {
-    log.error("Nao foi possivel verificar PRs abertos. Push bloqueado por seguranca.");
+  const decision = decidePushPermission({
+    branch,
+    isDeletionOnly,
+    remoteExists,
+    openPRs,
+    hasOpenIssue,
+  });
+
+  if (!decision.allow) {
+    if (decision.message) log.error(decision.message);
+    if (decision.hint) for (const line of decision.hint) log.info(line);
     process.exit(1);
   }
 
-  if (prs.length === 0) {
-    log.error("PUSH BLOQUEADO — Nenhum PR aberto para branch '" + branch + "'.");
-    log.info("");
-    log.info("Antes de dar push, crie o PR:");
-    log.info("   prismanage github sync pr");
-    log.info("");
-    log.info("Se o PR ja existe mas nao foi detectado:");
-    log.info("   gh pr list --head " + branch);
-    log.info("");
-    log.info("Para pular esta verificacao (nao recomendado):");
-    log.info("   git push --no-verify");
-    log.info("");
-    process.exit(1);
+  // Allow paths — log informativo (exceto deletion e pr-open silenciosos)
+  if (decision.message) log.info(decision.message);
+  if (decision.hint) for (const line of decision.hint) log.info(line);
+
+  if (decision.reason === "pr-open" && openPRs && openPRs.length > 0) {
+    log.success(`PR aberto encontrado: ${openPRs[0].title} (#${openPRs[0].number})`);
+    log.info(`   ${openPRs[0].url}`);
   }
 
-  log.success(`PR aberto encontrado: ${prs[0].title} (#${prs[0].number})`);
-  log.info(`   ${prs[0].url}`);
-
-  // Rodar plugins com when: ["pre-push"] (warns informativos, não bloqueiam)
-  await runPrePushPlugins();
-
-  // Mostrar reviews via prismanage --json (output limpo, sem ANSI)
-  showReviews();
+  // Plugins pre-push e reviews só rodam quando a branch já tem contexto no
+  // remote (pr-open ou issue-linked-no-pr). Primeiro push/deleção pulam.
+  if (remoteExists) {
+    await runPrePushPlugins();
+    showReviews();
+  }
 
   process.exit(0);
 }
