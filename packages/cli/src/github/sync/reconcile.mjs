@@ -68,7 +68,7 @@ export default {
         details: [
           `Busca: ${search}`,
           ...prs.map((p) => `PR #${p.number}: ${p.title}`),
-          'Ação por PR: resolver Closes #N, mover board, fechar sub-issues',
+          'Ação por PR: resolver Closes #N, mover board, limpar label pipeline:* órfã',
         ],
       };
     }

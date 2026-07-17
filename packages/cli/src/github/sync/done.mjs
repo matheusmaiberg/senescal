@@ -216,7 +216,7 @@ export default {
           `PR #${pr.number}: ${pr.title} (state=${status.state})`,
           isReconcile ? 'Ação: reconcile (merge já feito por workflow/app)' : 'Ação: gh pr merge --merge --delete-branch',
           `Sincroniza ${integ} (fetch + ff-only se seguro)`,
-          'Resolve issues vinculadas (Closes #N), move board e fecha sub-issues',
+          'Resolve issues vinculadas (Closes #N), move board e limpa label pipeline:* órfã',
         ],
       };
     }
