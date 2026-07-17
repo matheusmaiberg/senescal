@@ -10,7 +10,7 @@ description: |
   - "Crie um PR para o draft 'revisar webhook Pagar.me'"
   - "Finalize o PR de 'configurar webhook'"
 model: fable
-color: blue
+color: {{AGENT_COLOR}}
 tools: ["Read", "Write", "Edit", "Bash", "Glob", "Grep"]
 prismanage_version: {{PRISMANAGE_VERSION}}
 agent_revision: 1

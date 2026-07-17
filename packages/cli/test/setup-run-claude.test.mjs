@@ -21,9 +21,11 @@ import fsSync from 'node:fs';
 import os from 'node:os';
 import nodePath from 'node:path';
 
-import { resetProjectRootCache } from '../src/_engine/root.mjs';
+import { PACKAGE_ROOT, resetProjectRootCache } from '../src/_engine/root.mjs';
 import { invalidateManageConfig } from '../src/lib/manage-config.mjs';
-import claudePlugin from '../src/setup/run/claude.mjs';
+import claudePlugin, { rosterColorFor, colorDriftOf } from '../src/setup/run/claude.mjs';
+
+const TEMPLATES_AGENTS_DIR = nodePath.join(PACKAGE_ROOT, 'templates', 'claude', 'agents');
 
 const EXPECTED_HOOK_FILES = [
   'session-guard.mjs',
@@ -296,4 +298,38 @@ test('(e) docs provisionados não têm path absoluto baked nem {{WORKDIR}} resid
       assert.doesNotMatch(skillContent, /^WORKDIR = \S/m, 'WORKDIR não deve mais ser declarado como valor fixo');
     });
   } finally { fsSync.rmSync(dir, { recursive: true, force: true }); }
+});
+
+// TG-04 (issue #134): `color` do roster estampada no frontmatter dos agents —
+// os templates perdem a cor hardcodada ({{AGENT_COLOR}}) e o instalador
+// substitui pela cor do papel dono no roster (lib/roster.mjs), reportando
+// divergência quando o instalado diverge do roster (AP-002/AP-008).
+
+test('rosterColorFor: resolve a cor do roster para agents mapeados; null p/ o resto', () => {
+  assert.equal(rosterColorFor('agents/pr-reviewer.md'), 'red');
+  assert.equal(rosterColorFor('agents/github-implementor.md'), 'purple');
+  assert.equal(rosterColorFor('workflows/x.md'), null);
+  assert.equal(rosterColorFor('agents/desconhecido.md'), null);
+});
+
+test('colorDriftOf: reporta divergência instalado × roster; null quando bate ou não é agent', () => {
+  assert.equal(
+    colorDriftOf('agents/pr-reviewer.md', 'color: purple\n'),
+    'agents/pr-reviewer.md (purple → red)',
+  );
+  assert.equal(colorDriftOf('agents/pr-reviewer.md', 'color: red\n'), null);
+  assert.equal(
+    colorDriftOf('agents/pr-reviewer.md', 'name: pr-reviewer\n'),
+    'agents/pr-reviewer.md (sem cor → red)',
+  );
+  assert.equal(colorDriftOf('workflows/x.md', 'color: purple\n'), null);
+});
+
+test('templates dos 4 agents usam {{AGENT_COLOR}} — nenhuma cor hardcodada residual', () => {
+  const files = ['github-implementor.md', 'prismanage-orchestrator.md', 'pr-reviewer.md', 'spec-planner.md'];
+  for (const file of files) {
+    const content = fsSync.readFileSync(nodePath.join(TEMPLATES_AGENTS_DIR, file), 'utf8');
+    assert.match(content, /^color:\s*\{\{AGENT_COLOR\}\}\s*$/m, `${file}: esperava color: {{AGENT_COLOR}}`);
+    assert.doesNotMatch(content, /^color:\s*(purple|blue|cyan|red)\s*$/m, `${file}: cor hardcodada residual`);
+  }
 });
