@@ -9,7 +9,6 @@ description: |
   - "Implemente a issue #356 de pagamentos"
   - "Crie um PR para o draft 'revisar webhook Pagar.me'"
   - "Finalize o PR de 'configurar webhook'"
-model: fable
 color: {{AGENT_COLOR}}
 tools: ["Read", "Write", "Edit", "Bash", "Glob", "Grep"]
 prismanage_version: {{PRISMANAGE_VERSION}}

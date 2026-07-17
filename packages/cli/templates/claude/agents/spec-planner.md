@@ -10,7 +10,6 @@ description: |
   - Planejar a Fase N de uma feature e escrever as sub-issues playbook
   - Preencher docs/especificacoes/<feature>/ criada por `prismanage docs make spec`
   - Re-especificar uma issue que o implementador devolveu como ambígua
-model: fable
 color: {{AGENT_COLOR}}
 tools: ["Read", "Grep", "Glob", "Bash", "Write", "Edit"]
 prismanage_version: {{PRISMANAGE_VERSION}}
