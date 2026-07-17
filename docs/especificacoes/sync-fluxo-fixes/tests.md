@@ -2,7 +2,7 @@
 feature: "sync-fluxo-fixes"
 type: tests
 title: "Sync Fluxo Fixes — Testes"
-updated: "2026-07-15" # YYYY-MM-DD (última edição)
+updated: "2026-07-17" # YYYY-MM-DD (última edição)
 created: "2026-07-15" # YYYY-MM-DD (não muda)
 aliases: ["sync-fluxo-fixes-tests"]
 cssclasses: [spec, spec-tests]
@@ -11,39 +11,34 @@ tags: [spec, tests]
 
 # Testes — Sync Fluxo Fixes
 
-> **Template.** Estratégia de teste da feature: o que é coberto, em que nível
-> e o que está explicitamente fora de escopo. Derive de [ears.md](ears.md) —
-> cada requisito `<PREFIX>-NNN` deveria ter ao menos um teste associado.
-> Apague esta citação ao preencher.
-
 **Referências:** [prd.md](prd.md) · [ears.md](ears.md) · [tasks.md](tasks.md)
 
 ## Estratégia
 
-<!-- Qual abordagem predomina: unitários, integração, e2e, manual? Por quê? -->
+Predominam **unitários puros** (`node --test`, zero rede): toda decisão nova é
+extraída como pure function com seam `_deps` quando precisa de lookup (padrão
+`resolveIssueRef`). Bugs recorrentes (TEMA 1 recaiu 2×; fuzzy-close; falsos
+positivos de hook reproduzidos ao vivo) ganham **teste de regressão
+obrigatório** no mesmo PR do fix. Integração leve via os testes existentes dos
+consumidores (context/playbook/queue/start). E2e manual: dry-runs em campo.
 
-## Cobertura por requisito
+## Cobertura por requisito (fase 1)
 
 | Requisito | Tipo | Arquivo de teste | Status |
 |---|---|---|---|
-| <PREFIX>-001 | unit / integration / e2e | `<path>` | `[ ]` / `[x]` |
+| SFF-001..006 | unit | `packages/cli/test/issue-state-canonical.test.mjs` (novo) + `playbook.test.mjs`, `queue-lease.test.mjs`, `context.test.mjs` | `[ ]` |
+| SFF-010..012 | unit | `packages/cli/test/reconcile-linked-issues.test.mjs` (novo) + `sync-done-merged.test.mjs` | `[ ]` |
+| SFF-020..024 | unit | `packages/cli/test/hooks-command-verbs.test.mjs` (novo) + `pretool-package-manager.test.mjs`, `setup-run-claude.test.mjs` | `[ ]` |
+| SFF-030..032 | unit | `packages/cli/test/sync-start-worktree.test.mjs` (novo) + `detached-main-gate.test.mjs`, `agent-node-modules-link.test.mjs` | `[ ]` |
+| SFF-040..045 | unit | fase 2 — definir nas issues da f2 | `[ ]` |
+| SFF-050..055 | unit | fase 3 — definir nas issues da f3 | `[ ]` |
 
 ## Comandos
 
 ```bash
-# Todos os testes da feature
-pnpm exec vitest run <path>
+# Todos os testes do CLI (Windows-safe)
+cd packages/cli && node --test
 
-# Typecheck
-cd app && pnpm exec tsc -b
+# Um arquivo específico
+cd packages/cli && node --test test/issue-state-canonical.test.mjs
 ```
-
-## Fora de escopo (explícito)
-
-<!-- O que foi conscientemente NÃO testado e por quê (custo/benefício, responsabilidade externa, etc.) -->
-- <ex.: integração real com gateway de pagamento — coberta por sandbox manual no runbook>
-
-## Gaps conhecidos
-
-<!-- Testes que deveriam existir mas ainda não existem. -->
-- [ ] <o que falta>
