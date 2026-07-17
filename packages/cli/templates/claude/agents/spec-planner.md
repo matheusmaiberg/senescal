@@ -11,7 +11,7 @@ description: |
   - Preencher docs/especificacoes/<feature>/ criada por `prismanage docs make spec`
   - Re-especificar uma issue que o implementador devolveu como ambígua
 model: fable
-color: cyan
+color: {{AGENT_COLOR}}
 tools: ["Read", "Grep", "Glob", "Bash", "Write", "Edit"]
 prismanage_version: {{PRISMANAGE_VERSION}}
 agent_revision: 1

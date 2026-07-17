@@ -39,6 +39,7 @@ import { generateClaudeIndices } from '../lib/claude-index.mjs';
 import { loadManageConfig } from '#lib/manage-config';
 import { mergeManagedEnv, toSettingsEnv } from '#lib/provider-env';
 import { resolveProvider } from '#lib/providers';
+import { getRosterEntry, findRoleByClaudeAgent } from '#lib/roster';
 import {
   listProviders,
   resolveDefaultProvider,
@@ -82,6 +83,22 @@ function frontmatterVersion(content) {
   if (!version) return null;
   const rev = content.match(/^agent_revision:\s*(\d+)/m)?.[1];
   return { version, revision: rev ? Number(rev) : 1 };
+}
+
+/** Cor do roster para um recurso agents/<claudeAgent>.md; null = não é agent mapeado. */
+export function rosterColorFor(rel) {
+  const m = /^agents\/([^/]+)\.md$/.exec(rel);
+  if (!m) return null;
+  const role = findRoleByClaudeAgent(m[1]);
+  return role ? getRosterEntry(role).color : null;
+}
+
+/** Divergência de cor instalado × roster: "agents/x.md (atual → esperada)" ou null. */
+export function colorDriftOf(rel, installedContent) {
+  const expected = rosterColorFor(rel);
+  if (!expected) return null;
+  const installed = installedContent.match(/^color:\s*(.+)$/m)?.[1]?.trim() ?? null;
+  return installed === expected ? null : `${rel} (${installed ?? 'sem cor'} → ${expected})`;
 }
 
 /** Todos os `command` de hook dentro de um bloco de evento (p/ dedupe). */
@@ -191,6 +208,7 @@ export default {
     const created = [];
     const skipped = [];
     const stale = []; // recursos versionados (agents) instalados fora de data vs o template
+    const colorDrift = []; // agents instalados com color ≠ roster (AP-008)
 
     for (const rel of files) {
       const dst = nodePath.join(paths.root, '.claude', rel);
@@ -199,16 +217,29 @@ export default {
         skipped.push(rel);
         // Staleness: só recursos versionados (agents). Compara instalado × template.
         const tplV = frontmatterVersion(fsSync.readFileSync(nodePath.join(TEMPLATES_DIR, rel), 'utf8'));
+        const installedContent = fsSync.readFileSync(dst, 'utf8');
         if (tplV) {
-          const instV = frontmatterVersion(fsSync.readFileSync(dst, 'utf8'));
+          const instV = frontmatterVersion(installedContent);
           const want = `${subs.PRISMANAGE_VERSION}#${tplV.revision}`;
           const have = instV ? `${instV.version}#${instV.revision}` : 'sem-versão';
           if (have !== want) stale.push(`${rel} (${have} → ${want})`);
         }
+        const drift = colorDriftOf(rel, installedContent);
+        if (drift) colorDrift.push(drift);
         continue;
       }
       if (dryRun) { created.push(rel + (exists ? ' (sobrescreveria)' : '')); continue; }
-      const content = applyTokens(fsSync.readFileSync(nodePath.join(TEMPLATES_DIR, rel), 'utf8'), subs);
+      let content = applyTokens(fsSync.readFileSync(nodePath.join(TEMPLATES_DIR, rel), 'utf8'), subs);
+      const color = rosterColorFor(rel);
+      if (color) content = content.replace(/\{\{AGENT_COLOR\}\}/g, color);
+      if (content.includes('{{AGENT_COLOR}}')) {
+        return {
+          ok: false,
+          message: `${rel}: token {{AGENT_COLOR}} sem entrada correspondente no roster (packages/cli/src/lib/roster.mjs)`,
+          fix_hint: 'adicione o agent ao ROSTER (lib/roster.mjs) com a cor esperada, ou remova o token do template',
+          details: [], steps: [], open_questions: [],
+        };
+      }
       fsSync.mkdirSync(nodePath.dirname(dst), { recursive: true });
       fsSync.writeFileSync(dst, content, 'utf8');
       created.push(rel);
@@ -315,11 +346,14 @@ export default {
       message: `${prefix}${created.length} arquivo(s) ${dryRun ? 'seriam criados' : 'criados'}, ${skipped.length} pulado(s); ${settingsMsg}; ${indexMsg}`,
       fix_hint: stale.length
         ? `${stale.length} agent(s) desatualizado(s) vs a versão ${subs.PRISMANAGE_VERSION} do CLI — rode com --overwrite para atualizar`
-        : (skipped.length && !overwrite ? 'use --overwrite para sobrescrever os pulados' : (warnings[0] || null)),
+        : (colorDrift.length
+          ? `${colorDrift.length} agent(s) com cor divergente do roster — rode com --overwrite para atualizar`
+          : (skipped.length && !overwrite ? 'use --overwrite para sobrescrever os pulados' : (warnings[0] || null))),
       details: [
         ...(created.length ? [`criados: ${created.join(', ')}`] : []),
         ...(skipped.length ? [`pulados (já existem): ${skipped.join(', ')}`] : []),
         ...(stale.length ? [`⚠️ desatualizados (instalado ≠ template): ${stale.join(', ')}`] : []),
+        ...(colorDrift.length ? [`⚠️ cor divergente do roster: ${colorDrift.join(', ')}`] : []),
         settingsMsg,
         indexMsg,
         ...(vscodeMsg ? [vscodeMsg] : []),

@@ -9,7 +9,7 @@ description: |
   - Revisar PR #N e retornar approve/needs_fixes/reject
   - Revisar diff da branch refactor/issue-356 antes do merge
 model: opus
-color: purple
+color: {{AGENT_COLOR}}
 tools: ["Read", "Grep", "Glob", "Edit", "Write", "Bash"]
 prismanage_version: {{PRISMANAGE_VERSION}}
 agent_revision: 1
