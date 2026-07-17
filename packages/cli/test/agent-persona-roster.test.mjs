@@ -133,6 +133,44 @@ test('persona: claude_agent cai pro próprio role quando claudeAgent ausente', a
   }
 });
 
+// ─── AP-003: color do roster em check persona ──────────────────────────────────
+
+test('AP-003: persona sem configuração — color do roster + claude_agent do roster', async () => {
+  const dir = tmpDir('persona-plugin-color-fallback-');
+  try {
+    writeCanonical(dir, { repo: { owner: 'a', name: 'b' } });
+    await withIsolatedEnv(dir, async () => {
+      const result = await personaPlugin.run(ctxWith({ positional: ['spec-planner'] }));
+      assert.equal(result.ok, true);
+      assert.equal(result.has_persona, false);
+      assert.equal(result.color, 'cyan');
+      assert.equal(result.claude_agent, 'spec-planner');
+      assert.equal(result.actor_label, 'spec-planner · fable');
+    });
+  } finally {
+    fsSync.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('AP-003: persona configurada — color do roster + github_login:null quando ausente na fixture', async () => {
+  const dir = tmpDir('persona-plugin-color-configured-');
+  try {
+    writeCanonical(dir, {
+      repo: { owner: 'a', name: 'b' },
+      agents: { personas: { 'pr-reviewer': { name: 'F', tokenEnv: 'X' } } },
+    });
+    await withIsolatedEnv(dir, async () => {
+      const result = await personaPlugin.run(ctxWith({ positional: ['pr-reviewer'] }));
+      assert.equal(result.ok, true);
+      assert.equal(result.has_persona, true);
+      assert.equal(result.color, 'red');
+      assert.equal(result.persona.github_login, null);
+    });
+  } finally {
+    fsSync.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 // ─── agent check roster ─────────────────────────────────────────────────────────
 
 test('roster (GATE de backward-compat): sem agents.personas, --role-group implementor retorna []', async () => {
@@ -149,15 +187,80 @@ test('roster (GATE de backward-compat): sem agents.personas, --role-group implem
   }
 });
 
-test('roster: sem filtro, lista todos os ACTORS default quando sem persona configurada', async () => {
+test('roster: sem filtro, lista ACTORS default + ROSTER (AP-003: inclui papéis só-roster) quando sem persona configurada', async () => {
   const dir = tmpDir('roster-no-filter-');
   try {
     writeCanonical(dir, { repo: { owner: 'a', name: 'b' } });
     await withIsolatedEnv(dir, async () => {
       const result = await rosterPlugin.run(ctxWith());
       const roles = result.roster.map((r) => r.role).sort();
-      assert.deepEqual(roles, ['humano', 'implementor', 'orquestrador', 'pr-reviewer', 'spec-planner']);
+      assert.deepEqual(roles, [
+        'humano', 'implementor', 'orquestrador', 'pr-reviewer',
+        'quality-gate', 'spec-planner', 'test-author',
+      ]);
       assert.ok(result.roster.every((r) => r.has_persona === false));
+    });
+  } finally {
+    fsSync.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// ─── AP-003: color do roster em check roster ───────────────────────────────────
+
+test('AP-003: roster sem personas — test-author/quality-gate aparecem com color e actor_label:null; humano sem color', async () => {
+  const dir = tmpDir('roster-color-');
+  try {
+    writeCanonical(dir, { repo: { owner: 'a', name: 'b' } });
+    await withIsolatedEnv(dir, async () => {
+      const result = await rosterPlugin.run(ctxWith());
+      const byRole = Object.fromEntries(result.roster.map((r) => [r.role, r]));
+
+      assert.equal(byRole['test-author'].color, 'orange');
+      assert.equal(byRole['test-author'].actor_label, null);
+      assert.equal(byRole['test-author'].has_persona, false);
+
+      assert.equal(byRole['quality-gate'].color, 'green');
+      assert.equal(byRole['quality-gate'].actor_label, null);
+
+      assert.ok(byRole['humano']);
+      assert.equal(byRole['humano'].color, null);
+    });
+  } finally {
+    fsSync.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('AP-003: as cores dos 6 papéis do roster são distintas em check roster', async () => {
+  const dir = tmpDir('roster-color-distinct-');
+  try {
+    writeCanonical(dir, { repo: { owner: 'a', name: 'b' } });
+    await withIsolatedEnv(dir, async () => {
+      const result = await rosterPlugin.run(ctxWith());
+      const rosterRoles = ['orquestrador', 'spec-planner', 'test-author', 'implementor', 'pr-reviewer', 'quality-gate'];
+      const cores = result.roster
+        .filter((r) => rosterRoles.includes(r.role))
+        .map((r) => r.color);
+      assert.equal(cores.length, 6);
+      assert.equal(new Set(cores).size, 6);
+    });
+  } finally {
+    fsSync.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('AP-003 (fix): detail do roster sem actor_label não interpola "null" — vira "(sem persona)"; com actor_label mantém sufixo de cor', async () => {
+  const dir = tmpDir('roster-detail-no-null-');
+  try {
+    writeCanonical(dir, { repo: { owner: 'a', name: 'b' } });
+    await withIsolatedEnv(dir, async () => {
+      const result = await rosterPlugin.run(ctxWith());
+
+      const testAuthorDetail = result.details.find((d) => d.startsWith('test-author:'));
+      assert.equal(testAuthorDetail, 'test-author: (sem persona) · orange');
+      assert.ok(!testAuthorDetail.includes('null'));
+
+      const specPlannerDetail = result.details.find((d) => d.startsWith('spec-planner:'));
+      assert.equal(specPlannerDetail, 'spec-planner: (sem persona — spec-planner · fable) · cyan');
     });
   } finally {
     fsSync.rmSync(dir, { recursive: true, force: true });

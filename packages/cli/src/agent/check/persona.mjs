@@ -11,6 +11,7 @@
  */
 
 import { resolvePersonas, renderActor } from '../../github/lib/github.mjs';
+import { getRosterEntry } from '#lib/roster';
 
 export default {
   name: 'agent-check-persona',
@@ -48,6 +49,8 @@ export default {
         role,
         has_persona: false,
         actor_label: actorLabel,
+        color: getRosterEntry(role)?.color ?? null,
+        claude_agent: getRosterEntry(role)?.claudeAgent ?? role,
         persona: null,
       };
     }
@@ -57,12 +60,13 @@ export default {
       message: `Persona "${persona.name}" (${role})`,
       role,
       has_persona: true,
-      claude_agent: persona.claudeAgent ?? role,
+      color: getRosterEntry(role)?.color ?? null,
+      claude_agent: persona.claudeAgent ?? getRosterEntry(role)?.claudeAgent ?? role,
       persona: {
         name: persona.name,
         title: persona.title ?? null,
         voice: persona.voice ?? null,
-        github_login: persona.githubLogin,
+        github_login: persona.githubLogin ?? null,
         email: persona.email ?? null,
       },
     };

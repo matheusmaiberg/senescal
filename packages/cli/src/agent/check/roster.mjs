@@ -12,6 +12,7 @@
  */
 
 import { resolvePersonas, resolveActors, renderActor } from '../../github/lib/github.mjs';
+import { ROSTER, getRosterEntry } from '#lib/roster';
 
 export default {
   name: 'agent-check-roster',
@@ -23,7 +24,7 @@ export default {
     const roleGroup = ctx.args.flags?.['role-group'];
     const personas = resolvePersonas();
     const actors = resolveActors();
-    const allRoles = new Set([...Object.keys(personas), ...Object.keys(actors)]);
+    const allRoles = new Set([...Object.keys(personas), ...Object.keys(actors), ...Object.keys(ROSTER)]);
 
     let roster = [...allRoles].map((role) => {
       const persona = personas[role];
@@ -39,7 +40,8 @@ export default {
         has_persona: !!persona,
         name: persona?.name ?? null,
         title: persona?.title ?? null,
-        claude_agent: persona?.claudeAgent ?? role,
+        color: getRosterEntry(role)?.color ?? null,
+        claude_agent: persona?.claudeAgent ?? getRosterEntry(role)?.claudeAgent ?? role,
         actor_label: actorLabel,
       };
     });
@@ -51,9 +53,10 @@ export default {
     return {
       ok: true,
       message: `${roster.length} papel(is)${roleGroup ? ` no grupo "${roleGroup}"` : ''}`,
-      details: roster.map((r) =>
-        `${r.role}${r.group ? ` [${r.group}]` : ''}: ${r.has_persona ? r.name : `(sem persona — ${r.actor_label})`}`,
-      ),
+      details: roster.map((r) => {
+        const noPersonaTag = r.actor_label ? `(sem persona — ${r.actor_label})` : '(sem persona)';
+        return `${r.role}${r.group ? ` [${r.group}]` : ''}: ${r.has_persona ? r.name : noPersonaTag}${r.color ? ` · ${r.color}` : ''}`;
+      }),
       roster,
     };
   },
