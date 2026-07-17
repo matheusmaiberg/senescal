@@ -427,3 +427,56 @@ test('config-resolution: (g.6) _root sempre derivado da base, nunca do local', (
     fsSync.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// ── (h) fixture de legado versionado — test/fixtures/legacy-config.json ────────
+// (#170): o antigo packages/cli/manage.config.json (template de dev, owner=OWNER)
+// vivia no caminho de walk-up e capturava a resolução de root quando node --test
+// rodava de packages/cli/ com PRISMANAGE_ROOT unset — disparando um warn falso de
+// "config legada". Foi movido para test/fixtures/legacy-config.json (fora do
+// walk-up de runtime). Estes testes dão propósito ao fixture: ele é a referência
+// versionada de "config legada válida", usada aqui para exercitar o caminho legado
+// do resolver de forma isolada (sem depender do fixture estar em packages/cli/).
+
+const LEGACY_FIXTURE = nodePath.join(TEST_FILE_DIR, 'fixtures', 'legacy-config.json');
+
+test('config-resolution: (h.1) fixture legado versionado existe e é um JSON de dev (owner=OWNER)', () => {
+  assert.ok(fsSync.existsSync(LEGACY_FIXTURE),
+    'test/fixtures/legacy-config.json deve existir (referência de config legada pós-#170)');
+  const parsed = JSON.parse(fsSync.readFileSync(LEGACY_FIXTURE, 'utf8'));
+  assert.ok(parsed && typeof parsed === 'object', 'fixture legado deve ser um objeto JSON');
+  // É o antigo "template de dev": owner/name são placeholders, não config de produção.
+  assert.equal(parsed.repo?.owner, 'OWNER', 'fixture legado mantém o placeholder OWNER');
+  assert.equal(parsed.repo?.name, 'REPO', 'fixture legado mantém o placeholder REPO');
+});
+
+test('config-resolution: (h.2) fixture legado, copiado para um root isolado, aciona o caminho legado (+ warn)', () => {
+  const dir = tmpDir('cfg-fixture-legacy-');
+  try {
+    // Copia o fixture versionado como manage.config.json num root isolado —
+    // simula um projeto consumidor que ainda usa o layout legado.
+    const legacy = JSON.parse(fsSync.readFileSync(LEGACY_FIXTURE, 'utf8'));
+    writeLegacy(dir, legacy);
+
+    withIsolatedEnv(dir, () => {
+      const warnings = [];
+      const origWarn = console.warn;
+      console.warn = (...a) => warnings.push(a.join(' '));
+      try {
+        const cfg = loadManageConfig();
+        // Conteúdo do fixture é carregado pelo caminho legado.
+        assert.equal(cfg.repo?.owner, 'OWNER', 'owner do fixture legado deve ser carregado');
+        assert.equal(cfg.repo?.name, 'REPO', 'name do fixture legado deve ser carregado');
+        // _root legado = dir onde o manage.config.json foi posto.
+        assert.equal(nodePath.resolve(cfg._root), nodePath.resolve(dir),
+          '_root legado deve ser o dir do manage.config.json copiado do fixture');
+        // Caminho legado sempre avisa (1x).
+        const warned = warnings.some((w) => /config legada/i.test(w) || /migrate-config/i.test(w));
+        assert.ok(warned, 'deve emitir warn de config legada ao usar o fixture');
+      } finally {
+        console.warn = origWarn;
+      }
+    });
+  } finally {
+    fsSync.rmSync(dir, { recursive: true, force: true });
+  }
+});
