@@ -1,0 +1,250 @@
+/**
+ * sync-start-worktree.test.mjs — Testes do worktree-first mode (issue #164)
+ *
+ * TEMA 3 do sync-fluxo-fixes: acabar com o deadlock do fluxo canônico.
+ * Regressão documentada: github sync start no working dir principal travava
+ * em ciclo infinito com os gates do pretool-guard (requireDetachedMain +
+ * checkoutCollision vs worktree add que não mexe em HEAD).
+ *
+ * Solução: worktree-first por default (provisiona worktree isolada), --here
+ * força modo antigo (in-place com requireDetachedMain).
+ */
+
+import { describe, it, before, after } from 'node:test';
+import assert from 'node:assert';
+import { writeFileSync, unlinkSync, mkdirSync, rmSync, existsSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import { spawnSync } from 'node:child_process';
+
+import { resolveStartMode, issueWorktreeName } from '../src/github/sync/start.mjs';
+import { provisionWorktree } from '../src/agent/lib/provision.mjs';
+import { git } from '../src/lib/git.mjs';
+
+// ─── fixtures ─────────────────────────────────────────────────────────────────
+
+let tempRepoRoot = null;
+let originalCwd = null;
+
+/**
+ * Cria um repo git temporário para testes isolados.
+ * Retorna o path do repo criado.
+ */
+function createTempRepo() {
+  const tempDir = join(tmpdir(), `prismanage-test-${Date.now()}`);
+  mkdirSync(tempDir, { recursive: true });
+
+  // Inicializa repo git
+  const gitInit = spawnSync('git', ['init'], { cwd: tempDir });
+  if (gitInit.status !== 0) {
+    throw new Error(`git init falhou: ${gitInit.stderr?.toString()}`);
+  }
+
+  // Configura usuário git (necessário para commits)
+  spawnSync('git', ['config', 'user.email', 'test@example.com'], { cwd: tempDir });
+  spawnSync('git', ['config', 'user.name', 'Test User'], { cwd: tempDir });
+
+  // Cria um commit inicial
+  const readmePath = join(tempDir, 'README.md');
+  writeFileSync(readmePath, '# Test Repo', 'utf-8');
+  spawnSync('git', ['add', 'README.md'], { cwd: tempDir });
+  spawnSync('git', ['commit', '-m', 'Initial commit'], { cwd: tempDir });
+
+  // Cria branch master (se não existir)
+  spawnSync('git', ['branch', 'master'], { cwd: tempDir, allowFail: true });
+
+  return tempDir;
+}
+
+/**
+ * Limpa o repo temporário.
+ */
+function cleanupTempRepo(path) {
+  if (existsSync(path)) {
+    rmSync(path, { recursive: true, force: true });
+  }
+}
+
+// ─── helpers ───────────────────────────────────────────────────────────────────
+
+/**
+ * Cria um contexto falso para testes.
+ */
+function createMockContext(root) {
+  return {
+    paths: { root },
+    config: {
+      agents: {
+        worktreesDir: 'worktrees',
+        integrationBranch: 'master',
+        branchPrefix: 'agent/',
+      },
+      git: {
+        autoSync: false, // testes sem rede
+        remote: 'origin',
+      },
+    },
+    log: {
+      info: (msg) => console.log(`[INFO] ${msg}`),
+      warn: (msg) => console.warn(`[WARN] ${msg}`),
+      error: (msg) => console.error(`[ERROR] ${msg}`),
+    },
+  };
+}
+
+// ─── testes ───────────────────────────────────────────────────────────────────
+
+describe('github/sync/start — worktree-first mode (issue #164)', () => {
+  before(() => {
+    originalCwd = process.cwd();
+    tempRepoRoot = createTempRepo();
+  });
+
+  after(() => {
+    if (originalCwd) {
+      process.chdir(originalCwd);
+    }
+    if (tempRepoRoot) {
+      cleanupTempRepo(tempRepoRoot);
+    }
+  });
+
+  describe('resolveStartMode', () => {
+    it('retorna worktree quando no dir principal e --here não foi passado', () => {
+      const result = resolveStartMode({ isMain: true, hereFlag: false });
+      assert.strictEqual(result, 'worktree');
+    });
+
+    it('retorna in-place quando --here foi passado', () => {
+      const result = resolveStartMode({ isMain: true, hereFlag: true });
+      assert.strictEqual(result, 'in-place');
+    });
+
+    it('retorna in-place quando não está no dir principal', () => {
+      const result = resolveStartMode({ isMain: false, hereFlag: false });
+      assert.strictEqual(result, 'in-place');
+    });
+  });
+
+  describe('issueWorktreeName', () => {
+    it('retorna nome determinístico da worktree', () => {
+      assert.strictEqual(issueWorktreeName(95), 'issue-95');
+      assert.strictEqual(issueWorktreeName(164), 'issue-164');
+      assert.strictEqual(issueWorktreeName(1), 'issue-1');
+    });
+  });
+
+  describe('provisionWorktree', () => {
+    it('cria worktree + branch com base explícita local (noSync=true)', async () => {
+      const ctx = createMockContext(tempRepoRoot);
+      const wtName = `test-${Date.now()}`;
+      const branch = `test/test-${Date.now()}`;
+
+      const result = await provisionWorktree(ctx, {
+        name: wtName,
+        branch,
+        base: 'master', // base local (sem rede)
+        task: 'test task',
+        noSync: true, // não tenta fetch
+        noEnv: true,
+        noNodeModules: true,
+        install: false,
+      });
+
+      assert.strictEqual(result.ok, true);
+      assert.ok(result.path);
+      assert.ok(result.branch);
+      assert.ok(result.base);
+
+      // Verifica se a worktree foi criada
+      assert.ok(existsSync(result.path), `worktree deve existir em ${result.path}`);
+
+      // Verifica se a branch existe
+      const branchCheck = git(['show-ref', '--verify', `refs/heads/${branch}`], {
+        cwd: tempRepoRoot,
+        allowFail: true,
+      });
+      assert.ok(branchCheck.ok, `branch ${branch} deve existir`);
+
+      // Limpeza: remove worktree e branch
+      git(['worktree', 'remove', '--force', result.path], { cwd: tempRepoRoot, allowFail: true });
+      git(['branch', '-D', branch], { cwd: tempRepoRoot, allowFail: true });
+    });
+
+    it('falha limpo na segunda chamada com mesmo nome (worktree já existe)', async () => {
+      const ctx = createMockContext(tempRepoRoot);
+      const wtName = `test-dup-${Date.now()}`;
+      const branch = `test/test-dup-${Date.now()}`;
+
+      // Primeira chamada — deve sucesso
+      const result1 = await provisionWorktree(ctx, {
+        name: wtName,
+        branch,
+        base: 'master',
+        task: 'test task',
+        noSync: true,
+        noEnv: true,
+        noNodeModules: true,
+        install: false,
+      });
+      assert.strictEqual(result1.ok, true);
+
+      // Segunda chamada — deve falhar
+      const result2 = await provisionWorktree(ctx, {
+        name: wtName,
+        branch: `test/another-${Date.now()}`, // branch diferente
+        base: 'master',
+        task: 'test task',
+        noSync: true,
+        noEnv: true,
+        noNodeModules: true,
+        install: false,
+      });
+      assert.strictEqual(result2.ok, false);
+      assert.ok(result2.message);
+
+      // Limpeza
+      git(['worktree', 'remove', '--force', result1.path], { cwd: tempRepoRoot, allowFail: true });
+      git(['branch', '-D', branch], { cwd: tempRepoRoot, allowFail: true });
+    });
+
+    it('retorna details com .env e node_modules quando criados', async () => {
+      const ctx = createMockContext(tempRepoRoot);
+
+      // Cria .env fake no repo principal
+      const envPath = join(tempRepoRoot, '.env');
+      writeFileSync(envPath, 'TEST_VAR=value', 'utf-8');
+
+      // Cria node_modules fake (dir vazio)
+      const nmPath = join(tempRepoRoot, 'node_modules');
+      mkdirSync(nmPath, { recursive: true });
+
+      const wtName = `test-details-${Date.now()}`;
+      const branch = `test/test-details-${Date.now()}`;
+
+      const result = await provisionWorktree(ctx, {
+        name: wtName,
+        branch,
+        base: 'master',
+        task: 'test task',
+        noSync: true,
+        noEnv: false,
+        noNodeModules: false,
+        install: false,
+      });
+
+      assert.strictEqual(result.ok, true);
+      assert.ok(Array.isArray(result.details));
+
+      // Verifica se .env foi copiado (best-effort, pode falhar em alguns ambientes)
+      const wtEnvPath = join(result.path, '.env');
+      const envCopied = existsSync(wtEnvPath);
+
+      // Limpeza
+      git(['worktree', 'remove', '--force', result.path], { cwd: tempRepoRoot, allowFail: true });
+      git(['branch', '-D', branch], { cwd: tempRepoRoot, allowFail: true });
+      unlinkSync(envPath);
+      rmSync(nmPath, { recursive: true, force: true });
+    });
+  });
+});

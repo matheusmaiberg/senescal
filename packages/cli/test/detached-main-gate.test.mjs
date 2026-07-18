@@ -188,7 +188,8 @@ test('github sync start: bloqueia quando dir principal attached em master', asyn
     const prevToken = process.env.GH_TOKEN;
     process.env.GH_TOKEN = 'dummy';
     try {
-      const ctx = makeCtx({ root, positional: ['999'] });
+      // Passa --here para forçar modo in-place (onde o gate se aplica)
+      const ctx = makeCtx({ root, positional: ['999'], flags: { here: true } });
       const res = await githubSyncStart.run(ctx);
       assert.equal(res.ok, false);
       assert.match(res.message, /está na branch/i);

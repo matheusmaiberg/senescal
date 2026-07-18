@@ -14,7 +14,7 @@
 
 import { writeFileSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
 import {
   requireToken,
@@ -36,11 +36,11 @@ import { inferType, inferBranchPrefix } from '../lib/text.mjs';
 
 import { STATUS_OPTIONS, START_DATE_FIELD_ID, REQUIRE_MILESTONE, TYPE_OPTIONS, PROJECT_NUMBER } from '../lib/config.mjs';
 import { ghCli, git } from '../lib/sh.mjs';
-import { findWorktreeForBranch } from '../../lib/git.mjs';
-import { resolve } from 'node:path';
+import { findWorktreeForBranch, listWorktrees } from '../../lib/git.mjs';
 import { getActiveMilestone, setIssueMilestone } from '../lib/milestones.mjs';
 import { assertNonEmpty } from '../../lib/validation.mjs';
 import { requireDetachedMain } from '../../agent/lib/worktree.mjs';
+import { provisionWorktree } from '../../agent/lib/provision.mjs';
 
 /**
  * Verifica se uma issue já está em andamento em outra worktree (lease-aware).
@@ -57,6 +57,24 @@ export function checkLeaseConflict({ pipelineState, worktree, force }) {
     message: `Issue já está em andamento (pipeline:${pipelineState}) na worktree ${worktree.path}`,
     fix_hint: `Reutilize a worktree existente ou rode com --force para ignorar o lease`,
   };
+}
+
+/**
+ * 'worktree' quando cwd é o dir PRINCIPAL e --here não foi passado; senão 'in-place'.
+ * @param {{ isMain: boolean, hereFlag: boolean }} args
+ * @returns {'worktree'|'in-place'}
+ */
+export function resolveStartMode({ isMain, hereFlag }) {
+  return isMain && !hereFlag ? 'worktree' : 'in-place';
+}
+
+/**
+ * Nome determinístico da worktree de uma issue: 'issue-<N>'.
+ * @param {number} issueNumber
+ * @returns {string}
+ */
+export function issueWorktreeName(issueNumber) {
+  return `issue-${issueNumber}`;
 }
 
 export default {
@@ -95,13 +113,11 @@ export default {
 
     const repoRoot = paths.root;
 
-    // Gate master-fixo: agentes só iniciam trabalho no working dir principal se
-    // ele estiver detached no topo da branch de integração. Worktree isolada é
-    // dona da própria árvore e passa direto.
-    const detachedGate = requireDetachedMain(ctx, { force });
-    if (detachedGate) {
-      return detachedGate;
-    }
+    // ── Detecta modo de start (worktree-first vs in-place) ─────────────────────
+    const wts = listWorktrees(paths.root);
+    const isMain = wts.length > 0 && resolve(wts[0].path) === resolve(repoRoot);
+    const hereFlag = args.flags?.here === true;
+    const mode = resolveStartMode({ isMain, hereFlag });
 
     // Gate opt-in: REQUIRE_MILESTONE bloqueia se não houver milestone ativo
     if (REQUIRE_MILESTONE) {
@@ -112,6 +128,17 @@ export default {
           message: 'REQUIRE_MILESTONE=true mas nenhum milestone ativo encontrado',
           fix_hint: 'Crie e ative um milestone: prismanage github sync milestone <nome>',
         };
+      }
+    }
+
+    // ── Gate master-fixo: depende do modo ─────────────────────────────────────
+    // Worktree-first (mode='worktree'): NÃO aplica requireDetachedMain porque
+    // `git worktree add` não toca o HEAD do dir principal — worktree isolada
+    // é dona da própria árvore. In-place (mode='in-place'): aplica o gate normalmente.
+    if (mode === 'in-place') {
+      const detachedGate = requireDetachedMain(ctx, { force });
+      if (detachedGate) {
+        return detachedGate;
       }
     }
 
@@ -153,32 +180,69 @@ export default {
       }
 
       if (dryRun) {
+        const modeDetail = mode === 'worktree'
+          ? `Worktree: worktrees/issue-${issue.number} (criar worktree isolada)`
+          : `Branch: ${branch} (criar ou checkout no dir principal)`;
+
         return {
           ok: true,
           dry_run: true,
           message: `[dry-run] Iniciaria a issue existente #${issue.number}`,
           details: [
             `Issue: #${issue.number} — ${issue.title}`,
-            `Branch: ${branch} (criar ou checkout)`,
+            modeDetail,
             'Label: pipeline:implementing (exclusiva)',
             issue.itemId ? 'Board: mover para In Progress' : 'Board: issue fora do Projects — pulado',
           ],
         };
       }
 
-      // Worktree-aware: se a branch já está com checkout numa OUTRA worktree (ex.:
-      // aberta via `agent sync start`), NÃO faça checkout aqui — git recusa a mesma
-      // branch em 2 worktrees. Reusa a worktree existente.
-      const existingWt = findWorktreeForBranch(repoRoot, branch);
-      if (existingWt && resolve(existingWt.path) !== resolve(repoRoot)) {
-        log.info(`Branch ${branch} já está na worktree ${existingWt.path} — reusando (sem novo checkout).`);
+      // ── Worktree-first vs in-place ───────────────────────────────────────────
+      // Worktree-first (mode='worktree'): provisiona worktree isolada.
+      // In-place (mode='in-place'): fluxo atual (checkout no dir principal).
+      if (mode === 'worktree') {
+        // Reusa worktree existente se a branch já estiver com checkout
+        const existingWt = findWorktreeForBranch(repoRoot, branch);
+        if (existingWt && resolve(existingWt.path) !== resolve(repoRoot)) {
+          log.info(`Branch ${branch} já está na worktree ${existingWt.path} — reusando (sem novo checkout).`);
+        } else {
+          // Provisiona worktree isolada
+          const wtName = issueWorktreeName(issue.number);
+          const provisionResult = await provisionWorktree(ctx, {
+            name: wtName,
+            branch,
+            task: issue.title,
+            noEnv: false,
+            noNodeModules: false,
+            install: false,
+          });
+
+          if (!provisionResult.ok) {
+            return {
+              ok: false,
+              message: provisionResult.message,
+              fix_hint: provisionResult.fix_hint || 'Corrija o erro ou use --here para forçar o modo in-place',
+            };
+          }
+
+          log.info(`Worktree criada em ${provisionResult.path}`);
+        }
       } else {
-        log.info(`Criando branch: ${branch}`);
-        try {
-          git(['checkout', '-b', branch], { cwd: repoRoot });
-        } catch {
-          log.warn(`Branch ${branch} já existe, fazendo checkout`);
-          git(['checkout', branch], { cwd: repoRoot });
+        // Modo in-place (comportamento original)
+        // Worktree-aware: se a branch já está com checkout numa OUTRA worktree (ex.:
+        // aberta via `agent sync start`), NÃO faça checkout aqui — git recusa a mesma
+        // branch em 2 worktrees. Reusa a worktree existente.
+        const existingWt = findWorktreeForBranch(repoRoot, branch);
+        if (existingWt && resolve(existingWt.path) !== resolve(repoRoot)) {
+          log.info(`Branch ${branch} já está na worktree ${existingWt.path} — reusando (sem novo checkout).`);
+        } else {
+          log.info(`Criando branch: ${branch}`);
+          try {
+            git(['checkout', '-b', branch], { cwd: repoRoot });
+          } catch {
+            log.warn(`Branch ${branch} já existe, fazendo checkout`);
+            git(['checkout', branch], { cwd: repoRoot });
+          }
         }
       }
 
