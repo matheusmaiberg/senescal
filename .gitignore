@@ -27,6 +27,10 @@ worktrees/
 # Nota: .prismanage/config.json é VERSIONADO — NÃO adicione .prismanage/ aqui.
 .prismanage/milestone-active.json
 
+# Registry de sessões ativas (personas por round-robin — TG-16 agent-comms).
+# Estado de sessão por máquina, nunca histórico do produto.
+.prismanage/sessions.json
+
 # Legado — estado local do milestone ativo (antigo layout na raiz)
 .milestone-active.json
 
