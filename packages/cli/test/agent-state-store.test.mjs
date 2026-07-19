@@ -55,7 +55,7 @@ function makeCtx({ root, config = {} }) {
 
 // ─── First run (AC-013) ─────────────────────────────────────────────────────
 
-test('readState: first run — arquivo não existe, cria vazio e devolve { agents: [] }', () => {
+test('readState: first run — leitura PURA: devolve { agents: [] } SEM criar o arquivo', () => {
   const root = repoOnMaster('state-first-run-');
   try {
     const ctx = makeCtx({ root });
@@ -64,8 +64,41 @@ test('readState: first run — arquivo não existe, cria vazio e devolve { agent
 
     const state = readState(ctx);
     assert.deepEqual(state, { agents: [] });
-    assert.equal(fsSync.existsSync(file), true, 'first run deve criar o arquivo no disco');
-    assert.deepEqual(JSON.parse(fsSync.readFileSync(file, 'utf-8')), { agents: [] });
+    assert.equal(fsSync.existsSync(file), false,
+      'leitura NÃO deve persistir nada — comando read-only (agent check list) não pode escrever no worktree principal');
+  } finally {
+    fsSync.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('first write (AC-013): o arquivo nasce no primeiro upsertAgentState, não na leitura', () => {
+  const root = repoOnMaster('state-first-write-');
+  try {
+    const ctx = makeCtx({ root });
+    const file = stateFilePath(ctx);
+
+    readState(ctx); // leitura antes do write continua sem criar nada
+    assert.equal(fsSync.existsSync(file), false);
+
+    upsertAgentState(ctx, { session_id: 's1', persona: 'implementor' });
+    assert.equal(fsSync.existsSync(file), true, 'primeiro write real deve criar o arquivo');
+    assert.deepEqual(
+      JSON.parse(fsSync.readFileSync(file, 'utf-8')),
+      { agents: [{ session_id: 's1', persona: 'implementor' }] },
+    );
+  } finally {
+    fsSync.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('readState: first run em chamadas sucessivas devolve instâncias INDEPENDENTES (sem estado compartilhado)', () => {
+  const root = repoOnMaster('state-first-run-fresh-');
+  try {
+    const ctx = makeCtx({ root });
+    const a = readState(ctx);
+    a.agents.push({ session_id: 'mutado' });
+    const b = readState(ctx);
+    assert.deepEqual(b, { agents: [] }, 'mutação no retorno de uma leitura não pode vazar para a próxima');
   } finally {
     fsSync.rmSync(root, { recursive: true, force: true });
   }

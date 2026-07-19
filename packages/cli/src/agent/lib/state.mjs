@@ -17,8 +17,11 @@
  * ./mailbox.mjs: o estado é uma "mesa comum" entre hub e spokes, cada um numa
  * worktree física diferente.
  *
- * First run (AC-013): `readState` cria o arquivo vazio (`{ agents: [] }`)
- * quando ainda não existe, em vez de exigir um passo de setup manual.
+ * First run (AC-013): leitura é PURA — `readState` devolve `{ agents: [] }`
+ * sem persistir quando o arquivo ainda não existe (uma query que escreve seria
+ * efeito colateral em comandos read-only como `agent check list`, sujando o
+ * worktree principal — finding do review c1). O arquivo nasce no primeiro
+ * WRITE real (`upsertAgentState`/`writeState`), sem passo de setup manual.
  */
 
 import fs from 'node:fs';
@@ -27,7 +30,14 @@ import { mainWorktreePath } from './worktree.mjs';
 
 const STATE_FILENAME = 'agents-state.json';
 
-const EMPTY_STATE = Object.freeze({ agents: [] });
+/**
+ * Estado vazio SEMPRE fresco (nova instância a cada chamada) — um singleton
+ * `{ agents: [] }` compartilhado seria mutado pelo `push` de upsertAgentState
+ * (spread raso não clona o array interno) e vazaria estado entre chamadas.
+ */
+function emptyState() {
+  return { agents: [] };
+}
 
 /** Caminho absoluto de `.prismanage/agents-state.json`, ancorado na worktree principal. */
 export function stateFilePath(ctx) {
@@ -42,11 +52,13 @@ function writeRaw(file, state) {
 }
 
 /**
- * Lê `.prismanage/agents-state.json`. First run (AC-013): o arquivo não
- * existe ainda → cria vazio (`{ agents: [] }`) e devolve esse valor. Fail-soft:
- * JSON corrompido também degrada para `{ agents: [] }` (nunca lança) — este
- * store é estado descartável de coordenação, não fonte de verdade de nada
- * crítico; preferimos "esquecer" a travar o CLI.
+ * Lê `.prismanage/agents-state.json`. Leitura PURA (sem efeito colateral):
+ * first run (AC-013) — arquivo ainda não existe → devolve `{ agents: [] }`
+ * SEM persistir nada; a criação do arquivo acontece no primeiro write real
+ * (`upsertAgentState`/`writeState`). Fail-soft: JSON corrompido também degrada
+ * para `{ agents: [] }` (nunca lança) — este store é estado descartável de
+ * coordenação, não fonte de verdade de nada crítico; preferimos "esquecer" a
+ * travar o CLI.
  *
  * @param {object} ctx
  * @returns {{ agents: Array<{ session_id: string, persona?: string|null,
@@ -56,15 +68,13 @@ function writeRaw(file, state) {
 export function readState(ctx) {
   const file = stateFilePath(ctx);
   if (!fs.existsSync(file)) {
-    const fresh = { agents: [] };
-    writeRaw(file, fresh);
-    return fresh;
+    return emptyState();
   }
   try {
     const parsed = JSON.parse(fs.readFileSync(file, 'utf-8'));
-    return parsed && Array.isArray(parsed.agents) ? parsed : { ...EMPTY_STATE };
+    return parsed && Array.isArray(parsed.agents) ? parsed : emptyState();
   } catch {
-    return { ...EMPTY_STATE };
+    return emptyState();
   }
 }
 
@@ -80,8 +90,13 @@ export function writeState(ctx, state) {
 
 /**
  * Insere ou atualiza (merge raso) a entrada de uma sessão, casada por
- * `session_id`. Sem lock: 1 escritor por sessão (cada sessão só mexe na
- * própria entrada), mesma premissa de mailbox.mjs.
+ * `session_id`. Sem lock — premissa DIFERENTE da de mailbox.mjs (lá é append
+ * atômico por linha): aqui o arquivo é ÚNICO e COMPARTILHADO com
+ * read-modify-write completo, então dois upserts concorrentes podem PERDER um
+ * update (o último write vence a janela inteira) — nunca CORROMPER o arquivo,
+ * porque writeRaw grava via tmp+rename atômico. Aceitável para o caso de uso:
+ * o estado é efêmero e self-healing (a entrada perdida é re-escrita no próximo
+ * heartbeat/upsert da sessão dona).
  *
  * @param {object} ctx
  * @param {{ session_id: string, persona?: string, worktree_path?: string,

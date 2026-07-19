@@ -5,12 +5,13 @@
  * arquivo de mailbox em `.prismanage/agent-comms/<spoke>-inbox.md` — GITIGNORADO
  * (estado ephemeral de coordenação, nunca versionado). O hub (orquestrador)
  * escreve tarefas no mailbox do spoke; o spoke escreve o próprio resultado no
- * próprio mailbox. **1 escritor por arquivo — SEM lock** (decisão P-02): o
- * formato é append simples, uma linha por mensagem, então duas escritas
- * concorrentes no MESMO arquivo na pior hipótese intercalam linhas completas
- * (nunca corrompem uma linha em progresso, já que `appendFileSync` é atômico
- * por chamada no nível do SO) — não há necessidade de lock de arquivo para o
- * caso de uso (hub e spoke não escrevem no mailbox um do outro).
+ * MESMO inbox. **Log de append atômico por linha — múltiplos escritores
+ * seguros, SEM lock** (decisão P-02): o formato é append simples, uma linha
+ * por mensagem; cada `appendFileSync` grava a linha COMPLETA numa única
+ * chamada em modo append (no Windows, via FILE_APPEND_DATA), então escritas
+ * concorrentes de hub e spoke na pior hipótese intercalam linhas inteiras —
+ * nunca corrompem uma linha em progresso. Não há necessidade de lock de
+ * arquivo para o caso de uso.
  *
  * Formato da linha (P-02 aceito, SEM schema estrito de 6 campos):
  *   `<timestamp ISO> | <de> | <tipo> | <conteúdo>\n`
