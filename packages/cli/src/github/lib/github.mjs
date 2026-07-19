@@ -232,17 +232,22 @@ import {
   validatePersona,
 } from '#lib/personas';
 
+import { resolvePersonasSource } from '#lib/agents-registry';
+
 export { PERSONAS_DEFAULT, validatePersona } from '#lib/personas';
 
 /**
- * Mapa de personas efetivo: PERSONAS_DEFAULT ({}) mesclado com `agents.personas`
- * do manage.config.json. Análogo a resolveActors().
+ * Mapa de personas efetivo: PERSONAS_DEFAULT ({}) mesclado com a fonte de
+ * personas resolvida (TG-02, issue #173): `.prismanage/agents.json`
+ * (versionado, primário) com fallback para `agents.personas` de
+ * `.prismanage/config.json` (legado, emite warning de depreciação) — ver
+ * lib/agents-registry.mjs para a precedência completa.
  * @returns {Readonly<Record<string, object>>}
  */
 export function resolvePersonas() {
   const cfg = loadManageConfig();
-  const overrides = cfg.agents?.personas ?? {};
-  return Object.freeze({ ..._PERSONAS_DEFAULT, ...overrides });
+  const { personas } = resolvePersonasSource(cfg);
+  return Object.freeze({ ..._PERSONAS_DEFAULT, ...personas });
 }
 
 /**

@@ -30,5 +30,15 @@ worktrees/
 # Legado — estado local do milestone ativo (antigo layout na raiz)
 .milestone-active.json
 
+# agent-comms (agent-comms/f1, issue #173): mailboxes por spoke — estado
+# ephemeral de coordenação hub-and-spoke, 1 escritor por arquivo, nunca versionado.
+# Nota: .prismanage/agents.json (personas) É VERSIONADO — não confundir com este dir.
+.prismanage/agent-comms/
+
+# agents-state.json (agent-comms/f1, issue #173): assignments efêmeros
+# (session_id/persona/worktree_path/active_issue/last_heartbeat), derivados em
+# runtime pelo AssignmentResolver — nunca a fonte da verdade, nunca versionado.
+.prismanage/agents-state.json
+
 # Secrets locais (nunca commitar)
 .env
