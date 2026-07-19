@@ -1,0 +1,124 @@
+# Falhas do prismanage — inventário (append-only)
+
+> Alvo determinístico das análises de fim-de-issue. Cada entrada = um comando que um
+> agente precisou rodar como **git/gh CRU** (buraco na application layer) ou um comando
+> prismanage que deu **resultado errado**. Métrica: se o lock hook bloqueia git/gh cru e
+> não existe equivalente prismanage, é hole comprovado.
+
+## Protocolo de análise — rodar no FIM da issue, ANTES do /clear
+Subagente executa (idempotente):
+1. **Fonte:** lê `.prismanage/git-gh-cru.log` (git/gh cru que o lock hook observou nesta sessão).
+   _Até o log existir: revise a própria sessão._ Cada linha sem equivalente prismanage = 1 hole.
+2. Soma comandos prismanage que erraram / deram resultado errado / exigiram workaround.
+3. **Dedup por `<slug>`** contra as entradas abaixo — já existe → pula.
+4. Cada achado NOVO → roda o comando de append.
+5. Nada novo → não faz nada.
+
+## Comando de append (o que o subagente roda)
+
+    cat >> .prismanage/falhas.md <<'EOF'
+
+    ### [P0] <slug> — <título>
+    - Onde: <arquivo:linha>
+    - Sintoma: <resultado errado / hole>
+    - Fix: <correção>
+    - Casa: <#issue / milestone>
+    - Verificado: <sim|não> · <fonte/data>
+    EOF
+
+> Bootstrap com `cat >>`; alvo é `prismanage tools log-flaw` — logar falha via shell cru é,
+> ele mesmo, um hole; fechar isso é o teste do conceito.
+
+---
+## Inventário
+
+### [P0] sync-done-so-aceita-pr — `github sync done <N>` só aceita nº de PR, não de issue
+- Onde: packages/cli/src/github/sync/done.mjs:126-137 (trata N como PR via `gh pr view`) · :175-181 (erro)
+- Sintoma: passar o nº da issue → "PR não encontrado", mesmo o pipeline conhecendo o vínculo issue↔PR; o fix_hint (:179) nem cogita que N seja issue.
+- Fix: resolver issue→PR (closingIssuesReferences / branch `issue-N`) e desambiguar; ou erro com dica "#N é issue; o PR é #M".
+- Casa: app-layer/f1 (novo)
+- Verificado: sim · verificador 2026-07-19
+
+### [P0] sync-done-checks-indisponiveis — docs trava p/ sempre; rollup vazio mergeia sem gate
+- Onde: done.mjs:58-60 (docs PENDING bloqueia) · :69-73 (pending genérico bloqueia) · :48,63,69 (rollup VAZIO passa) · :238 (merge sem --admin)
+- Sintoma: sem classificar "infra-indisponível vs falhou": check preso em PENDING (Actions morto/billing) bloqueia eternamente; e o outro lado — rollup vazio passa e MERGEIA sem gate de CI (ver rollup-vazio-mergeia).
+- Fix: classificar checks-indisponíveis-por-infra → degrade p/ merge manual/`--admin`; rollup vazio NÃO deve passar como ok.
+- Casa: #180 + #498 · app-layer/f1
+- Verificado: sim · verificador 2026-07-19
+
+### [P0] reconcile-branch-fallback-ignora-refs — move board p/ Done por branch mesmo com `Refs #N`
+- Onde: packages/cli/src/github/lib/reconcile.mjs:40-43 (fallback headRefName→`issue-N`) · :93-109 (move Done + clearPipelineState)
+- Sintoma: sem closing-refs, o fallback por NOME DE BRANCH dispara mesmo quando o corpo diz `Refs #N` (não-Closes) → move board p/ Done + limpa `pipeline:*`. (NÃO chama `gh issue close` — efeito é board+label.) Fuzzy-título e cascata já corrigidos (SFF-010/011); este é o resíduo.
+- Fix: fallback de branch só age quando o corpo tem keyword de fechamento; `Refs`/`Part of` nunca movem. Flag `--closes/--no-close`.
+- Casa: #165 SFF-010/011 (fix incompleto) · ver reconcile-batch-amplifica
+- Verificado: sim (PARCIAL) · verificador 2026-07-19
+
+### [P1] sync-done-rollup-vazio-mergeia — merge sem NENHUM check quando rollup vazio
+- Onde: done.mjs:48 (`statusCheckRollup ?? []`) → failed=[]/pending=[] → validatePR ok → merge
+- Sintoma: PR onde o Actions nunca produziu check passa silencioso. Outro lado do sync-done-checks-indisponiveis.
+- Fix: rollup vazio = "sem sinal", não "aprovado" — exigir `--admin` explícito.
+- Casa: #180 · app-layer/f1
+- Verificado: sim · verificador 2026-07-19
+
+### [P1] reconcile-batch-amplifica — `sync reconcile --days N` move em massa por branch
+- Onde: done.mjs:286 + reconcile.mjs:80 (ambos chamam `reconcileMergedPR`)
+- Sintoma: `sync reconcile --days 30` move p/ Done TODA issue cuja branch casa `issue-N`, ignorando Closes vs Refs — em lote.
+- Fix: mesmo do reconcile-branch-fallback (honrar keyword do corpo).
+- Casa: #165 SFF-010/011
+- Verificado: sim · verificador 2026-07-19
+
+### [P1] make-issue-sem-dedup — `github make issue` cria duplicata sem avisar
+- Onde: packages/cli/src/github/make/issue.mjs:202-212 (`gh issue create` direto, zero busca prévia)
+- Sintoma: criou #766 idêntica a #765 aberta.
+- Fix: pré-criação, buscar issue aberta com mesmo título/spec e avisar/abortar (`--force` p/ forçar).
+- Casa: app-layer/f1 (novo)
+- Verificado: sim · verificador 2026-07-19
+
+### [P1] agent-start-naming — worktree nasce `agent/N`, `sync pr` quer `issue-N`
+- Onde: packages/cli/src/agent/lib/worktree.mjs:97-99 (branch=`agent/`+nome) vs packages/cli/src/github/sync/pr.mjs:46-49 (`parseIssueNumberFromBranch` exige literal `issue-`)
+- Sintoma: `agent sync start 42`→`agent/42` não casa `issue-(\d+)` → forçou rename via git cru. Nuance: `agent sync start issue-42`→`agent/issue-42` CASA; só o bare-número quebra.
+- Fix (mais barato): `agent sync start` normaliza o nome p/ `issue-<N>` (sem tocar no regex).
+- Casa: #165 SFF-032 · app-layer/f1
+- Verificado: sim · verificador 2026-07-19
+
+### [P1] detach-cego-a-crlf — `agent sync detach` trava por diff só-EOL
+- Onde: packages/cli/src/agent/sync/detach.mjs:74 (`isDirty(root)`) → packages/cli/src/lib/git.mjs:122-134 (`git status --porcelain`, sem `--ignore-*`)
+- Sintoma: sitemap.xml com diff só-CRLF (real vazio) trava o detach; sem `--force` no gate de sujeira.
+- Fix: checagem de limpeza ignora EOL/whitespace (renormalize / `--ignore-all-space`) ou `--force`.
+- Casa: app-layer/f1 (novo)
+- Verificado: sim · verificador 2026-07-19
+
+### [P1] board-drift-nunca-cura — drift sem PR recente fica preso
+- Onde: packages/cli/src/github/check/context.mjs:638-644 (só REPORTA) · packages/cli/src/github/sync/reconcile.mjs:36,44 (escopo = janela de PRs merged `--days`)
+- Sintoma: issue CLOSED por close manual / PR antigo nunca sai de In Progress no board (fora da janela do reconcile). Detecção existe (SFF-001), auto-cura não.
+- Fix: caminho de cura fora da janela de PR (varrer issues CLOSED com label `pipeline:*` órfã).
+- Casa: #165 SFF-001/012 (resíduo de escopo)
+- Verificado: sim · verificador 2026-07-19
+
+### [P1] github-start-draft-nao-worktree-first — modo draft ramifica no dir principal
+- Onde: packages/cli/src/github/sync/start.mjs:213 (só o caminho numérico ramifica por mode) · :417 (draft faz `git checkout -b` no principal)
+- Sintoma: modo draft sempre cria branch no dir principal, mesmo sob master-fixo/worktree-first.
+- Fix: draft também provisiona worktree isolada (SFF-030/032).
+- Casa: #165 SFF-030
+- Verificado: sim · verificador 2026-07-19
+
+### [P2] runner-fixhint-null — `makeErrorResponse` zera fix_hint
+- Onde: packages/cli/src/_engine/runner.mjs:191 (`fix_hint: null` cravado)
+- Sintoma: os 4 caminhos de `makeErrorResponse` (load/not-found/shape/throw) não propagam hint. Erros RETORNADOS por plugin preservam via `normalizeResults:155` — escopo limitado.
+- Fix: threading do `fixHint` por `makeErrorResponse`.
+- Casa: Config Error Layer (escopo oculto do #61)
+- Verificado: sim · verificador 2026-07-19
+
+### [P2] status-fixhint-errado — hint manda refazer auth; problema é config vazio
+- Onde: packages/cli/src/github/check/status.mjs:40 (`REPO_OWNER` cru) · :42-48 (hint `gh auth refresh -s project`)
+- Sintoma: config vazio → owner `''` → `gh project list --owner ''` falha → hint aponta scope de auth em vez de `.prismanage/config.json`. `check status` não chama `assertRepoConfigured`.
+- Fix: classificar config-ausente (ConfigError) e emitir hint correto.
+- Casa: #63 (Config Error Layer)
+- Verificado: sim · verificador 2026-07-19
+
+### [P2] assert-repo-configured-duplicado
+- Onde: packages/cli/src/github/lib/config.mjs:67-70 (exportada) vs packages/cli/src/github/lib/milestones.mjs:34-37 (cópia idêntica)
+- Sintoma: `milestones.mjs` importa `requireRepo/repoPath` de config mas redefine `assertRepoConfigured` localmente. Drift esperando acontecer.
+- Fix: importar de config; lint anti-duplicação.
+- Casa: app-layer/f1 (novo, higiene)
+- Verificado: sim · verificador 2026-07-19
