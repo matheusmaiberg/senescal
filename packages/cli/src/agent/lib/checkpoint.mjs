@@ -38,6 +38,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { mainWorktreePath } from './worktree.mjs';
 import { validateSpokeName } from './mailbox.mjs';
+// DRY (review c1, E2a): normalização de issue-ref numa fonte única.
+import { requireIssueNumber } from '#lib/issue-ref';
 
 const COMMS_DIRNAME = 'agent-comms';
 const CONTEXT_INFIX = '-context-';
@@ -57,14 +59,36 @@ function assertSpoke(spoke) {
   if (err) throw new Error(err);
 }
 
-/** Aceita `175`, `'175'` ou `'#175'`; lança em qualquer outra coisa. */
-function normalizeIssueNumber(issue) {
-  const n = Number(String(issue ?? '').replace(/^#/, '').trim());
-  if (!Number.isInteger(n) || n <= 0) {
-    throw new Error(`checkpoint: número de issue inválido: "${issue}". Use um inteiro positivo (ex.: 175).`);
-  }
-  return n;
+// ─── Escape de headings embutidos no corpo (review c1, E1) ──────────────────
+// Round-trip FIEL: uma linha de corpo começando com `##` (inclui `###`, `####`…)
+// é escapada com `\` no write e des-escapada no read; linha que já começa com
+// `\##`/`\\##`… ganha mais um `\` (nesting — o unescape remove exatamente um).
+// Sem isto, `decisions: 'x\n## Próxima ação\ny'` truncaria o parse em silêncio
+// — o pior modo de falha para um snapshot de reidratação (AX-001..003).
+// Defesa em profundidade: o parse TAMBÉM usa whitelist dos 5 headings fixos
+// (HEADING_LINE_RE), então mesmo um arquivo editado à mão sem escape só quebra
+// se a linha injetada for idêntica a um heading canônico.
+
+function escapeEmbeddedHeadings(text) {
+  return text
+    .split('\n')
+    .map((line) => (/^\\*##/.test(line) ? `\\${line}` : line))
+    .join('\n');
 }
+
+function unescapeEmbeddedHeadings(text) {
+  return text
+    .split('\n')
+    .map((line) => (/^\\+##/.test(line) ? line.slice(1) : line))
+    .join('\n');
+}
+
+// Fronteira de seção no parse: SÓ os 5 headings canônicos (whitelist), nunca
+// um `## qualquer` genérico. `\r?$` tolera CRLF; grupo captura o nome exato.
+const HEADING_LINE_RE = new RegExp(
+  `^## (${SECTIONS.map((s) => s.heading).join('|')})\\r?$`,
+  'gm',
+);
 
 /** Diretório raiz dos checkpoints (mesmo dir dos mailboxes): `<worktree-principal>/.prismanage/agent-comms/`. */
 export function checkpointsDir(ctx) {
@@ -82,16 +106,16 @@ export function checkpointsDir(ctx) {
  */
 export function checkpointPath(ctx, spoke, issue) {
   assertSpoke(spoke);
-  const issueNumber = normalizeIssueNumber(issue);
+  const issueNumber = requireIssueNumber(issue, 'checkpoint');
   return path.join(checkpointsDir(ctx), `${spoke}${CONTEXT_INFIX}${issueNumber}${CONTEXT_EXT}`);
 }
 
 function sectionBody(value) {
   if (value == null) return '';
-  if (Array.isArray(value)) {
-    return value.map((v) => `- ${String(v).trim()}`).join('\n');
-  }
-  return String(value).trim();
+  const text = Array.isArray(value)
+    ? value.map((v) => `- ${String(v).trim()}`).join('\n')
+    : String(value).trim();
+  return escapeEmbeddedHeadings(text);
 }
 
 /**
@@ -109,7 +133,7 @@ function sectionBody(value) {
  */
 export function writeCheckpoint(ctx, spoke, issue, sections = {}) {
   assertSpoke(spoke);
-  const issueNumber = normalizeIssueNumber(issue);
+  const issueNumber = requireIssueNumber(issue, 'checkpoint');
   const file = checkpointPath(ctx, spoke, issueNumber);
   fs.mkdirSync(path.dirname(file), { recursive: true });
 
@@ -126,12 +150,19 @@ export function writeCheckpoint(ctx, spoke, issue, sections = {}) {
   return file;
 }
 
-/** Parseia os blocos `## Heading\n<corpo>` em `{ <key>: <corpo trimado> }`, seguindo SECTIONS. */
+/**
+ * Parseia os blocos `## <heading canônico>\n<corpo>` em `{ <key>: <corpo> }`.
+ * Fronteiras SÓ nos 5 headings da whitelist (review c1, E1) — `## qualquer`
+ * embutido num corpo fica DENTRO da seção; escapes `\##` são revertidos.
+ */
 function parseSections(raw) {
-  const parts = raw.split(/^## (.+)$/m);
   const byHeading = {};
-  for (let i = 1; i < parts.length; i += 2) {
-    byHeading[parts[i].trim()] = (parts[i + 1] ?? '').trim();
+  const matches = [...raw.matchAll(HEADING_LINE_RE)];
+  for (let i = 0; i < matches.length; i += 1) {
+    const heading = matches[i][1];
+    const start = matches[i].index + matches[i][0].length;
+    const end = i + 1 < matches.length ? matches[i + 1].index : raw.length;
+    byHeading[heading] = unescapeEmbeddedHeadings(raw.slice(start, end).trim());
   }
   const sections = {};
   for (const { key, heading } of SECTIONS) {
@@ -151,7 +182,7 @@ function parseSections(raw) {
  */
 export function readCheckpoint(ctx, spoke, issue) {
   assertSpoke(spoke);
-  const issueNumber = normalizeIssueNumber(issue);
+  const issueNumber = requireIssueNumber(issue, 'checkpoint');
   const file = checkpointPath(ctx, spoke, issueNumber);
   if (!fs.existsSync(file)) return null;
 

@@ -161,6 +161,20 @@ test('recordActiveIssue: grava active_issue="#175" na entrada da worktree corren
   }
 });
 
+test('recordActiveIssue: grava worktree_path no upsert (visível ao resolver — review c1, W2)', () => {
+  const root = repoOnMaster('switch-record-wtpath-');
+  try {
+    const ctx = makeCtx({ root });
+    recordActiveIssue(ctx, 175);
+    const entry = getAgentState(ctx, sessionKey(root));
+    assert.ok(entry.worktree_path, 'worktree_path deve ser gravado (resolver casa metadados por ele)');
+    // mesma worktree, módulo o case-fold do win32
+    assert.equal(sessionKey(entry.worktree_path), sessionKey(root));
+  } finally {
+    fsSync.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('recordActiveIssue: aceita número (175) e string ("#175") — mesma canonicalização, nunca "##175"', () => {
   const root = repoOnMaster('switch-record-str-');
   try {

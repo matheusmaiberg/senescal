@@ -23,30 +23,36 @@
  * severity: 'info'  ·  when: ['manual']
  */
 
-import path from 'node:path';
 import { writeCheckpoint } from '../lib/checkpoint.mjs';
 import { readMailbox } from '../lib/mailbox.mjs';
 import { resolveAssignments } from '../lib/resolver.mjs';
+// DRY (review c1, E2): issue-ref e normalização de path vêm das fontes únicas.
+import { normPath } from '../lib/paths.mjs';
+import { parseIssueNumber } from '#lib/issue-ref';
 
 const USAGE = [
   'prismanage agent sync checkpoint <issue> [--stage <estado>] [--files "a.mjs,b.mjs"] [--next "texto"] [--note "decisões"] [--spoke <nome>]',
 ];
 
-/** Aceita `175`, `'175'` ou `'#175'`. `null` se não for um inteiro positivo. */
-function normalizeIssueNumber(raw) {
-  const n = Number(String(raw ?? '').replace(/^#/, '').trim());
-  return Number.isInteger(n) && n > 0 ? n : null;
-}
-
-/** Flag pode vir `true` (booleana, sem valor) se o usuário esquecer o argumento — nunca vira string nesse caso. */
+/**
+ * Flag → string: `true` (booleana, usuário esqueceu o valor) vira `''`;
+ * número (parseArgs converte `--note 42` em Number) é stringificado em vez de
+ * descartado em silêncio (review c1, I3).
+ */
 function flagString(value) {
-  return typeof value === 'string' ? value : '';
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number') return String(value);
+  return '';
 }
 
-/** Persona da sessão atual: assignment cuja worktree bate com o cwd corrente. */
+/**
+ * Persona da sessão atual: assignment cuja worktree bate com o cwd corrente.
+ * Comparação via normPath compartilhado (review c1, W1: sem case-fold no
+ * win32, `C:` vs `c:` entre git worktree list e o cwd quebrava a resolução).
+ */
 function resolveCurrentSpoke(ctx) {
-  const cwd = path.resolve(ctx.paths.root);
-  const mine = resolveAssignments(ctx).find((a) => a.path && path.resolve(a.path) === cwd);
+  const cwd = normPath(ctx.paths.root);
+  const mine = resolveAssignments(ctx).find((a) => a.path && normPath(a.path) === cwd);
   return mine?.role ?? null;
 }
 
@@ -63,7 +69,7 @@ export default {
   usage: USAGE,
 
   async run(ctx) {
-    const issueNumber = normalizeIssueNumber(ctx.args.positional[0]);
+    const issueNumber = parseIssueNumber(ctx.args.positional[0]);
     if (!issueNumber) {
       return {
         ok: false,

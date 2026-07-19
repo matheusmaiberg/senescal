@@ -156,7 +156,9 @@ export default {
       }
 
       // ─── Detecção de troca de issue (TG-02, #175): aviso barulhento, nunca
-      // bloqueia — o update de active_issue só acontece na execução real (abaixo). ─
+      // bloqueia — o update de active_issue só acontece na execução real (abaixo).
+      // O aviso também entra no payload (issue_switch_warning) para valer em
+      // --json, onde log.warn é suprimido (review c1, W3). ─
       const switchWarning = detectIssueSwitch(ctx, issue.number);
       if (switchWarning) log.warn(switchWarning);
 
@@ -194,11 +196,13 @@ export default {
           ok: true,
           dry_run: true,
           message: `[dry-run] Iniciaria a issue existente #${issue.number}`,
+          issue_switch_warning: switchWarning,
           details: [
             `Issue: #${issue.number} — ${issue.title}`,
             modeDetail,
             'Label: pipeline:implementing (exclusiva)',
             issue.itemId ? 'Board: mover para In Progress' : 'Board: issue fora do Projects — pulado',
+            ...(switchWarning ? [switchWarning] : []),
           ],
         };
       }
@@ -277,10 +281,12 @@ export default {
         issue_number: issue.number,
         issue_url: issue.url,
         branch,
+        issue_switch_warning: switchWarning,
         details: [
           `Issue: #${issue.number} — ${issue.title}`,
           `Branch: ${branch}`,
           `Milestone: ${meta.milestone ? `#${meta.milestone.number} "${meta.milestone.title}"` : '—'}`,
+          ...(switchWarning ? [switchWarning] : []),
         ],
         next_command: (() => {
           const wt = findWorktreeForBranch(repoRoot, branch);
@@ -352,6 +358,15 @@ export default {
     }
     log.info(`Issue #${issueNumber} criada: ${issueUrl}`);
 
+    // ─── Detecção de troca de issue (TG-02, #175 — review c1, W4): o modo
+    // draft também inicia issue+branch; sem detectar/registrar aqui o
+    // active_issue ficaria stale e o próximo aviso compararia com a issue
+    // errada. Detecção contra a issue ativa anterior; registro imediato (este
+    // ponto já é execução real — o dry-run retornou acima). ─
+    const switchWarning = detectIssueSwitch(ctx, Number(issueNumber));
+    if (switchWarning) log.warn(switchWarning);
+    recordActiveIssue(ctx, Number(issueNumber));
+
     const branchPrefix = inferBranchPrefix(draft.title);
     const branchName = `${branchPrefix}/issue-${issueNumber}`;
 
@@ -417,11 +432,13 @@ export default {
       issue_number: Number(issueNumber),
       issue_url: issueUrl,
       branch: branchName,
+      issue_switch_warning: switchWarning,
       details: [
         `Issue: #${issueNumber} — ${issueUrl}`,
         `Branch: ${branchName}`,
         `Status: In Progress`,
         milestoneDetail,
+        switchWarning,
         `Próximo: Implementar, commitar, depois rode: prismanage github sync pr <titulo>`,
       ].filter(Boolean),
     };

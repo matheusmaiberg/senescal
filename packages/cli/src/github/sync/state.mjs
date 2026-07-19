@@ -72,7 +72,9 @@ export default {
     const { issue } = res;
 
     // ─── Detecção de troca de issue (TG-02, #175): aviso barulhento, nunca
-    // bloqueia — o update de active_issue só acontece na execução real (abaixo). ─
+    // bloqueia — o update de active_issue só acontece na execução real (abaixo).
+    // O aviso também entra no payload (issue_switch_warning) para valer em
+    // --json, onde log.warn é suprimido (review c1, W3). ─
     const switchWarning = detectIssueSwitch(ctx, issue.number);
     if (switchWarning) log.warn(switchWarning);
 
@@ -90,7 +92,10 @@ export default {
     }
 
     if (args.dryRun) {
-      return succeed(`dry-run: #${issue.number} → pipeline:${state}`, { result: 'dry-run' });
+      return succeed(`dry-run: #${issue.number} → pipeline:${state}`, {
+        result: 'dry-run',
+        issue_switch_warning: switchWarning,
+      });
     }
 
     log.info(`#${issue.number} → pipeline:${state}`);
@@ -142,8 +147,13 @@ export default {
         issue_number: issue.number,
         state: String(state),
         previous,
+        issue_switch_warning: switchWarning,
         next_command: NEXT_BY_STATE[state]?.replaceAll('<n>', String(issue.number)) ?? null,
-        details: [boardNote, ...(journalNote ? [journalNote] : [])],
+        details: [
+          boardNote,
+          ...(journalNote ? [journalNote] : []),
+          ...(switchWarning ? [switchWarning] : []),
+        ],
       },
     );
   },

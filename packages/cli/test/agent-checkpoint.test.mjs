@@ -250,6 +250,75 @@ test('readCheckpoint: seção omitida na escrita devolve string vazia', () => {
   }
 });
 
+// ─── Round-trip com heading embutido no corpo (review c1, E1) ───────────────
+
+test('round-trip: corpo com "## <heading canônico>" embutido NÃO trunca nem vaza entre seções', () => {
+  const root = repoOnMaster('ckpt-embedded-heading-');
+  try {
+    const ctx = makeCtx({ root });
+    const decisions = 'linha 1\n## Próxima ação\nconteudo que era perdido\nlinha final';
+    writeCheckpoint(ctx, 'implementor', 175, {
+      decisions,
+      nextAction: 'a próxima ação DE VERDADE',
+    });
+
+    const cp = readCheckpoint(ctx, 'implementor', 175);
+    assert.equal(cp.sections.decisions, decisions, 'decisions volta ÍNTEGRA (nada perdido)');
+    assert.equal(cp.sections.nextAction, 'a próxima ação DE VERDADE', 'seção vizinha não é poluída');
+  } finally {
+    fsSync.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('round-trip: "### subheading" e "## qualquer" embutidos também sobrevivem', () => {
+  const root = repoOnMaster('ckpt-embedded-h3-');
+  try {
+    const ctx = makeCtx({ root });
+    const decisions = '### Sub-decisão\ntexto\n## Um heading qualquer\nmais texto';
+    const nextAction = '## Estado pipeline\nfingindo ser outra seção';
+    writeCheckpoint(ctx, 'implementor', 175, { decisions, nextAction, pipelineState: 'review' });
+
+    const cp = readCheckpoint(ctx, 'implementor', 175);
+    assert.equal(cp.sections.decisions, decisions);
+    assert.equal(cp.sections.nextAction, nextAction);
+    assert.equal(cp.sections.pipelineState, 'review', 'a seção real não é sobrescrita pela linha injetada');
+  } finally {
+    fsSync.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('round-trip: linha já escapada "\\## x" no corpo volta idêntica (nesting de escape)', () => {
+  const root = repoOnMaster('ckpt-escaped-nesting-');
+  try {
+    const ctx = makeCtx({ root });
+    const decisions = '\\## já escapado pelo usuário\nnormal';
+    writeCheckpoint(ctx, 'implementor', 175, { decisions });
+    const cp = readCheckpoint(ctx, 'implementor', 175);
+    assert.equal(cp.sections.decisions, decisions);
+  } finally {
+    fsSync.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('round-trip: "## " embutido em mailboxPending não vira fronteira de seção', () => {
+  const root = repoOnMaster('ckpt-embedded-mailbox-');
+  try {
+    const ctx = makeCtx({ root });
+    const mailboxPending = '- [ts] x (task): contexto\n## Decisões relevantes\nfalso corpo';
+    writeCheckpoint(ctx, 'implementor', 175, {
+      filesTouched: ['a.mjs', 'b.mjs'],
+      decisions: 'a decisão real',
+      mailboxPending,
+    });
+    const cp = readCheckpoint(ctx, 'implementor', 175);
+    assert.match(cp.sections.filesTouched, /- a\.mjs\n- b\.mjs/);
+    assert.equal(cp.sections.decisions, 'a decisão real', 'seção real intacta');
+    assert.equal(cp.sections.mailboxPending, mailboxPending);
+  } finally {
+    fsSync.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 // ─── writeCheckpoint substitui (não append) ─────────────────────────────────
 
 test('writeCheckpoint: segunda chamada SUBSTITUI o arquivo (snapshot, não log)', () => {
@@ -332,19 +401,27 @@ test('latestCheckpoint: seleciona por timestamp atualizado:, não por número de
   const root = repoOnMaster('ckpt-latest-ts-');
   try {
     const ctx = makeCtx({ root });
-    // Escreve #200 primeiro (timestamp antigo, forjado abaixo), depois #100
-    // (timestamp mais novo). O latest deve ser #100, não #200.
     writeCheckpoint(ctx, 'implementor', 200, { decisions: 'old' });
     writeCheckpoint(ctx, 'implementor', 100, { decisions: 'new' });
 
+    // FORJA o timestamp do #200 para o passado (review c1, I2): sem isso, um
+    // empate de milissegundo deixaria o assert passar pela ordem de iteração,
+    // não pelo critério de timestamp — o teste não provaria nada.
+    const file200 = checkpointPath(ctx, 'implementor', 200);
+    const raw200 = fsSync.readFileSync(file200, 'utf-8');
+    fsSync.writeFileSync(
+      file200,
+      raw200.replace(/^atualizado: .+$/m, 'atualizado: 2000-01-01T00:00:00.000Z'),
+      'utf-8',
+    );
+
     const latest = latestCheckpoint(ctx, 'implementor');
     assert.ok(latest);
-    assert.equal(latest.issue, 100);
+    assert.equal(latest.issue, 100, 'latest é o de timestamp mais novo, não o de maior número');
     assert.equal(latest.sections.decisions, 'new');
 
-    // sanity: o #200 tem timestamp <= o do #100
     const cp200 = readCheckpoint(ctx, 'implementor', 200);
-    assert.ok(cp200.updated <= latest.updated);
+    assert.ok(cp200.updated < latest.updated, 'o #200 forjado é estritamente mais antigo');
   } finally {
     fsSync.rmSync(root, { recursive: true, force: true });
   }

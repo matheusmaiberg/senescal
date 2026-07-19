@@ -15,35 +15,24 @@
  * domínio agent (`git worktree list` é a ground truth; mesmo raciocínio de
  * agent/lib/resolver.mjs, que casa metadados por `worktree_path`).
  *
+ * Nota (review c1, I1 — aceito e documentado): em `sync start` modo
+ * 'worktree', o registro acontece para o dir onde o COMANDO rodou (o hub),
+ * não para a worktree provisionada — coerente com "sessão = worktree do
+ * comando". Um hub orquestrando N issues verá o aviso a cada delegação; é
+ * ruído esperado, não bug (o aviso nunca bloqueia).
+ *
  * ISP: só compõe agent/lib/state.mjs (consome, não altera) — nenhuma lógica
- * de git/board mora aqui.
+ * de git/board mora aqui. DRY (review c1, E2): issue-ref e normalização de
+ * path vêm das fontes únicas #lib/issue-ref e agent/lib/paths.mjs.
  */
 
 import path from 'node:path';
 import { getAgentState, upsertAgentState } from '../../agent/lib/state.mjs';
-
-// Mesmo racional de normalização de path do resolver.mjs: no Windows, a
-// mesma worktree pode aparecer com capitalização de drive/separador
-// diferentes entre chamadas — normaliza para a comparação/gravação bater.
-const CASE_INSENSITIVE_PATHS = process.platform === 'win32';
+import { normPath } from '../../agent/lib/paths.mjs';
+import { canonicalIssueRef } from '#lib/issue-ref';
 
 function sessionKey(ctx) {
-  const resolved = path.resolve(ctx.paths.root);
-  return CASE_INSENSITIVE_PATHS ? resolved.toLowerCase() : resolved;
-}
-
-/**
- * Canonicaliza número de issue em `#<int>` — aceita `175`, `'175'`, `'#175'`.
- * Mesma regra de agent/lib/checkpoint.mjs: nunca deixa um `#` dobrar (ex.:
- * `#${'#175'}` viraria `##175`) nem lixo virar chave de comparação. Lança em
- * inválido (fail-loud consistente com o restante do domínio agent).
- */
-function canonicalIssue(issueNumber) {
-  const n = Number(String(issueNumber ?? '').replace(/^#/, '').trim());
-  if (!Number.isInteger(n) || n <= 0) {
-    throw new Error(`issue-switch: número de issue inválido: "${issueNumber}". Use um inteiro positivo (ex.: 175).`);
-  }
-  return `#${n}`;
+  return normPath(ctx.paths.root);
 }
 
 /**
@@ -57,7 +46,7 @@ function canonicalIssue(issueNumber) {
  *   issue, ou nenhuma issue ativa registrada ainda — first run silencioso)
  */
 export function detectIssueSwitch(ctx, issueNumber) {
-  const next = canonicalIssue(issueNumber);
+  const next = canonicalIssueRef(issueNumber, 'issue-switch');
   const previous = getAgentState(ctx, sessionKey(ctx))?.active_issue ?? null;
   if (!previous || previous === next) return null;
   const previousNumber = previous.replace(/^#+/, '');
@@ -69,9 +58,17 @@ export function detectIssueSwitch(ctx, issueNumber) {
  * execução REAL (nunca em --dry-run — o AgentStateStore é a "mesa comum"
  * entre worktrees, um dry-run não pode gravar nela).
  *
+ * Grava também `worktree_path` (review c1, W2): o resolver casa metadados
+ * EXCLUSIVAMENTE por worktree_path, então sem ele o active_issue registrado
+ * seria invisível para `agent check list`/resolveAssignments.
+ *
  * @param {object} ctx
  * @param {number|string} issueNumber
  */
 export function recordActiveIssue(ctx, issueNumber) {
-  upsertAgentState(ctx, { session_id: sessionKey(ctx), active_issue: canonicalIssue(issueNumber) });
+  upsertAgentState(ctx, {
+    session_id: sessionKey(ctx),
+    worktree_path: path.resolve(ctx.paths.root),
+    active_issue: canonicalIssueRef(issueNumber, 'issue-switch'),
+  });
 }
