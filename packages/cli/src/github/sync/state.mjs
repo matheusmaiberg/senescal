@@ -20,6 +20,7 @@ import {
 } from '../lib/github.mjs';
 import { STATUS_OPTIONS } from '../lib/config.mjs';
 import { requireAuth, requireIssueArg, fail, succeed } from '../lib/plugin-kit.mjs';
+import { detectIssueSwitch, recordActiveIssue } from '../lib/issue-switch.mjs';
 
 // Mapa pipeline-state → board status key
 const BOARD_STATUS_MAP = {
@@ -70,6 +71,13 @@ export default {
     if (res.fail) return res.fail;
     const { issue } = res;
 
+    // ─── Detecção de troca de issue (TG-02, #175): aviso barulhento, nunca
+    // bloqueia — o update de active_issue só acontece na execução real (abaixo).
+    // O aviso também entra no payload (issue_switch_warning) para valer em
+    // --json, onde log.warn é suprimido (review c1, W3). ─
+    const switchWarning = detectIssueSwitch(ctx, issue.number);
+    if (switchWarning) log.warn(switchWarning);
+
     // ─── Ator: resolver ANTES de qualquer efeito colateral (fail-loud) ───────
     // Um --actor inválido não pode deixar label/board aplicados (review #4 E1).
     const note = args.flags.note ?? null;
@@ -84,11 +92,15 @@ export default {
     }
 
     if (args.dryRun) {
-      return succeed(`dry-run: #${issue.number} → pipeline:${state}`, { result: 'dry-run' });
+      return succeed(`dry-run: #${issue.number} → pipeline:${state}`, {
+        result: 'dry-run',
+        issue_switch_warning: switchWarning,
+      });
     }
 
     log.info(`#${issue.number} → pipeline:${state}`);
     const { previous } = setPipelineState(issue.number, String(state));
+    recordActiveIssue(ctx, issue.number);
 
     // ─── Board e Diário em paralelo (independentes após setPipelineState) ────
     const boardStatusKey = BOARD_STATUS_MAP[state] ?? null;
@@ -135,8 +147,13 @@ export default {
         issue_number: issue.number,
         state: String(state),
         previous,
+        issue_switch_warning: switchWarning,
         next_command: NEXT_BY_STATE[state]?.replaceAll('<n>', String(issue.number)) ?? null,
-        details: [boardNote, ...(journalNote ? [journalNote] : [])],
+        details: [
+          boardNote,
+          ...(journalNote ? [journalNote] : []),
+          ...(switchWarning ? [switchWarning] : []),
+        ],
       },
     );
   },

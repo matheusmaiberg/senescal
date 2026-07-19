@@ -25,22 +25,13 @@
  * mantém testável com fakes simples dos três (ver test/agent-resolver.test.mjs).
  */
 
-import path from 'node:path';
 import { listSessions } from './worktree.mjs';
 import { readState } from './state.mjs';
 import { lastActivity } from './mailbox.mjs';
+// normPath: fonte única de normalização de path p/ comparação (./paths.mjs —
+// extraído daqui no fix-1 da #175 para eliminar cópias divergentes).
+import { normPath } from './paths.mjs';
 import { resolvePersonasSource } from '#lib/agents-registry';
-
-// Normaliza um path para comparação: git worktree list devolve paths com "/"
-// (mesmo no Windows), enquanto path.join() no chamador (ex.: worktreePath())
-// produz "\" — path.resolve() equaliza o separador; no Windows compara também
-// case-insensitive (mesma convenção já usada em worktree.mjs listSessions).
-const CASE_INSENSITIVE_PATHS = process.platform === 'win32';
-function normPath(p) {
-  if (!p) return null;
-  const resolved = path.resolve(p);
-  return CASE_INSENSITIVE_PATHS ? resolved.toLowerCase() : resolved;
-}
 
 /**
  * @typedef {object} Assignment
