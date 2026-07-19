@@ -1,9 +1,17 @@
 #!/usr/bin/env node
 /**
- * pretool-guard.mjs — Hook PreToolUse (matcher: Bash). Anti-colisao multi-sessao.
+ * pretool-guard.mjs — Hook PreToolUse (matcher: Bash). Anti-colisao multi-sessao
+ * + guard de persona em comandos sensíveis.
  *
- * Dois gates, ambos SO no working dir PRINCIPAL (numa worktree isolada o agente
- * e dono da arvore -> isMain false -> nunca bloqueia):
+ * Três gates:
+ *
+ *   Gate 0 (persona, TG-05 AC-023..026): BLOQUEIA comandos sensíveis
+ *   (`prismanage github sync done`, `agent sync finish/merge`, `gh pr merge`)
+ *   quando a persona da sessão ≠ 'orquestrador'. Resolve a persona via
+ *   `prismanage agent sync session list --json` (lê .prismanage/sessions.json,
+ *   sem rede). Mensagem específica nomeando comando + persona exigida + persona
+ *   real (AC-024). Fail-open: sem session_id, sem registry, ou persona
+ *   desconhecida → permite (session-guard já avisou "desconhecido").
  *
  *   Gate 1 (arvore suja): BLOQUEIA git de sync/reescrita (stash/pull/merge/
  *   rebase/checkout/switch/reset --hard) quando o dir principal esta SUJO — o
@@ -15,6 +23,10 @@
  *   2 sessoes vao se atropelar no mesmo HEAD (foi o que embaralhou os commits do
  *   #47). Redireciona para `agent sync start`.
  *
+ * Gate 0 é global (sessão inteira, independente de isMain — orquestrador é
+ * orquestrador em qualquer worktree). Gates 1/2 são SO no dir PRINCIPAL (numa
+ * worktree isolada o agente é dono da árvore → isMain false → nunca dispara).
+ *
  * Fail-open: qualquer erro -> exit 0 (permite). So nega com sinais explicitos.
  *
  * PRECISÃO (#163, SFF-022): classifyCommand por SEGMENTO via tokenizador
@@ -24,7 +36,7 @@
  * arvore, cujo dono e outro agente. Alvo ausente ou apontando ao proprio cwd
  * (`.`, path absoluto == cwd) → gates valem (fecha a evasao git -C <mainDir>
  * commit rodando do mainDir). `res.signals.isMain` continua decidindo se os
- * gates se aplicam a SESSAO, como antes.
+ * gates 1/2 se aplicam a SESSAO, como antes.
  */
 
 import fs from 'node:fs';
@@ -32,6 +44,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { parseCommand } from './lib/command-verbs.mjs';
+import { decideSensitiveCommand } from './lib/sensitive-commands.mjs';
 
 // Verbos git que corrompem uma arvore suja (sync/reescrita). checkout/switch
 // PUROS entram aqui (risky no Gate 1); com flag de criacao (-b/-B/-c/-C) viram
@@ -106,6 +119,36 @@ function checkSession(fast) {
   }
 }
 
+// ── Gate 0: persona em comandos sensíveis (TG-05) ────────────────────────────
+
+// session_id do Claude Code é um UUID; validar evita injeção no shell:true
+// (mesma regra de session-guard.mjs). 8..128 chars do set [A-Za-z0-9_.-].
+const SESSION_ID_RE = /^[A-Za-z0-9_.-]{8,128}$/;
+
+/**
+ * Resolve a persona (role) da sessão atual via registry de personas
+ * (`.prismanage/sessions.json`), sem rede. Best-effort: qualquer erro degrada
+ * para `null` (fail-open — o session-guard já avisou "desconhecido" no início).
+ *
+ * @param {string} sessionId
+ * @returns {string|null} — role da persona (ex.: 'orquestrador'), ou null
+ */
+function resolveSessionPersona(sessionId) {
+  if (!sessionId || !SESSION_ID_RE.test(sessionId)) return null;
+  const r = spawnSync('prismanage agent sync session list --json', {
+    shell: true,
+    encoding: 'utf8',
+    timeout: 8000, // sem rede; só lê JSON local
+  });
+  try {
+    const sessions = JSON.parse(r.stdout).results?.[0]?.sessions ?? [];
+    const found = sessions.find((s) => s.id === sessionId);
+    return found?.persona ?? null;
+  } catch {
+    return null;
+  }
+}
+
 function deny(reason) {
   process.stdout.write(
     JSON.stringify({
@@ -129,6 +172,28 @@ function main() {
     const cmd = String(input.tool_input?.command || '');
     // O payload do Claude Code pode trazer cwd; senão, cai no cwd do hook.
     const cwd = input.cwd || process.cwd();
+
+    // ── Gate 0: persona em comandos sensíveis (AC-023..026) ──────────────────
+    // Roda ANTES dos gates 1/2 — é verificação de AUTORIDADE (independente do
+    // estado da árvore). Decisão pura em lib/sensitive-commands.mjs; resolução
+    // de persona via registry local (sem rede).
+    const hit = decideSensitiveCommand(cmd);
+    if (hit) {
+      const persona = resolveSessionPersona(String(input.session_id || ''));
+      // Persona desconhecida/null → fail-open (session-guard já avisou). Só
+      // bloqueia quando a sessão AFIRMOU uma persona (via registry) e ela não
+      // é a exigida — pegando quem se passou por implementor/reviewer mas tentou
+      // executar `sync done`/`gh pr merge` etc.
+      if (persona && persona !== hit.requiredPersona) {
+        deny(
+          `prismanage: ação '${hit.command}' só para persona '${hit.requiredPersona}'. ` +
+          `Sua persona: '${persona}'. (spec agent-comms AC-024) ` +
+          `Peça ao orquestrador para executar, ou troque a persona da sessão.`
+        );
+        process.exit(0);
+      }
+    }
+
     const { risky, starting } = classifyCommand(cmd, { cwd });
 
     // Nada arriscado nem de inicio de trabalho -> permite sem chamar prismanage.
