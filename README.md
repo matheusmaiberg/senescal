@@ -45,6 +45,7 @@ Prismanage cria **documentos de contexto** (specs, regras, configurações) que 
 
 Além disso, ele:
 
+- **Interface Web Integrada (Workspace)** — Um painel visual centralizado para navegar por toda a documentação e utilizar agentes IA para compreender regras de negócios e arquitetura.
 - **Isola cada sessão de IA** em seu próprio espaço de trabalho, evitando conflitos
 - **Valida automaticamente** código, textos, links e imagens antes de publicar
 - **Automatiza o fluxo GitHub** — cria issue, branch, PR, revisão e merge em comandos de uma linha
