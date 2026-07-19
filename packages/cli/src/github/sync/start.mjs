@@ -41,6 +41,7 @@ import { getActiveMilestone, setIssueMilestone } from '../lib/milestones.mjs';
 import { assertNonEmpty } from '../../lib/validation.mjs';
 import { requireDetachedMain } from '../../agent/lib/worktree.mjs';
 import { provisionWorktree } from '../../agent/lib/provision.mjs';
+import { detectIssueSwitch, recordActiveIssue } from '../lib/issue-switch.mjs';
 
 /**
  * Verifica se uma issue já está em andamento em outra worktree (lease-aware).
@@ -154,6 +155,11 @@ export default {
         return { ok: false, message: err.message, fix_hint: 'Confirme o número da issue no repositório' };
       }
 
+      // ─── Detecção de troca de issue (TG-02, #175): aviso barulhento, nunca
+      // bloqueia — o update de active_issue só acontece na execução real (abaixo). ─
+      const switchWarning = detectIssueSwitch(ctx, issue.number);
+      if (switchWarning) log.warn(switchWarning);
+
       const meta = findIssueWithMetadata(issue.number);
 
       // Gate de state canônico (SFF-003): não inicia issue CLOSED no modo numérico.
@@ -252,6 +258,7 @@ export default {
       } catch (err) {
         log.warn(`Não foi possível setar a label de estado: ${err.message}`);
       }
+      recordActiveIssue(ctx, issue.number);
 
       if (issue.itemId) {
         try {
