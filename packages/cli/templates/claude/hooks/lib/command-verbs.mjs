@@ -136,24 +136,60 @@ export function nextWordAfterSub(seg) {
 }
 
 /**
- * Algum segmento invoca o prismanage? (`prismanage …` ou
- * `node <path>/prismanage.mjs …`). Literais entre aspas NÃO contam (mascarados).
+ * Algum segmento invoca o prismanage? Formas reconhecidas: ver
+ * prismanageTokens (prismanage, node …/prismanage.mjs, pnpm exec/dlx/
+ * fallthrough). Literais entre aspas NÃO contam (mascarados).
  * @param {string} cmd
  * @returns {boolean}
  */
 export function invokesPrismanage(cmd) {
-  return parseCommand(cmd).some(
-    (s) =>
-      s.cmd === 'prismanage' ||
-      (s.cmd === 'node' && s.words.some((w) => /prismanage\.mjs$/i.test(w))),
-  );
+  return parseCommand(cmd).some((s) => prismanageTokens(s) !== null);
+}
+
+/**
+ * Tokens do prismanage num segmento (os args APÓS o binário), ou null se o
+ * segmento não invoca o prismanage. Fonte ÚNICA das formas reconhecidas
+ * (consumida por invokesPrismanage e isPrismanageInvocation — DRY):
+ *
+ *   - `prismanage <args…>`                        → args a partir do 2º token
+ *   - `node <path>/prismanage.mjs <args…>`        → args após o script
+ *   - `pnpm exec prismanage <args…>`              → args após o bin (review #174 E1)
+ *   - `pnpm dlx prismanage[@ver] <args…>`         → args após o bin (review #174 E1)
+ *   - `pnpm prismanage <args…>` (bin fallthrough) → args após o bin (review #174 E1)
+ *
+ * As formas pnpm toleram flags intercaladas (`pnpm -s exec prismanage …`).
+ * pnpm é o manager sancionado do repo — e o hint de deny do
+ * pretool-package-manager sugere "pnpm exec <cmd>" a quem for bloqueado no
+ * npx; essas formas EXECUTAM o binário real, então precisam contar como
+ * invocação (senão viram bypass dos guards que se apoiam neste helper).
+ *
+ * @param {{ cmd: string, words: string[] }|null} seg — segmento de segmentVerb
+ * @returns {string[]|null}
+ */
+export function prismanageTokens(seg) {
+  if (!seg) return null;
+  if (seg.cmd === 'prismanage') return seg.words.slice(1);
+  if (seg.cmd === 'node' && seg.words.some((w) => /prismanage\.mjs$/i.test(w))) {
+    return seg.words.slice(2);
+  }
+  if (seg.cmd === 'pnpm') {
+    let i = 1;
+    while (i < seg.words.length && seg.words[i].startsWith('-')) i++; // flags do pnpm
+    if (seg.words[i] === 'exec' || seg.words[i] === 'dlx') {
+      i++;
+      while (i < seg.words.length && seg.words[i].startsWith('-')) i++; // flags do exec/dlx
+    }
+    const bin = seg.words[i];
+    if (bin === 'prismanage' || /^prismanage@/.test(bin ?? '')) return seg.words.slice(i + 1);
+  }
+  return null;
 }
 
 /**
  * O comando é uma invocação `prismanage <requiredArgs…>` REAL — sem flags de
- * não-execução (--help/--dry-run)? Aceita `prismanage …` e
- * `node <path>/prismanage.mjs …`. `requiredArgs` devem aparecer consecutivos no
- * início dos tokens após o binário.
+ * não-execução (--help/--dry-run)? Formas aceitas: ver prismanageTokens
+ * (inclui os wrappers pnpm exec/dlx/fallthrough). `requiredArgs` devem
+ * aparecer consecutivos no início dos tokens após o binário.
  * @param {string} cmd
  * @param {string[]} requiredArgs — subcomandos consecutivos esperados (ex.: ['github','sync','done'])
  * @param {{ excludeFlags?: string[] }} [opts] — flags que invalidam (não é execução real)
@@ -161,10 +197,8 @@ export function invokesPrismanage(cmd) {
  */
 export function isPrismanageInvocation(cmd, requiredArgs, { excludeFlags = [] } = {}) {
   for (const s of parseCommand(cmd)) {
-    let tokens;
-    if (s.cmd === 'prismanage') tokens = s.words.slice(1);
-    else if (s.cmd === 'node' && s.words.some((w) => /prismanage\.mjs$/i.test(w))) tokens = s.words.slice(2);
-    else continue;
+    const tokens = prismanageTokens(s);
+    if (tokens === null) continue;
     if (excludeFlags.length && tokens.some((t) => excludeFlags.includes(t))) continue;
     let ok = true;
     for (let i = 0; i < requiredArgs.length; i++) {
