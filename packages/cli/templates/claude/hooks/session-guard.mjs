@@ -1,10 +1,16 @@
 #!/usr/bin/env node
 /**
- * session-guard.mjs — Hook SessionStart (anti-colisao multi-sessao).
+ * session-guard.mjs — Hook SessionStart (anti-colisao multi-sessao + identidade).
  *
  * Roda uma vez por sessao. So WARN (injeta aviso no contexto via stdout);
  * NUNCA bloqueia. Usa `prismanage agent check session --json` COM fetch
  * (a verificacao de rede cara cabe aqui, fora do hot-path por-comando).
+ *
+ * Identidade (TG-16/TG-17, spec agent-comms): registra a sessao no registry de
+ * personas (`prismanage agent sync session register` → .prismanage/sessions.json,
+ * round-robin sobre agents.personas do config), injeta a persona atribuida no
+ * contexto e seta o titulo da tab do terminal via escape OSC 0. Contraparte de
+ * saida: stop-guard.mjs (SessionEnd) remove a sessao e libera a persona.
  *
  * Degrada gracioso: qualquer erro -> exit 0 silencioso (fail-open) — EXCETO
  * quando o proprio `prismanage` nao resolve no PATH, caso em que avisa 1x
@@ -57,10 +63,48 @@ function checkGhScopes() {
   }
 }
 
+// ── Identidade da sessao (TG-16/TG-17) ───────────────────────────────────────
+
+// session_id do Claude Code e um UUID; validar evita injecao no shell:true.
+const SESSION_ID_RE = /^[A-Za-z0-9_.-]{8,128}$/;
+
+/**
+ * Registra a sessao no registry de personas (round-robin) e devolve o payload
+ * do plugin (`{ persona, provider, session, reused }`) ou null (degrade mudo).
+ * O provider e detectado pelo proprio CLI via env herdada (ANTHROPIC_*).
+ */
+function registerIdentity(sessionId, cwd) {
+  if (!SESSION_ID_RE.test(sessionId)) return null;
+  let cmd = 'prismanage agent sync session register ' + sessionId + ' --json';
+  if (cwd && !cwd.includes('"')) cmd += ' --worktree "' + cwd + '"';
+  const r = spawnSync(cmd, { shell: true, encoding: 'utf8', timeout: 15000 });
+  try {
+    return JSON.parse(r.stdout).results[0];
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Seta o titulo da tab do terminal (escape OSC 0: ESC ] 0 ; titulo BEL).
+ * Escreve no stream que for TTY — NUNCA no stdout nao-TTY (stdout do hook
+ * SessionStart vira contexto do modelo; bytes de escape la seriam lixo).
+ */
+function setTerminalTitle(title) {
+  const seq = '\x1b]0;' + title + '\x07';
+  try {
+    if (process.stderr.isTTY) process.stderr.write(seq);
+    else if (process.stdout.isTTY) process.stdout.write(seq);
+    else fs.writeSync(2, seq); // best-effort: stderr mesmo sem TTY (harness repassa)
+  } catch {
+    // fail-open
+  }
+}
+
 try {
-  // Le stdin (payload do hook). Nao usamos campos especificos, mas drenamos.
+  // Le stdin (payload do hook): session_id + cwd alimentam o registro de identidade.
   const raw = fs.readFileSync(0, 'utf8');
-  raw ? JSON.parse(raw) : {};
+  const input = raw ? JSON.parse(raw) : {};
 
   if (prismanageMissing()) {
     process.stdout.write(
@@ -73,6 +117,22 @@ try {
   }
 
   checkGhScopes();
+
+  // Identidade: registra no registry (round-robin sobre agents.personas),
+  // injeta a persona no contexto e estampa o titulo da tab do terminal.
+  const identity = registerIdentity(String(input.session_id || ''), String(input.cwd || ''));
+  if (identity && identity.persona) {
+    const p = identity.persona;
+    const provider = identity.provider || 'unknown';
+    setTerminalTitle(p.name + ' (' + provider + ')');
+    process.stdout.write(
+      '🪪 [prismanage] Identidade desta sessão: ' + p.name +
+      (p.title ? ' — ' + p.title : '') +
+      ' (role ' + p.role + ', provider ' + provider + ').\n' +
+      'Assine como ' + p.name + '. Registry: .prismanage/sessions.json ' +
+      '(fonte automática; docs/agent-coordination/SESSIONS.md está deprecated).\n'
+    );
+  }
 
   const res = checkSession(false); // COM fetch (once-per-session)
 

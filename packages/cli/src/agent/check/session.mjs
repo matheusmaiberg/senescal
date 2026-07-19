@@ -19,7 +19,14 @@
 
 import nodePath from 'node:path';
 import { git, gitConfig, isDirty, behindCount } from '#lib/git';
-import { agentConfig, listWorktrees, isBranchCheckedOut, listSessions } from '../lib/worktree.mjs';
+import {
+  agentConfig,
+  listWorktrees,
+  isBranchCheckedOut,
+  listSessions,
+  mainWorktreePath,
+} from '../lib/worktree.mjs';
+import { createSessionRegistry } from '../lib/session-registry.mjs';
 
 /**
  * Resumo de sessões ativas por source (RAD-009), da fonte única listSessions.
@@ -34,6 +41,28 @@ function sessionsSummary(ctx) {
     };
   } catch {
     return { prismanage: 0, claude: 0 };
+  }
+}
+
+/**
+ * Identidades ativas (TG-16): sessões registradas em `.prismanage/sessions.json`
+ * com persona atribuída por round-robin. Read-only aqui — registro/remoção
+ * vivem em `agent sync session`. Best-effort: erro degrada para lista vazia —
+ * este check nunca deve lançar.
+ * @returns {Array<{ id: string, persona: string, persona_name: string, provider: string }>}
+ */
+function identitySessions(ctx) {
+  try {
+    return createSessionRegistry(mainWorktreePath(ctx), ctx.config)
+      .list()
+      .map((s) => ({
+        id: s.id,
+        persona: s.persona,
+        persona_name: s.persona_name,
+        provider: s.provider,
+      }));
+  } catch {
+    return [];
   }
 }
 
@@ -59,6 +88,7 @@ export default {
         message: 'Nao e um repositorio git — sem risco de colisao',
         details: [],
         sessions: { prismanage: 0, claude: 0 },
+        identities: [],
         fix_hint: null,
         open_questions: [],
       };
@@ -98,6 +128,7 @@ export default {
         ],
         signals: { isMain, dirty: dirt.dirty, behind, onProtected, detached, branch },
         sessions: sessionsSummary(ctx),
+        identities: identitySessions(ctx),
         fix_hint: null,
         open_questions: [],
       };
@@ -136,6 +167,7 @@ export default {
       ],
       signals: { isMain, dirty: dirt.dirty, behind, onProtected, detached, branch },
       sessions: sessionsSummary(ctx),
+      identities: identitySessions(ctx),
       fix_hint: fixHint,
       open_questions: [],
     };
