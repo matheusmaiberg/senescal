@@ -1,3 +1,10 @@
+> **⚠️ ARQUIVADO — visão maximalista (não é o plano ativo).**
+> Este é o documento **original**, ambicioso e deliberadamente "overengineered" (Ports & Adapters completo, 5 camadas por módulo, Top 30). Foi **preservado de propósito** como referência de visão de longo prazo — não como o roteiro que será executado.
+> O **plano ativo e executável** é a síntese pragmática em [`../desacoplamento-pragmatico.md`](../desacoplamento-pragmatico.md): ela adota o *diagnóstico* deste doc (isolar I/O atrás de contrato, handoff por interface) no *dialeto* do repo (funcional, `typedef+assert+factory`, sem classe) e corta a cerimônia que uma revisão crítico × defesa apontou.
+> _Arquivado em 2026-07-19._
+
+---
+
 # Proposta de Desacoplamento Arquitetural (Ports & Adapters)
 
 ## 0. Padrões Arquiteturais e Recomendações (A Ferramenta Certa para o Trabalho Certo)
