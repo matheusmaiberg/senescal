@@ -121,8 +121,11 @@ function checkSession(fast) {
 
 // ── Gate 0: persona em comandos sensíveis (TG-05) ────────────────────────────
 
-// session_id do Claude Code é um UUID; validar evita injeção no shell:true
-// (mesma regra de session-guard.mjs). 8..128 chars do set [A-Za-z0-9_.-].
+// session_id do Claude Code é um UUID. Aqui o id NUNCA entra no comando (a
+// string do spawn é fixa; o id só é usado no find() em JS) — a regex é apenas
+// filtro barato de payload malformado que corta o spawn cedo. (Diferente do
+// registerIdentity no session-guard, que INTERPOLA o id e lá a regex é de
+// segurança de verdade.) Review c1 #174, I5.
 const SESSION_ID_RE = /^[A-Za-z0-9_.-]{8,128}$/;
 
 /**

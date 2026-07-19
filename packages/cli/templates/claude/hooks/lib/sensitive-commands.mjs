@@ -9,8 +9,21 @@
  *
  * PRECISÃO (herda do tokenizador): detecta o padrão REAL do comando, ignorando
  * literais entre aspas (mensagem de commit citando "gh pr merge" nunca dispara).
- * Flags de não-execução (--help/-h/--dry-run) ignoram o comando — mesmo semântica
- * do pretool-prismanage-lock.mjs.
+ * Formas de invocação do prismanage reconhecidas: ver prismanageTokens em
+ * ./command-verbs.mjs — inclui os wrappers `pnpm exec/dlx prismanage` e
+ * `pnpm prismanage` (review c1 #174, E1). Para `gh`, o par `pr`+`merge` é
+ * detectado por ADJACÊNCIA nos words (não por posição fixa), cobrindo flags
+ * globais antes do subcomando (`gh -R owner/repo pr merge`) (review c1, W1).
+ *
+ * BYPASSES CONHECIDOS E ACEITOS (review c1 #174, W2 — cinto de segurança, não
+ * sandbox): `sh -c "…"` / `bash -lc "…"` (o comando sensível vira literal
+ * mascarado), `eval …`, prefixo de env (`FOO=1 prismanage …` — 1ª palavra é a
+ * atribuição), `command prismanage …` e o caminho absoluto do binário
+ * (`/usr/bin/gh`, `…/node_modules/.bin/prismanage`). Todos derivam da decisão
+ * de design do tokenizador (command-verbs.mjs: masking conservador, "não
+ * reinventamos um shell completo") e valem para TODOS os hooks irmãos. O guard
+ * bloqueia o caminho ÓBVIO e os desvios ativamente sugeridos pelo próprio
+ * sistema; a autoridade real continua sendo o review + o registry auditável.
  *
  * `gh pr merge` é capturado MESMO tendo flags como --merge/--delete-branch; isso
  * é belt-and-suspenders — o pretool-prismanage-lock.mjs normalmente o redireciona
@@ -24,8 +37,11 @@
 
 import { isPrismanageInvocation, parseCommand } from './command-verbs.mjs';
 
-// Flags que descaracterizam uma execução real: --help só imprime; --dry-run
-// não publica. Mesma semântica adotada em pretool-prismanage-lock.mjs.
+// Flags que descaracterizam uma execução real. Semântica verificada no próprio
+// CLI (bin/prismanage.mjs): `--help`/`-h` em qualquer posição imprime ajuda SEM
+// executar (parseArgs os trata sempre como boolean — nunca viram valor de outra
+// flag); `--dry-run` não publica. Match EXATO por token — `--dry-run-predict-only`
+// (que contém a substring) corretamente NÃO exclui.
 const NON_EXEC_FLAGS = ['--help', '-h', '--dry-run'];
 
 /**
@@ -52,18 +68,23 @@ export const RULES_PERSONA = {
  *   null = comando não é sensível (permite)
  */
 export function decideSensitiveCommand(cmd) {
-  // `gh pr merge` (raw) — captura por segmento REAL (fora de aspas). `words[2]`
-  // é o sub-subcomando (`merge`); revisão: pretool-prismanage-lock.mjs usa o
-  // mesmo index para o canal gh.
+  // `gh pr merge` (raw) — captura por segmento REAL (fora de aspas). Par
+  // `pr`+`merge` por ADJACÊNCIA nos words (não posição fixa): flags globais
+  // antes do subcomando (`gh -R owner/repo pr merge 42`) deslocam os índices
+  // e bypassariam um check `words[2] === 'merge'` (review c1 #174, W1).
   for (const seg of parseCommand(cmd)) {
-    if (seg.cmd === 'gh' && seg.sub === 'pr' && seg.words[2] === 'merge') {
-      if (seg.words.some((w) => NON_EXEC_FLAGS.includes(w))) continue;
-      return { rule: 'ghPrMerge', ...RULES_PERSONA.ghPrMerge };
-    }
+    if (seg.cmd !== 'gh') continue;
+    const hasPrMerge = seg.words.some(
+      (w, i) => w === 'pr' && seg.words[i + 1] === 'merge',
+    );
+    if (!hasPrMerge) continue;
+    if (seg.words.some((w) => NON_EXEC_FLAGS.includes(w))) continue;
+    return { rule: 'ghPrMerge', ...RULES_PERSONA.ghPrMerge };
   }
 
   // `prismanage X sync Y` — casa também com `node <path>/prismanage.mjs …`
-  // (invocação direta do script em dev), cortesia do tokenizador.
+  // (invocação direta do script em dev) e com os wrappers pnpm exec/dlx/
+  // fallthrough, cortesia do tokenizador (prismanageTokens).
   if (isPrismanageInvocation(cmd, ['github', 'sync', 'done'],  { excludeFlags: NON_EXEC_FLAGS })) {
     return { rule: 'githubSyncDone',  ...RULES_PERSONA.githubSyncDone };
   }

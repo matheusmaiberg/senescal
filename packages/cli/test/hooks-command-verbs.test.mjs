@@ -187,6 +187,30 @@ test('invokesPrismanage: casa prismanage e node prismanage.mjs; não casa litera
   assert.equal(invokesPrismanage('git commit -m "rode prismanage"'), false); // mascarado
 });
 
+test('invokesPrismanage: wrappers pnpm exec/dlx/fallthrough contam (review c1 #174, E1)', () => {
+  assert.equal(invokesPrismanage('pnpm exec prismanage github sync push'), true);
+  assert.equal(invokesPrismanage('pnpm dlx prismanage github sync push'), true);
+  assert.equal(invokesPrismanage('pnpm dlx prismanage@latest github sync push'), true);
+  assert.equal(invokesPrismanage('pnpm prismanage github sync push'), true); // bin fallthrough
+  assert.equal(invokesPrismanage('pnpm -s exec prismanage list'), true); // flags intercaladas
+  // pnpm SEM prismanage não conta
+  assert.equal(invokesPrismanage('pnpm install'), false);
+  assert.equal(invokesPrismanage('pnpm exec eslint src/'), false);
+  assert.equal(invokesPrismanage('pnpm dlx cowsay hi'), false);
+  assert.equal(invokesPrismanage('echo "pnpm exec prismanage x"'), false); // mascarado
+});
+
+test('lock decide: PERMITE pnpm exec prismanage (invocação legítima, fix de graça do E1)', () => {
+  assert.equal(lockDecide('pnpm exec prismanage github sync pr foo'), null);
+  assert.equal(lockDecide('pnpm dlx prismanage github sync push'), null);
+});
+
+test('isPrismanageInvocation: casa requiredArgs nas formas pnpm', () => {
+  assert.equal(isPrismanageInvocation('pnpm exec prismanage github sync done', ['github', 'sync', 'done']), true);
+  assert.equal(isPrismanageInvocation('pnpm exec prismanage github sync done --dry-run', ['github', 'sync', 'done'], { excludeFlags: ['--dry-run'] }), false);
+  assert.equal(isPrismanageInvocation('pnpm exec prismanage github sync push', ['github', 'sync', 'done']), false);
+});
+
 test('parseCommand: monta todos os segmentos', () => {
   const segs = parseCommand('git push && echo done');
   assert.equal(segs.length, 2);

@@ -38,9 +38,22 @@ const DETECT = [
   ['prismanage agent sync merge meu-agente --dry-run-predict-only', 'agentSyncMerge'], // nome do agente pode ter --dry-run
   ['gh pr merge 123', 'ghPrMerge'],
   ['gh pr merge 123 --merge --delete-branch', 'ghPrMerge'],
+  // W1 (review c1): flags globais ANTES do subcomando — par pr+merge por adjacência
+  ['gh -R matheusmaiberg/prismanage.ai pr merge 42', 'ghPrMerge'],
+  ['gh --repo foo/bar pr merge 42 --merge', 'ghPrMerge'],
   // node <path>/prismanage.mjs … (mesma invocação em dev)
   ['node /repo/packages/cli/bin/prismanage.mjs github sync done', 'githubSyncDone'],
   ['node ./prismanage.mjs agent sync finish x', 'agentSyncFinish'],
+  // E1 (review c1): wrappers pnpm — executam o binário real e eram bypass
+  // (o hint de deny do pretool-package-manager sugere "pnpm exec <cmd>")
+  ['pnpm exec prismanage github sync done', 'githubSyncDone'],
+  ['pnpm exec prismanage agent sync finish x', 'agentSyncFinish'],
+  ['pnpm exec prismanage agent sync merge x', 'agentSyncMerge'],
+  ['pnpm dlx prismanage github sync done', 'githubSyncDone'],
+  ['pnpm dlx prismanage@latest github sync done', 'githubSyncDone'],
+  ['pnpm prismanage github sync done', 'githubSyncDone'], // bin fallthrough
+  ['pnpm -s exec prismanage github sync done', 'githubSyncDone'], // flags intercaladas
+  ['cd packages/cli && pnpm exec prismanage github sync done', 'githubSyncDone'],
   // encadeado após && (segunda posição de comando)
   ['cd packages/cli && prismanage github sync done', 'githubSyncDone'],
   ['echo ok && prismanage agent sync merge x', 'agentSyncMerge'],
@@ -83,6 +96,19 @@ const PASS = [
   'gh pr merges', // typo não casa
   // sub-comando de posição não-verbo
   'echo prismanage github sync done', // echo é o verbo; "prismanage..." é argumento
+  // pnpm que NÃO invoca o prismanage (E1: só as formas reais contam)
+  'pnpm install',
+  'pnpm exec eslint src/',
+  'pnpm dlx cowsay hi',
+  'pnpm test',
+  'pnpm exec prismanage github sync done --dry-run', // não-execução vale p/ wrappers também
+  'pnpm exec prismanage github sync push', // push não é sensível
+  'echo "pnpm exec prismanage github sync done"', // literal mascarado
+  // gh que NÃO é pr merge (W1: adjacência exige o par exato)
+  'gh -R foo/bar pr view 42', // view, não merge
+  'gh -R foo/bar issue list', // sem par pr+merge
+  'gh pr checkout 42', // sem merge adjacente
+  'gh -R foo/bar pr merge 42 --dry-run', // flag de não-execução
 ];
 
 for (const cmd of PASS) {
