@@ -122,3 +122,24 @@ Subagente executa (idempotente):
 - Fix: importar de config; lint anti-duplicação.
 - Casa: app-layer/f1 (novo, higiene)
 - Verificado: sim · verificador 2026-07-19
+
+### [P1] check-issues-search-ausente — dup-check pré-criação exige gh cru
+- Onde: packages/cli/src/github/make/issue.mjs:202-212 (sem guard de dup) · ausência de github/check/issues.mjs
+- Sintoma: pra checar duplicata antes de criar não há read-command; forçou busca de issues via gh cru (dogfood do agente 4, criou #766 dup de #765)
+- Fix: (a) guard de dedup em make issue; (b) novo github check issues com --search e --milestone
+- Casa: app-layer/f1
+- Verificado: sim · dogfood 2026-07-19
+
+### [P2] check-milestones-oculta-descricao — sem ver a descrição do milestone via prismanage
+- Onde: packages/cli/src/github/check/milestones.mjs (só título+%) · sem comando de detalhe por milestone
+- Sintoma: pra conferir a descrição do milestone forçou chamada crua à API; listar issues por milestone também forçou gh cru
+- Fix: check milestones --verbose / github check milestone <n> imprime a descrição; check issues --milestone <n> lista
+- Casa: app-layer/f1
+- Verificado: sim · dogfood 2026-07-19
+
+### [P2] check-ears-assume-milestone-spec-driven — check ears reclama de milestone bug-driven
+- Onde: packages/cli/src/github/check/ears.mjs
+- Sintoma: check ears --milestone 21 reclama "não declara EARS"; a gate assume todo milestone spec/EARS-driven, mas app-layer/f1 é bug-driven
+- Fix: check ears tolera milestone bug-driven (sem EARS) sem reportar como falha
+- Casa: app-layer/f1
+- Verificado: sim · dogfood 2026-07-19
