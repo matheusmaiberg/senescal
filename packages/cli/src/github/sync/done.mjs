@@ -1,10 +1,12 @@
 /**
  * github/sync/done.mjs — Merge do PR e finalização da task
  *
- * Comando: prismanage github sync done <substring-do-titulo>
+ * Comando: prismanage github sync done <#PR | #issue | substring>
  *
  * Fluxo:
- *   1. Encontra PR aberto pelo título (ou pela branch atual como fallback)
+ *   1. Resolve o PR alvo: número de PR direto, número de ISSUE (resolve issue→PR
+ *      pelo vínculo determinístico — issue #186), substring do título, ou a
+ *      branch atual como fallback.
  *   2. Valida: PR aberto, mergeable, CI verde, sem CHANGES_REQUESTED
  *   3. Faz merge normal (--merge, delete branch) — squash não é permitido
  *   4. Sincroniza master (fetch + ff-only se seguro)
@@ -13,12 +15,13 @@
  * Política do repo: squash merge não permitido; usar --merge --delete-branch.
  */
 
-import { requireToken, findPR } from '../lib/github.mjs';
+import { requireToken, findPR, execGraphQL } from '../lib/github.mjs';
 import { ghCli, getCurrentBranch } from '../lib/sh.mjs';
 import { git, gitConfig, isWorktree } from '../../lib/git.mjs';
 import { classifyPRAction } from '../lib/sync-helpers.mjs';
-import { reconcileMergedPR } from '../lib/reconcile.mjs';
+import { reconcileMergedPR, explicitLinkedIssues } from '../lib/reconcile.mjs';
 import { scanDiffForConflictMarkers } from '../lib/conflict-markers.mjs';
+import { REPO_OWNER, REPO_NAME } from '../lib/config.mjs';
 
 function getPRStatus(prNumber) {
   const raw = ghCli([
@@ -98,6 +101,152 @@ function checkPRConflictMarkers(prNumber) {
   return { ok: true };
 }
 
+// ─── Resolução <N> = issue OU PR (issue #186) ────────────────────────────────
+//
+// `sync done <N>` historicamente tratava TODO <N> como número de PR. Como issue
+// e PR compartilham o MESMO espaço de numeração no GitHub (um número é OU issue
+// OU PR, nunca ambos), passar o número da ISSUE — o identificador que o agente
+// tem em mãos vindo de queue/start — fazia o `gh pr view N` falhar e o comando
+// desistia com "PR não encontrado". Aqui resolvemos issue→PR de forma
+// DETERMINÍSTICA, reusando o inverso de explicitLinkedIssues (reconcile.mjs):
+// dado #N que NÃO é PR, o PR alvo é o que fecha a issue #N (closingIssuesReferences)
+// ou cuja branch casa issue-N. Sem fuzzy por título (D-07/SFF-010).
+
+/**
+ * @typedef {object} PrLike
+ * @property {number} number
+ * @property {string} [title]
+ * @property {string} [headRefName]
+ * @property {string} [state]
+ * @property {Array<{ number?: number }>} [closingIssuesReferences]
+ */
+
+/**
+ * @typedef {object} PrRefResolution
+ * @property {'pr'|'issue'|'ambiguous'|'not-found'} status
+ * @property {number} [prNumber]     — PR a operar (status 'pr' | 'issue')
+ * @property {PrLike}  [pr]          — dados do PR resolvido (status 'pr' | 'issue')
+ * @property {number}  [issueNumber] — issue de origem (status 'issue' | 'ambiguous' | 'not-found')
+ * @property {PrLike[]} [candidates] — PRs vinculados quando 'ambiguous'
+ */
+
+function assertPositiveInt(value, name) {
+  if (!Number.isInteger(value) || value <= 0) {
+    throw new Error(`${name} deve ser inteiro > 0 (recebido: ${JSON.stringify(value)})`);
+  }
+}
+
+/**
+ * Entre PRs candidatos, os que fecham a issue #N — inverso PURO de
+ * explicitLinkedIssues (closingIssuesReferences contém #N OU branch casa
+ * issue-N). Zero rede. A PRECISÃO vem do próprio explicitLinkedIssues (regex
+ * exata issue-(\d+), precedência closingRefs→branch); o recall depende do
+ * conjunto candidato passado pelo caller. Dedupe por número, ordem de entrada.
+ * @param {number} issueNumber
+ * @param {PrLike[]} candidates
+ * @returns {PrLike[]}
+ */
+export function prsClosingIssue(issueNumber, candidates) {
+  assertPositiveInt(issueNumber, 'issueNumber');
+  const out = [];
+  for (const pr of candidates ?? []) {
+    const links = explicitLinkedIssues({
+      closingRefs: pr?.closingIssuesReferences,
+      headRefName: pr?.headRefName,
+    });
+    if (links.includes(issueNumber) && !out.some((p) => p.number === pr.number)) {
+      out.push(pr);
+    }
+  }
+  return out;
+}
+
+/**
+ * Resolve <N> (número de ISSUE ou de PR) para o PR a operar. Determinístico:
+ *   - N é PR (aberto/fechado/merged)       → { status:'pr',        prNumber:N }
+ *   - N é issue com exatamente 1 PR ligado → { status:'issue',     prNumber:M, issueNumber:N }
+ *   - N é issue com 2+ PRs ligados         → { status:'ambiguous', issueNumber:N, candidates }
+ *   - N não é PR nem issue-com-PR          → { status:'not-found', issueNumber:N }
+ *
+ * Issue e PR compartilham o MESMO espaço de numeração. Logo, se viewPr(N) acha
+ * um PR, N É um PR — encerra e preserva EXATAMENTE o caminho legado. Só quando N
+ * NÃO é PR tentamos o vínculo issue→PR.
+ *
+ * Seam de teste (`deps`): injeta os dois lookups de rede; produção usa gh/GraphQL.
+ * @param {number} n — inteiro > 0 (o caller já validou o formato #?\d+)
+ * @param {{ viewPr: (n:number) => (PrLike|null), listPrsForIssue: (n:number) => PrLike[] }} deps
+ * @returns {PrRefResolution}
+ */
+export function resolvePrForRef(n, deps) {
+  assertPositiveInt(n, 'n');
+  const asPr = deps.viewPr(n);
+  if (asPr) return { status: 'pr', prNumber: asPr.number, pr: asPr };
+
+  const linked = prsClosingIssue(n, deps.listPrsForIssue(n));
+  if (linked.length === 1) {
+    return { status: 'issue', prNumber: linked[0].number, pr: linked[0], issueNumber: n };
+  }
+  if (linked.length > 1) {
+    return { status: 'ambiguous', issueNumber: n, candidates: linked };
+  }
+  return { status: 'not-found', issueNumber: n };
+}
+
+/**
+ * Lookup de rede: `gh pr view N` → PrLike, ou null se N não for um PR. Qualquer
+ * falha (N é issue, inexistente, offline) vira null — o resolver então tenta o
+ * caminho issue→PR. Preserva o mesmo `gh pr view` que o caminho legado usava.
+ * @param {number} n
+ * @param {string} repoRoot
+ * @returns {PrLike|null}
+ */
+function viewPrNetwork(n, repoRoot) {
+  try {
+    const d = JSON.parse(
+      ghCli(['pr', 'view', String(n), '--json', 'number,title,headRefName,state'], { cwd: repoRoot }),
+    );
+    return { number: d.number, title: d.title, headRefName: d.headRefName, state: d.state };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Lookup de rede: PRs que fecham a issue #N, via o inverso ESTRUTURAL do GitHub
+ * (`issue.closedByPullRequestsReferences`) — determinístico, cobre "Closes #N"
+ * no body/commits e PRs já merged (includeClosedPrs). Marca closingIssuesReferences
+ * com a própria issue para o filtro puro prsClosingIssue confirmar o vínculo.
+ * Best-effort: issue inexistente/rede/schema → [] (o resolver degrada p/ not-found).
+ * @param {number} n
+ * @returns {PrLike[]}
+ */
+function listPrsForIssueNetwork(n) {
+  const query = `
+    query($owner: String!, $name: String!, $number: Int!) {
+      repository(owner: $owner, name: $name) {
+        issue(number: $number) {
+          closedByPullRequestsReferences(first: 20, includeClosedPrs: true) {
+            nodes { number title headRefName state }
+          }
+        }
+      }
+    }`;
+  let data;
+  try {
+    data = execGraphQL(query, { owner: REPO_OWNER, name: REPO_NAME, number: n });
+  } catch {
+    return [];
+  }
+  const nodes = data?.repository?.issue?.closedByPullRequestsReferences?.nodes ?? [];
+  return nodes.map((node) => ({
+    number: node.number,
+    title: node.title,
+    headRefName: node.headRefName,
+    state: node.state,
+    closingIssuesReferences: [{ number: n }],
+  }));
+}
+
 export default {
   name: 'github-sync-done',
   description: 'Merge do PR (--merge, delete branch), sincroniza master e move issue para Done',
@@ -119,21 +268,35 @@ export default {
       return { ok: false, message: auth.error, fix_hint: 'Execute: gh auth login' };
     }
 
-    // Encontrar PR — aceita número direto (#N/N), substring (open -> merged) ou branch.
-    // CASO 4: PR já mergeado por workflow/app também é processável.
+    // Encontrar PR — aceita número de PR direto, número de ISSUE (resolve
+    // issue→PR pelo vínculo determinístico — issue #186), substring (open ->
+    // merged) ou branch. CASO 4: PR já mergeado por workflow/app é processável.
     let pr = null;
     let searchHint = '';
     const numMatch = titleQuery ? String(titleQuery).match(/^#?(\d+)$/) : null;
 
     if (numMatch) {
-      log.info(`Buscando PR por número: #${numMatch[1]}`);
-      try {
-        const data = JSON.parse(
-          ghCli(['pr', 'view', numMatch[1], '--json', 'number,title,headRefName,state']),
-        );
-        pr = { number: data.number, title: data.title, headRefName: data.headRefName };
-      } catch (err) {
-        searchHint = err.message;
+      const n = Number(numMatch[1]);
+      log.info(`Resolvendo #${n} (issue ou PR)...`);
+      const resolution = resolvePrForRef(n, {
+        viewPr: (num) => viewPrNetwork(num, repoRoot),
+        listPrsForIssue: (num) => listPrsForIssueNetwork(num),
+      });
+      if (resolution.status === 'pr' || resolution.status === 'issue') {
+        pr = { number: resolution.pr.number, title: resolution.pr.title, headRefName: resolution.pr.headRefName };
+        if (resolution.status === 'issue') {
+          log.info(`#${n} é uma issue; PR vinculado resolvido: #${pr.number}`);
+        }
+      } else if (resolution.status === 'ambiguous') {
+        const list = resolution.candidates.map((p) => `#${p.number}`).join(', ');
+        return {
+          ok: false,
+          message: `#${n} é uma issue vinculada a ${resolution.candidates.length} PRs (${list}) — ambíguo`,
+          fix_hint: `Rode com o número do PR: prismanage github sync done ${resolution.candidates[0].number}`,
+        };
+      } else {
+        // not-found: N não é PR e nenhum PR vinculado à issue #N foi encontrado.
+        searchHint = `#${n} não é um PR, e nenhum PR vinculado à issue #${n} foi encontrado (via Closes #${n} ou branch issue-${n})`;
       }
     } else if (titleQuery) {
       log.info(`Buscando PR aberto: "${titleQuery}"`);
@@ -176,7 +339,7 @@ export default {
       return {
         ok: false,
         message: titleQuery ? `PR não encontrado (open nem merged): ${searchHint}` : 'Nenhum PR para a branch atual',
-        fix_hint: 'Uso: prismanage github sync done <substring-ou-#N>  (aceita PR já merged)',
+        fix_hint: 'Uso: prismanage github sync done <#PR | #issue | substring>  — resolve issue→PR pelo vínculo (Closes #N / branch issue-N); aceita PR já merged',
       };
     }
 
