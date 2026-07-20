@@ -639,7 +639,7 @@ export default {
       for (const t of drift) {
         const tNum = boardIssueNumber(t);
         const num = tNum ? `#${tNum} ` : '';
-        details.push(`⚠ Board drift: ${num}${t.title} está CLOSED mas In Progress no board → prismanage github sync reconcile`);
+        details.push(`⚠ Board drift: ${num}${t.title} está CLOSED mas In Progress no board → prismanage github sync reconcile --closed-issues`);
       }
     }
 
