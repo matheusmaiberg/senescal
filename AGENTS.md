@@ -31,7 +31,7 @@ prismanage github check queue
 | `--json` | saída plana (já é feita p/ IA; `--json` só em pipe de script) |
 | trabalhar no dir principal | worktree isolada (`agent sync start`) |
 | `rm -rf` em worktree | `prismanage agent sync remove <nome>` (node_modules é junction — rm -rf apaga o real) |
-| `github sync start N` | `prismanage agent sync start issue-N` + branch na worktree (sync start no dir principal deadlocka; fix rastreado na #164) |
+| criar branch/worktree de issue na mão | `prismanage github sync start N` — worktree-first: no dir principal ele já provisiona a worktree isolada sozinho e não deadlocka mais (D-06/TG-09, #164 SHIPPED). `--here` força o modo in-place antigo |
 | editar `.claude/` direto (é **gerado + gitignored** — edição some no próximo sync / `git clean`) | editar o TEMPLATE em `packages/cli/templates/claude/` → `prismanage setup run claude --overwrite` (o sync é que materializa a pasta) |
 
 ## Arquitetura: onde olhar (mapa de camadas — pare de rastrear imports no escuro)
@@ -66,11 +66,10 @@ prismanage github check queue
 | `pr-reviewer` | revisa diff; `sync review N --verdict ... --cycle N --body-file ...` | merge |
 | `orquestrador` | coordena fila, estados e merges (com confirmação humana) | implementar no dir principal |
 
-## Armadilhas ativas (até o milestone #18 mergear)
-> **Manter esta seção verdadeira é parte do DoD de cada fix:** o PR que mergear #162/#164 DEVE remover/reescrever o item correspondente aqui. (#161 mergeado em 2026-07-17 — item removido; o CLI agora recusa issue CLOSED nativamente. #163 resolvido no PR #169 — hooks decidem por tokenizador ciente de aspas em `templates/claude/hooks/lib/command-verbs.mjs`, não mais por regex cru; item removido.)
-- **Fuzzy-close no done (#162):** PR de spec/umbrella pode fechar sub-issues em cascata — PR de docs mergeia manualmente até o fix.
+## Notas operacionais
+> Milestone #18 (sync-fluxo-fixes/f1) mergeado — as armadilhas #161/#162/#163/#164 foram resolvidas e removidas. O fuzzy-close do `done` (#162) foi eliminado: o reconcile agora fecha só as issues explicitamente referenciadas no PR (D-07 em `docs/especificacoes/sync-fluxo-fixes/decisions.md`).
 - **Bin local vs global:** para testar plugin ALTERADO: `node packages/cli/bin/prismanage.mjs ...`; o global serve para operações GitHub.
-- **`--help` fraco:** só mostra flags globais (gap L5) — na dúvida, `prismanage list <domain>` e os exemplos deste arquivo; não invente flags.
+- **`--help` fraco:** por plugin mostra description + `usage` + flags globais, sem enumerar as flags específicas — na dúvida, `prismanage list <domain>` e os exemplos deste arquivo; não invente flags.
 
 ## Economia de tokens
 - Handoff por **ponteiro**, nunca colando conteúdo ("leia o comentário review c1 da issue #N").

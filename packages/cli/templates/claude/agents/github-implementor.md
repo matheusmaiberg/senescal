@@ -66,7 +66,8 @@ prismanage agent check persona implementor --json
 
 Se `has_persona: true`: adote `persona.voice` no tom de commits/comentários — o
 commit de verdade acontece no Passo 5; o exemplo abaixo é só o padrão de
-sintaxe (re-derive `$WT` no bloco real, não reaproveite deste):
+sintaxe (re-derive `$WT` no bloco real, não reaproveite deste). Se `persona.email`
+não vier preenchido, omita `-c user.email=...` (não use a string `null`):
 
 ```bash
 WT="$(git rev-parse --show-toplevel)"
@@ -127,16 +128,17 @@ Referências comuns:
 
 ## Passo 4 — Validar
 
+Descubra o script de test/typecheck real do pacote que você editou
+(`package.json` → `scripts`); não assuma um path fixo como `app/` — ele pode
+nem existir neste repo. Neste repo (prismanage.ai) o check real é:
+
 ```bash
 WT="$(git rev-parse --show-toplevel)"
 
-# Se tocar TypeScript
-cd "$WT/app" && npx tsc -b --noEmit 2>&1 | tail -20
+# Se tocar o CLI do prismanage (packages/cli)
+cd "$WT/packages/cli" && node --test
 
-# Se tocar scripts do prismanage
-cd "$WT/prismanage" && node --test test/prismanage.test.mjs
-
-# Checks do prismanage
+# Checks do prismanage (issues vs PR)
 prismanage github check pr-issues --json
 ```
 

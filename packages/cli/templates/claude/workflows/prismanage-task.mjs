@@ -219,11 +219,21 @@ log(`Papel de implementor: ${implementorRole}`)
 const personaResult = await runPrismanage(['agent', 'check', 'persona', implementorRole])
 const personaData = firstResult(personaResult)
 
+// Qual subagente `.md` carregar na fase Implement — campo de topo do check
+// persona (claudeAgent do papel/roster), não `persona.claude_agent`. Fallback
+// para o papel legado único quando não resolvido.
+const claudeAgentType = personaData?.claude_agent || 'github-implementor'
+
 if (personaData?.has_persona) {
   const persona = personaData.persona
+  // Guarda: persona sem email (config futura incompleta) não pode gerar
+  // `user.email="null"` no commit — omite o `-c user.email` quando falsy.
+  const identity = persona.email
+    ? `git -c user.name="${persona.name}" -c user.email="${persona.email}"`
+    : `git -c user.name="${persona.name}"`
   personaPreamble = `Você é ${persona.name}${persona.title ? `, ${persona.title}` : ''}.${persona.voice ? ` Voz: ${persona.voice}.` : ''}
 Ao commitar, identifique-se como esta persona (sem tocar a config global do git):
-  git -c user.name="${persona.name}" -c user.email="${persona.email}" commit -m "tipo(escopo): descrição breve"`
+  ${identity} commit -m "tipo(escopo): descrição breve"`
 }
 
 // ── Phase 2: Implement ───────────────────────────────────────────────────────
@@ -254,7 +264,7 @@ Siga seu checklist com estas regras adicionais:
 7. Retorne ok=true com branch, commits, files_changed e, se possível, um resumo.
 
 NUNCA use git push, gh pr create ou prismanage done.`,
-  { schema: IMPL_SCHEMA, label: implementorRole, phase: 'Implement' },
+  { agentType: claudeAgentType, schema: IMPL_SCHEMA, label: implementorRole, phase: 'Implement' },
 )
 
 if (!impl || !impl.ok) {
@@ -312,7 +322,7 @@ NÃO chame prismanage done e NÃO mergeie. Apenas analise o diff e retorne:
 - summary: resumo da revisão
 
 Se encontrar erros corrigíveis, descreva-os; o orquestrador decidirá se aplica correções.`,
-  { schema: REVIEW_SCHEMA, label: 'reviewer', phase: 'Review' },
+  { agentType: 'pr-reviewer', schema: REVIEW_SCHEMA, label: 'reviewer', phase: 'Review' },
 )
 
 if (!review) {

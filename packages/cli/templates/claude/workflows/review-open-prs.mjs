@@ -1,8 +1,8 @@
 export const meta = {
   name: 'review-open-prs',
-  description: 'Descobre dinamicamente PRs de refactor/issue-* abertos e revisa cada um',
+  description: 'Descobre dinamicamente PRs de <tipo>/issue-* abertos (feat/fix/refactor/docs/chore) e revisa cada um',
   phases: [
-    { title: 'Discover', detail: 'Consulta PRs abertos via gh pr list e filtra branches refactor/issue-*' },
+    { title: 'Discover', detail: 'Consulta PRs abertos via gh pr list e filtra branches <tipo>/issue-* (feat|fix|refactor|docs|chore)' },
     { title: 'Review', detail: 'Revisa cada PR descoberto com bug hunter' },
   ],
 }
@@ -43,10 +43,10 @@ const raw = JSON.parse(
   (await sh('gh', ['pr', 'list', '--repo', REPO, '--state', 'open', '--json', 'number,headRefName,title', '--limit', '50']))
 )
 
-const prs = raw.filter(pr => /^refactor\/issue-/.test(pr.headRefName))
+const prs = raw.filter(pr => /^(feat|fix|refactor|docs|chore)\/issue-\d+/.test(pr.headRefName))
 
 if (prs.length === 0) {
-  log('Nenhum PR de refactor/issue-* encontrado — nada a revisar')
+  log('Nenhum PR de <tipo>/issue-* encontrado — nada a revisar')
   return { status: 'no_prs', repo: REPO }
 }
 

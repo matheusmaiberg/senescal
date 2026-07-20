@@ -215,8 +215,15 @@ Responda só com o "role" mais adequado ao TIPO de trabalho que a issue pede.`,
   // específica quando há mais de um — por isso o role é sempre dito aqui.
   const personaResult = await runPrismanage(['agent', 'check', 'persona', implementorRole])
   const personaData = firstResult(personaResult)
+  // Guarda: persona sem email (config futura incompleta) não pode gerar
+  // `user.email="null"` no commit — omite o `-c user.email` quando falsy.
+  const personaIdentity = personaData?.has_persona
+    ? (personaData.persona.email
+      ? `git -c user.name="${personaData.persona.name}" -c user.email="${personaData.persona.email}"`
+      : `git -c user.name="${personaData.persona.name}"`)
+    : null
   const personaNote = personaData?.has_persona
-    ? `Identidade desta invocação: você é ${personaData.persona.name}${personaData.persona.title ? `, ${personaData.persona.title}` : ''}.${personaData.persona.voice ? ` Voz: ${personaData.persona.voice}.` : ''} Para o Passo 0 (identidade), use o papel "${implementorRole}" (não o literal do seu arquivo de definição): \`prismanage agent check persona ${implementorRole} --json\`. Commite com \`git -c user.name="${personaData.persona.name}" -c user.email="${personaData.persona.email}"\`.`
+    ? `Identidade desta invocação: você é ${personaData.persona.name}${personaData.persona.title ? `, ${personaData.persona.title}` : ''}.${personaData.persona.voice ? ` Voz: ${personaData.persona.voice}.` : ''} Para o Passo 0 (identidade), use o papel "${implementorRole}" (não o literal do seu arquivo de definição): \`prismanage agent check persona ${implementorRole} --json\`. Commite com \`${personaIdentity}\`.`
     : `Papel desta invocação: "${implementorRole}" (sem persona configurada — identidade padrão).`
 
   let impl = await agent(
