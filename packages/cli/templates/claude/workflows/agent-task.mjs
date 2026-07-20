@@ -51,10 +51,11 @@ const REVIEW_SCHEMA = {
   },
 }
 
-const task = args?.task
-const context = args?.context || ''
-const issueRef = args?.issue != null ? String(args.issue) : ''
-const role = args?.role || 'implementor'
+const rawArgs = typeof args === 'string' ? JSON.parse(args) : (args ?? {})
+const task = rawArgs.task
+const context = rawArgs.context || ''
+const issueRef = rawArgs.issue != null ? String(rawArgs.issue) : ''
+const role = rawArgs.role || 'implementor'
 
 if (!task) throw new Error('args.task é obrigatório')
 
@@ -89,9 +90,13 @@ ${packetBlock}${context ? `\nContexto adicional${issueRef ? ' (complementa o rec
 ## Instruções obrigatórias
 
 1. Implemente a tarefa completamente no codebase atual (você está em uma worktree isolada).
-2. Após implementar, rode verificações:
-   - TypeScript: \`cd app && npx tsc -b --noEmit 2>&1 | tail -20\` (se tocar arquivos TS/TSX)
-   - Lint: \`cd scripts && node bin/prismanage.mjs --list > /dev/null && echo ok\`
+2. Após implementar, rode a verificação apropriada ao que você tocou —
+   adapte ao pacote/diretório real editado, não assuma um path fixo. Exemplos
+   deste monorepo: \`cd packages/cli && node --test\` (se mexeu no CLI);
+   \`cd app && npx tsc -b --noEmit 2>&1 | tail -20\` (se mexeu no
+   frontend/app). Se nenhum desses bater com o que você editou, procure o
+   script de teste/typecheck do pacote correto (\`package.json\` → \`scripts\`)
+   antes de reportar \`checks_passed\`.
 3. Faça git add dos arquivos modificados e commite:
    \`\`\`
    git add <arquivo1> <arquivo2> ...
@@ -175,13 +180,19 @@ const errorCount = review?.bugs?.filter((b) => b.severity === 'error').length ??
 const warnCount = review?.bugs?.filter((b) => b.severity === 'warn').length ?? 0
 log(`Revisão: ${review?.verdict} — ${errorCount} erro(s), ${warnCount} aviso(s)`)
 
+if (execution.checks_passed === false) {
+  log('AVISO: executor reportou checks_passed=false — revisão prossegue, mas merge não deveria ser automático')
+}
+
 return {
   status: 'done',
   branch: execution.branch,
   execution,
   review,
-  ready_to_merge: review?.verdict === 'approve',
-  next_steps: review?.verdict === 'approve'
+  ready_to_merge: review?.verdict === 'approve' && execution.checks_passed !== false,
+  next_steps: review?.verdict === 'approve' && execution.checks_passed !== false
     ? `git merge ${execution.branch} (ou criar PR com gh pr create --head ${execution.branch})`
-    : `Corrija os ${errorCount} erro(s) na branch ${execution.branch} antes de mergear`,
+    : execution.checks_passed === false
+      ? `Checks falharam (checks_passed=false) na branch ${execution.branch} — corrija antes de prosseguir`
+      : `Corrija os ${errorCount} erro(s) na branch ${execution.branch} antes de mergear`,
 }
