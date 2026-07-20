@@ -15,13 +15,14 @@
  * Fica em lib/ (não github/lib/) porque é consumido cross-domain (github/,
  * agent/, setup/) — mesmo motivo de manage-config.mjs/tokens.mjs já estarem aqui.
  *
- * Camada 0: sem dependências internas (importável sem config carregado).
+ * Camada 0: sem dependências internas além de `./schema.mjs` (também camada 0;
+ * importável sem config carregado).
  */
+
+import { PERSONA_DESCRIPTOR, validate } from './schema.mjs';
 
 /** @type {Readonly<Record<string, object>>} */
 export const PERSONAS_DEFAULT = Object.freeze({});
-
-const REQUIRED_FIELDS = ['name'];
 
 /**
  * @param {string} role
@@ -52,13 +53,10 @@ export function renderPersonaLabel(role, personas = PERSONAS_DEFAULT) {
  * @throws {Error} se faltar `name`, ou se `tokenEnv` for declarado sem `githubLogin`
  *   (modo completo é atômico). Persona leve (só nome, ± title/voice/githubLogin)
  *   é VÁLIDA: assina pelo nome e posta com a sessão `gh auth` do dono.
+ *
+ * Delega ao validador declarativo genérico (`lib/schema.mjs`, TG-02) — mesma
+ * assinatura e mensagem de sempre, callers não percebem a troca.
  */
 export function validatePersona(role, persona) {
-  const missing = REQUIRED_FIELDS.filter((k) => !persona?.[k]);
-  if (persona?.tokenEnv && !persona?.githubLogin) missing.push('githubLogin');
-  if (missing.length > 0) {
-    throw new Error(
-      `Persona "${role}" mal configurada em agents.personas — faltam campos: ${missing.join(', ')}`,
-    );
-  }
+  validate(PERSONA_DESCRIPTOR, persona, { role });
 }
