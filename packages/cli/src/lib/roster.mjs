@@ -7,8 +7,17 @@
  * (agents.personas do config do projeto — ver lib/personas.mjs, cujo
  * invariante "núcleo sem nomes reais" este arquivo preserva).
  *
- * Camada 0: sem dependências internas (importável sem config carregado).
+ * TG-03 (docs/especificacoes/personas-registry): `ROSTER` é uma PROJEÇÃO do
+ * registro unificado `lib/roles.mjs` (`resolveRoles()`/`project()`), não mais
+ * um frozen object independente. `humano` não tem `color` no RoleSpec — por
+ * isso `buildRoster()` mantém só papéis com projeção COMPLETA (os 3 campos
+ * presentes), reproduzindo exatamente as 6 chaves do frozen object pré-refactor.
+ *
+ * Camada 0: sem dependências internas além de `./roles.mjs` (também camada 0
+ * — `resolveRoles()` sem `cfg` não lê config; importável sem config carregado).
  */
+
+import { resolveRoles, project } from './roles.mjs';
 
 /**
  * @typedef {object} RosterEntry
@@ -17,15 +26,27 @@
  * @property {'llm'|'gate'} kind - llm: subagente Claude Code; gate: nó determinístico
  */
 
+const ROSTER_FIELDS = ['color', 'claudeAgent', 'kind'];
+
+/**
+ * Projeta `resolveRoles()` para os campos de identidade visual, mantendo só
+ * os papéis cuja projeção tem os 3 campos presentes (`humano` não tem
+ * `color` → fica de fora, igual ao frozen object pré-refactor).
+ * @returns {Readonly<Record<string, Readonly<RosterEntry>>>}
+ */
+function buildRoster() {
+  const projected = project(resolveRoles(), ROSTER_FIELDS);
+  const out = {};
+  for (const [role, picked] of Object.entries(projected)) {
+    if (ROSTER_FIELDS.every((field) => Object.prototype.hasOwnProperty.call(picked, field))) {
+      out[role] = Object.freeze(picked);
+    }
+  }
+  return Object.freeze(out);
+}
+
 /** @type {Readonly<Record<string, Readonly<RosterEntry>>>} */
-export const ROSTER = Object.freeze({
-  'orquestrador': Object.freeze({ color: 'blue',   claudeAgent: 'prismanage-orchestrator', kind: 'llm' }),
-  'spec-planner': Object.freeze({ color: 'cyan',   claudeAgent: 'spec-planner',            kind: 'llm' }),
-  'test-author':  Object.freeze({ color: 'orange', claudeAgent: 'test-author',             kind: 'llm' }),
-  'implementor':  Object.freeze({ color: 'purple', claudeAgent: 'github-implementor',      kind: 'llm' }),
-  'pr-reviewer':  Object.freeze({ color: 'red',    claudeAgent: 'pr-reviewer',             kind: 'llm' }),
-  'quality-gate': Object.freeze({ color: 'green',  claudeAgent: null,                      kind: 'gate' }),
-});
+export const ROSTER = buildRoster();
 
 /**
  * @param {string} role

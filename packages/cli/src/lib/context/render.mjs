@@ -10,14 +10,17 @@
  * cabeçalho, nunca o conjunto de papéis válidos.
  *
  * Camada lib/context/ — PURO: sem rede, sem fs, sem import de github/lib/*.
- * Único import de src/ permitido: '../personas.mjs' (estilo relativo de
- * pointers.mjs:18-19, não o alias #lib/*).
+ * Imports de src/ permitidos: '../personas.mjs' (estilo relativo de
+ * pointers.mjs:18-19, não o alias #lib/*) e, desde TG-03, '../roles.mjs'
+ * (também lib/, não github/lib/ — CTX-017 preservado).
  *
- * Camada 0: sem dependências internas além de personas.mjs (importável sem
- * config carregado — actors/personas concretos vêm sempre injetados via deps).
+ * Camada 0: sem dependências internas além de personas.mjs e roles.mjs
+ * (importável sem config carregado — actors/personas concretos vêm sempre
+ * injetados via deps; `resolveRoles()` sem `cfg` não lê config).
  */
 
 import { PERSONAS_DEFAULT, renderPersonaLabel } from '../personas.mjs';
+import { resolveRoles, project } from '../roles.mjs';
 
 /**
  * Recorte por papel (CTX-010). As CHAVES são os mesmos papéis canônicos de
@@ -40,14 +43,25 @@ import { PERSONAS_DEFAULT, renderPersonaLabel } from '../personas.mjs';
  *   - orquestrador:  journal completo+reviews+body, SEM spec — despacha por
  *                    estado do pipeline, não implementa.
  *   - humano:        tudo, sem corte — também é a DEFAULT_VIEW de papéis custom.
+ *
+ * TG-03 (docs/especificacoes/personas-registry): `ROLE_VIEWS` é uma PROJEÇÃO
+ * do registro unificado `lib/roles.mjs` (`resolveRoles()`/`project()`) sobre o
+ * campo `view`, mantendo só os papéis onde `view` está PRESENTE no RoleSpec —
+ * mesmos 5 papéis do frozen object pré-refactor (test-author/quality-gate não
+ * têm `view`, caem em DEFAULT_VIEW no render).
  */
-export const ROLE_VIEWS = Object.freeze({
-  'spec-planner': Object.freeze({ order: Object.freeze(['body', 'spec', 'journal', 'reviews']), tail: Object.freeze({}) }),
-  'implementor':  Object.freeze({ order: Object.freeze(['body', 'spec', 'reviews', 'journal']), tail: Object.freeze({ reviews: 1, journal: 5 }) }),
-  'pr-reviewer':  Object.freeze({ order: Object.freeze(['body', 'spec', 'reviews', 'journal']), tail: Object.freeze({ journal: 3 }) }),
-  'orquestrador': Object.freeze({ order: Object.freeze(['journal', 'reviews', 'body']), tail: Object.freeze({}) }),
-  'humano':       Object.freeze({ order: Object.freeze(['body', 'journal', 'reviews', 'spec']), tail: Object.freeze({}) }),
-});
+function buildRoleViews() {
+  const projected = project(resolveRoles(), ['view']);
+  const out = {};
+  for (const [role, picked] of Object.entries(projected)) {
+    if (Object.prototype.hasOwnProperty.call(picked, 'view')) {
+      out[role] = picked.view;
+    }
+  }
+  return Object.freeze(out);
+}
+
+export const ROLE_VIEWS = buildRoleViews();
 
 /** View de papel sem recorte próprio (papéis custom de journal.actors): tudo. */
 export const DEFAULT_VIEW = ROLE_VIEWS.humano;

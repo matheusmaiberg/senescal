@@ -7,12 +7,37 @@
  * de ponto de extensão via config `journal.actors` (mesclado sobre o default),
  * onde um projeto PODE anexar um rótulo de modelo por papel para exibição.
  *
- * Camada 0: sem dependências internas (importável sem config carregado).
- * O override via config é feito em camada 3 (github.mjs) na função
- * `resolveActors()`.
+ * TG-03 (docs/especificacoes/personas-registry): `ACTORS` é uma PROJEÇÃO do
+ * registro unificado `lib/roles.mjs` (`resolveRoles()`/`project()`) sobre o
+ * campo `model`, mantendo só os papéis onde `model` está PRESENTE no RoleSpec
+ * (`test-author`/`quality-gate` nunca existiram em ACTORS — `model` ausente,
+ * não `null` — ver lib/roles.mjs:33-35).
+ *
+ * Camada 0: sem dependências internas além de `../../lib/roles.mjs` (também
+ * camada 0 — `resolveRoles()` sem `cfg` não lê config; importável sem config
+ * carregado). O override via config é feito em camada 3 (github.mjs) na
+ * função `resolveActors()`.
  */
 
+import { resolveRoles, project } from '../../lib/roles.mjs';
+
 // ─── Mapa de papéis conhecidos ────────────────────────────────────────────────
+
+/**
+ * Projeta `resolveRoles()` sobre o campo `model`, mantendo só os papéis onde
+ * `model` está presente no RoleSpec.
+ * @returns {Readonly<Record<string, string|null>>}
+ */
+function buildActors() {
+  const projected = project(resolveRoles(), ['model']);
+  const out = {};
+  for (const [role, picked] of Object.entries(projected)) {
+    if (Object.prototype.hasOwnProperty.call(picked, 'model')) {
+      out[role] = picked.model;
+    }
+  }
+  return Object.freeze(out);
+}
 
 /**
  * Mapa canônico papel → rótulo de modelo. `null` = papel sem modelo pinado
@@ -21,13 +46,7 @@
  *
  * @type {Readonly<Record<string, string|null>>}
  */
-export const ACTORS = Object.freeze({
-  'spec-planner': null,
-  'implementor':  null,
-  'pr-reviewer':  null,
-  'orquestrador': null,
-  'humano':       null,
-});
+export const ACTORS = buildActors();
 
 // ─── Renderização ─────────────────────────────────────────────────────────────
 
