@@ -17,6 +17,12 @@ describe('runner', () => {
     assert.equal(res.dry_run, true);
   });
 
+  it('inclui fix_hint acionável para plugin inexistente', async () => {
+    const res = await runPlugin('nao', 'existe', 'plugin', []);
+    assert.equal(typeof res.results[0].fix_hint, 'string');
+    assert.match(res.results[0].fix_hint, /prismanage list nao/);
+  });
+
   it('mantem ok=true quando plugin retorna ok', async () => {
     // O plugin content/check/frontmatter pode nao existir; testamos contra erro.
     const res = await runPlugin('content', 'check', 'frontmatter', ['--json']);
