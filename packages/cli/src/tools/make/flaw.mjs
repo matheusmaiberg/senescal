@@ -1,0 +1,226 @@
+/**
+ * tools/make/flaw.mjs — Registra UMA falha estruturada em `.prismanage/falhas.md`.
+ *
+ * Comando: prismanage tools make flaw --slug <s> --titulo <t> --onde <a:l> \
+ *            --sintoma <s> --fix <f> --casa <#N> [--sev P0|P1|P2|surface] \
+ *            [--verificado "sim · fonte/data"] [--force] [--dry-run]
+ *
+ * Substitui o `cat >> .prismanage/falhas.md` cru documentado no topo do próprio
+ * inventário: valida o formato canônico, dedup por <slug> e é idempotente.
+ *
+ * Nota de rota: `make` é a action válida do file-system routing (ver
+ * _engine/actions.mjs). A ação semântica é "criar uma entrada de falha" — irmã
+ * de `github make issue`. `log` NÃO é action válida; por isso o comando é
+ * `tools make flaw`, descoberto sem registro manual.
+ *
+ * Estilo: funcional, zero classe nova. Erros de validação são RETORNADOS como
+ * `{ ok:false, message, fix_hint }` (mesmo padrão de github/make/issue.mjs e
+ * lib/validation.mjs), não lançados.
+ */
+
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
+
+import { assertNonEmpty } from '../../lib/validation.mjs';
+
+// ── constantes de formato ──────────────────────────────────────────────────────
+
+const EMDASH = '—'; // — separador slug↔título no heading canônico
+const VALID_SEV = new Set(['P0', 'P1', 'P2', 'surface']);
+const REQUIRED = ['slug', 'titulo', 'onde', 'sintoma', 'fix', 'casa'];
+
+/**
+ * @typedef {Object} FlawEntry
+ * @property {string} sev        Severidade — P0 | P1 | P2 | surface
+ * @property {string} slug       Identificador kebab-case (chave de dedup)
+ * @property {string} titulo     Título curto
+ * @property {string} onde       Localização — arquivo:linha
+ * @property {string} sintoma    Sintoma / hole
+ * @property {string} fix        Correção proposta
+ * @property {string} casa       Onde "mora" — #issue / milestone
+ * @property {string} verificado Estado de verificação — "sim|não · fonte/data"
+ */
+
+// ── helpers puros ───────────────────────────────────────────────────────────────
+
+/** Coerce de valor de flag para string limpa; boolean/ausente → '' (= faltando). */
+export function flagStr(v) {
+  if (v === undefined || v === null || v === true || v === false) return '';
+  return String(v).trim();
+}
+
+/** Escapa um literal para uso dentro de RegExp. */
+function escapeRegExp(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * True se o conteúdo já contém um heading `### [..] <slug> …` (dedup por slug).
+ * Casa tanto o formato com título (`### [P0] slug — título`) quanto o sem título
+ * (`### [P2] slug`), sem casar prefixos (`foo` não casa `foobar`/`foo-bar`).
+ * @param {string} content
+ * @param {string} slug
+ * @returns {boolean}
+ */
+export function hasFlawSlug(content, slug) {
+  if (!content || !slug) return false;
+  const re = new RegExp(
+    `^###\\s*\\[[^\\]\\n]*\\]\\s*${escapeRegExp(slug)}\\s*(${EMDASH}|$)`,
+    'm',
+  );
+  return re.test(content);
+}
+
+/**
+ * Valida uma FlawEntry. Retorna `{ ok:true }` ou `{ ok:false, message, fix_hint }`.
+ * Puro — não toca disco.
+ * @param {FlawEntry} entry
+ */
+export function validateFlaw(entry) {
+  const missing = REQUIRED.filter((k) => !assertNonEmpty(entry[k], k).ok);
+  if (missing.length) {
+    return {
+      ok: false,
+      message: `Campos obrigatórios ausentes: ${missing.join(', ')}`,
+      fix_hint:
+        'Uso: prismanage tools make flaw --slug s --titulo t --onde a:l --sintoma s --fix f --casa #N',
+    };
+  }
+  if (!/^[a-z0-9][a-z0-9-]*$/i.test(entry.slug)) {
+    return {
+      ok: false,
+      message: `slug inválido: "${entry.slug}"`,
+      fix_hint: 'slug deve ser kebab-case, sem espaços (ex.: sync-done-so-aceita-pr)',
+    };
+  }
+  if (!VALID_SEV.has(entry.sev)) {
+    return {
+      ok: false,
+      message: `severidade inválida: "${entry.sev}"`,
+      fix_hint: `--sev deve ser: ${[...VALID_SEV].join(' | ')}`,
+    };
+  }
+  return { ok: true };
+}
+
+/**
+ * Renderiza o bloco canônico de uma FlawEntry (sem newline líder). Puro.
+ * @param {FlawEntry} entry
+ * @returns {string}
+ */
+export function renderFlawEntry(entry) {
+  return (
+    `### [${entry.sev}] ${entry.slug} ${EMDASH} ${entry.titulo}\n` +
+    `- Onde: ${entry.onde}\n` +
+    `- Sintoma: ${entry.sintoma}\n` +
+    `- Fix: ${entry.fix}\n` +
+    `- Casa: ${entry.casa}\n` +
+    `- Verificado: ${entry.verificado}\n`
+  );
+}
+
+/** Normaliza a severidade (P0/P1/P2 case-insensitive → maiúsculo; surface → lower). */
+function normalizeSev(raw) {
+  const s = flagStr(raw);
+  if (!s) return 'P2';
+  if (/^p[012]$/i.test(s)) return s.toUpperCase();
+  if (/^surface$/i.test(s)) return 'surface';
+  return s; // deixa validateFlaw reprovar valores fora do conjunto
+}
+
+/** Monta a FlawEntry a partir das flags (aceita apelidos pt-BR e EN). */
+export function entryFromFlags(flags = {}) {
+  const pick = (...keys) => {
+    for (const k of keys) {
+      const v = flagStr(flags[k]);
+      if (v) return v;
+    }
+    return '';
+  };
+  return {
+    sev:        normalizeSev(flags.sev ?? flags.severity),
+    slug:       pick('slug'),
+    titulo:     pick('titulo', 'title'),
+    onde:       pick('onde', 'where'),
+    sintoma:    pick('sintoma', 'symptom'),
+    fix:        pick('fix'),
+    casa:       pick('casa', 'home'),
+    verificado: pick('verificado', 'verified') || 'não',
+  };
+}
+
+// ── plugin ──────────────────────────────────────────────────────────────────────
+
+export default {
+  name: 'tools-make-flaw',
+  description: 'Registra uma falha estruturada em .prismanage/falhas.md (dedup por slug, idempotente)',
+  when: ['manual'],
+  supports_dry_run: true,
+  usage: [
+    'prismanage tools make flaw --slug s --titulo "t" --onde a.mjs:12 --sintoma "s" --fix "f" --casa "#180"',
+    'prismanage tools make flaw --slug s ... --sev P0 --verificado "sim · verificador 2026-07-19"',
+    'prismanage tools make flaw --slug s ... --force   # reescreve mesmo se o slug já existe',
+    'prismanage tools make flaw --slug s ... --dry-run # imprime o bloco sem gravar',
+  ],
+
+  async run(ctx) {
+    const { paths, args } = ctx;
+    const flags = args.flags ?? {};
+    const dryRun = args.dryRun === true;
+    const force = flags.force === true;
+
+    const entry = entryFromFlags(flags);
+
+    const valid = validateFlaw(entry);
+    if (!valid.ok) return valid;
+
+    const file = join(paths.root, '.prismanage', 'falhas.md');
+    const rel = relative(paths.root, file).split('\\').join('/');
+
+    const existing = existsSync(file) ? readFileSync(file, 'utf8') : '';
+    const duplicate = hasFlawSlug(existing, entry.slug);
+
+    const block = renderFlawEntry(entry);
+
+    if (duplicate && !force) {
+      return {
+        ok: true,
+        result: 'skipped',
+        message: `já existe: ${entry.slug}`,
+        details: [`${rel} já contém o slug "${entry.slug}" — use --force para reescrever`],
+      };
+    }
+
+    if (dryRun) {
+      return {
+        ok: true,
+        result: 'dry-run',
+        message: `dry-run: registraria [${entry.sev}] ${entry.slug}${duplicate ? ' (--force sobre existente)' : ''}`,
+        details: [rel, ...block.trimEnd().split('\n')],
+      };
+    }
+
+    // Separador: garante uma linha em branco antes do bloco (estilo do inventário).
+    const sep = existing.length === 0
+      ? ''
+      : existing.endsWith('\n\n') ? '' : existing.endsWith('\n') ? '\n' : '\n\n';
+
+    try {
+      mkdirSync(dirname(file), { recursive: true });
+      appendFileSync(file, sep + block, 'utf8');
+    } catch (err) {
+      return {
+        ok: false,
+        message: `Falha ao gravar em ${rel}: ${err.message}`,
+        fix_hint: 'Confira permissões/existência de .prismanage/ na raiz do projeto.',
+      };
+    }
+
+    return {
+      ok: true,
+      result: force && duplicate ? 'forced' : 'appended',
+      message: `falha registrada: ${entry.slug}`,
+      details: [rel, `[${entry.sev}] ${entry.slug} ${EMDASH} ${entry.titulo}`],
+    };
+  },
+};
