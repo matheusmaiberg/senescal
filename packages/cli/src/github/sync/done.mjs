@@ -237,7 +237,8 @@ function listPrsForIssueNetwork(n) {
   } catch {
     return [];
   }
-  const nodes = data?.repository?.issue?.closedByPullRequestsReferences?.nodes ?? [];
+  // execGraphQL devolve o envelope { data: {...} } (ver queries.mjs) — daí o `.data.data`.
+  const nodes = data?.data?.repository?.issue?.closedByPullRequestsReferences?.nodes ?? [];
   return nodes.map((node) => ({
     number: node.number,
     title: node.title,
