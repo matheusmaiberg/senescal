@@ -10,7 +10,6 @@
 
 import { join } from 'node:path';
 import { rmSync, existsSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
 import {
   validateName,
   branchExists,
@@ -23,23 +22,11 @@ import {
   agentConfig,
 } from '../lib/worktree.mjs';
 import { readOwnerNonce, revokeSession } from '../lib/session.mjs';
+import { runPlugin } from '../../_engine/runner.mjs';
 
-function runDocsCheckConventions(repoRoot) {
-  const res = spawnSync(
-    'node',
-    [join(repoRoot, 'packages/cli/bin/prismanage.mjs'), 'docs', 'check', 'conventions', '--json'],
-    { cwd: repoRoot, encoding: 'utf-8', timeout: 30000 }
-  );
-  const output = res.stdout?.trim() || '';
-  if (!output) {
-    return { ok: false, status: 'error', message: 'Não foi possível rodar docs check conventions' };
-  }
-  try {
-    const data = JSON.parse(output);
-    return { ok: data.status !== 'error', status: data.status, message: data.results?.[0]?.message ?? '' };
-  } catch {
-    return { ok: false, status: 'error', message: 'Falha ao parsear resultado de docs check conventions' };
-  }
+async function runDocsCheckConventions() {
+  const res = await runPlugin('docs', 'check', 'conventions', [], { jsonMode: true });
+  return { ok: res.status !== 'error', status: res.status, message: res.results?.[0]?.message ?? '' };
 }
 
 export default {
@@ -75,7 +62,7 @@ export default {
 
     // ── Gate de documentação ───────────────────────────────────────────────────
     // docs check conventions deve passar (sem error) antes de integrar.
-    const docsCheck = runDocsCheckConventions(ctx.paths.root);
+    const docsCheck = await runDocsCheckConventions();
     if (!docsCheck.ok) {
       return {
         ok: false,
