@@ -19,7 +19,7 @@
 
 import { requireToken, findPR, execGraphQL } from '../lib/github.mjs';
 import { ghCli, getCurrentBranch } from '../lib/sh.mjs';
-import { git, gitConfig, isWorktree } from '../../lib/git.mjs';
+import { git, gitConfig, isWorktree, isBranchCheckedOut } from '../../lib/git.mjs';
 import { classifyPRAction } from '../lib/sync-helpers.mjs';
 import { reconcileMergedPR, explicitLinkedIssues } from '../lib/reconcile.mjs';
 import { scanDiffForConflictMarkers } from '../lib/conflict-markers.mjs';
@@ -354,6 +354,52 @@ export function classifyChecks(rollup) {
   return { state: 'green', offenders: [] };
 }
 
+// ─── Delete-branch honesto em worktree (falha sync-done-delete-branch-worktree) ─
+//
+// `gh pr merge --delete-branch` mente quando a branch head está com checkout
+// numa worktree (Windows): o delete LOCAL é recusado e o remoto é abortado
+// junto, mas o relatório seguia dizendo "merged (--merge, delete-branch)".
+// planBranchDeletion decide sem mentir; buildDeleteRefArgs deleta o remoto à
+// parte via REST quando o delete local foi pulado.
+
+/**
+ * Decide COMO deletar a branch head após o merge, sem mentir no relatório.
+ * Puro (sem rede): recebe se a branch está com checkout em alguma worktree e os
+ * PRs-filho abertos que a usam como base.
+ *
+ *  - Não bloqueada          → `gh pr merge --delete-branch` (legado: gh apaga
+ *                             local + remoto).
+ *  - Bloqueada, sem filhos  → merge SEM --delete-branch; deleta o remoto via
+ *                             REST; preserva a local (em uso por worktree).
+ *  - Bloqueada, com filhos  → merge SEM --delete-branch; NÃO deleta o remoto
+ *                             (PRs-filho o usam como base — retargete-os antes);
+ *                             preserva a local.
+ *
+ * @param {{ headBranchCheckedOut: boolean, openChildPRs?: Array<{number:number}> }} input
+ * @returns {{ useGhDeleteFlag: boolean, deleteRemoteViaRest: boolean,
+ *             keepLocal: boolean, childCount: number }}
+ */
+export function planBranchDeletion({ headBranchCheckedOut, openChildPRs = [] } = {}) {
+  const childCount = Array.isArray(openChildPRs) ? openChildPRs.length : 0;
+  if (!headBranchCheckedOut) {
+    return { useGhDeleteFlag: true, deleteRemoteViaRest: false, keepLocal: false, childCount: 0 };
+  }
+  if (childCount > 0) {
+    return { useGhDeleteFlag: false, deleteRemoteViaRest: false, keepLocal: true, childCount };
+  }
+  return { useGhDeleteFlag: false, deleteRemoteViaRest: true, keepLocal: true, childCount: 0 };
+}
+
+/**
+ * Args do `gh api` p/ deletar o ref remoto da branch. Puro. (Windows: com a
+ * branch em checkout numa worktree, `gh pr merge --delete-branch` falha no
+ * delete LOCAL e aborta o remoto junto — por isso deletamos o remoto à parte.)
+ * @returns {string[]}
+ */
+export function buildDeleteRefArgs(owner, name, branch) {
+  return ['api', `repos/${owner}/${name}/git/refs/heads/${branch}`, '-X', 'DELETE'];
+}
+
 export default {
   name: 'github-sync-done',
   description: 'Merge do PR (--merge, delete branch), sincroniza master e move issue para Done',
@@ -503,7 +549,7 @@ export default {
           `PR #${pr.number}: ${pr.title} (state=${status.state})`,
           isReconcile
             ? 'Ação: reconcile (merge já feito por workflow/app)'
-            : `Ação: gh pr merge --merge --delete-branch${adminMerge ? ' --admin' : ''}`,
+            : `Ação: gh pr merge --merge${isBranchCheckedOut(repoRoot, status.headRefName) ? ' (delete-branch adiado — branch em worktree; remoto via REST)' : ' --delete-branch'}${adminMerge ? ' --admin' : ''}`,
           isReconcile ? null : ciNote,
           `Sincroniza ${integ} (fetch + ff-only se seguro)`,
           'Resolve issues vinculadas (Closes #N), move board e limpa label pipeline:* órfã',
@@ -511,32 +557,68 @@ export default {
       };
     }
 
+    let branchNote = '';
     if (action === 'merge') {
       // Antes do merge: se o working dir está NA branch do PR, sair para a branch de
-      // integração. `gh pr merge --delete-branch` apaga a branch atual e deixa o
-      // working dir em detached HEAD — o que faz o merge (bem-sucedido no GitHub)
-      // estourar como erro local não-mapeado e impede o ff do integ.
+      // integração (evita detached HEAD quando --delete-branch apaga a branch atual).
       const preTreeClean = git(['status', '--porcelain'], { cwd: repoRoot, allowFail: true }).stdout === '';
       if (getCurrentBranch(repoRoot) === status.headRefName && preTreeClean) {
         const co = git(['checkout', integ], { cwd: repoRoot, allowFail: true });
         if (co.ok) log.info(`Working dir movido para ${integ} antes do merge (evita detached HEAD)`);
       }
 
+      // Windows: se a branch head continua com checkout em ALGUMA worktree, o
+      // `gh pr merge --delete-branch` falha no delete LOCAL ('used by worktree')
+      // e aborta o remoto junto — deixando o branch remoto órfão e reportando
+      // "delete-branch" falsamente. Detectamos e deletamos o remoto à parte.
+      const headBranchCheckedOut = isBranchCheckedOut(repoRoot, status.headRefName);
+
+      // PRs-filho abertos que usam esta branch como base (stacked). Deletar o
+      // remoto com filhos vivos os órfã/fecha — nesse caso preservamos e mandamos
+      // retargetar antes (prismanage github sync retarget).
+      let openChildPRs = [];
+      if (headBranchCheckedOut) {
+        try {
+          openChildPRs = JSON.parse(
+            ghCli(['pr', 'list', '--base', status.headRefName, '--state', 'open', '--limit', '20', '--json', 'number'], { cwd: repoRoot }),
+          );
+        } catch { openChildPRs = []; }
+      }
+
+      const plan = planBranchDeletion({ headBranchCheckedOut, openChildPRs });
+
       // Merge
       log.info(adminMerge ? 'Fazendo merge (--admin, override manual)...' : 'Fazendo merge...');
       try {
-        const mergeArgs = ['pr', 'merge', String(pr.number), '--merge', '--delete-branch'];
+        const mergeArgs = ['pr', 'merge', String(pr.number), '--merge'];
+        if (plan.useGhDeleteFlag) mergeArgs.push('--delete-branch');
         if (adminMerge) mergeArgs.push('--admin'); // #187: some com o `gh pr merge --admin` cru
         ghCli(mergeArgs, { cwd: repoRoot });
-        log.info('Merge concluído, branch deletada');
+        log.info(plan.useGhDeleteFlag ? 'Merge concluído, branch deletada' : 'Merge concluído (delete-branch adiado — branch em worktree)');
       } catch (err) {
-        // gh pode sair não-zero no cleanup LOCAL (ex.: deletar a branch atual) mesmo
-        // com o merge já efetivado no GitHub. Confirma o estado real antes de falhar,
-        // para não mascarar um merge bem-sucedido como "erro não mapeado".
+        // gh pode sair não-zero no cleanup LOCAL mesmo com o merge já efetivado
+        // no GitHub. Confirma o estado real antes de falhar, para não mascarar
+        // um merge bem-sucedido como "erro não mapeado".
         const merged = /MERGED/i.test(getPRStatus(pr.number).state);
         if (!merged) throw err;
         log.info(`gh pr merge reportou erro no cleanup local, mas o PR #${pr.number} está MERGED — seguindo: ${err.message}`);
       }
+
+      // Delete do remoto à parte quando o --delete-branch foi pulado por worktree.
+      if (plan.deleteRemoteViaRest) {
+        try {
+          ghCli(buildDeleteRefArgs(REPO_OWNER, REPO_NAME, status.headRefName), { cwd: repoRoot });
+          log.info(`Branch remoto '${status.headRefName}' deletado via REST (delete local pulado — em uso por worktree)`);
+        } catch (err) {
+          log.warn(`Não foi possível deletar o branch remoto '${status.headRefName}' via REST: ${err.message}`);
+        }
+      }
+
+      branchNote = plan.useGhDeleteFlag
+        ? 'merged (--merge, delete-branch)'
+        : plan.deleteRemoteViaRest
+          ? `merged (--merge); branch remoto deletado via REST; branch local '${status.headRefName}' preservada (em uso por worktree) — rode: prismanage agent sync prune`
+          : `merged (--merge); branch remoto '${status.headRefName}' PRESERVADO (${plan.childCount} PR(s)-filho o usam como base) — retargete antes: prismanage github sync retarget <#PR-filho> --base <nova-base>`;
     } else {
       // CASO 4: PR já MERGED (ex.: auto-merge por workflow/app). Pula o
       // gh pr merge e o checkout pré-merge; só faz sync + reconcile.
@@ -583,7 +665,7 @@ export default {
         ? `PR #${pr.number} reconciliado (já merged) — task finalizada`
         : `PR #${pr.number} merged — task finalizada`,
       details: [
-        `PR #${pr.number}: ${action === 'reconcile' ? 'já merged (reconcile)' : 'merged (--merge, delete-branch)'}`,
+        `PR #${pr.number}: ${action === 'reconcile' ? 'já merged (reconcile)' : branchNote}`,
         `Branch: ${status.headRefName}`,
         `Status: Done`,
       ],
