@@ -22,19 +22,9 @@ import { join, relative } from 'node:path';
 import { ghCli } from './sh.mjs';
 import { execRESTAsync } from './transport/graphql.mjs';
 import { memoizeSync } from '#lib/cache';
-import { REPO_OWNER, REPO_NAME, requireRepo, repoPath } from './config.mjs';
+import { REPO_OWNER, REPO_NAME, repoPath, assertRepoConfigured } from './config.mjs';
 import { loadManageConfig } from '#lib/manage-config';
 import { resolvePaths } from '../../_engine/root.mjs';
-
-/**
- * Guard fail-loud: owner e name DEVEM estar preenchidos antes de construir
- * qualquer URL REST. Evita requests silenciosos para /repos///milestones.
- * Lança com mensagem clara e instrução de correção.
- */
-function assertRepoConfigured() {
-  requireRepo('owner', REPO_OWNER);
-  requireRepo('name',  REPO_NAME);
-}
 
 // ─── Estado local ─────────────────────────────────────────────────────────────
 

@@ -117,9 +117,13 @@ export function ensureFresh(ctx, ref, { cwd, force = false } = {}) {
  *   - 2a coluna (Y) != ' ' -> mudanca nao-staged (working tree)
  *
  * @param {string} cwd  diretorio do repo
+ * @param {object} [opts]
+ * @param {boolean} [opts.ignoreEol]  quando true, mudancas SO-DE-EOL (CRLF vs LF)
+ *   em arquivos RASTREADOS nao contam como sujo — usa `git diff --ignore-cr-at-eol
+ *   --quiet` para decidir se ha conteudo real. Untracked SEMPRE conta (conteudo novo).
  * @returns {{ dirty: boolean, count: number, staged: number, modified: number, untracked: number }}
  */
-export function isDirty(cwd) {
+export function isDirty(cwd, { ignoreEol = false } = {}) {
   const raw = git(['status', '--porcelain'], { cwd, allowFail: true }).stdout;
   const lines = raw === '' ? [] : raw.split('\n');
   let staged = 0, modified = 0, untracked = 0;
@@ -130,7 +134,18 @@ export function isDirty(cwd) {
     if (x !== ' ') staged++;
     if (y !== ' ') modified++;
   }
-  return { dirty: lines.length > 0, count: lines.length, staged, modified, untracked };
+  const counts = { count: lines.length, staged, modified, untracked };
+  if (!ignoreEol) {
+    return { dirty: lines.length > 0, ...counts };
+  }
+  // EOL-tolerante: untracked e conteudo novo (sempre conta). Mudancas em arquivos
+  // rastreados so contam se houver diff ALEM de CR-at-EOL (CRLF vs LF). Falha-fechado:
+  // erro no diff (ok:false) => trata como conteudo real => dirty (nao arrisca clobber).
+  if (untracked > 0) return { dirty: true, ...counts };
+  if (staged === 0 && modified === 0) return { dirty: false, ...counts };
+  const unstagedReal = !git(['diff', '--ignore-cr-at-eol', '--quiet'], { cwd, allowFail: true }).ok;
+  const stagedReal   = !git(['diff', '--cached', '--ignore-cr-at-eol', '--quiet'], { cwd, allowFail: true }).ok;
+  return { dirty: unstagedReal || stagedReal, ...counts };
 }
 
 /**

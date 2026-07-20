@@ -71,7 +71,7 @@ export default {
     }
 
     // Árvore suja → recusa (não arrisca clobberar trabalho não commitado).
-    const dirt = isDirty(root);
+    const dirt = isDirty(root, { ignoreEol: true });
     if (dirt.dirty) {
       return {
         ok: false,
