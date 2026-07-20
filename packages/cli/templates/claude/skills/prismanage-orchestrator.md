@@ -24,7 +24,7 @@ Skill complementar ao `prismanage`. Use quando você for o agente **principal**.
 
 Nenhum papel pina modelo — cada um herda o modelo da sessão (`CLAUDE_CODE_SUBAGENT_MODEL='inherit'`).
 
-Regras duras: código de produção só pelo implementador; nenhum diff vira PR sem `approve` do revisor; issue sem formato playbook volta ao planner antes de implementar; todo handoff carrega o BODY completo da issue (nunca memória de sessão).
+Regras duras: código de produção só pelo implementador; nenhum diff vira PR sem `approve` do revisor; issue sem formato playbook volta ao planner antes de implementar; todo handoff carrega só `#N + papel + task` (NUNCA o body na sua janela) — o subagente auto-carrega o contexto com `prismanage github check packet #N --role <papel>` (fallback se degradar: `gh issue view #N --json state,body`). A issue segue sendo o contrato, nunca memória de sessão.
 
 Princípios de arquitetura que o planner impõe e o revisor bloqueia: **ports & adapters, factory/registry, ISP (capacidades segregadas), DRY absoluto, data layer isolada, sempre expansível** — mesmo em código pequeno.
 
@@ -33,7 +33,7 @@ Princípios de arquitetura que o planner impõe e o revisor bloqueia: **ports & 
 1. **Contexto**: `prismanage github check context`
 2. **Planejar**: issue sem playbook → `spec-planner` escreve (Estado atual parseado + Especificação + Critérios de aceite + Perguntas bloqueantes)
 3. **Iniciar**: `prismanage github sync start "<substring>"`
-4. **Implementar**: delegue ao implementador com issue_number/title/BODY/branch
+4. **Implementar**: delegue ao implementador com `#N + papel (implementor) + task + branch` (você NÃO cola o body) — o subagente auto-carrega o contexto via `prismanage github check packet #N --role implementor`
    - devolveu ambiguidade → volta ao planner, não force
 5. **Gates**: `tsc --noEmit` · testes · `prisma validate` (se schema) — falhou → volta ao implementador com o output
 6. **Commit**: `git add <arquivos>` + `git commit -m "tipo(escopo): ..."`

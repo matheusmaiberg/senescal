@@ -139,11 +139,11 @@ O planejador lê o código real, decide arquitetura — **ports & adapters, fact
 0. Agent(spec-planner) escreve/valida a issue-playbook
 1. prismanage github sync start "<titulo da sub-issue>"   → branch + In Progress
    prismanage github sync state N implementing --note "<setup>" --actor orquestrador
-2. Agent(github-implementor) com issue_number/title/BODY COMPLETO/branch
+2. Agent(github-implementor) com `#N + papel (implementor) + task + branch` — você NÃO cola o BODY na sua janela; o subagente auto-carrega o contexto no 1º passo via `prismanage github check packet #N --role implementor` (recorte determinístico por papel; fallback do subagente se degradar: `gh issue view #N --json state,body`)
    ↳ ok:false (ambiguidade) → volta ao spec-planner, NÃO force o implementor
    ↳ ao terminar: prismanage github sync state N review --note "<resumo desvios>" --actor implementor
 3. Gates objetivos: tsc --noEmit · testes · prisma validate (se schema)
-4. Agent(pr-reviewer) no diff → grava findings em review-c1.md e roda:
+4. Agent(pr-reviewer) no diff (auto-carrega o contrato no 1º passo via `prismanage github check packet #N --role pr-reviewer` — você não cola o body) → grava findings em review-c1.md e roda:
    prismanage github sync review N --verdict needs_fixes --cycle 1 --body-file review-c1.md
    prismanage github sync state N fix-1 --note "<resumo 1 linha>" --actor pr-reviewer
    ↳ needs_fixes → fixer lê comentário review diretamente da issue (ponteiro, não paste)

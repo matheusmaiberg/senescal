@@ -222,8 +222,15 @@ Responda só com o "role" mais adequado ao TIPO de trabalho que a issue pede.`,
   let impl = await agent(
     `${personaNote}
 
-Implemente a issue abaixo no repositório ${REPO}. O body é o contrato — siga a
-especificação à risca; se for ambígua, retorne ok:false com a dúvida exata (NÃO improvise).
+Implemente a issue abaixo no repositório ${REPO}. Seu contexto é o recorte por
+papel (check packet, abaixo) — é o contrato; siga a especificação à risca; se for
+ambígua, retorne ok:false com a dúvida exata (NÃO improvise).
+
+CONTEXTO (carregue PRIMEIRO — montado FORA da janela do orquestrador):
+  prismanage github check packet ${issue.number} --role implementor
+Esse recorte por papel = body-playbook + spec + reviews + journal.
+Fallback se o comando degradar (sem auth/rede, seções marcadas [missing]):
+  gh issue view ${issue.number} --repo ${REPO} --json state,body
 
 VERIFICAÇÃO OBRIGATÓRIA (você não escolhe os comandos — eles estão declarados na issue):
 após implementar e ANTES de commitar, rode:
@@ -233,9 +240,7 @@ Só finalize com ok:true se TODOS os gates passarem; se falhar, corrija e rode d
 issue_number: ${issue.number}
 title: ${issue.title}
 milestone_title: ${discovery.milestone_title}
-workdir: ${WORKDIR}
-body:
-${issue.body}`,
+workdir: ${WORKDIR}`,
     { agentType: claudeAgentType, schema: IMPL_SCHEMA, label: `${implementorRole}-${issue.number}`, phase: 'Implement' },
   )
 
@@ -256,8 +261,9 @@ pr_number: (ainda sem PR — revise a branch)
 branch: ${impl.branch}
 workdir: ${WORKDIR}
 
-A issue implementada (contrato):
-${issue.body}`,
+O contrato (carregue PRIMEIRO — recorte por papel, FORA da janela do orquestrador):
+  prismanage github check packet ${issue.number} --role pr-reviewer
+Fallback se degradar (sem auth/rede): gh issue view ${issue.number} --repo ${REPO} --json state,body`,
       { agentType: 'pr-reviewer', schema: REVIEW_SCHEMA, label: `review-${issue.number}-c${cycle}`, phase: 'Review' },
     )
 
@@ -280,8 +286,9 @@ workdir: ${WORKDIR}
 Bugs a corrigir:
 ${JSON.stringify(errors, null, 2)}
 
-Issue original (contrato):
-${issue.body}`,
+Contrato (carregue PRIMEIRO — recorte por papel, FORA da janela do orquestrador):
+  prismanage github check packet ${issue.number} --role implementor
+Fallback se degradar (sem auth/rede): gh issue view ${issue.number} --repo ${REPO} --json state,body`,
       { agentType: claudeAgentType, schema: IMPL_SCHEMA, label: `fix-${implementorRole}-${issue.number}-c${cycle}`, phase: 'Implement' },
     )
     if (!impl?.ok) { verdict = 'reject'; break }

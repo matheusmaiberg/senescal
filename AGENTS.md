@@ -48,7 +48,7 @@ prismanage github check queue
 ## Ciclo por issue
 `queue → playbook → worktree → implementar → gates → commit → push → pr → review → done → análise (fim-de-issue)`
 1. `prismanage github check queue` — pegue SÓ a issue do `→ próximo:`.
-2. `gh issue view N --repo matheusmaiberg/prismanage.ai --json state,body` — o body-playbook é O contrato: tudo que você precisa está nele. (O CLI recusa issue CLOSED em `check playbook`/`sync start` desde o fix #161.)
+2. `prismanage github check packet N --role <seu-papel>` — carrega o recorte de contexto POR PAPEL (a view do implementor já inclui body-playbook + spec + reviews + journal), montado FORA da janela de quem delega. O body-playbook continua sendo O contrato — tudo que você precisa está nele —, mas quem o ENTREGA é o `check packet` (papéis: `spec-planner|implementor|pr-reviewer|orquestrador|humano`). **Fallback** (degradado/sem auth/rede — o comando marca as seções faltantes com `[missing]`): `gh issue view N --repo matheusmaiberg/prismanage.ai --json state,body` (leitura crua do body). (O CLI recusa issue CLOSED em `check playbook`/`sync start` desde o fix #161.)
 3. `prismanage agent sync start issue-N --task "..."` → `cd worktrees/issue-N` → `git checkout -b <tipo>/issue-N`.
 4. `prismanage github sync state N implementing --note "..." --actor implementor`
 5. Implemente SÓ o que o playbook manda. Ambiguidade → `prismanage github sync journal N --stage implementing --text "<dúvida>" --actor implementor` e **PARE** (re-especificar é papel do planejador).
