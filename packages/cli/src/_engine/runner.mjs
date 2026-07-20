@@ -50,6 +50,7 @@ export async function runPlugin(domain, action, subcommand, args = [], opts = {}
       startMs, dryRun: ctx.args.dryRun, unexpected: true,
       message: `Falha ao carregar plugin: ${err.message}`,
       rawError: err.message,
+      fixHint: `Erro ao importar o módulo do plugin. Verifique o arquivo do plugin; \`prismanage list ${domain}\` lista os plugins válidos de ${domain}.`,
     });
   }
 
@@ -59,6 +60,7 @@ export async function runPlugin(domain, action, subcommand, args = [], opts = {}
       startMs, dryRun: ctx.args.dryRun, unexpected: false,
       message: `Plugin não encontrado: prismanage ${domain} ${action} ${subcommand}`,
       rawError: null,
+      fixHint: `\`prismanage list ${domain}\` lista os subcommands disponíveis de ${domain}.`,
     });
   }
 
@@ -175,7 +177,7 @@ function computeStatus(results, severity) {
   return 'ok';
 }
 
-function makeErrorResponse({ domain, action, subcommand, retryCommand, startMs, dryRun, unexpected, message, rawError }) {
+function makeErrorResponse({ domain, action, subcommand, retryCommand, startMs, dryRun, unexpected, message, rawError, fixHint }) {
   return {
     schema_version: 1,
     domain,
@@ -189,7 +191,7 @@ function makeErrorResponse({ domain, action, subcommand, retryCommand, startMs, 
         name:           `${domain}-${action}-${subcommand}`,
         ok:             false,
         message,
-        fix_hint:       null,
+        fix_hint:       fixHint ?? null,
         details:        [],
         open_questions: [],
         ...(rawError ? { raw_error: rawError } : {}),
