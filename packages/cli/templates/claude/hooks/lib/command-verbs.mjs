@@ -147,6 +147,23 @@ export function invokesPrismanage(cmd) {
 }
 
 /**
+ * O comando OBSERVA uma chamada CRUA a `git` ou `gh` — algum segmento cujo verbo
+ * real (fora de aspas) é `git` ou `gh`? Fonte ÚNICA da detecção para o log
+ * determinístico de git/gh cru (`.prismanage/git-gh-cru.log`, issue #189):
+ * o lock hook reusa isto em vez de duplicar regex.
+ *
+ * Literais entre aspas (echo/commit/grep) NÃO contam — o tokenizador já os
+ * mascara antes de segmentar. Invocações do prismanage (`prismanage …`,
+ * `node …/prismanage.mjs`, `pnpm exec prismanage`) têm `cmd` ≠ git/gh → `false`
+ * naturalmente, pois o prismanage é dono desses verbos (não é chamada crua).
+ * @param {string} cmd
+ * @returns {boolean}
+ */
+export function observesRawGitGh(cmd) {
+  return parseCommand(cmd).some((s) => s.cmd === 'git' || s.cmd === 'gh');
+}
+
+/**
  * Tokens do prismanage num segmento (os args APÓS o binário), ou null se o
  * segmento não invoca o prismanage. Fonte ÚNICA das formas reconhecidas
  * (consumida por invokesPrismanage e isPrismanageInvocation — DRY):

@@ -12,6 +12,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
+import fs from 'node:fs';
+import os from 'node:os';
 
 import {
   maskQuotes,
@@ -19,9 +21,15 @@ import {
   segmentVerb,
   parseCommand,
   invokesPrismanage,
+  observesRawGitGh,
   isPrismanageInvocation,
 } from '../templates/claude/hooks/lib/command-verbs.mjs';
-import { decide as lockDecide } from '../templates/claude/hooks/pretool-prismanage-lock.mjs';
+import {
+  decide as lockDecide,
+  formatCruLogLine,
+  appendCruLog,
+  cruLogPathFrom,
+} from '../templates/claude/hooks/pretool-prismanage-lock.mjs';
 import { classifyCommand, RISKY_GIT_SUBS } from '../templates/claude/hooks/pretool-guard.mjs';
 import { shouldHint } from '../templates/claude/hooks/posttool-clear-hint.mjs';
 import { decide as pmDecide } from '../templates/claude/hooks/pretool-package-manager.mjs';
@@ -216,4 +224,74 @@ test('parseCommand: monta todos os segmentos', () => {
   assert.equal(segs.length, 2);
   assert.equal(segs[0].sub, 'push');
   assert.equal(segs[1].cmd, 'echo');
+});
+
+// ─── 7. observesRawGitGh — detecção de git/gh cru (#189) ─────────────────────
+
+test('observesRawGitGh: true p/ git/gh cru (bloqueado E permitido)', () => {
+  assert.equal(observesRawGitGh('git push origin master'), true); // bloqueado
+  assert.equal(observesRawGitGh('git status'), true);             // permitido, mas é cru
+  assert.equal(observesRawGitGh('gh pr merge 12'), true);         // bloqueado
+  assert.equal(observesRawGitGh('gh pr view 1'), true);           // permitido, mas é cru
+  assert.equal(observesRawGitGh('git -C ../wt commit -m "x"'), true); // -C não esconde o git
+  assert.equal(observesRawGitGh('prismanage list && git push'), true); // git cru num segmento
+});
+
+test('observesRawGitGh: false p/ prismanage, node prismanage.mjs, echo/grep literais', () => {
+  assert.equal(observesRawGitGh('prismanage github sync push'), false);
+  assert.equal(observesRawGitGh('node packages/cli/bin/prismanage.mjs github sync done 12'), false);
+  assert.equal(observesRawGitGh('pnpm exec prismanage github sync pr foo'), false);
+  assert.equal(observesRawGitGh('echo "git push"'), false);       // literal mascarado
+  assert.equal(observesRawGitGh('grep -n "gh pr merge" file'), false); // literal mascarado
+  assert.equal(observesRawGitGh('pnpm install'), false);
+});
+
+// ─── 8. formatCruLogLine — pura, total, 1 comando = 1 linha (#189) ───────────
+
+test('formatCruLogLine: formato <ts> | <status> | <cmd> com \\n final', () => {
+  assert.equal(
+    formatCruLogLine({ ts: '2026-07-20T00:00:00.000Z', blocked: true, cmd: 'gh pr merge 1 --merge' }),
+    '2026-07-20T00:00:00.000Z | blocked | gh pr merge 1 --merge\n'
+  );
+  assert.equal(
+    formatCruLogLine({ ts: '2026-07-20T00:00:00.000Z', blocked: false, cmd: 'git status' }),
+    '2026-07-20T00:00:00.000Z | allowed | git status\n'
+  );
+});
+
+test('formatCruLogLine: achata newlines → 1 comando = 1 linha (contrato do consumidor)', () => {
+  const out = formatCruLogLine({ ts: 'T', blocked: true, cmd: 'git commit -m "a\nb"\n && git push' });
+  assert.equal(out.split('\n').filter(Boolean).length, 1); // uma única linha de conteúdo
+  assert.match(out, /\n$/); // termina com exatamente um newline delimitador
+  assert.doesNotMatch(out.slice(0, -1), /\n/); // sem newline embutido no meio
+});
+
+test('formatCruLogLine: total — não lança em entradas ausentes/estranhas', () => {
+  assert.doesNotThrow(() => formatCruLogLine({}));
+  assert.doesNotThrow(() => formatCruLogLine({ ts: null, blocked: undefined, cmd: undefined }));
+  assert.match(formatCruLogLine({}), / \| allowed \| \n$/); // blocked falsy → allowed
+});
+
+// ─── 9. appendCruLog — best-effort, atômico, resiliente (#189) ───────────────
+
+test('appendCruLog: git/gh cru → linha appendada; append é aditivo', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cru-log-'));
+  const file = cruLogPathFrom(dir); // exercita a composição do path também
+  const l1 = formatCruLogLine({ ts: 'T1', blocked: true, cmd: 'gh pr merge 1' });
+  const l2 = formatCruLogLine({ ts: 'T2', blocked: false, cmd: 'git status' });
+  assert.equal(appendCruLog(file, l1), true);
+  assert.equal(appendCruLog(file, l2), true); // 2º append não sobrescreve
+  const content = fs.readFileSync(file, 'utf8');
+  assert.equal(content, l1 + l2);
+  assert.equal(content.split('\n').filter(Boolean).length, 2);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('appendCruLog: erro de escrita → false, NUNCA lança (fail-open preservado)', () => {
+  // NUL byte no path → appendFileSync lança (path inválido, cross-platform);
+  // appendCruLog engole e devolve false, sem propagar (fail-open intacto).
+  const badPath = 'x' + String.fromCharCode(0) + '.log';
+  let ret;
+  assert.doesNotThrow(() => { ret = appendCruLog(badPath, 'linha\n'); });
+  assert.equal(ret, false);
 });

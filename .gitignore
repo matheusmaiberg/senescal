@@ -44,5 +44,11 @@ worktrees/
 # runtime pelo AssignmentResolver — nunca a fonte da verdade, nunca versionado.
 .prismanage/agents-state.json
 
+# git-gh-cru.log (#189): log determinístico que o lock hook appenda com todo
+# git/gh CRU observado (bloqueado ou permitido) na sessão — fonte da análise de
+# holes do passo 9. State efêmero por sessão/máquina, nunca versionado.
+# (Já casaria com `*.log`; explícito aqui para intenção e simetria com os demais.)
+.prismanage/git-gh-cru.log
+
 # Secrets locais (nunca commitar)
 .env
