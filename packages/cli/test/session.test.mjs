@@ -31,6 +31,7 @@ function initRepo(dir) {
   git(['config', 'user.email', 'test@example.com'], { cwd: dir });
   git(['config', 'user.name', 'Test'], { cwd: dir });
   git(['config', 'commit.gpgsign', 'false'], { cwd: dir });
+  git(['config', 'core.autocrlf', 'false'], { cwd: dir });
 }
 
 function makeCtx({ root, flags = {}, positional = [], config = {} }) {
@@ -100,6 +101,41 @@ test('isDirty: distingue staged de modified', () => {
     assert.equal(d.dirty, true);
     assert.equal(d.staged, 1);   // b.txt no index
     assert.equal(d.modified, 1); // a.txt mudado no working tree
+  } finally {
+    fsSync.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('isDirty: ignoreEol nao conta diff so-de-CRLF como sujo', () => {
+  const root = tmpDir('session-eol-');
+  try {
+    initRepo(root);
+    fsSync.writeFileSync(nodePath.join(root, 'a.txt'), 'l1\nl2\nl3\n', 'utf8');
+    git(['add', 'a.txt'], { cwd: root });
+    git(['commit', '-q', '-m', 'init'], { cwd: root });
+    // reescreve so mudando EOL (LF -> CRLF); conteudo real identico
+    fsSync.writeFileSync(nodePath.join(root, 'a.txt'), 'l1\r\nl2\r\nl3\r\n', 'utf8');
+
+    assert.equal(isDirty(root).dirty, true);                       // strict ve modificado
+    assert.equal(isDirty(root, { ignoreEol: true }).dirty, false); // EOL-only ignorado
+  } finally {
+    fsSync.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('isDirty: ignoreEol ainda ve conteudo real (e untracked)', () => {
+  const root = tmpDir('session-eol-real-');
+  try {
+    initRepo(root);
+    fsSync.writeFileSync(nodePath.join(root, 'a.txt'), 'l1\n', 'utf8');
+    git(['add', 'a.txt'], { cwd: root });
+    git(['commit', '-q', '-m', 'init'], { cwd: root });
+    // mudanca de CONTEUDO real
+    fsSync.writeFileSync(nodePath.join(root, 'a.txt'), 'l1-mudou\n', 'utf8');
+    assert.equal(isDirty(root, { ignoreEol: true }).dirty, true);
+    // untracked sempre conta, mesmo com ignoreEol
+    fsSync.writeFileSync(nodePath.join(root, 'novo.txt'), 'x', 'utf8');
+    assert.equal(isDirty(root, { ignoreEol: true }).dirty, true);
   } finally {
     fsSync.rmSync(root, { recursive: true, force: true });
   }
