@@ -172,8 +172,11 @@ export function orphanPipelineClosedIssues(issues) {
   for (const it of issues ?? []) {
     if (!it || typeof it.number !== 'number') continue;
     // Guarda defensiva: só CLOSED (o gh já filtra por --state closed; toleramos
-    // 'CLOSED'/'closed' sem depender do casing do gh).
-    if (String(it.state ?? 'closed').toLowerCase() !== 'closed') continue;
+    // 'CLOSED'/'closed' sem depender do casing do gh). Fail-safe: `state`
+    // ausente/nulo NÃO conta como CLOSED — "não sei, não mexo" — para não
+    // curar (remover label + mover board) um item por engano nesta operação
+    // de mutação em massa.
+    if (String(it.state ?? '').toLowerCase() !== 'closed') continue;
     const st = pipelineStateOf((it.labels ?? []).map((l) => l.name));
     if (st) out.push({ number: it.number, title: it.title ?? '', pipelineState: st });
   }

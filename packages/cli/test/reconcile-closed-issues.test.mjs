@@ -26,6 +26,14 @@ test('orphanPipelineClosedIssues: item não-CLOSED é ignorado (guarda defensiva
   assert.deepEqual(orphanPipelineClosedIssues(issues), []);
 });
 
+test('orphanPipelineClosedIssues: item com `state` ausente/nulo é ignorado (fail-safe, não default p/ CLOSED)', () => {
+  const issues = [
+    { number: 16, labels: [{ name: 'pipeline:review' }] },
+    { number: 17, state: null, labels: [{ name: 'pipeline:fix-1' }] },
+  ];
+  assert.deepEqual(orphanPipelineClosedIssues(issues), []);
+});
+
 test('orphanPipelineClosedIssues: sem labels / sem número parseável → ignorado', () => {
   assert.deepEqual(orphanPipelineClosedIssues([{ number: 14, state: 'CLOSED' }]), []);
   assert.deepEqual(orphanPipelineClosedIssues([{ state: 'CLOSED', labels: [{ name: 'pipeline:review' }] }]), []);
