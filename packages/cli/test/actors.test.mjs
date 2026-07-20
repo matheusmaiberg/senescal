@@ -20,6 +20,15 @@ test('ACTORS: contém todos os papéis esperados', () => {
   assert.ok('humano'       in ACTORS);
 });
 
+test('ACTORS: contém exatamente as 5 chaves esperadas (sem test-author/quality-gate)', () => {
+  assert.deepEqual(
+    Object.keys(ACTORS).sort(),
+    ['humano', 'implementor', 'orquestrador', 'pr-reviewer', 'spec-planner'].sort(),
+  );
+  assert.ok(!('test-author'  in ACTORS), 'test-author nunca existiu em ACTORS');
+  assert.ok(!('quality-gate' in ACTORS), 'quality-gate nunca existiu em ACTORS');
+});
+
 test('ACTORS: nenhum papel pina modelo (todos null → herda a sessão)', () => {
   assert.equal(ACTORS['spec-planner'], null);
   assert.equal(ACTORS['implementor'],  null);

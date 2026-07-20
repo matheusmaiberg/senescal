@@ -129,6 +129,26 @@ test('renderForRole: implementor mostra só o último review e os 5 journal mais
   assert.ok(out.includes('(últimas 5 de 7)'));
 });
 
+// ─── 4b. Recorte do spec-planner: tudo, sem corte (inclui spec, sem tail) ──
+
+test('renderForRole: spec-planner mostra body+spec+journal+reviews inteiros, sem corte', () => {
+  const body = makeSection({ name: 'body', completeness: COMPLETENESS.AUTHORITATIVE, items: [factItem('body texto')] });
+  const spec = makeSection({ name: 'spec', completeness: COMPLETENESS.AUTHORITATIVE, items: [factItem('spec texto')] });
+  const journal = journalSection(7);
+  const reviews = reviewsSection(3);
+  const packet = makeContextPacket({ ref: 'o/r#4b', generatedAt: GENERATED_AT, sections: [body, spec, journal, reviews] });
+  const out = renderForRole(packet, 'spec-planner', { actors: ACTORS });
+
+  assert.ok(out.includes('### spec'), 'spec-planner deve receber a seção spec (fora do order de orquestrador)');
+  for (let i = 1; i <= 7; i += 1) {
+    assert.ok(tokenPresent(out, `j${i}`), `journal j${i} deveria estar presente sem corte`);
+  }
+  for (let i = 1; i <= 3; i += 1) {
+    assert.ok(tokenPresent(out, `r${i}`), `review r${i} deveria estar presente sem corte`);
+  }
+  assert.ok(!out.includes('(últimas'), 'spec-planner não deve ter nenhuma seção cortada por tail');
+});
+
 // ─── 5. Orquestrador omite a seção spec ────────────────────────────────────
 
 test('renderForRole: orquestrador não inclui a seção spec', () => {
