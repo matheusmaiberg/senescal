@@ -8,7 +8,38 @@
  *   - Flags single-dash de um caractere (`-f`) viram `flags.f = true`.
  *   - Qualquer token que comeca com `-` seguido de digito (ex: `-1`) e tratado como positional.
  *   - `--dry-run` e mapeado para `flags['dry-run'] = true` e `dryRun = true`.
+ *   - Flags em BOOLEAN_FLAGS (ex.: --admin, --closes, --no-close, --json, --force)
+ *     NUNCA consomem o proximo token: `--admin 203` -> { admin:true, positional:['203'] }.
+ *     Para forcar valor numa flag booleana, use a forma `--flag=valor`.
  */
+
+// Flags SEMPRE booleanas: nunca consomem o próximo token (viram `true`).
+// Fonte ÚNICA — nova flag sempre-booleana = uma linha aqui.
+// Para forçar um valor numa flag do set, use a forma `--flag=valor` (ex.: `--admin=false`).
+// NÃO incluir:
+//   • flags de aridade variável — `create` é boolean em make/milestone-from-spec
+//     mas recebe título em sync/subtasks (`flags.create ?? flags.c`);
+//   • aliases single-dash (`-v`, `-f`, `-a`) — o ramo de 1 caractere já não consome.
+const BOOLEAN_FLAGS = new Set([
+  'admin',
+  'agent-format',
+  'all',
+  'append',
+  'apply',
+  'closes',
+  'dry-run',
+  'for-agent',
+  'force',
+  'here',
+  'json',
+  'list',
+  'local',
+  'no-close',
+  'overwrite',
+  'skip-protection',
+  'verbose',
+  'vscode',
+]);
 
 /**
  * @param {string[]} argv
@@ -27,16 +58,6 @@ export function parseArgs(argv, { allowDuplicates = false } = {}) {
       break;
     }
 
-    if (arg === '--dry-run') {
-      setFlag(flags, 'dry-run', true, allowDuplicates);
-      continue;
-    }
-
-    if (arg === '--json') {
-      setFlag(flags, 'json', true, allowDuplicates);
-      continue;
-    }
-
     if (arg === '--help' || arg === '-h') {
       setFlag(flags, 'help', true, allowDuplicates);
       continue;
@@ -47,10 +68,16 @@ export function parseArgs(argv, { allowDuplicates = false } = {}) {
       if (eq !== -1) {
         const key = arg.slice(2, eq);
         setFlag(flags, key, normalizeValue(arg.slice(eq + 1)), allowDuplicates);
-      } else if (i + 1 < argv.length && !isFlag(argv[i + 1]) && argv[i + 1] !== '--') {
-        setFlag(flags, arg.slice(2), normalizeValue(argv[++i]), allowDuplicates);
       } else {
-        setFlag(flags, arg.slice(2), true, allowDuplicates);
+        const key = arg.slice(2);
+        if (BOOLEAN_FLAGS.has(key)) {
+          // Flag sempre-booleana: NÃO engole o posicional seguinte.
+          setFlag(flags, key, true, allowDuplicates);
+        } else if (i + 1 < argv.length && !isFlag(argv[i + 1]) && argv[i + 1] !== '--') {
+          setFlag(flags, key, normalizeValue(argv[++i]), allowDuplicates);
+        } else {
+          setFlag(flags, key, true, allowDuplicates);
+        }
       }
       continue;
     }

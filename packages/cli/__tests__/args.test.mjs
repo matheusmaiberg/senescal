@@ -43,4 +43,32 @@ describe('args parser', () => {
     assert.equal(r.json, true);
     assert.deepEqual(r.rest, ['extra']);
   });
+
+  it('flags booleanas conhecidas nao engolem o posicional numerico', () => {
+    for (const flag of ['admin', 'closes', 'no-close', 'json', 'force', 'verbose']) {
+      const r = parseArgs([`--${flag}`, '203']);
+      assert.deepEqual(r.positional, ['203'], `--${flag} deveria deixar 203 posicional`);
+      assert.equal(r.flags[flag], true, `--${flag} deveria ser true`);
+    }
+  });
+
+  it('replica o contrato lido por sync done (admin + PR posicional)', () => {
+    // done.mjs: args.flags?.admin === true && args.positional[0]
+    const r = parseArgs(['--admin', '203']);
+    assert.equal(r.flags?.admin === true, true);
+    assert.equal(r.positional[0], '203');
+  });
+
+  it('nao quebra flags que recebem valor', () => {
+    assert.equal(parseArgs(['--days', '30']).flags.days, 30);
+    assert.equal(parseArgs(['--milestone', '2']).flags.milestone, 2);
+    assert.equal(parseArgs(['--limit', '20']).flags.limit, 20);
+    // create e' de aridade variavel (titulo em sync subtasks) -> continua consumindo
+    assert.equal(parseArgs(['--create', 'TG-05 Ledger']).flags.create, 'TG-05 Ledger');
+  });
+
+  it('forma --flag=valor forca valor mesmo em flag booleana', () => {
+    assert.equal(parseArgs(['--admin=false']).flags.admin, false);
+    assert.equal(parseArgs(['--force=true']).flags.force, true);
+  });
 });
