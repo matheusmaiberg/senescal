@@ -159,3 +159,17 @@ Formato da entrada gerada:
 - Fix: detectar head em worktree e mergear SEM --delete-branch, deletando o remoto via API (gh api -X DELETE .../git/refs/heads/<branch>) + agent sync prune; nunca reportar delete-branch se nao ocorreu
 - Casa: #21
 - Verificado: sim · matheus 2026-07-20 (merge #192/#194)
+
+### [P2] gates-cmdexe-quebra-node-e-aspas — gates.mjs quebra node -e com aspas duplas aninhadas no cmd.exe (Windows)
+- Onde: packages/cli/src/github/lib/gates.mjs (spawnSync cmd.exe /d /s /c)
+- Sintoma: gate declarado como node -e "import(...).then(...)" falha com 'Unterminated string constant' no Windows — cmd.exe /c fecha a string nas aspas duplas internas; rodando o MESMO comando literal via shell POSIX (git-bash) funciona normalmente. Reproduzido na issue #212 (gate 3/3), código da issue estava correto — falso-negativo do runner.
+- Fix: gates.mjs escapar/citar corretamente para cmd.exe (ou rodar via node -e com arquivo temporário em vez de string inline, ou spawnar sem shell:true passando args como array)
+- Casa: app-layer/f1
+- Verificado: sim · matheus 2026-07-20 (issue #212, reproduzido independentemente)
+
+### [P2] no-close-issue-command — Sem comando prismanage para fechar issue (gh issue close cru)
+- Onde: ausência de github/sync/close.mjs — sync/journal só comenta, não fecha
+- Sintoma: fechar #63 como redundante (achado por análise, sem PR/merge) exigiu gh issue close cru; nenhum comando prismanage cobre esse caminho
+- Fix: novo github sync close <n> --reason <not-planned|completed> [--comment texto] — comenta via journal e fecha via gh, expondo o caminho completo
+- Casa: app-layer/f1
+- Verificado: sim · matheus 2026-07-20 (fechamento do #63)

@@ -32,6 +32,7 @@ prismanage github check queue
 | trabalhar no dir principal | worktree isolada (`agent sync start`) |
 | `rm -rf` em worktree | `prismanage agent sync remove <nome>` (node_modules é junction — rm -rf apaga o real) |
 | `github sync start N` | `prismanage agent sync start issue-N` + branch na worktree (sync start no dir principal deadlocka; fix rastreado na #164) |
+| editar `.claude/` direto (é **gerado + gitignored** — edição some no próximo sync / `git clean`) | editar o TEMPLATE em `packages/cli/templates/claude/` → `prismanage setup run claude --overwrite` (o sync é que materializa a pasta) |
 
 ## Arquitetura: onde olhar (mapa de camadas — pare de rastrear imports no escuro)
 | Camada | Path | O que faz |
