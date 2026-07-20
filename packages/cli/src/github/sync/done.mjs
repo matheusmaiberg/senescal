@@ -7,8 +7,10 @@
  *   1. Resolve o PR alvo: número de PR direto, número de ISSUE (resolve issue→PR
  *      pelo vínculo determinístico — issue #186), substring do título, ou a
  *      branch atual como fallback.
- *   2. Valida: PR aberto, mergeable, CI verde, sem CHANGES_REQUESTED
- *   3. Faz merge normal (--merge, delete branch) — squash não é permitido
+ *   2. Valida: PR aberto, mergeable, sem CHANGES_REQUESTED e CI classificado
+ *      (green merge; failed/pending bloqueiam; CI indisponível por infra/billing
+ *      ou rollup vazio exigem `--admin` explícito — nunca merge cego). Ver #187.
+ *   3. Faz merge normal (--merge, delete branch; +`--admin` sob override) — squash não é permitido
  *   4. Sincroniza master (fetch + ff-only se seguro)
  *   5. Move issue vinculada para "Done"
  *
@@ -31,7 +33,12 @@ function getPRStatus(prNumber) {
   return JSON.parse(raw);
 }
 
-export function validatePR(pr, status) {
+export function validatePR(pr, status, opts = {}) {
+  // #187: `--admin` é o override explícito do humano — permite mergear quando o
+  // CI está INDISPONÍVEL (infra/billing) ou SEM SINAL (rollup vazio). Nunca
+  // afrouxa failed/pending-normal nem o gate de docs verde.
+  const admin = opts.admin === true;
+
   // CASO 4: aceita PR OPEN (vai mergear) ou MERGED (já mergeado por
   // workflow/app — pula o merge e faz só o reconcile pós-merge).
   const action = classifyPRAction(status.state);
@@ -63,17 +70,40 @@ export function validatePR(pr, status) {
       }
     }
 
-    const failed = checks.filter((c) => c.state === 'FAILURE' || c.conclusion === 'FAILURE');
-    if (failed.length > 0) {
-      const names = failed.map((c) => c.name || c.context || 'check').join(', ');
-      return { ok: false, message: `PR #${pr.number} tem checks falhando: ${names}` };
-    }
+    // Classificação geral dos checks (#187): distingue infra-indisponível e
+    // rollup-vazio de failed/pending-normal. Substitui os filtros ad-hoc antigos.
+    const cls = classifyChecks(checks);
 
-    const pending = checks.filter((c) => c.state === 'PENDING' || c.conclusion === 'PENDING');
-    if (pending.length > 0) {
-      const names = pending.map((c) => c.name || c.context || 'check').join(', ');
-      return { ok: false, message: `PR #${pr.number} aguardando checks: ${names}` };
+    if (cls.state === 'failed') {
+      return { ok: false, message: `PR #${pr.number} tem checks falhando: ${cls.offenders.join(', ')}` };
     }
+    if (cls.state === 'pending') {
+      return { ok: false, message: `PR #${pr.number} aguardando checks: ${cls.offenders.join(', ')}` };
+    }
+    if (cls.state === 'unavailable') {
+      // CI indisponível por infra/billing (STARTUP_FAILURE/ACTION_REQUIRED/ERROR):
+      // NÃO trava eterno. Sem --admin: erro com dica; com --admin: merge manual.
+      if (!admin) {
+        return {
+          ok: false,
+          message: `PR #${pr.number}: CI indisponível (infra/billing) — checks presos: ${cls.offenders.join(', ')}`,
+          fix_hint: `CI indisponível: rode prismanage github sync done ${pr.number} --admin (override manual)`,
+        };
+      }
+      return { ok: true, action: action.action, admin: true };
+    }
+    if (cls.state === 'no-signal') {
+      // Rollup vazio: "sem check" NÃO é "aprovado". Nunca mergeia em silêncio.
+      if (!admin) {
+        return {
+          ok: false,
+          message: `PR #${pr.number}: nenhum check reportado (rollup vazio) — "sem check" não é "aprovado"`,
+          fix_hint: `Sem sinal de CI: rode prismanage github sync done ${pr.number} --admin (merge sob sua responsabilidade)`,
+        };
+      }
+      return { ok: true, action: action.action, admin: true };
+    }
+    // cls.state === 'green' → segue para o return ok normal abaixo.
   }
 
   return { ok: true, action: action.action };
@@ -248,6 +278,76 @@ function listPrsForIssueNetwork(n) {
   }));
 }
 
+// ─── Classificação de checks de CI (issue #187) ──────────────────────────────
+//
+// Dois lados do MESMO buraco vinham de não distinguir "check indisponível por
+// infra/billing" de "check que rodou e falhou/está na fila":
+//   1. Actions desligado (billing/infra) deixa o check preso em PENDING →
+//      sync done travava ETERNO e o agente caía para `gh pr merge --admin` cru.
+//   2. Rollup VAZIO ([]) passava por validatePR e o PR mergeava sem NENHUM
+//      sinal de CI — "sem check" não é "aprovado".
+// classifyChecks separa esses estados; validatePR decide (com/sem --admin).
+
+/**
+ * @typedef {object} ChecksClassification
+ * @property {'green'|'failed'|'pending'|'unavailable'|'no-signal'} state
+ * @property {string[]} offenders — nomes dos checks que motivam o estado
+ *   (vazio para green/no-signal)
+ */
+
+/**
+ * Categoriza UM item do statusCheckRollup. Aceita CheckRun (status/conclusion)
+ * e StatusContext (state). Determinística, pura.
+ * @param {object} c
+ * @returns {'success'|'failed'|'pending'|'unavailable'}
+ */
+function categorizeCheck(c) {
+  const conclusion = String(c?.conclusion ?? '').toUpperCase();
+  const state = String(c?.state ?? '').toUpperCase();
+
+  // Infra/billing indisponível: o workflow não conseguiu iniciar/rodar. NÃO é
+  // "falhou o teste" nem "fila normal" — exige override manual, não espera eterna.
+  if (conclusion === 'STARTUP_FAILURE' || conclusion === 'ACTION_REQUIRED' || conclusion === 'STALE' || state === 'ERROR') {
+    return 'unavailable';
+  }
+  // Falha real: rodou e falhou (ou cancelou/expirou) — bloqueia, resolve-se.
+  if (conclusion === 'FAILURE' || conclusion === 'TIMED_OUT' || conclusion === 'CANCELLED' || state === 'FAILURE') {
+    return 'failed';
+  }
+  // Sucesso (NEUTRAL/SKIPPED não bloqueiam).
+  if (conclusion === 'SUCCESS' || conclusion === 'NEUTRAL' || conclusion === 'SKIPPED' || state === 'SUCCESS') {
+    return 'success';
+  }
+  // Resto: QUEUED/IN_PROGRESS/WAITING/REQUESTED, state PENDING/EXPECTED, conclusion vazia.
+  return 'pending';
+}
+
+function checkName(c) {
+  return c?.name || c?.context || 'check';
+}
+
+/**
+ * Classifica o statusCheckRollup inteiro em UM estado determinístico.
+ * Precedência: failed > unavailable > pending > green. Rollup VAZIO → no-signal
+ * (sem sinal de CI — nunca tratado como aprovado). Pura, sem rede.
+ * @param {Array<object>} rollup
+ * @returns {ChecksClassification}
+ */
+export function classifyChecks(rollup) {
+  if (!Array.isArray(rollup)) {
+    throw new Error(`classifyChecks: rollup deve ser array (recebido: ${JSON.stringify(rollup)})`);
+  }
+  if (rollup.length === 0) return { state: 'no-signal', offenders: [] };
+
+  const cats = rollup.map(categorizeCheck);
+  const pick = (cat) => rollup.filter((_, i) => cats[i] === cat).map(checkName);
+
+  if (cats.includes('failed')) return { state: 'failed', offenders: pick('failed') };
+  if (cats.includes('unavailable')) return { state: 'unavailable', offenders: pick('unavailable') };
+  if (cats.includes('pending')) return { state: 'pending', offenders: pick('pending') };
+  return { state: 'green', offenders: [] };
+}
+
 export default {
   name: 'github-sync-done',
   description: 'Merge do PR (--merge, delete branch), sincroniza master e move issue para Done',
@@ -257,6 +357,8 @@ export default {
   async run(ctx) {
     const { log, paths, args } = ctx;
     const { dryRun } = args;
+    // #187: override manual — mergeia mesmo com CI indisponível/sem sinal.
+    const admin = args.flags?.admin === true;
 
     const titleQuery = args.positional[0];
     const repoRoot = paths.root;
@@ -347,15 +449,19 @@ export default {
     log.info(`Encontrado: PR #${pr.number} — "${pr.title}"`);
 
     const status = getPRStatus(pr.number);
-    const validation = validatePR(pr, status);
+    const validation = validatePR(pr, status, { admin });
     if (!validation.ok) {
       return {
         ok: false,
         message: validation.message,
-        fix_hint: 'Resolva reviews/checks antes de mergear',
+        // #187: preserva o fix_hint específico (ex.: "rode ... --admin"); só cai
+        // no genérico quando validatePR não trouxe um.
+        fix_hint: validation.fix_hint ?? 'Resolva reviews/checks antes de mergear',
       };
     }
     const action = validation.action; // 'merge' | 'reconcile'
+    // #187: merge admin quando validatePR liberou via override (CI indisponível/sem sinal).
+    const adminMerge = validation.admin === true;
 
     // Camada 2: marcadores de conflito no diff do PR (só ao mergear; reconcile já
     // passou por isso quando mergeou). Fail-open se o diff estiver indisponível.
@@ -370,18 +476,24 @@ export default {
     if (dryRun) {
       log.warn('Modo --dry-run: nenhuma ação executada');
       const isReconcile = action === 'reconcile';
+      const ciNote = adminMerge
+        ? `CI ${classifyChecks(status.statusCheckRollup ?? []).state} → merge liberado por --admin (override manual)`
+        : `CI: ${classifyChecks(status.statusCheckRollup ?? []).state}`;
       return {
         ok: true,
         dry_run: true,
         message: isReconcile
           ? `[dry-run] PR #${pr.number} já MERGED — só reconcile`
-          : `[dry-run] Mergearia PR #${pr.number} "${pr.title}"`,
+          : `[dry-run] Mergearia PR #${pr.number} "${pr.title}"${adminMerge ? ' (--admin)' : ''}`,
         details: [
           `PR #${pr.number}: ${pr.title} (state=${status.state})`,
-          isReconcile ? 'Ação: reconcile (merge já feito por workflow/app)' : 'Ação: gh pr merge --merge --delete-branch',
+          isReconcile
+            ? 'Ação: reconcile (merge já feito por workflow/app)'
+            : `Ação: gh pr merge --merge --delete-branch${adminMerge ? ' --admin' : ''}`,
+          isReconcile ? null : ciNote,
           `Sincroniza ${integ} (fetch + ff-only se seguro)`,
           'Resolve issues vinculadas (Closes #N), move board e limpa label pipeline:* órfã',
-        ],
+        ].filter(Boolean),
       };
     }
 
@@ -397,9 +509,11 @@ export default {
       }
 
       // Merge
-      log.info('Fazendo merge...');
+      log.info(adminMerge ? 'Fazendo merge (--admin, override manual)...' : 'Fazendo merge...');
       try {
-        ghCli(['pr', 'merge', String(pr.number), '--merge', '--delete-branch'], { cwd: repoRoot });
+        const mergeArgs = ['pr', 'merge', String(pr.number), '--merge', '--delete-branch'];
+        if (adminMerge) mergeArgs.push('--admin'); // #187: some com o `gh pr merge --admin` cru
+        ghCli(mergeArgs, { cwd: repoRoot });
         log.info('Merge concluído, branch deletada');
       } catch (err) {
         // gh pode sair não-zero no cleanup LOCAL (ex.: deletar a branch atual) mesmo
