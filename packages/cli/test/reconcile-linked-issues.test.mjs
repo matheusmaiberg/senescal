@@ -31,8 +31,14 @@ test('explicitLinkedIssues: closingRefs → números na ordem', () => {
   assert.deepEqual(explicitLinkedIssues({ closingRefs: [{ number: 12 }, { number: 14 }] }), [12, 14]);
 });
 
-test('explicitLinkedIssues: sem refs, fallback no head ref issue-(N)', () => {
-  assert.deepEqual(explicitLinkedIssues({ closingRefs: [], headRefName: 'feat/issue-95-x' }), [95]);
+test('explicitLinkedIssues: sem refs, fallback no head ref issue-(N) — GATED por keyword no corpo (#188)', () => {
+  // Sem bodyText (nem forceClose), o branch-fallback fica cego por padrão: NÃO move.
+  assert.deepEqual(explicitLinkedIssues({ closingRefs: [], headRefName: 'feat/issue-95-x' }), []);
+  // Com "Closes #95" no corpo, o gate abre e o branch-fallback move.
+  assert.deepEqual(
+    explicitLinkedIssues({ closingRefs: [], headRefName: 'feat/issue-95-x', bodyText: 'Closes #95' }),
+    [95],
+  );
 });
 
 test('explicitLinkedIssues: branch sem padrão issue-(N) → []', () => {
@@ -50,6 +56,96 @@ test('explicitLinkedIssues: dedupe refs repetidas', () => {
 
 test('explicitLinkedIssues: refs sem number são ignoradas', () => {
   assert.deepEqual(explicitLinkedIssues({ closingRefs: [{}, { number: 7 }] }), [7]);
+});
+
+// ─── Gate por keyword do corpo no branch-fallback (issue #188) ────────────────
+//
+// O fallback por nome de branch (issue-N) só deve tratar N como issue-a-mover
+// quando o CORPO do PR tem keyword de fechamento (Closes|Fixes|Resolves #N,
+// case-insensitive, ancorado ao N exato). Refs/Part of/menção nua NUNCA movem.
+// `--closes` força o branch-fallback cego; `--no-close` suprime.
+
+test('#188.1: só Closes em closingRefs (sem branch-fallback envolvido) → [12]', () => {
+  assert.deepEqual(explicitLinkedIssues({ closingRefs: [{ number: 12 }] }), [12]);
+});
+
+test('#188.2: Refs no corpo + branch issue-95 → [] (coração do bug)', () => {
+  assert.deepEqual(
+    explicitLinkedIssues({ closingRefs: [], headRefName: 'feat/issue-95', bodyText: 'Refs #95' }),
+    [],
+  );
+});
+
+test('#188.3: Closes no corpo + branch issue-95 → [95]', () => {
+  assert.deepEqual(
+    explicitLinkedIssues({ closingRefs: [], headRefName: 'feat/issue-95', bodyText: 'Closes #95' }),
+    [95],
+  );
+});
+
+test('#188.4: Closes #42 no corpo + branch issue-43 (Refs #43 também no corpo) → [] (não casa #43)', () => {
+  assert.deepEqual(
+    explicitLinkedIssues({
+      closingRefs: [],
+      headRefName: 'x/issue-43',
+      bodyText: 'Closes #42\nRefs #43',
+    }),
+    [],
+  );
+});
+
+test('#188.5: --no-close suprime mesmo com Closes #95 no corpo → []', () => {
+  assert.deepEqual(
+    explicitLinkedIssues({
+      closingRefs: [],
+      headRefName: 'feat/issue-95',
+      bodyText: 'Closes #95',
+      forceClose: false,
+    }),
+    [],
+  );
+});
+
+test('#188.6: --closes força o branch-fallback cego mesmo só com Refs #95 no corpo → [95]', () => {
+  assert.deepEqual(
+    explicitLinkedIssues({
+      closingRefs: [],
+      headRefName: 'feat/issue-95',
+      bodyText: 'Refs #95',
+      forceClose: true,
+    }),
+    [95],
+  );
+});
+
+test('#188.7: ancoragem do N exato — branch issue-4 vs "Closes #42" → []; branch issue-42 vs "Closes #420" → []', () => {
+  assert.deepEqual(
+    explicitLinkedIssues({ closingRefs: [], headRefName: 'x/issue-4', bodyText: 'Closes #42' }),
+    [],
+  );
+  assert.deepEqual(
+    explicitLinkedIssues({ closingRefs: [], headRefName: 'x/issue-42', bodyText: 'Closes #420' }),
+    [],
+  );
+});
+
+test('#188: keyword variantes (fix/fixed/resolve/resolved) — case-insensitive', () => {
+  assert.deepEqual(
+    explicitLinkedIssues({ closingRefs: [], headRefName: 'x/issue-7', bodyText: 'fixed #7' }),
+    [7],
+  );
+  assert.deepEqual(
+    explicitLinkedIssues({ closingRefs: [], headRefName: 'x/issue-8', bodyText: 'RESOLVES #8' }),
+    [8],
+  );
+  assert.deepEqual(
+    explicitLinkedIssues({ closingRefs: [], headRefName: 'x/issue-9', bodyText: 'fix: #9' }),
+    [9],
+  );
+});
+
+test('#188: forceClose inválido lança erro (contrato explícito)', () => {
+  assert.throws(() => explicitLinkedIssues({ closingRefs: [], forceClose: 'yes' }));
 });
 
 // ─── Regressão do FUZZY por título (SFF-010 / D-07) ───────────────────────────

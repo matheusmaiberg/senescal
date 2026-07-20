@@ -11,7 +11,7 @@
 
 import { requireToken } from '../lib/github.mjs';
 import { ghCli } from '../lib/sh.mjs';
-import { reconcileMergedPR } from '../lib/reconcile.mjs';
+import { reconcileMergedPR, resolveLinkedIssues } from '../lib/reconcile.mjs';
 import { git, gitConfig, isWorktree } from '../../lib/git.mjs';
 
 export default {
@@ -43,6 +43,15 @@ export default {
       : new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
     const search = `is:merged merged:>=${since}`;
 
+    // #188: `--closes` força o branch-fallback cego (issue-N sem keyword no
+    // corpo); `--no-close` suprime mesmo com keyword no corpo. Default
+    // (nenhuma flag): gated pela keyword de fechamento no corpo do PR.
+    const forceClose = args.flags.closes === true
+      ? true
+      : args.flags['no-close'] === true
+        ? false
+        : undefined;
+
     log.info(`Buscando PRs merged (${search}, limite ${limit})...`);
     let prs = [];
     try {
@@ -61,13 +70,25 @@ export default {
 
     if (dryRun) {
       log.warn('Modo --dry-run: nenhuma ação executada');
+      // Resolve por-PR (read-only: resolveLinkedIssues só faz `gh pr view`) para
+      // mostrar exatamente o que o gate por keyword do corpo (#188) decidiria —
+      // sem mover board nem fechar nada.
+      const perPr = [];
+      for (const pr of prs) {
+        const nums = await resolveLinkedIssues(pr.number, pr.title, { log, repoRoot, forceClose });
+        perPr.push(
+          nums.length
+            ? `PR #${pr.number}: move #${nums.join(', #')}`
+            : `PR #${pr.number}: nada a mover`,
+        );
+      }
       return {
         ok: true,
         dry_run: true,
         message: `[dry-run] Reconciliaria ${prs.length} PR(s) merged`,
         details: [
           `Busca: ${search}`,
-          ...prs.map((p) => `PR #${p.number}: ${p.title}`),
+          ...perPr,
           'Ação por PR: resolver Closes #N, mover board, limpar label pipeline:* órfã',
         ],
       };
@@ -77,7 +98,7 @@ export default {
     for (const pr of prs) {
       log.info(`--- PR #${pr.number}: ${pr.title} ---`);
       try {
-        await reconcileMergedPR(pr.number, pr.title, { log, repoRoot });
+        await reconcileMergedPR(pr.number, pr.title, { log, repoRoot, forceClose });
         reconciled++;
       } catch (err) {
         log.warn(`Falha ao reconciliar PR #${pr.number}: ${err.message}`);

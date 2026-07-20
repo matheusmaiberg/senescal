@@ -172,6 +172,11 @@ function assertPositiveInt(value, name) {
  * issue-N). Zero rede. A PRECISÃO vem do próprio explicitLinkedIssues (regex
  * exata issue-(\d+), precedência closingRefs→branch); o recall depende do
  * conjunto candidato passado pelo caller. Dedupe por número, ordem de entrada.
+ *
+ * `forceClose: true` — este é o locator issue→PR (não o gate de fechamento por
+ * keyword do corpo de #188): os candidatos aqui não trazem `body`, então o
+ * branch-fallback precisa continuar cego para preservar a resolução <N>=issue
+ * já coberta pelos testes de sync-done-resolve-pr (issue #186).
  * @param {number} issueNumber
  * @param {PrLike[]} candidates
  * @returns {PrLike[]}
@@ -183,6 +188,7 @@ export function prsClosingIssue(issueNumber, candidates) {
     const links = explicitLinkedIssues({
       closingRefs: pr?.closingIssuesReferences,
       headRefName: pr?.headRefName,
+      forceClose: true,
     });
     if (links.includes(issueNumber) && !out.some((p) => p.number === pr.number)) {
       out.push(pr);
@@ -359,6 +365,14 @@ export default {
     const { dryRun } = args;
     // #187: override manual — mergeia mesmo com CI indisponível/sem sinal.
     const admin = args.flags?.admin === true;
+    // #188: `--closes` força o branch-fallback cego (issue-N sem keyword no
+    // corpo); `--no-close` suprime mesmo com keyword no corpo. Default
+    // (nenhuma flag): gated pela keyword de fechamento no corpo do PR.
+    const forceClose = args.flags?.closes === true
+      ? true
+      : args.flags?.['no-close'] === true
+        ? false
+        : undefined;
 
     const titleQuery = args.positional[0];
     const repoRoot = paths.root;
@@ -561,7 +575,7 @@ export default {
 
     // Reconciliação pós-merge: resolve Closes #N, move board e limpa label pipeline:* órfã.
     // Extraído em lib/reconcile.mjs (reuso por sync reconcile standalone).
-    await reconcileMergedPR(pr.number, pr.title, { log, repoRoot });
+    await reconcileMergedPR(pr.number, pr.title, { log, repoRoot, forceClose });
 
     return {
       ok: true,
