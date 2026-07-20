@@ -3,11 +3,13 @@
  *
  * Comando: prismanage github check milestones
  *          prismanage github check milestones --all
+ *          prismanage github check milestones --verbose
  *          prismanage github check milestones --json
  *
  * Flags:
- *   --all   Inclui milestones fechados (default: só abertos)
- *   --json  Output JSON bruto
+ *   --all       Inclui milestones fechados (default: só abertos)
+ *   --verbose   Anexa a description completa de cada milestone (indentada)
+ *   --json      Output JSON bruto
  *
  * Destaca o milestone ativo (lido de .milestone-active.json, zero rede extra).
  * Sem filtros em jq — tudo em JS.
@@ -17,6 +19,43 @@
 
 import { requireToken } from '../lib/github.mjs';
 import { listMilestonesAsync, getActiveMilestone } from '../lib/milestones.mjs';
+
+/**
+ * Monta as linhas de exibição dos milestones (lógica pura, testável sem rede).
+ * Não-verbose: byte-idêntico ao comportamento legado. Verbose: anexa a
+ * `description` indentada (4 espaços) sob cada milestone; vazia → "(sem descrição)".
+ * @param {Array<object>} milestones — objetos REST de milestone
+ * @param {{number:number}|null} active — milestone ativo (getActiveMilestone)
+ * @param {{ verbose?: boolean }} [opts]
+ * @returns {string[]}
+ */
+export function buildMilestoneLines(milestones, active, { verbose = false } = {}) {
+  const lines = [];
+  for (const m of milestones) {
+    const open   = m.open_issues   ?? 0;
+    const closed = m.closed_issues ?? 0;
+    const total  = open + closed;
+    const pct    = total > 0 ? Math.round((closed / total) * 100) : 0;
+    const progress = total > 0 ? `${pct}% (${closed}/${total})` : 'sem issues';
+
+    const isActive  = active && active.number === m.number;
+    const activeTag = isActive ? ' [ATIVO]' : '';
+    const stateTag  = m.state === 'closed' ? ' [fechado]' : '';
+    const due       = m.due_on ? ` · due ${m.due_on.split('T')[0]}` : '';
+
+    lines.push(`#${m.number}${activeTag}${stateTag} ${m.title}${due} — ${progress}`);
+
+    if (verbose) {
+      const desc = (m.description ?? '').trim();
+      if (desc) {
+        for (const l of desc.split(/\r?\n/)) lines.push(`    ${l}`);
+      } else {
+        lines.push('    (sem descrição)');
+      }
+    }
+  }
+  return lines;
+}
 
 export default {
   name: 'github-check-milestones',
@@ -28,6 +67,7 @@ export default {
   async run({ log, args }) {
     const { flags } = args;
     const showAll = !!(flags.all ?? flags.a ?? false);
+    const verbose = !!(flags.verbose ?? flags.v ?? false);
 
     const auth = requireToken();
     if (!auth.ok) {
@@ -56,22 +96,7 @@ export default {
     }
 
     const active = getActiveMilestone();
-
-    // Calcular progresso e montar linhas
-    const lines = milestones.map(m => {
-      const open   = m.open_issues   ?? 0;
-      const closed = m.closed_issues ?? 0;
-      const total  = open + closed;
-      const pct    = total > 0 ? Math.round((closed / total) * 100) : 0;
-      const progress = total > 0 ? `${pct}% (${closed}/${total})` : 'sem issues';
-
-      const isActive = active && active.number === m.number;
-      const activeTag = isActive ? ' [ATIVO]' : '';
-      const stateTag  = m.state === 'closed' ? ' [fechado]' : '';
-      const due       = m.due_on ? ` · due ${m.due_on.split('T')[0]}` : '';
-
-      return `#${m.number}${activeTag}${stateTag} ${m.title}${due} — ${progress}`;
-    });
+    const lines = buildMilestoneLines(milestones, active, { verbose });
 
     const activeLabel = active
       ? `#${active.number} "${active.title}"`
