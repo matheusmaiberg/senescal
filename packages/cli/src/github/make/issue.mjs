@@ -15,6 +15,7 @@
  *   --assignee <user>      Override de default_assignee do config
  *   --milestone <n|texto>  Milestone por número (#N) ou substring do título
  *   --dry-run              Imprime o que seria criado, sem chamar gh
+ *   --force                Cria mesmo se já existir issue aberta com título equivalente
  */
 
 import { writeFileSync, unlinkSync, readFileSync } from 'node:fs';
@@ -25,6 +26,7 @@ import { requireToken, addItemToProject, moveToStatus } from '../lib/github.mjs'
 import { ghCli, sh } from '../lib/sh.mjs';
 import { REPO_OWNER, REPO_NAME, STATUS_OPTIONS } from '../lib/config.mjs';
 import { listMilestones, resolveMilestone, setIssueMilestone } from '../lib/milestones.mjs';
+import { findDuplicateIssues } from '../lib/issue-search.mjs';
 import { issuesConfig, issueBody } from '../../lib/issues.mjs';
 import { assertNonEmpty } from '../../lib/validation.mjs';
 
@@ -41,7 +43,7 @@ export default {
   ],
 
   async run(ctx) {
-    const { paths, args } = ctx;
+    const { paths, args, log } = ctx;
     const flags = args.flags ?? {};
     const { dryRun } = args;
 
@@ -160,6 +162,28 @@ export default {
     const auth = requireToken();
     if (!auth.ok) {
       return { ok: false, message: auth.error, fix_hint: 'Verifique auth: gh auth status' };
+    }
+
+    // ─── Guard de dedup ────────────────────────────────────────────────────────
+    // Falha make-issue-sem-dedup: antes de criar, checa se já há issue ABERTA com
+    // título equivalente (match exato normalizado). --force ignora o guard.
+    // Fail-open: se a PRÓPRIA busca falhar, NÃO bloqueia a criação (guard é
+    // assistivo, não gate duro) — só avisa no log.
+    if (!flags.force) {
+      let dups = [];
+      try {
+        dups = findDuplicateIssues(title, { state: 'open' });
+      } catch (err) {
+        log?.warn?.(`dedup: busca falhou, prosseguindo sem guard — ${err.message}`);
+      }
+      if (dups.length > 0) {
+        return {
+          ok: false,
+          message: `Issue aberta com título equivalente já existe: ${dups.map((d) => `#${d.number}`).join(', ')}`,
+          fix_hint: 'Revise o título ou use --force para criar mesmo assim.',
+          details: dups.map((d) => `#${d.number} ${d.title} — ${d.url}`),
+        };
+      }
     }
 
     // ─── Montar args do gh ─────────────────────────────────────────────────────
