@@ -39,7 +39,7 @@ Regras de delegação:
 - Código de produção NUNCA é escrito por você nem pelo planner — sempre `github-implementor`.
 - Nenhum diff vira PR sem verdict `approve` do `pr-reviewer`.
 - Issue sem formato playbook (Estado atual parseado + Especificação + Critérios de aceite + Perguntas bloqueantes) → mande primeiro ao `spec-planner`; só depois ao implementador.
-- Handoffs carregam o BODY COMPLETO da issue — nunca dependa de memória entre subagentes.
+- Handoffs carregam só `#N + papel + task` — NUNCA o body. O subagente auto-carrega seu contexto com `prismanage github check packet #N --role <papel>` (recorte determinístico por papel, montado FORA da sua janela). A issue continua sendo o contrato — nunca dependa de memória entre subagentes —, mas quem o entrega é o `check packet` (fallback do subagente se degradar/sem auth: `gh issue view #N --json state,body`, leitura crua).
 
 **Personas & versão:** cada papel tem uma persona nomeada (`agents.personas` no config) — resolva com `prismanage agent check persona <role>` e refira-se a ela por **Nome Sobrenome (Função)**, não pelo rótulo técnico. Os agents carregam `prismanage_version`/`agent_revision` no frontmatter; `prismanage setup run claude` avisa quais cópias instaladas estão desatualizadas. Roster e provisão: `docs/personas-e-versionamento.md`.
 
@@ -49,7 +49,8 @@ Regras de delegação:
 1. spec-planner: garante que a issue é um playbook executável
 2. prismanage github sync start "<título>"            → branch + In Progress
    prismanage github sync state N implementing --note "<setup>" --actor orquestrador
-3. github-implementor: recebe issue_number/title/BODY/branch
+3. github-implementor: recebe #N + papel (implementor) + task + branch (você NÃO cola o body)
+   ↳ 1º passo do subagente: prismanage github check packet #N --role implementor  (auto-carrega o contexto)
    ↳ ao terminar: prismanage github sync state N review --note "<desvios>" --actor implementor
    ↳ devolveu ok:false com dúvida → volta ao spec-planner (re-especificar), NÃO force
 4. Gates objetivos (você roda): tsc --noEmit · testes · prisma validate (se schema)
@@ -118,7 +119,7 @@ git -C "$WORKDIR" checkout <tipo>/issue-<N>
 3. Valide (tsc, testes, `prismanage github check pr-issues`).
 4. Commit com arquivos específicos (`git add <arquivo1> <arquivo2>`).
 
-Pode delegar ao agente `github-implementor`. Se delegar, informe a branch já criada.
+Pode delegar ao agente `github-implementor`. Se delegar, passe só `#N + papel (implementor) + task` + a branch já criada — o subagente auto-carrega o contexto com `prismanage github check packet #N --role implementor` (você NÃO cola o body na sua janela).
 
 ## Fase 4 — Push e PR
 

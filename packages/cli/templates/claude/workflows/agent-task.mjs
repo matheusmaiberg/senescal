@@ -7,7 +7,13 @@ export const meta = {
   ],
 }
 
-// args = { task: string, context?: string }
+// args = { task: string, context?: string, issue?: string|number, role?: string }
+//
+// Handoff determinístico (#199): quando `issue` (ref: número ou owner/repo#N) é
+// passado, o SUBAGENTE auto-carrega seu recorte de contexto POR PAPEL via
+// `prismanage github check packet <issue> --role <role>` — o body NÃO trafega
+// pela janela de quem delega. `context` (livre) é preservado como COMPLEMENTO.
+// Sem `issue`, o workflow segue funcionando só com `task`/`context` (compat).
 
 const EXECUTION_SCHEMA = {
   type: 'object',
@@ -47,8 +53,26 @@ const REVIEW_SCHEMA = {
 
 const task = args?.task
 const context = args?.context || ''
+const issueRef = args?.issue != null ? String(args.issue) : ''
+const role = args?.role || 'implementor'
 
 if (!task) throw new Error('args.task é obrigatório')
+
+// Bloco de auto-carga de contexto POR PAPEL (#199). Só entra no prompt quando há
+// `issue`: o subagente monta o contrato ele mesmo, FORA da janela do orquestrador.
+// Fallback documentado: se o comando degradar (sem auth/rede), cai no `gh issue view`.
+const packetBlock = issueRef
+  ? `## Seu contexto (carregue PRIMEIRO — é o contrato)
+
+Antes de qualquer coisa, rode para carregar o recorte determinístico do seu papel:
+\`\`\`
+prismanage github check packet ${issueRef} --role ${role}
+\`\`\`
+Esse recorte (body-playbook + spec + reviews + journal) é o contrato — implemente à risca.
+Fallback se o comando degradar (sem auth/rede, seções marcadas \`[missing]\`): \`gh issue view ${issueRef} --json state,body\`.
+
+`
+  : ''
 
 // ── Phase 1: Executor ────────────────────────────────────────────────────────
 
@@ -59,7 +83,8 @@ const execution = await agent(
   `Você é um agente de código autônomo. Sua tarefa:
 
 ${task}
-${context ? `\nContexto adicional:\n${context}\n` : ''}
+
+${packetBlock}${context ? `\nContexto adicional${issueRef ? ' (complementa o recorte acima)' : ''}:\n${context}\n` : ''}
 
 ## Instruções obrigatórias
 
@@ -102,10 +127,15 @@ log(`Arquivos: ${execution.files_changed.join(', ')}`)
 phase('Review')
 log('Bug hunter revisando implementação…')
 
+const reviewPacketBlock = issueRef
+  ? `\n**Contrato (carregue PRIMEIRO):** rode \`prismanage github check packet ${issueRef} --role pr-reviewer\` para o recorte de aceite/contexto do seu papel. Fallback se degradar: \`gh issue view ${issueRef} --json state,body\`.\n`
+  : ''
+
 const review = await agent(
   `Você é um revisor de código crítico e bug hunter. Um agente implementou esta tarefa:
 
 **Tarefa:** ${task}
+${reviewPacketBlock}
 
 **O que foi feito:**
 ${execution.summary}
