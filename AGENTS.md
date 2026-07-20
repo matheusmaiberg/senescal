@@ -46,7 +46,7 @@ prismanage github check queue
 **Regra wrapper→fonte:** toda leitura/escrita GitHub tem facade 1-arg em `lib/github.mjs` delegando à fonte multi-arg em `queries.mjs`/`mutations.mjs`. **Edite a FONTE — os wrappers propagam aos callers.** Os playbooks citam `arquivo:linha`; leia só o trecho citado, não o arquivo inteiro.
 
 ## Ciclo por issue
-`queue → playbook → worktree → implementar → gates → commit → push → pr → review → done`
+`queue → playbook → worktree → implementar → gates → commit → push → pr → review → done → análise (fim-de-issue)`
 1. `prismanage github check queue` — pegue SÓ a issue do `→ próximo:`.
 2. `gh issue view N --repo matheusmaiberg/prismanage.ai --json state,body` — o body-playbook é O contrato: tudo que você precisa está nele. (O CLI recusa issue CLOSED em `check playbook`/`sync start` desde o fix #161.)
 3. `prismanage agent sync start issue-N --task "..."` → `cd worktrees/issue-N` → `git checkout -b <tipo>/issue-N`.
@@ -55,6 +55,7 @@ prismanage github check queue
 6. `prismanage github check gates N` — tudo verde ANTES do commit.
 7. Commit Conventional (`fix(escopo): ...`, stage por arquivo) → **com cwd = worktree** (a detecção de branch é pelo cwd): `sync push` → `sync pr` → `sync state N review --note "desvios: <lista|nenhum>" --actor implementor`. Board-status e label `pipeline:*` são fontes DISTINTAS: `sync pr` move o board, mas quem sela o estado canônico é o `sync state` — rode ambos.
 8. **Merge/done: nunca você.** Exige revisor + confirmação humana.
+9. **Análise de falhas (fim-de-issue, ANTES de limpar o contexto):** revise a sessão — todo `git`/`gh` cru que você teve de rodar por falta de equivalente prismanage é um buraco na application layer. Registre cada hole novo com `prismanage tools make flaw --sev <P0|P1|P2> --slug <slug> --titulo "..." --onde "arquivo:linha" --sintoma "..." --fix "..." --casa app-layer/f1` (dedup por slug em `.prismanage/falhas.md`). Nada novo → siga. Métrica: **zero git/gh cru**.
 
 ## Papéis (assine tudo com `--actor`)
 | Papel | Faz | Nunca faz |
@@ -74,7 +75,7 @@ prismanage github check queue
 - Handoff por **ponteiro**, nunca colando conteúdo ("leia o comentário review c1 da issue #N").
 - Texto longo SEMPRE via `--body-file` (zero interpolação de shell).
 - Não re-pergunte o que o comando já respondeu; não rode checks duplicados.
-- 1 issue = 1 sessão = 1 worktree. Terminou → estado no GitHub → limpe o contexto.
+- 1 issue = 1 sessão = 1 worktree. Terminou → estado no GitHub → **análise de falhas (passo 9 do ciclo)** → limpe o contexto.
 
 ## Coordenação entre agentes (executor ↔ planejador)
 - **Canal:** `docs/agent-coordination/<agente>-relatorio-NNN.md` (untracked por padrão; consolidação em commit é opcional e periódica). Planejamento, débito técnico e arquitetura são do **planejador**; o executor aponta e pede voto.
@@ -88,4 +89,4 @@ prismanage github check queue
   - **desperdício** — tokens/tempo que um artefato melhor teria evitado
 - **Voto de replanejamento:** acione quando o playbook não cobre a realidade encontrada OU quando um trade-off novo entraria no sistema sem decisão registrada. Máx. **2 ciclos** por issue; no 3º impasse, escala ao humano.
 - **Loop:** executa → falha? classifica + reporta → planejador vota (`mantém` | `replaneja`) → executor retoma. Falha nova do CLI/fluxo NÃO se conserta inline: registre no journal da issue (`--actor implementor`) e reporte.
-- **Inventário canônico de falhas:** `docs/especificacoes/sync-fluxo-fixes/inventario.md` (versionado no repo).
+- **Inventário canônico de falhas:** `docs/especificacoes/sync-fluxo-fixes/inventario.md` (versionado no repo). Holes de **application layer** (git/gh cru sem equivalente prismanage) vão para `.prismanage/falhas.md` via `prismanage tools make flaw` (métrica app-layer/f1: zero git/gh cru).

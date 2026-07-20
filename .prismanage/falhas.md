@@ -15,19 +15,21 @@ Subagente executa (idempotente):
 5. Nada novo → não faz nada.
 
 ## Comando de append (o que o subagente roda)
+Use o plugin — dedup por slug embutido (PR #193):
 
-    cat >> .prismanage/falhas.md <<'EOF'
+    prismanage tools make flaw --sev P1 --slug <slug> --titulo "..." \
+      --onde "arquivo:linha" --sintoma "..." --fix "..." --casa app-layer/f1 --verificado "sim · <fonte>"
 
-    ### [P0] <slug> — <título>
+Formato da entrada gerada:
+
+    ### [P0|P1|P2] <slug> — <título>
     - Onde: <arquivo:linha>
     - Sintoma: <resultado errado / hole>
     - Fix: <correção>
     - Casa: <#issue / milestone>
     - Verificado: <sim|não> · <fonte/data>
-    EOF
 
-> Bootstrap com `cat >>`; alvo é `prismanage tools log-flaw` — logar falha via shell cru é,
-> ele mesmo, um hole; fechar isso é o teste do conceito.
+> `tools make flaw` substituiu o `cat >>` cru — logar falha via shell era, ele mesmo, um hole.
 
 ---
 ## Inventário
