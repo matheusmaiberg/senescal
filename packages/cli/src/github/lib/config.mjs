@@ -24,6 +24,21 @@ function isMissing(value) {
 }
 
 /**
+ * Predicado PURO não-lançante: retorna a primeira chave de repo faltante
+ * ('owner' | 'name') ou null se ambas estão preenchidas. Reusa isMissing como
+ * fonte única do que "vazio" significa. Diferente de assertRepoConfigured (que
+ * LANÇA), este serve consumidores que retornam resultado estruturado.
+ * @param {*} owner
+ * @param {*} name
+ * @returns {'owner'|'name'|null}
+ */
+export function repoConfigMissing(owner, name) {
+  if (isMissing(owner)) return 'owner';
+  if (isMissing(name)) return 'name';
+  return null;
+}
+
+/**
  * Fail-loud LAZY para campos de githubProject: chame no ponto de uso (nao no
  * top-level do modulo). Lanca so quando o valor e realmente necessario e falta.
  * @param {string} key

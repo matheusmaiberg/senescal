@@ -10,7 +10,28 @@
 
 import { requireToken } from '../lib/github.mjs';
 import { ghCli } from '../lib/sh.mjs';
-import { REPO_OWNER, REPO_NAME } from '../lib/config.mjs';
+import { REPO_OWNER, REPO_NAME, repoConfigMissing } from '../lib/config.mjs';
+
+/**
+ * Guard PURO de config de repo. Devolve o resultado estruturado (ok:false) com
+ * fix_hint apontando para .prismanage/config.json QUANDO owner/name faltam; ou
+ * null para o run() seguir para o `gh project list`. Exportado só para teste.
+ * @param {*} owner
+ * @param {*} name
+ * @returns {{ok:false,message:string,fix_hint:string,details:string[]}|null}
+ */
+export function repoConfigGuard(owner, name) {
+  const missing = repoConfigMissing(owner, name);
+  if (!missing) return null;
+  return {
+    ok: false,
+    message: `Repositório não configurado: repo.${missing} vazio em .prismanage/config.json`,
+    fix_hint: 'Preencha repo.owner e repo.name em .prismanage/config.json (rode: prismanage setup check github)',
+    details: [
+      `repo.${missing} está vazio — sem isso "gh project list --owner" falha por config, não por permissão`,
+    ],
+  };
+}
 
 export default {
   name: 'github-check-status',
@@ -32,6 +53,9 @@ export default {
         details: ['gh auth token falhou — CLI não autenticada'],
       };
     }
+
+    const guard = repoConfigGuard(REPO_OWNER, REPO_NAME);
+    if (guard) return guard;
 
     log.info('Buscando status do projeto...');
 
