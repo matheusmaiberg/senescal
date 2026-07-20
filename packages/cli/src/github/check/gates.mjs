@@ -23,15 +23,20 @@ const GATE_TIMEOUT_MS = 300_000; // tsc/testes podem demorar
 // Denylist determinística de mutação — gate declarado errado falha ANTES de rodar.
 const FORBIDDEN = /\b(migrate\s+dev(?!\s+--create-only)|git\s+(add|commit|push|reset|checkout)|rm\s|del\s|prisma\s+db\s+push)\b/;
 
-function runGate(command, cwd) {
-  // Execução via shell do SO (comando vem de issue revisada por humano/planner,
-  // no repositório do próprio usuário — mesmo trust boundary do pre-commit hook).
-  const isWin = process.platform === 'win32';
-  const result = spawnSync(
-    isWin ? 'cmd.exe' : 'sh',
-    isWin ? ['/d', '/s', '/c', command] : ['-c', command],
-    { cwd, encoding: 'utf-8', timeout: GATE_TIMEOUT_MS },
-  );
+export function runGate(command, cwd) {
+  // Comando declarado NA issue (revisado por humano/planner, no repo do próprio
+  // usuário — mesmo trust boundary do pre-commit). Delegamos a seleção do shell e
+  // o quoting ao Node core via `shell: true`: no Windows o Node roda
+  // `%ComSpec% /d /s /c "<command>"` COM windowsVerbatimArguments — o wrap de
+  // aspas externas + verbatim é justamente o que o spawn manual de cmd.exe NÃO
+  // fazia, causando o falso-negativo "Unterminated string constant" em
+  // `node -e "…\"…\"…"`. No POSIX vira `/bin/sh -c <command>`, idêntico ao anterior.
+  const result = spawnSync(command, {
+    cwd,
+    encoding: 'utf-8',
+    timeout: GATE_TIMEOUT_MS,
+    shell: true,
+  });
   const out = `${result.stdout ?? ''}${result.stderr ?? ''}`.trim();
   return { ok: result.status === 0 && !result.error && !result.signal, status: result.status, out };
 }
