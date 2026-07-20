@@ -84,7 +84,7 @@ const execution = await agent(
 
 ${task}
 
-${packetBlock}${context ? `\nContexto adicional (complementa o recorte acima):\n${context}\n` : ''}
+${packetBlock}${context ? `\nContexto adicional${issueRef ? ' (complementa o recorte acima)' : ''}:\n${context}\n` : ''}
 
 ## Instruções obrigatórias
 
