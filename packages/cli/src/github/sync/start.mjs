@@ -78,6 +78,53 @@ export function issueWorktreeName(issueNumber) {
   return `issue-${issueNumber}`;
 }
 
+/**
+ * Estabelece a branch da issue conforme o modo detectado (worktree-first vs in-place).
+ * Fonte ÚNICA da criação de branch do sync start (DRY) — consumida pelos modos
+ * NUMÉRICO e DRAFT. Worktree-first: reusa worktree existente da branch OU provisiona
+ * uma isolada (issueWorktreeName). In-place: reusa worktree existente OU faz
+ * checkout -b no dir principal (fallback: checkout se a branch já existe).
+ * @param {object} ctx
+ * @param {{ mode:'worktree'|'in-place', branch:string, issueNumber:number, issueTitle:string, repoRoot:string }} args
+ * @returns {Promise<{ ok:true, worktreePath:string|null } | { ok:false, message:string, fix_hint?:string }>}
+ */
+export async function establishBranch(ctx, { mode, branch, issueNumber, issueTitle, repoRoot }) {
+  const { log } = ctx;
+  const existingWt = findWorktreeForBranch(repoRoot, branch);
+  if (existingWt && resolve(existingWt.path) !== resolve(repoRoot)) {
+    log.info(`Branch ${branch} já está na worktree ${existingWt.path} — reusando (sem novo checkout).`);
+    return { ok: true, worktreePath: existingWt.path };
+  }
+  if (mode === 'worktree') {
+    const provisionResult = await provisionWorktree(ctx, {
+      name: issueWorktreeName(issueNumber),
+      branch,
+      task: issueTitle,
+      noEnv: false,
+      noNodeModules: false,
+      install: false,
+    });
+    if (!provisionResult.ok) {
+      return {
+        ok: false,
+        message: provisionResult.message,
+        fix_hint: provisionResult.fix_hint || 'Corrija o erro ou use --here para forçar o modo in-place',
+      };
+    }
+    log.info(`Worktree criada em ${provisionResult.path}`);
+    return { ok: true, worktreePath: provisionResult.path };
+  }
+  // in-place (comportamento original)
+  log.info(`Criando branch: ${branch}`);
+  try {
+    git(['checkout', '-b', branch], { cwd: repoRoot });
+  } catch {
+    log.warn(`Branch ${branch} já existe, fazendo checkout`);
+    git(['checkout', branch], { cwd: repoRoot });
+  }
+  return { ok: true, worktreePath: null };
+}
+
 export default {
   name: 'github-sync-start',
   description: 'Inicia trabalho: draft (título) vira issue real, ou issue existente (#N) ganha branch + estado',
@@ -207,53 +254,12 @@ export default {
         };
       }
 
-      // ── Worktree-first vs in-place ───────────────────────────────────────────
-      // Worktree-first (mode='worktree'): provisiona worktree isolada.
-      // In-place (mode='in-place'): fluxo atual (checkout no dir principal).
-      if (mode === 'worktree') {
-        // Reusa worktree existente se a branch já estiver com checkout
-        const existingWt = findWorktreeForBranch(repoRoot, branch);
-        if (existingWt && resolve(existingWt.path) !== resolve(repoRoot)) {
-          log.info(`Branch ${branch} já está na worktree ${existingWt.path} — reusando (sem novo checkout).`);
-        } else {
-          // Provisiona worktree isolada
-          const wtName = issueWorktreeName(issue.number);
-          const provisionResult = await provisionWorktree(ctx, {
-            name: wtName,
-            branch,
-            task: issue.title,
-            noEnv: false,
-            noNodeModules: false,
-            install: false,
-          });
-
-          if (!provisionResult.ok) {
-            return {
-              ok: false,
-              message: provisionResult.message,
-              fix_hint: provisionResult.fix_hint || 'Corrija o erro ou use --here para forçar o modo in-place',
-            };
-          }
-
-          log.info(`Worktree criada em ${provisionResult.path}`);
-        }
-      } else {
-        // Modo in-place (comportamento original)
-        // Worktree-aware: se a branch já está com checkout numa OUTRA worktree (ex.:
-        // aberta via `agent sync start`), NÃO faça checkout aqui — git recusa a mesma
-        // branch em 2 worktrees. Reusa a worktree existente.
-        const existingWt = findWorktreeForBranch(repoRoot, branch);
-        if (existingWt && resolve(existingWt.path) !== resolve(repoRoot)) {
-          log.info(`Branch ${branch} já está na worktree ${existingWt.path} — reusando (sem novo checkout).`);
-        } else {
-          log.info(`Criando branch: ${branch}`);
-          try {
-            git(['checkout', '-b', branch], { cwd: repoRoot });
-          } catch {
-            log.warn(`Branch ${branch} já existe, fazendo checkout`);
-            git(['checkout', branch], { cwd: repoRoot });
-          }
-        }
+      // ── Worktree-first vs in-place (fonte única: establishBranch) ─────────────
+      const established = await establishBranch(ctx, {
+        mode, branch, issueNumber: issue.number, issueTitle: issue.title, repoRoot,
+      });
+      if (!established.ok) {
+        return { ok: false, message: established.message, fix_hint: established.fix_hint };
       }
 
       log.info('Marcando estado: pipeline:implementing');
@@ -334,7 +340,9 @@ export default {
           `Criar issue real: "${draft.title}"`,
           `Adicionar ao projeto #${PROJECT_NUMBER}`,
           `Mover para "In Progress", setar Type e Start Date (${today})`,
-          `Criar branch: <type>/issue-<N> (apos criar issue)`,
+          mode === 'worktree'
+            ? `Worktree isolada: worktrees/issue-<N> (apos criar issue) — implemente LÁ`
+            : `Criar branch: <type>/issue-<N> (apos criar issue)`,
         ],
       };
     }
@@ -411,13 +419,14 @@ export default {
     // 7. Setar Start Date
     await setDate(itemId, START_DATE_FIELD_ID, today);
 
-    // 8. Criar ou fazer checkout da branch <type>/issue-<N>
-    log.info(`Criando branch: ${branchName}`);
-    try {
-      git(['checkout', '-b', branchName], { cwd: repoRoot });
-    } catch {
-      log.warn(`Branch ${branchName} já existe, fazendo checkout`);
-      git(['checkout', branchName], { cwd: repoRoot });
+    // 8. Estabelecer a branch conforme o modo (worktree-first vs in-place) —
+    //    MESMA lógica do caminho numérico (establishBranch). Corrige o vazamento
+    //    do invariante worktree-first no modo draft.
+    const established = await establishBranch(ctx, {
+      mode, branch: branchName, issueNumber: Number(issueNumber), issueTitle: draft.title, repoRoot,
+    });
+    if (!established.ok) {
+      return { ok: false, message: established.message, fix_hint: established.fix_hint };
     }
 
     const milestoneDetail = activeMilestone
@@ -439,6 +448,7 @@ export default {
         `Status: In Progress`,
         milestoneDetail,
         switchWarning,
+        established.worktreePath ? `Worktree isolada: ${established.worktreePath} — implemente LÁ (cwd nessa worktree)` : null,
         `Próximo: Implementar, commitar, depois rode: prismanage github sync pr <titulo>`,
       ].filter(Boolean),
     };

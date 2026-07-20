@@ -48,6 +48,20 @@ export function validateName(name) {
   return null;
 }
 
+/**
+ * Canonicaliza o nome de um agente para casar com a convenção `issue-<N>` do
+ * fluxo github. `parseIssueNumberFromBranch` (github/sync/pr.mjs) exige o literal
+ * "issue-" na branch, e `issueWorktreeName` gera "issue-<N>". Um nome PURAMENTE
+ * numérico ("42") vira "issue-42"; qualquer outro nome passa intacto.
+ * Pura e idempotente: canonicalAgentName("issue-42") === "issue-42".
+ * @param {string} name
+ * @returns {string}
+ */
+export function canonicalAgentName(name) {
+  const s = String(name ?? '').trim();
+  return /^\d+$/.test(s) ? `issue-${s}` : name;
+}
+
 // ── Caminhos ─────────────────────────────────────────────────────────────────
 
 /**
