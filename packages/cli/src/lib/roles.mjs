@@ -193,27 +193,3 @@ export function project(specs, fields) {
   }
   return out;
 }
-
-/**
- * Como `project()`, mas mantém só os papéis cuja projeção tem TODOS os campos
- * de `fields` presentes — papel com algum campo ausente é OMITIDO do
- * resultado. Fonte única do invariante "projeção completa" reutilizado por
- * `lib/roster.mjs`, `github/lib/actors.mjs` e `lib/context/render.mjs`
- * (TG-03) para reproduzir a divergência de membership dos 3 frozen objects
- * pré-refactor (ex.: `humano` sem `color` fica fora de ROSTER;
- * `test-author`/`quality-gate` sem `model` ficam fora de ACTORS).
- *
- * @param {Readonly<Record<string, Readonly<RoleSpec>>>} specs
- * @param {string[]} fields
- * @returns {Record<string, Record<string, unknown>>}
- */
-export function projectComplete(specs, fields) {
-  const projected = project(specs, fields);
-  const out = {};
-  for (const [role, picked] of Object.entries(projected)) {
-    if (fields.every((field) => Object.prototype.hasOwnProperty.call(picked, field))) {
-      out[role] = picked;
-    }
-  }
-  return out;
-}
