@@ -145,3 +145,17 @@ Formato da entrada gerada:
 - Fix: check ears tolera milestone bug-driven (sem EARS) sem reportar como falha
 - Casa: app-layer/f1
 - Verificado: sim · dogfood 2026-07-19
+
+### [P1] sync-sem-retarget-base-pr — sem comando p/ retargetar base de PR (stacked) -> gh api cru
+- Onde: packages/cli/src/github/sync/pr.mjs
+- Sintoma: retargetar a base de um PR (empilhar/desempilhar) exige gh api -X PATCH repos/O/R/pulls/N -f base=<ref> cru; gh pr edit --base quebra em GraphQL 'Projects classic deprecado'. Sem equivalente prismanage.
+- Fix: github sync pr --base <ref> (ou github pr retarget <N>) via REST PATCH; ou o sync done do PR-base deletar o remoto p/ o GitHub re-apontar dependentes sozinho
+- Casa: #21
+- Verificado: sim · matheus 2026-07-20 (stacked PR #194)
+
+### [P1] sync-done-delete-branch-worktree — sync done reporta delete-branch mas deixa branch remoto orfao em worktree (Windows)
+- Onde: packages/cli/src/github/sync/done.mjs:238
+- Sintoma: com head branch em worktree (Windows), gh pr merge --delete-branch falha no delete local ('used by worktree') e NAO deleta o remoto; sync done reporta 'merged (--merge, delete-branch)' mas o branch remoto sobra orfao — e PRs empilhados nele nao re-apontam a base sozinhos.
+- Fix: detectar head em worktree e mergear SEM --delete-branch, deletando o remoto via API (gh api -X DELETE .../git/refs/heads/<branch>) + agent sync prune; nunca reportar delete-branch se nao ocorreu
+- Casa: #21
+- Verificado: sim · matheus 2026-07-20 (merge #192/#194)
