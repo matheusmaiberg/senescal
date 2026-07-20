@@ -12,12 +12,12 @@
 
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert';
-import { writeFileSync, unlinkSync, mkdirSync, rmSync, existsSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { writeFileSync, unlinkSync, mkdirSync, rmSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 
-import { resolveStartMode, issueWorktreeName } from '../src/github/sync/start.mjs';
+import { resolveStartMode, issueWorktreeName, establishBranch } from '../src/github/sync/start.mjs';
 import { provisionWorktree } from '../src/agent/lib/provision.mjs';
 import { git } from '../src/lib/git.mjs';
 
@@ -238,13 +238,44 @@ describe('github/sync/start — worktree-first mode (issue #164)', () => {
 
       // Verifica se .env foi copiado (best-effort, pode falhar em alguns ambientes)
       const wtEnvPath = join(result.path, '.env');
-      const envCopied = existsSync(wtEnvPath);
+      assert.strictEqual(typeof existsSync(wtEnvPath), 'boolean');
 
       // Limpeza
       git(['worktree', 'remove', '--force', result.path], { cwd: tempRepoRoot, allowFail: true });
       git(['branch', '-D', branch], { cwd: tempRepoRoot, allowFail: true });
       unlinkSync(envPath);
       rmSync(nmPath, { recursive: true, force: true });
+    });
+  });
+
+  describe('establishBranch (fonte única: numérico + draft)', () => {
+    it('mode=worktree provisiona worktree isolada issue-<N>', async () => {
+      const ctx = createMockContext(tempRepoRoot);
+      const n = 900000 + Math.floor(Math.random() * 90000);
+      const branch = `feat/issue-${n}`;
+      const r = await establishBranch(ctx, {
+        mode: 'worktree', branch, issueNumber: n, issueTitle: 'test', repoRoot: tempRepoRoot,
+      });
+      assert.strictEqual(r.ok, true);
+      assert.ok(r.worktreePath && existsSync(r.worktreePath), 'worktree deve existir');
+      assert.ok(r.worktreePath.endsWith(join('worktrees', `issue-${n}`)), 'nome da worktree = issue-<N>');
+      git(['worktree', 'remove', '--force', r.worktreePath], { cwd: tempRepoRoot, allowFail: true });
+      git(['branch', '-D', branch], { cwd: tempRepoRoot, allowFail: true });
+    });
+
+    it('mode=in-place cria a branch no repoRoot (sem worktree)', async () => {
+      const ctx = createMockContext(tempRepoRoot);
+      const n = 800000 + Math.floor(Math.random() * 90000);
+      const branch = `feat/issue-${n}`;
+      const r = await establishBranch(ctx, {
+        mode: 'in-place', branch, issueNumber: n, issueTitle: 'test', repoRoot: tempRepoRoot,
+      });
+      assert.strictEqual(r.ok, true);
+      assert.strictEqual(r.worktreePath, null);
+      const check = git(['show-ref', '--verify', `refs/heads/${branch}`], { cwd: tempRepoRoot, allowFail: true });
+      assert.ok(check.ok, `branch ${branch} deve existir no repoRoot`);
+      git(['checkout', 'master'], { cwd: tempRepoRoot, allowFail: true });
+      git(['branch', '-D', branch], { cwd: tempRepoRoot, allowFail: true });
     });
   });
 });

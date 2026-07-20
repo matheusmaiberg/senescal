@@ -21,14 +21,13 @@
 
 import { existsSync, readFileSync } from 'node:fs';
 import nodePath from 'node:path';
-import { join } from 'node:path';
 import {
   agentConfig,
   validateName,
+  canonicalAgentName,
   branchName,
   worktreePath,
   branchExists,
-  git,
   requireDetachedMain,
 } from '../lib/worktree.mjs';
 import { specsConfig } from '#lib/specs';
@@ -115,11 +114,11 @@ export default {
   supports_dry_run: true,
 
   async run(ctx) {
-    const { paths, args, log } = ctx;
+    const { args } = ctx;
     const { dryRun, flags } = args;
-    const name = args.positional[0];
+    const rawName = args.positional[0];
 
-    const nameErr = validateName(name);
+    const nameErr = validateName(rawName);
     if (nameErr) {
       return {
         ok: false,
@@ -127,6 +126,11 @@ export default {
         fix_hint: 'Uso: prismanage agent sync start <nome> [--base <ref>] [--task "descrição"] [--no-sync]',
       };
     }
+
+    // Canonicaliza um nome puramente numérico ("42" → "issue-42") ANTES de derivar
+    // branch/wtPath/registry — mantém os três consistentes e faz a branch casar com
+    // parseIssueNumberFromBranch (github sync pr). Ver canonicalAgentName.
+    const name = canonicalAgentName(rawName);
 
     const force = args.flags?.force === true;
 
@@ -182,6 +186,7 @@ export default {
           task ? `Tarefa: ${task}` : 'Sem descrição de tarefa',
           feature ? `Spec: docs/especificacoes/${feature}/ (${specOwner ? `owner="${specOwner}"` : 'owner padrão'}; ${specPrefix ? `prefix="${specPrefix}"` : 'prefix padrão'}; branch="${branch}")` : null,
           doInstall ? 'pnpm install --prefer-offline (+ prisma generate se schema existir)' : null,
+          name !== rawName ? `Nome numérico "${rawName}" normalizado para "${name}" (compatível com github sync pr)` : null,
         ].filter(Boolean),
       };
     }
@@ -247,6 +252,7 @@ export default {
         `Branch: ${branch} (base ${base})`,
         task ? `Tarefa: ${task}` : null,
         ...extraDetails,
+        name !== rawName ? `Nome normalizado: "${rawName}" → "${name}" (branch ${branch} casa com parseIssueNumberFromBranch)` : null,
         'Próximo: abra uma aba do Claude Code com cwd nessa worktree e trabalhe isolado.',
         'Acompanhe colisões com os outros agentes: prismanage agent check status --json',
       ].filter(Boolean),
