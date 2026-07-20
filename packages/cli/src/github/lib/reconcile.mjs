@@ -16,12 +16,14 @@
 
 import {
   findProjectItemForPR,
+  findProjectItemForIssue,
   ensureProjectItemForIssue,
   moveToStatus,
   clearPipelineState,
 } from './github.mjs';
 import { ghCli } from './sh.mjs';
 import { STATUS_OPTIONS } from './config.mjs';
+import { pipelineStateOf } from './playbook.mjs';
 
 const CLOSING_KEYWORDS = 'close[sd]?|fix(?:e[sd])?|resolve[sd]?';
 
@@ -156,4 +158,73 @@ export async function reconcileMergedPR(prNumber, prTitle, { log, repoRoot, forc
   }
 
   return { firstIssueNumber };
+}
+
+/**
+ * PURA — sem rede. Dada uma lista de issues (vindas de `gh issue list --state
+ * closed`), retorna as que ainda carregam label pipeline:* órfã. Reusa
+ * pipelineStateOf (DRY: fonte única do prefixo `pipeline:` — playbook.mjs).
+ * @param {Array<{ number: number, title?: string, state?: string, labels?: Array<{ name: string }> }>} issues
+ * @returns {Array<{ number: number, title: string, pipelineState: string }>}
+ */
+export function orphanPipelineClosedIssues(issues) {
+  const out = [];
+  for (const it of issues ?? []) {
+    if (!it || typeof it.number !== 'number') continue;
+    // Guarda defensiva: só CLOSED (o gh já filtra por --state closed; toleramos
+    // 'CLOSED'/'closed' sem depender do casing do gh).
+    if (String(it.state ?? 'closed').toLowerCase() !== 'closed') continue;
+    const st = pipelineStateOf((it.labels ?? []).map((l) => l.name));
+    if (st) out.push({ number: it.number, title: it.title ?? '', pipelineState: st });
+  }
+  return out;
+}
+
+/**
+ * Cura o board drift FORA da janela de PRs merged: varre issues CLOSED com label
+ * pipeline:* órfã, limpa a label (clearPipelineState) e move o item do board para
+ * Done SE ele existir (find-only — nunca ADD). Independente de --days/PR. Cobre
+ * close manual ou PR de merge antigo (SFF-001: detecção já existe em check
+ * context; esta é a cura). Best-effort por issue (erro de uma não aborta as demais).
+ * @param {{ log: object, dryRun?: boolean, limit?: number }} opts
+ * @returns {Promise<{ scanned: number, orphans: number, cured: number, moved: number,
+ *   items: Array<{ number: number, pipelineState: string, removed: string[], boardMoved: boolean }> }>}
+ */
+export async function reconcileClosedPipelineIssues({ log, dryRun = false, limit = 200 }) {
+  const raw = ghCli(['issue', 'list', '--state', 'closed', '--json', 'number,title,state,labels', '--limit', String(limit)]);
+  const issues = raw ? JSON.parse(raw) : [];
+  const orphans = orphanPipelineClosedIssues(issues);
+
+  const items = [];
+  let cured = 0;
+  let moved = 0;
+
+  for (const o of orphans) {
+    if (dryRun) {
+      items.push({ number: o.number, pipelineState: o.pipelineState, removed: [], boardMoved: false });
+      continue;
+    }
+    // 1. Cura primária: remover label pipeline:* órfã (estado terminal = CLOSED — D-04).
+    let removed = [];
+    try {
+      ({ removed } = clearPipelineState(o.number));
+      if (removed.length) { cured++; log.info(`#${o.number}: label ${removed.join(', ')} removida (CLOSED, pipeline:${o.pipelineState} órfã)`); }
+    } catch (err) {
+      log.warn(`Não foi possível limpar pipeline:* da #${o.number}: ${err.message}`);
+    }
+    // 2. Cura de board (best-effort, FIND-ONLY): move p/ Done se o item existir.
+    let boardMoved = false;
+    try {
+      const item = findProjectItemForIssue(o.number);
+      await moveToStatus(item.itemId, STATUS_OPTIONS.done);
+      boardMoved = true;
+      moved++;
+      log.info(`#${o.number}: item do board movido para Done`);
+    } catch (err) {
+      log.info(`#${o.number}: fora do board (ou já Done) — só a label foi curada [${err.message}]`);
+    }
+    items.push({ number: o.number, pipelineState: o.pipelineState, removed, boardMoved });
+  }
+
+  return { scanned: issues.length, orphans: orphans.length, cured, moved, items };
 }

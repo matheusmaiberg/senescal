@@ -2,21 +2,26 @@
  * github/sync/reconcile.mjs — Varre PRs merged recentemente e reconcilia
  *
  * Comando: prismanage github sync reconcile [--days N | --since YYYY-MM-DD] [--limit N]
+ *          prismanage github sync reconcile --closed-issues [--limit N]
  *
  * Para cada PR merged no período, roda a reconciliação pós-merge (resolve
  * Closes #N, move board, limpa label pipeline:* órfã) e sincroniza a branch de
  * integração. Útil quando o merge veio por workflow/app de auto-merge e o sync
  * done não acompanhou — fecha o ciclo do CASO 5.
+ *
+ * O modo `--closed-issues` é ortogonal ao scan por --days: cura o board drift
+ * FORA da janela de PRs merged (issue CLOSED com label pipeline:* órfã — close
+ * manual ou PR de merge antigo). Ver `reconcileClosedPipelineIssues` (lib).
  */
 
 import { requireToken } from '../lib/github.mjs';
 import { ghCli } from '../lib/sh.mjs';
-import { reconcileMergedPR, resolveLinkedIssues } from '../lib/reconcile.mjs';
+import { reconcileMergedPR, resolveLinkedIssues, reconcileClosedPipelineIssues } from '../lib/reconcile.mjs';
 import { git, gitConfig, isWorktree } from '../../lib/git.mjs';
 
 export default {
   name: 'github-sync-reconcile',
-  description: 'Varre PRs merged recentemente e reconcilia (resolve Closes #N, move board, limpa pipeline:* órfã)',
+  description: 'Varre PRs merged recentemente e reconcilia (resolve Closes #N, move board, limpa pipeline:* órfã); --closed-issues cura fora da janela',
   when: ['manual'],
   supports_dry_run: true,
 
@@ -27,6 +32,41 @@ export default {
     const auth = requireToken();
     if (!auth.ok) {
       return { ok: false, message: auth.error, fix_hint: 'Execute: gh auth login' };
+    }
+
+    // --closed-issues: cura o board drift FORA da janela de PRs (issue CLOSED com
+    // label pipeline:* órfã — close manual ou PR de merge antigo). Modo ORTOGONAL
+    // ao scan de PRs merged: roda e retorna, sem tocar no caminho por --days nem na
+    // sincronização de branch.
+    if (args.flags['closed-issues'] === true) {
+      const limit = args.flags.limit ? Number(args.flags.limit) : 200;
+      if (!Number.isFinite(limit) || limit <= 0) {
+        return { ok: false, message: `--limit inválido: "${args.flags.limit}"`, fix_hint: 'Ex.: prismanage github sync reconcile --closed-issues --limit 200' };
+      }
+      log.info(`Varrendo issues CLOSED com label pipeline:* órfã (limite ${limit})...`);
+      const res = await reconcileClosedPipelineIssues({ log, dryRun, limit });
+      if (res.orphans === 0) {
+        return { ok: true, message: 'Nenhuma issue CLOSED com pipeline:* órfã', details: [`Varridas: ${res.scanned} closed`] };
+      }
+      if (dryRun) {
+        return {
+          ok: true,
+          dry_run: true,
+          message: `[dry-run] Curaria ${res.orphans} issue(s) CLOSED com pipeline:* órfã`,
+          details: [
+            `Varridas: ${res.scanned} closed`,
+            ...res.items.map((i) => `#${i.number}: remover pipeline:${i.pipelineState} + mover board→Done (se no board)`),
+          ],
+        };
+      }
+      return {
+        ok: true,
+        message: `${res.cured} label(s) pipeline:* órfã(s) removida(s); ${res.moved} item(ns) movido(s) p/ Done`,
+        details: [
+          `Varridas: ${res.scanned} closed · órfãs: ${res.orphans}`,
+          ...res.items.map((i) => `#${i.number}: ${i.removed.length ? `−${i.removed.join(',')}` : 'sem label'}${i.boardMoved ? ' · board→Done' : ''}`),
+        ],
+      };
     }
 
     const repoRoot = paths.root;
