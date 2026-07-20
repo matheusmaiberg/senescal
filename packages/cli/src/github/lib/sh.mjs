@@ -15,6 +15,16 @@ import { memoizeSync } from '#lib/cache';
 
 const DEFAULT_TIMEOUT_MS = 30_000;
 
+/**
+ * `git push` pode disparar hooks locais pre-push pesados (lint/build/test) nos
+ * repos consumidores — timeout maior que o default para não abortar um push
+ * legítimo que só está esperando o hook terminar. Ver issue
+ * groufy/fimdatrilha.com.br#793 (~101s de pre-push > 30s de DEFAULT_TIMEOUT_MS
+ * levou a ETIMEDOUT classificado como transiente, com retry 3x igualmente
+ * insuficiente).
+ */
+export const PUSH_TIMEOUT_MS = 180_000;
+
 // ─── profile ──────────────────────────────────────────────────────────────────
 
 const PROFILE = process.env.PRISMANAGE_PROFILE === '1';

@@ -12,7 +12,7 @@
  *   - Retorna resultado estruturado em JSON via --json
  */
 
-import { getCurrentBranch, sh } from '../lib/sh.mjs';
+import { getCurrentBranch, sh, PUSH_TIMEOUT_MS } from '../lib/sh.mjs';
 import { REPO_OWNER, REPO_NAME } from '../lib/config.mjs';
 
 export default {
@@ -57,7 +57,7 @@ export default {
     log.info(`Push da branch: ${branch}${isFirstPush ? ' (primeiro push)' : ''}`);
 
     try {
-      sh('git', ['push', '-u', 'origin', branch], { cwd: paths.root });
+      sh('git', ['push', '-u', 'origin', branch], { cwd: paths.root, timeout: PUSH_TIMEOUT_MS });
     } catch (err) {
       return {
         ok: false,

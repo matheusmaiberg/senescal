@@ -26,7 +26,7 @@ import {
   addItemToProject,
 } from '../lib/github.mjs';
 
-import { getCurrentBranch, sh } from '../lib/sh.mjs';
+import { getCurrentBranch, sh, PUSH_TIMEOUT_MS } from '../lib/sh.mjs';
 
 import { STATUS_OPTIONS, PROJECT_NUMBER } from '../lib/config.mjs';
 import { assertNonEmpty } from '../../lib/validation.mjs';
@@ -218,7 +218,7 @@ export default {
 
     // Push
     log.info(`Push da branch: ${branch}`);
-    sh('git', ['push', '-u', 'origin', branch], { cwd: repoRoot });
+    sh('git', ['push', '-u', 'origin', branch], { cwd: repoRoot, timeout: PUSH_TIMEOUT_MS });
 
     // Criar PR com body via arquivo temporário (evita injection)
     log.info('Criando pull request...');

@@ -12,6 +12,7 @@
 
 import { git } from '../../lib/git.mjs';
 import { requireToken } from '../lib/github.mjs';
+import { PUSH_TIMEOUT_MS } from '../lib/sh.mjs';
 
 const SKIP = new Set(['origin/master', 'origin/HEAD', 'origin/preview']);
 
@@ -103,7 +104,7 @@ export default {
 
     for (const { branchName, reason } of toDelete) {
       log.info(`Deletando ${branchName} (${reason})...`);
-      const result = git(['push', 'origin', '--delete', branchName], { cwd: root, allowFail: true });
+      const result = git(['push', 'origin', '--delete', branchName], { cwd: root, allowFail: true, timeout: PUSH_TIMEOUT_MS });
       if (result.ok) {
         deleted.push(branchName);
       } else {

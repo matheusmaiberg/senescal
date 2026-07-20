@@ -24,7 +24,7 @@ import { tmpdir } from 'node:os';
 import { join, basename } from 'node:path';
 
 import { requireToken, addItemToProject, findIssueWithMetadata } from '../lib/github.mjs';
-import { getCurrentBranch, sh } from '../lib/sh.mjs';
+import { getCurrentBranch, sh, PUSH_TIMEOUT_MS } from '../lib/sh.mjs';
 import { resolveFeatureDir, parseFrontmatter } from '#lib/specs';
 import { getActiveMilestone, setMilestone } from '../lib/milestones.mjs';
 import { parsePrNumber, parseTasksForPR, choosePRMilestone } from '../lib/sync-helpers.mjs';
@@ -165,7 +165,7 @@ export default {
 
     // 5. Push
     log.info(`Push da branch: ${branch}`);
-    sh('git', ['push', '-u', 'origin', branch], { cwd: repoRoot });
+    sh('git', ['push', '-u', 'origin', branch], { cwd: repoRoot, timeout: PUSH_TIMEOUT_MS });
 
     // 6. Criar PR (sem Closes #N)
     log.info('Criando pull request de spec...');
