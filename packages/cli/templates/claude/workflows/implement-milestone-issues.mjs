@@ -1,20 +1,21 @@
 export const meta = {
   name: 'implement-milestone-issues',
-  description: 'Descobre issues abertas do milestone ativo e implementa cada uma em série: sonnet implementa, opus revisa, com loop de fix',
+  description: 'Descobre issues abertas do milestone ativo e implementa cada uma em série: github-implementor implementa, pr-reviewer revisa, com loop de fix',
   phases: [
-    { title: 'Discover', detail: 'Busca milestone ativo + issues abertas', model: 'sonnet' },
+    { title: 'Discover', detail: 'Busca milestone ativo + issues abertas' },
     { title: 'Classify', detail: 'Escolhe o papel de implementor por issue (roster) — no-op se só houver o papel legado único' },
-    { title: 'Implement', detail: 'github-implementor (sonnet) — uma issue por vez, em série', model: 'sonnet' },
-    { title: 'Review', detail: 'pr-reviewer (opus) — verdict + até 2 ciclos de fix', model: 'opus' },
+    { title: 'Implement', detail: 'github-implementor — uma issue por vez, em série' },
+    { title: 'Review', detail: 'pr-reviewer — verdict + até 2 ciclos de fix' },
   ],
 }
 
 // args = { milestone_number?: number }
 //
-// Política de modelos (FIXA): fable planeja (fora deste workflow, via spec-planner)
-// → sonnet implementa → opus revisa. Execução em SÉRIE: os implementadores
-// compartilham o working dir — paralelo colidiria branches; e sub-issues de
-// uma fase costumam ser encadeadas por dependência (Depende de: #N).
+// Pipeline de papéis: o spec-planner planeja (fora deste workflow) → o
+// github-implementor implementa → o pr-reviewer revisa. Cada papel herda o
+// modelo da sessão (sem pin). Execução em SÉRIE: os implementadores compartilham
+// o working dir — paralelo colidiria branches; e sub-issues de uma fase costumam
+// ser encadeadas por dependência (Depende de: #N).
 
 const REPO = '{{REPO}}'
 const MAX_FIX_CYCLES = 2
@@ -136,7 +137,7 @@ const discovery = await agent(
    Faça o join por \`number\`, preservando EXATAMENTE a ordem da fila do passo 1.
 
 3. Retorne milestone_number, milestone_title e o array de issues { number, title, body } na ordem da fila.`,
-  { schema: DISCOVERY_SCHEMA, label: 'discovery', phase: 'Discover', model: 'sonnet' },
+  { schema: DISCOVERY_SCHEMA, label: 'discovery', phase: 'Discover' },
 )
 
 if (!discovery) {
@@ -178,7 +179,7 @@ const implementorRoles = firstResult(rosterResult)?.roster ?? []
 
 phase('Implement')
 
-// ── Phase 2+3: Implement (sonnet) → Review (opus) por issue, EM SÉRIE ────────
+// ── Phase 2+3: Implement (github-implementor) → Review (pr-reviewer) por issue, EM SÉRIE ─
 
 const results = []
 
@@ -235,7 +236,7 @@ milestone_title: ${discovery.milestone_title}
 workdir: ${WORKDIR}
 body:
 ${issue.body}`,
-    { agentType: claudeAgentType, model: 'sonnet', schema: IMPL_SCHEMA, label: `${implementorRole}-${issue.number}`, phase: 'Implement' },
+    { agentType: claudeAgentType, schema: IMPL_SCHEMA, label: `${implementorRole}-${issue.number}`, phase: 'Implement' },
   )
 
   if (!impl?.ok) {
@@ -257,7 +258,7 @@ workdir: ${WORKDIR}
 
 A issue implementada (contrato):
 ${issue.body}`,
-      { agentType: 'pr-reviewer', model: 'opus', schema: REVIEW_SCHEMA, label: `review-${issue.number}-c${cycle}`, phase: 'Review' },
+      { agentType: 'pr-reviewer', schema: REVIEW_SCHEMA, label: `review-${issue.number}-c${cycle}`, phase: 'Review' },
     )
 
     verdict = review?.verdict ?? 'reject'
@@ -281,7 +282,7 @@ ${JSON.stringify(errors, null, 2)}
 
 Issue original (contrato):
 ${issue.body}`,
-      { agentType: claudeAgentType, model: 'sonnet', schema: IMPL_SCHEMA, label: `fix-${implementorRole}-${issue.number}-c${cycle}`, phase: 'Implement' },
+      { agentType: claudeAgentType, schema: IMPL_SCHEMA, label: `fix-${implementorRole}-${issue.number}-c${cycle}`, phase: 'Implement' },
     )
     if (!impl?.ok) { verdict = 'reject'; break }
   }
@@ -289,7 +290,7 @@ ${issue.body}`,
   results.push({ issue_number: issue.number, ok: verdict === 'approve', stage: 'review', verdict, branch: impl?.branch })
 
   if (verdict !== 'approve') {
-    log(`Issue #${issue.number}: ${verdict} após ${MAX_FIX_CYCLES} ciclo(s) — escale ao spec-planner (fable) p/ re-especificar. Série interrompida.`)
+    log(`Issue #${issue.number}: ${verdict} após ${MAX_FIX_CYCLES} ciclo(s) — escale ao spec-planner p/ re-especificar. Série interrompida.`)
     break
   }
 }
@@ -308,6 +309,6 @@ return {
   failed,
   results,
   next_steps: failed > 0
-    ? 'Issue reprovada volta ao spec-planner (fable) para re-especificação'
+    ? 'Issue reprovada volta ao spec-planner para re-especificação'
     : 'Criar PRs: prismanage github sync push && prismanage github sync pr',
 }

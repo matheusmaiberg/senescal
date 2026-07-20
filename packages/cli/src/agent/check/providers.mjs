@@ -77,7 +77,7 @@ export default {
         `  ${p.id}${p.is_default ? ' (default)' : ''}: baseUrl=${p.baseUrl ?? '(oficial)'} ` +
         `apiKeyEnv=${p.apiKeyEnv} key=${p.key_present ? 'presente' : 'ausente'} (${p.key_source}) ` +
         `ctx=${p.contextWindow ?? '(auto)'} ` +
-        `models={fable:${p.models.fable ?? '-'}, opus:${p.models.opus ?? '-'}, ` +
+        `models={opus:${p.models.opus ?? '-'}, ` +
         `sonnet:${p.models.sonnet ?? '-'}, haiku:${p.models.haiku ?? '-'}, default:${p.models.default ?? '-'}}`,
       ),
       '',

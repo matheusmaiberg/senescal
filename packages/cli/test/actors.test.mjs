@@ -20,11 +20,11 @@ test('ACTORS: contém todos os papéis esperados', () => {
   assert.ok('humano'       in ACTORS);
 });
 
-test('ACTORS: modelos corretos por papel', () => {
-  assert.equal(ACTORS['spec-planner'], 'fable');
-  assert.equal(ACTORS['implementor'],  'sonnet');
-  assert.equal(ACTORS['pr-reviewer'],  'opus');
-  assert.equal(ACTORS['orquestrador'], 'fable');
+test('ACTORS: nenhum papel pina modelo (todos null → herda a sessão)', () => {
+  assert.equal(ACTORS['spec-planner'], null);
+  assert.equal(ACTORS['implementor'],  null);
+  assert.equal(ACTORS['pr-reviewer'],  null);
+  assert.equal(ACTORS['orquestrador'], null);
   assert.equal(ACTORS['humano'],       null);
 });
 
@@ -34,20 +34,20 @@ test('ACTORS: é imutável (Object.freeze)', () => {
 
 // ─── renderActor (mapa default) ───────────────────────────────────────────────
 
-test('renderActor: implementor → "implementor · sonnet"', () => {
-  assert.equal(renderActor('implementor'), 'implementor · sonnet');
+test('renderActor: implementor → "implementor" (sem modelo pinado)', () => {
+  assert.equal(renderActor('implementor'), 'implementor');
 });
 
-test('renderActor: spec-planner → "spec-planner · fable"', () => {
-  assert.equal(renderActor('spec-planner'), 'spec-planner · fable');
+test('renderActor: spec-planner → "spec-planner" (sem modelo pinado)', () => {
+  assert.equal(renderActor('spec-planner'), 'spec-planner');
 });
 
-test('renderActor: pr-reviewer → "pr-reviewer · opus"', () => {
-  assert.equal(renderActor('pr-reviewer'), 'pr-reviewer · opus');
+test('renderActor: pr-reviewer → "pr-reviewer" (sem modelo pinado)', () => {
+  assert.equal(renderActor('pr-reviewer'), 'pr-reviewer');
 });
 
-test('renderActor: orquestrador → "orquestrador · fable"', () => {
-  assert.equal(renderActor('orquestrador'), 'orquestrador · fable');
+test('renderActor: orquestrador → "orquestrador" (sem modelo pinado)', () => {
+  assert.equal(renderActor('orquestrador'), 'orquestrador');
 });
 
 test('renderActor: humano → "humano" (sem modelo)', () => {

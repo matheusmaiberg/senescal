@@ -34,13 +34,13 @@ const BOARD_STATUS_MAP = {
 };
 
 const NEXT_BY_STATE = {
-  spec: 'spec-planner (fable) completa a issue → prismanage github sync state <n> ready',
+  spec: 'spec-planner completa a issue → prismanage github sync state <n> ready',
   ready: 'prismanage github check playbook <n>',
-  implementing: 'Agent(github-implementor, model=sonnet) → prismanage github check gates <n>',
+  implementing: 'Agent(github-implementor) → prismanage github check gates <n>',
   'fix-1': 'github-implementor corrige os bugs do review → prismanage github check gates <n>',
   'fix-2': 'github-implementor corrige (ÚLTIMO ciclo) → próxima falha escala',
-  review: 'Agent(pr-reviewer, model=opus) no diff da branch',
-  escalated: 'spec-planner (fable) re-especifica a issue',
+  review: 'Agent(pr-reviewer) no diff da branch',
+  escalated: 'spec-planner re-especifica a issue',
 };
 
 export default {

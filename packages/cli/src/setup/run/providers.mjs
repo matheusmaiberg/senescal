@@ -4,7 +4,7 @@
  * Comando: prismanage setup run providers [--provider <id>] [--dry-run] [--overwrite]
  *
  * Modo A (Fase 1): UM provider por sessão. Os modelos variam por subagente via
- * ANTHROPIC_DEFAULT_FABLE/OPUS/SONNET/HAIKU_MODEL — cada subagente resolve o
+ * ANTHROPIC_DEFAULT_OPUS/SONNET/HAIKU_MODEL — cada subagente resolve o
  * próprio `model:` do frontmatter; CLAUDE_CODE_SUBAGENT_MODEL='inherit' garante
  * que o alias do subagente não seja sobrescrito.
  *

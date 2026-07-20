@@ -252,10 +252,10 @@ export default {
     if (verdict === 'approve') {
       next_command = `prismanage github sync push && prismanage github sync pr`;
     } else if (verdict === 'needs_fixes') {
-      next_command = `Agent(github-implementor, model=sonnet): "leia o comentário review c${cycleNum} da issue #${issue.number} em ${url} e aplique as correções"`;
+      next_command = `Agent(github-implementor): "leia o comentário review c${cycleNum} da issue #${issue.number} em ${url} e aplique as correções"`;
     } else {
       // reject
-      next_command = `Agent(spec-planner, model=fable): re-especifique a issue #${issue.number} — review c${cycleNum} rejeitou a implementação`;
+      next_command = `Agent(spec-planner): re-especifique a issue #${issue.number} — review c${cycleNum} rejeitou a implementação`;
     }
 
     return succeed(

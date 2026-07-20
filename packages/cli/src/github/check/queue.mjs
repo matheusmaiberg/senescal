@@ -80,7 +80,7 @@ export function buildQueueNextCommand({ needsDepsSync, milestoneNumber, mileston
     : `milestone #${milestoneNumber}`;
   if (needsDepsSync) return `prismanage github sync deps --milestone ${milestoneNumber}`;
   if (firstBroken) {
-    return `spec-planner (fable) completa a issue ${issueRef(firstBroken.number, firstBroken.title)}: falta ${firstBroken.playbook_missing.join('; ')} — ${ms}`;
+    return `spec-planner completa a issue ${issueRef(firstBroken.number, firstBroken.title)}: falta ${firstBroken.playbook_missing.join('; ')} — ${ms}`;
   }
   if (next) return `prismanage github check playbook ${next.number} — alvo: ${issueRef(next.number, next.title)} · ${ms}`;
   if (allInFlight) return `todas as issues prontas estão em andamento por outra sessão — ${ms}`;

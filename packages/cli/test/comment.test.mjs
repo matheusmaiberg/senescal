@@ -20,7 +20,7 @@ test('commentHeader: com título produz "## <título> — <assinatura>"', () => 
 });
 
 test('commentHeader: sem título produz "**<assinatura>**"', () => {
-  assert.equal(commentHeader('orquestrador · fable', null), '**orquestrador · fable**');
+  assert.equal(commentHeader('orquestrador', null), '**orquestrador**');
 });
 
 // ─── Forma do plugin ────────────────────────────────────────────────────────────

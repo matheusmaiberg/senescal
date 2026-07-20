@@ -95,7 +95,7 @@ test('isLastEntryDuplicate: detecta dup com ator (stage + actor + text)', () => 
 });
 
 test('isLastEntryDuplicate: retorna false se actor difere', () => {
-  assert.equal(isLastEntryDuplicate(BASE_BODY_ACTOR, 'implementing', 'worktree criada', 'orquestrador · fable'), false);
+  assert.equal(isLastEntryDuplicate(BASE_BODY_ACTOR, 'implementing', 'worktree criada', 'orquestrador'), false);
 });
 
 test('isLastEntryDuplicate: sem actor fornecido aceita entrada COM ator (compat)', () => {

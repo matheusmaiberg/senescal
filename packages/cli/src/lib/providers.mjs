@@ -29,7 +29,7 @@ export const PROVIDERS = Object.freeze({
     // Opus/Sonnet). Não emitimos CLAUDE_CODE_AUTO_COMPACT_WINDOW nesse caso.
     contextWindow: null,
     // null = alias Claude nativo (sem remapeamento)
-    models: { fable: null, opus: null, sonnet: null, haiku: null, default: null },
+    models: { opus: null, sonnet: null, haiku: null, default: null },
   },
   'kimi-code': {
     protocol: 'anthropic',
@@ -40,7 +40,6 @@ export const PROVIDERS = Object.freeze({
     contextWindow: 256000,
     // Kimi Code expõe um único modelo; todos os papéis/subagentes caem nele.
     models: {
-      fable: 'kimi-for-coding',
       opus: 'kimi-for-coding',
       sonnet: 'kimi-for-coding',
       haiku: 'kimi-for-coding',
@@ -55,7 +54,6 @@ export const PROVIDERS = Object.freeze({
     contextWindow: 200000,
     // Z.AI/GLM tem vários modelos — mapeamento por tier (validado HTTP 200).
     models: {
-      fable: 'glm-5.2',
       opus: 'glm-5.2',
       sonnet: 'glm-4.7',
       haiku: 'glm-4.5-flash',
@@ -79,7 +77,7 @@ export function resolveProvider(id, providers = PROVIDERS) {
 }
 
 /**
- * Resolve um alias de papel (fable/opus/sonnet/haiku/default) para o model ID
+ * Resolve um alias de papel (opus/sonnet/haiku/default) para o model ID
  * do provider. `null` significa "passthrough" (usa o alias Claude nativo).
  *
  * @param {Provider} provider

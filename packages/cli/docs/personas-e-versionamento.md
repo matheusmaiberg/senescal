@@ -4,16 +4,16 @@ Doc canônica (fonte única) de **quem é cada agente** e **como saber que um ag
 
 ## 1. Roster — pessoa ↔ função
 
-Cada papel do pipeline tem uma **persona nomeada** (Nome Sobrenome + função). Referimo-nos ao agente por **"Nome Sobrenome (Função)"**, não pelo rótulo técnico. O nome é **CLI-agnóstico** (mesma pessoa no Claude e no Kimi); só mudam a ferramenta de spawn e o tier de modelo.
+Cada papel do pipeline tem uma **persona nomeada** (Nome Sobrenome + função). Referimo-nos ao agente por **"Nome Sobrenome (Função)"**, não pelo rótulo técnico. O nome é **CLI-agnóstico** (mesma pessoa no Claude e no Kimi); só muda a ferramenta de spawn — o modelo é herdado da sessão (sem pin por papel).
 
-| Nome (editável) | Função | `group` | `claudeAgent` | Modelo Claude | Kimi |
-|---|---|---|---|---|---|
-| **Otto Rios** | Orquestrador | `orchestrator` | `prismanage-orchestrator` | fable | plan |
-| **Ada Prado** | Planejadora | `planner` | `spec-planner` | fable | plan |
-| **Bruno Teixeira** | Implementador (código) | `implementor` | `github-implementor` | sonnet | coder |
-| **Clara Nunes** | Implementadora (conteúdo) | `implementor` | `content-implementor` | sonnet | coder |
-| **Rita Salles** | Revisora (código) | `reviewer` | `pr-reviewer` | opus | review |
-| **Ravi Costa** | Revisor (SEO/conteúdo) | `reviewer` | `seo-content-reviewer` | opus | review |
+| Nome (editável) | Função | `group` | `claudeAgent` | Kimi |
+|---|---|---|---|---|
+| **Otto Rios** | Orquestrador | `orchestrator` | `prismanage-orchestrator` | plan |
+| **Ada Prado** | Planejadora | `planner` | `spec-planner` | plan |
+| **Bruno Teixeira** | Implementador (código) | `implementor` | `github-implementor` | coder |
+| **Clara Nunes** | Implementadora (conteúdo) | `implementor` | `content-implementor` | coder |
+| **Rita Salles** | Revisora (código) | `reviewer` | `pr-reviewer` | review |
+| **Ravi Costa** | Revisor (SEO/conteúdo) | `reviewer` | `seo-content-reviewer` | review |
 
 > Os nomes são placeholders memoráveis — troque pelos reais. A **fonte de verdade em runtime** é `agents.personas` no `.prismanage/config.json`; resolva com `prismanage agent check persona <role>` e assine comentários/commits com a identidade retornada.
 
@@ -65,15 +65,15 @@ agent_revision: 1                            # bump quando o PROMPT daquele agen
 
 ## 4. Kimi ↔ Claude
 
-A persona (nome + função) é a mesma; muda só o spawn e o tier de modelo:
+A persona (nome + função) é a mesma; muda só o spawn (o modelo é herdado da sessão):
 
 | Persona | Claude Code | Kimi Code |
 |---|---|---|
-| Ada Prado (planejar) | `spec-planner` (fable) | `plan` (modelo mais capaz) |
-| Bruno Teixeira / Clara Nunes (implementar) | `github-implementor` / `content-implementor` (sonnet) | `coder` (modelo econômico) |
-| Rita Salles / Ravi Costa (revisar) | `pr-reviewer` / `seo-content-reviewer` (opus) | `review` (modelo forte) |
-| Otto Rios (orquestrar) | `prismanage-orchestrator` (fable) | orquestração equivalente |
+| Ada Prado (planejar) | `spec-planner` | `plan` |
+| Bruno Teixeira / Clara Nunes (implementar) | `github-implementor` / `content-implementor` | `coder` |
+| Rita Salles / Ravi Costa (revisar) | `pr-reviewer` / `seo-content-reviewer` | `review` |
+| Otto Rios (orquestrar) | `prismanage-orchestrator` | orquestração equivalente |
 
 ## 5. Provider/modelo por papel (opcional)
 
-Cada persona pode forçar `provider` e/ou `model` (ver shape acima). Sem esses campos, o papel herda `agents.defaultProvider` e resolve o modelo pelo tier/alias (`fable`/`opus`/`sonnet`/`haiku`). A fonte de verdade dos providers e o modo A (um provider por sessão, modelos distintos por subagente) estão em [`docs/providers.md`](./providers.md). Inspecione o mapeamento efetivo com `prismanage agent check providers`.
+Cada persona pode forçar `provider` e/ou `model` (ver shape acima). Sem esses campos, o papel herda `agents.defaultProvider` e resolve o modelo pelo tier/alias (`opus`/`sonnet`/`haiku`). A fonte de verdade dos providers e o modo A (um provider por sessão, modelos distintos por subagente) estão em [`docs/providers.md`](./providers.md). Inspecione o mapeamento efetivo com `prismanage agent check providers`.

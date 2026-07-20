@@ -60,14 +60,14 @@ como ponto único de merge** em `github.mjs:236-240`. O `roles.mjs` replica este
 
 ## As 6 personas vigentes (f1)
 
-| `role` | Nome | Cor | `kind` | Modelo |
-|---|---|---|---|---|
-| orquestrador | Otto Rios | blue | llm | fable |
-| spec-planner | Matheus Almeida | cyan | llm | fable |
-| test-author | Caio Fontes | orange | llm | (f2) sonnet |
-| implementor | Bruno Teixeira | purple | llm | sonnet |
-| pr-reviewer | Ravi Salles | red | llm | opus |
-| quality-gate | Gil Moraes | green | **gate** | — |
+| `role` | Nome | Cor | `kind` |
+|---|---|---|---|
+| orquestrador | Otto Rios | blue | llm |
+| spec-planner | Matheus Almeida | cyan | llm |
+| test-author | Caio Fontes | orange | llm |
+| implementor | Bruno Teixeira | purple | llm |
+| pr-reviewer | Ravi Salles | red | llm |
+| quality-gate | Gil Moraes | green | **gate** |
 
 ## Invariantes inquebráveis
 

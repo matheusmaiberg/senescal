@@ -26,7 +26,7 @@
 |---|---|---|
 | `tasks.md` | sub-issues playbook | provado no piloto: issues #15–#19 do pernoyt contêm TG-03/04a-d completos (DDL literal, arquivos, critérios) |
 | `status.md` | `github check plan` / milestone % | é query, não documento; manter à mão é drift garantido |
-| `context.md` | seção "Estado atual (já parseado)" de cada issue | o spec-planner (fable) parseia o código NA HORA — sempre fresco |
+| `context.md` | seção "Estado atual (já parseado)" de cada issue | o spec-planner parseia o código NA HORA — sempre fresco |
 | `tests.md` | "Critérios de aceite" das issues | comandos verificáveis (`tsc --noEmit`, `vitest`, `prisma validate`) |
 | `prd.md` + `ears.md` | **descrição do milestone** | objetivo + EARS da fase na descrição; IDs `<PREFIX>-NNN` continuam sendo o vocabulário de rastreabilidade |
 
@@ -53,15 +53,15 @@ Novos plugins (todos parse determinístico de markdown/frontmatter — headings,
 | `docs make spec --target milestone` | modo experimento: escreve o núcleo direto na descrição do milestone em vez de docs/ |
 | `github check playbook <issue>` | valida o formato playbook (seções obrigatórias: Estado atual / Especificação / Arquivos / Critérios de aceite / Perguntas bloqueantes) antes de liberar para o implementador |
 
-Pipeline completo (política de modelos fixa):
+Pipeline completo (política de papéis fixa):
 
 ```
-spec-planner (fable)  →  milestone (<feature>/f<N>, descrição = prd+ears)
+spec-planner          →  milestone (<feature>/f<N>, descrição = prd+ears)
                       →  issues-playbook (make issue --milestone N + sync subtasks --link)
 github check playbook →  gate determinístico: issue está executável?
-github-implementor (sonnet) → código; PARA em ambiguidade
+github-implementor    →  código; PARA em ambiguidade
 gates .mjs            →  tsc --noEmit · testes · prisma validate
-pr-reviewer (opus)    →  verdict; 2 ciclos de fix; 3ª falha → spec-planner
+pr-reviewer           →  verdict; 2 ciclos de fix; 3ª falha → spec-planner
 github check ears     →  gate de fechamento do milestone: todos os requisitos cobertos?
 ```
 
@@ -69,7 +69,7 @@ github check ears     →  gate de fechamento do milestone: todos os requisitos 
 
 | BMAD | prismanage |
 |---|---|
-| Agentes Analyst/PM/Architect/SM/Dev/QA | spec-planner (fable) / github-implementor (sonnet) / pr-reviewer (opus) — política de modelos FIXA por custo |
+| Agentes Analyst/PM/Architect/SM/Dev/QA | spec-planner / github-implementor / pr-reviewer — divisão de papéis FIXA |
 | PRD/architecture/stories como arquivos md | milestone (fase) / issue-playbook (story) / sub-issue (task) — objetos GitHub nativos, com estado real (aberto/fechado/PR) |
 | Story files carregam contexto p/ o dev agent | issue body carrega "Estado atual (já parseado)" + especificação literal |
 | Checklists executados por agentes | checks `.mjs` determinísticos (ears, playbook, convention) — IA não valida, IA produz |

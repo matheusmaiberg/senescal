@@ -54,7 +54,7 @@ export default {
     if (problems.length > 0) {
       return fail(
         `Issue #${issue.number} NÃO é um playbook executável — falta: ${problems.join('; ')}`,
-        'Envie ao spec-planner (fable) para completar antes de implementar',
+        'Envie ao spec-planner para completar antes de implementar',
         { details },
       );
     }
@@ -64,7 +64,7 @@ export default {
       gates,
       depends_on: deps,
       details,
-      next_command: `prismanage github sync start ${issue.number} → Agent(github-implementor, model=sonnet) → prismanage github check gates ${issue.number}`,
+      next_command: `prismanage github sync start ${issue.number} → Agent(github-implementor) → prismanage github check gates ${issue.number}`,
     });
   },
 };

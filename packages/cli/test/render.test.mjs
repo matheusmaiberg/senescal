@@ -156,7 +156,7 @@ test('renderForRole: sem persona o label cai no equivalente de renderActor', () 
   const packet = makeContextPacket({ ref: 'o/r#6b', generatedAt: GENERATED_AT, sections: [] });
   const out = renderForRole(packet, 'pr-reviewer', { actors: ACTORS });
 
-  assert.ok(out.includes('pr-reviewer · opus'));
+  assert.ok(out.includes('pr-reviewer'));
 });
 
 test('renderForRole: papel humano (modelo null) tem label sem " · "', () => {

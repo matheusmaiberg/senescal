@@ -112,17 +112,17 @@ prismanage github make milestone-from-spec <feature> --fase N --create   # miles
 
 Ciclo por issue: `queue` → `playbook` → `start <n>` → implementar (sonnet) → `gates` → commit → `push` → `pr` → review (opus) → `sync review` → `done`. A dependência entre issues é objeto nativo do GitHub (blocked_by), o estado é label `pipeline:*` (retomável após crash) e o milestone nasce da spec por parsing determinístico.
 
-## Issues como playbook para subagentes (economia de modelo)
+## Issues como playbook para subagentes
 
-**Política de modelos — FIXA e determinística:**
+**Política de papéis — FIXA e determinística** (cada papel herda o modelo da sessão, sem pin):
 
-| Papel | Agente | Modelo | Kimi Code |
-|---|---|---|---|
-| Planejar / preencher specs+issues | `spec-planner` | **fable** | `plan` (modelo mais capaz) |
-| Implementar código de produção | `github-implementor` | **sonnet** | `coder` (modelo econômico) |
-| Revisar diff (crítico) | `pr-reviewer` | **opus** | review (modelo forte) |
+| Papel | Agente | Kimi Code |
+|---|---|---|
+| Planejar / preencher specs+issues | `spec-planner` | `plan` |
+| Implementar código de produção | `github-implementor` | `coder` |
+| Revisar diff (crítico) | `pr-reviewer` | review |
 
-O planejador (fable) lê o código real, decide arquitetura — **ports & adapters, factory/registry, ISP, DRY, data layer isolada, sempre expansível** — e escreve a issue-playbook. O implementador (sonnet) segue a issue à risca e PARA em ambiguidade. O revisor (opus) bloqueia bug E violação de arquitetura. A issue é o contrato entre os três: tudo que o implementador precisa deve estar NELA, não na memória de sessão.
+O planejador lê o código real, decide arquitetura — **ports & adapters, factory/registry, ISP, DRY, data layer isolada, sempre expansível** — e escreve a issue-playbook. O implementador segue a issue à risca e PARA em ambiguidade. O revisor bloqueia bug E violação de arquitetura. A issue é o contrato entre os três: tudo que o implementador precisa deve estar NELA, não na memória de sessão.
 
 **Toda issue destinada a subagente deve conter:**
 
@@ -130,20 +130,20 @@ O planejador (fable) lê o código real, decide arquitetura — **ports & adapte
 2. **Especificação exata** — para schema: o DDL Prisma completo a adicionar. Para código: assinaturas de funções e contratos de tipos esperados.
 3. **Arquivos a tocar** — lista explícita `criar:` / `alterar:` / `NÃO tocar:`.
 4. **Critérios de aceite verificáveis** — comandos que o agente roda para se autovalidar (`pnpm exec tsc --noEmit`, `pnpm test <path>`, `prisma validate`).
-5. **Perguntas bloqueantes** — "se X for ambíguo, PARE e comente na issue" (evita que o modelo barato improvise).
+5. **Perguntas bloqueantes** — "se X for ambíguo, PARE e comente na issue" (evita que o implementador improvise).
 6. **Dependências e ordem** — `Depende de: #N` no corpo; a issue pai lista a ordem de execução das sub-issues.
 
 **Ordem de orquestração (issue pai):**
 
 ```
-0. Agent(spec-planner, model=fable) escreve/valida a issue-playbook
+0. Agent(spec-planner) escreve/valida a issue-playbook
 1. prismanage github sync start "<titulo da sub-issue>"   → branch + In Progress
    prismanage github sync state N implementing --note "<setup>" --actor orquestrador
-2. Agent(github-implementor, model=sonnet) com issue_number/title/BODY COMPLETO/branch
+2. Agent(github-implementor) com issue_number/title/BODY COMPLETO/branch
    ↳ ok:false (ambiguidade) → volta ao spec-planner, NÃO force o implementor
    ↳ ao terminar: prismanage github sync state N review --note "<resumo desvios>" --actor implementor
 3. Gates objetivos: tsc --noEmit · testes · prisma validate (se schema)
-4. Agent(pr-reviewer, model=opus) no diff → grava findings em review-c1.md e roda:
+4. Agent(pr-reviewer) no diff → grava findings em review-c1.md e roda:
    prismanage github sync review N --verdict needs_fixes --cycle 1 --body-file review-c1.md
    prismanage github sync state N fix-1 --note "<resumo 1 linha>" --actor pr-reviewer
    ↳ needs_fixes → fixer lê comentário review diretamente da issue (ponteiro, não paste)
@@ -157,15 +157,15 @@ O planejador (fable) lê o código real, decide arquitetura — **ports & adapte
 
 ### Atores nos comentários — `sync state` e `sync journal` com `--actor`
 
-Todo comentário de agente no diário identifica papel + modelo. Papéis disponíveis:
+Todo comentário de agente no diário identifica o papel. Papéis disponíveis:
 
-| Papel | Modelo exibido | Quando usar |
-|---|---|---|
-| `spec-planner` | fable | spec-planner escrevendo |
-| `implementor` | sonnet | github-implementor escrevendo |
-| `pr-reviewer` | opus | pr-reviewer escrevendo |
-| `orquestrador` | fable | orquestrador coordenando |
-| `humano` | (sem modelo) | ação humana |
+| Papel | Quando usar |
+|---|---|
+| `spec-planner` | spec-planner escrevendo |
+| `implementor` | github-implementor escrevendo |
+| `pr-reviewer` | pr-reviewer escrevendo |
+| `orquestrador` | orquestrador coordenando |
+| `humano` | ação humana |
 
 ```bash
 prismanage github sync state N implementing --note "setup completo" --actor orquestrador

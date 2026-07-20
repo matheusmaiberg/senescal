@@ -14,13 +14,15 @@ Skill complementar ao `prismanage`. Use quando você for o agente **principal**.
 > (`.claude/skills/prismanage.md`) — WORKDIR, REPO, CLI global no PATH, convenções
 > de branch/commit/PR. Não re-declare aqui. Este skill cobre só a **orquestração**.
 
-## Política de modelos (FIXA — vale nos dois CLIs)
+## Política de papéis (FIXA — vale nos dois CLIs)
 
 | Papel | Claude Code | Kimi Code | Responsabilidade |
 |---|---|---|---|
-| Planejar/preencher | `spec-planner` (**fable**) | `plan` (modelo mais capaz) | ler código real, decidir arquitetura, escrever issue-playbook |
-| Implementar | `github-implementor` (**sonnet**) | `coder` (modelo econômico) | seguir a issue à risca; PARAR em ambiguidade |
-| Revisar | `pr-reviewer` (**opus**) | review (modelo forte) | bloquear bug E violação de arquitetura |
+| Planejar/preencher | `spec-planner` | `plan` | ler código real, decidir arquitetura, escrever issue-playbook |
+| Implementar | `github-implementor` | `coder` | seguir a issue à risca; PARAR em ambiguidade |
+| Revisar | `pr-reviewer` | review | bloquear bug E violação de arquitetura |
+
+Nenhum papel pina modelo — cada um herda o modelo da sessão (`CLAUDE_CODE_SUBAGENT_MODEL='inherit'`).
 
 Regras duras: código de produção só pelo implementador; nenhum diff vira PR sem `approve` do revisor; issue sem formato playbook volta ao planner antes de implementar; todo handoff carrega o BODY completo da issue (nunca memória de sessão).
 
@@ -46,10 +48,10 @@ Princípios de arquitetura que o planner impõe e o revisor bloqueia: **ports & 
 
 Use os agentes e workflows nativos:
 
-- `.claude/agents/spec-planner.md` (fable)
-- `.claude/agents/prismanage-orchestrator.md` (fable)
-- `.claude/agents/github-implementor.md` (sonnet)
-- `.claude/agents/pr-reviewer.md` (opus)
+- `.claude/agents/spec-planner.md`
+- `.claude/agents/prismanage-orchestrator.md`
+- `.claude/agents/github-implementor.md`
+- `.claude/agents/pr-reviewer.md`
 - `.claude/workflows/prismanage-task.mjs`
 
 ## No Kimi Code CLI
@@ -57,8 +59,8 @@ Use os agentes e workflows nativos:
 O Kimi não tem workflows/hooks nativos. Use a ferramenta `Agent` mapeando a MESMA política:
 
 - `subagent_type: explore` — contexto e pesquisa (parse de arquivos p/ o planner)
-- `subagent_type: plan` — papel do spec-planner (modelo mais capaz)
-- `subagent_type: coder` — papel do github-implementor (modelo econômico)
+- `subagent_type: plan` — papel do spec-planner
+- `subagent_type: coder` — papel do github-implementor
 
 Siga as mesmas fases e gates acima, executando os comandos `prismanage` manualmente ou via subagentes. Os contratos JSON de input/output dos agentes (ver `.claude/agents/*.md`) valem idênticos no Kimi.
 

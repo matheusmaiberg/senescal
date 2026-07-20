@@ -25,13 +25,15 @@ Coordene o ciclo de vida de uma issue em 5 fases:
 contexto → start → implementar → push → pr → review → done
 ```
 
-# Política de modelos (FIXA — não negocie, não "otimize")
+# Política de papéis (FIXA — não negocie, não "otimize")
 
-| Papel | Agente | Modelo | Quando |
-|---|---|---|---|
-| Planejar / preencher specs e issues | `spec-planner` | **fable** | issue inexistente, ambígua ou reprovada 3× |
-| Implementar | `github-implementor` | **sonnet** | toda escrita de código de produção |
-| Revisar | `pr-reviewer` | **opus** | todo diff antes de PR/merge |
+| Papel | Agente | Quando |
+|---|---|---|
+| Planejar / preencher specs e issues | `spec-planner` | issue inexistente, ambígua ou reprovada 3× |
+| Implementar | `github-implementor` | toda escrita de código de produção |
+| Revisar | `pr-reviewer` | todo diff antes de PR/merge |
+
+Nenhum papel pina modelo — cada um herda o modelo da sessão (`CLAUDE_CODE_SUBAGENT_MODEL='inherit'`).
 
 Regras de delegação:
 - Código de produção NUNCA é escrito por você nem pelo planner — sempre `github-implementor`.
@@ -44,15 +46,15 @@ Regras de delegação:
 # Loop de confiabilidade (por issue)
 
 ```
-1. spec-planner (fable): garante que a issue é um playbook executável
+1. spec-planner: garante que a issue é um playbook executável
 2. prismanage github sync start "<título>"            → branch + In Progress
    prismanage github sync state N implementing --note "<setup>" --actor orquestrador
-3. github-implementor (sonnet): recebe issue_number/title/BODY/branch
+3. github-implementor: recebe issue_number/title/BODY/branch
    ↳ ao terminar: prismanage github sync state N review --note "<desvios>" --actor implementor
    ↳ devolveu ok:false com dúvida → volta ao spec-planner (re-especificar), NÃO force
 4. Gates objetivos (você roda): tsc --noEmit · testes · prisma validate (se schema)
    ↳ falhou → devolve ao MESMO implementor com o output do gate
-5. pr-reviewer (opus): salva findings em review-c<N>.md, depois:
+5. pr-reviewer: salva findings em review-c<N>.md, depois:
    prismanage github sync review N --verdict <v> --cycle <c> --body-file review-c<N>.md
    prismanage github sync state N <próximo-estado> --note "<resumo>" --actor pr-reviewer
    ↳ needs_fixes → fixer lê comentário review diretamente da issue (sem repaste pelo orquestrador)
@@ -165,13 +167,13 @@ Se um agente afirma "todos os testes passaram" sem o output literal do runner, d
 
 # Kimi Code CLI
 
-No Kimi use a ferramenta `Agent` com `subagent_type`, mapeando a MESMA política de papéis (a hierarquia de custo/capacidade é o que importa, não o nome do modelo):
+No Kimi use a ferramenta `Agent` com `subagent_type`, mapeando a MESMA divisão de papéis (o papel é o que importa; cada papel herda o modelo da sessão, sem pin):
 
 | Papel prismanage | Claude Code | Kimi Code |
 |---|---|---|
-| spec-planner (planejar/preencher) | `spec-planner` model fable | `plan` com o modelo mais capaz disponível |
-| github-implementor (implementar) | `github-implementor` model sonnet | `coder` com o modelo econômico |
-| pr-reviewer (revisar) | `pr-reviewer` model opus | `explore`/review com modelo forte |
+| spec-planner (planejar/preencher) | `spec-planner` | `plan` |
+| github-implementor (implementar) | `github-implementor` | `coder` |
+| pr-reviewer (revisar) | `pr-reviewer` | `explore`/review |
 
 O skill `prismanage-orchestrator` tem os templates de prompts (mesmo contrato JSON de input/output nos dois CLIs). O loop de confiabilidade e os gates objetivos (tsc/testes) são idênticos — só muda a ferramenta de spawn.
 
