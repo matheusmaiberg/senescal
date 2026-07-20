@@ -8,10 +8,10 @@
  * onde um projeto PODE anexar um rótulo de modelo por papel para exibição.
  *
  * TG-03 (docs/especificacoes/personas-registry): `ACTORS` é uma PROJEÇÃO do
- * registro unificado `lib/roles.mjs` (`resolveRoles()`/`project()`) sobre o
- * campo `model`, mantendo só os papéis onde `model` está PRESENTE no RoleSpec
- * (`test-author`/`quality-gate` nunca existiram em ACTORS — `model` ausente,
- * não `null` — ver lib/roles.mjs:33-35).
+ * registro unificado `lib/roles.mjs` (`resolveRoles()`/`projectComplete()`)
+ * sobre o campo `model`, mantendo só os papéis onde `model` está PRESENTE no
+ * RoleSpec (`test-author`/`quality-gate` nunca existiram em ACTORS — `model`
+ * ausente, não `null` — ver lib/roles.mjs:33-35).
  *
  * Camada 0: sem dependências internas além de `../../lib/roles.mjs` (também
  * camada 0 — `resolveRoles()` sem `cfg` não lê config; importável sem config
@@ -19,22 +19,21 @@
  * função `resolveActors()`.
  */
 
-import { resolveRoles, project } from '../../lib/roles.mjs';
+import { resolveRoles, projectComplete } from '../../lib/roles.mjs';
 
 // ─── Mapa de papéis conhecidos ────────────────────────────────────────────────
 
 /**
  * Projeta `resolveRoles()` sobre o campo `model`, mantendo só os papéis onde
- * `model` está presente no RoleSpec.
+ * `model` está presente no RoleSpec. O predicado de "projeção completa" vive
+ * em `roles.mjs` (`projectComplete`) — fonte única, não reimplementado aqui.
  * @returns {Readonly<Record<string, string|null>>}
  */
 function buildActors() {
-  const projected = project(resolveRoles(), ['model']);
+  const complete = projectComplete(resolveRoles(), ['model']);
   const out = {};
-  for (const [role, picked] of Object.entries(projected)) {
-    if (Object.prototype.hasOwnProperty.call(picked, 'model')) {
-      out[role] = picked.model;
-    }
+  for (const [role, picked] of Object.entries(complete)) {
+    out[role] = picked.model;
   }
   return Object.freeze(out);
 }

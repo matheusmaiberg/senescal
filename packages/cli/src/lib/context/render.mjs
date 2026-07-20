@@ -20,7 +20,7 @@
  */
 
 import { PERSONAS_DEFAULT, renderPersonaLabel } from '../personas.mjs';
-import { resolveRoles, project } from '../roles.mjs';
+import { resolveRoles, projectComplete } from '../roles.mjs';
 
 /**
  * Recorte por papel (CTX-010). As CHAVES são os mesmos papéis canônicos de
@@ -45,18 +45,18 @@ import { resolveRoles, project } from '../roles.mjs';
  *   - humano:        tudo, sem corte — também é a DEFAULT_VIEW de papéis custom.
  *
  * TG-03 (docs/especificacoes/personas-registry): `ROLE_VIEWS` é uma PROJEÇÃO
- * do registro unificado `lib/roles.mjs` (`resolveRoles()`/`project()`) sobre o
- * campo `view`, mantendo só os papéis onde `view` está PRESENTE no RoleSpec —
- * mesmos 5 papéis do frozen object pré-refactor (test-author/quality-gate não
- * têm `view`, caem em DEFAULT_VIEW no render).
+ * do registro unificado `lib/roles.mjs` (`resolveRoles()`/`projectComplete()`)
+ * sobre o campo `view`, mantendo só os papéis onde `view` está PRESENTE no
+ * RoleSpec — mesmos 5 papéis do frozen object pré-refactor
+ * (test-author/quality-gate não têm `view`, caem em DEFAULT_VIEW no render).
+ * O predicado de "projeção completa" vive em `roles.mjs` (`projectComplete`)
+ * — fonte única, não reimplementado aqui.
  */
 function buildRoleViews() {
-  const projected = project(resolveRoles(), ['view']);
+  const complete = projectComplete(resolveRoles(), ['view']);
   const out = {};
-  for (const [role, picked] of Object.entries(projected)) {
-    if (Object.prototype.hasOwnProperty.call(picked, 'view')) {
-      out[role] = picked.view;
-    }
+  for (const [role, picked] of Object.entries(complete)) {
+    out[role] = picked.view;
   }
   return Object.freeze(out);
 }

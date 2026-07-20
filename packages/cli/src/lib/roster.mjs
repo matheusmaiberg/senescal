@@ -8,16 +8,17 @@
  * invariante "núcleo sem nomes reais" este arquivo preserva).
  *
  * TG-03 (docs/especificacoes/personas-registry): `ROSTER` é uma PROJEÇÃO do
- * registro unificado `lib/roles.mjs` (`resolveRoles()`/`project()`), não mais
- * um frozen object independente. `humano` não tem `color` no RoleSpec — por
- * isso `buildRoster()` mantém só papéis com projeção COMPLETA (os 3 campos
- * presentes), reproduzindo exatamente as 6 chaves do frozen object pré-refactor.
+ * registro unificado `lib/roles.mjs` (`resolveRoles()`/`projectComplete()`),
+ * não mais um frozen object independente. `humano` não tem `color` no
+ * RoleSpec — por isso `buildRoster()` mantém só papéis com projeção COMPLETA
+ * (os 3 campos presentes, via `projectComplete`), reproduzindo exatamente as
+ * 6 chaves do frozen object pré-refactor.
  *
  * Camada 0: sem dependências internas além de `./roles.mjs` (também camada 0
  * — `resolveRoles()` sem `cfg` não lê config; importável sem config carregado).
  */
 
-import { resolveRoles, project } from './roles.mjs';
+import { resolveRoles, projectComplete } from './roles.mjs';
 
 /**
  * @typedef {object} RosterEntry
@@ -31,16 +32,16 @@ const ROSTER_FIELDS = ['color', 'claudeAgent', 'kind'];
 /**
  * Projeta `resolveRoles()` para os campos de identidade visual, mantendo só
  * os papéis cuja projeção tem os 3 campos presentes (`humano` não tem
- * `color` → fica de fora, igual ao frozen object pré-refactor).
+ * `color` → fica de fora, igual ao frozen object pré-refactor). O predicado
+ * de "projeção completa" vive em `roles.mjs` (`projectComplete`) — fonte
+ * única, não reimplementado aqui.
  * @returns {Readonly<Record<string, Readonly<RosterEntry>>>}
  */
 function buildRoster() {
-  const projected = project(resolveRoles(), ROSTER_FIELDS);
+  const complete = projectComplete(resolveRoles(), ROSTER_FIELDS);
   const out = {};
-  for (const [role, picked] of Object.entries(projected)) {
-    if (ROSTER_FIELDS.every((field) => Object.prototype.hasOwnProperty.call(picked, field))) {
-      out[role] = Object.freeze(picked);
-    }
+  for (const [role, picked] of Object.entries(complete)) {
+    out[role] = Object.freeze(picked);
   }
   return Object.freeze(out);
 }

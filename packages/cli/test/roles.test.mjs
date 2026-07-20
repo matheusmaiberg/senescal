@@ -12,6 +12,7 @@ import assert from 'node:assert/strict';
 import * as roles from '../src/lib/roles.mjs';
 import { ROSTER } from '../src/lib/roster.mjs';
 import { ACTORS } from '../src/github/lib/actors.mjs';
+import { ROLE_VIEWS } from '../src/lib/context/render.mjs';
 
 const {
   DEFAULT_ROLE_SPECS,
@@ -85,6 +86,28 @@ test('project(DEFAULT_ROLE_SPECS, [model]): igual ao ACTORS atual para os papéi
   for (const role of Object.keys(ACTORS)) {
     assert.deepEqual(projected[role], { model: ACTORS[role] }, `papel "${role}" diverge de ACTORS`);
   }
+});
+
+test('project(DEFAULT_ROLE_SPECS, [view]): igual ao ROLE_VIEWS atual para os papéis presentes em ROLE_VIEWS', () => {
+  const projected = project(DEFAULT_ROLE_SPECS, ['view']);
+  for (const role of Object.keys(ROLE_VIEWS)) {
+    assert.deepEqual(projected[role], { view: ROLE_VIEWS[role] }, `papel "${role}" diverge de ROLE_VIEWS`);
+  }
+});
+
+test('ROLE_VIEWS: contém exatamente as 5 chaves esperadas (sem test-author/quality-gate)', () => {
+  assert.deepEqual(
+    Object.keys(ROLE_VIEWS).sort(),
+    ['humano', 'implementor', 'orquestrador', 'pr-reviewer', 'spec-planner'].sort(),
+  );
+  assert.ok(!('test-author'  in ROLE_VIEWS), 'test-author não tem view própria');
+  assert.ok(!('quality-gate' in ROLE_VIEWS), 'quality-gate não tem view própria');
+});
+
+test('ROLE_VIEWS: view de spec-planner é a view sem corte (order completo, tail vazio)', () => {
+  assert.deepEqual(ROLE_VIEWS['spec-planner'], DEFAULT_ROLE_SPECS['spec-planner'].view);
+  assert.deepEqual(ROLE_VIEWS['spec-planner'].order, ['body', 'spec', 'journal', 'reviews']);
+  assert.deepEqual(ROLE_VIEWS['spec-planner'].tail, {});
 });
 
 test('project(): campo ausente no spec não vira chave "undefined" na projeção', () => {
