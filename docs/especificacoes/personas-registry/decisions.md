@@ -95,7 +95,9 @@ tags: [spec, decisions]
 ## D-01 — Schema hand-rolled (zero deps), não `zod`/JSON-schema
 - **Data:** 2026-07-17
 - **Tipo:** técnica
-- **Status:** pendente (recomendado; planner + revisor confirmam no PR)
+- **Status:** confirmada (TG-02, issue #157) — implementado hand-rolled em
+  `packages/cli/src/lib/schema.mjs`, zero dependência nova adicionada a
+  `packages/cli/package.json`.
 - **Decisão:** Validar `Persona` e `RoleSpec` com um **descritor declarativo hand-rolled**
   (objeto JS + função `validate(descriptor, value)` genérica de ~50 linhas), **sem nova
   dependência**.
