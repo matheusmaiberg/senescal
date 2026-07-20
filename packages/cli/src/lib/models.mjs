@@ -18,7 +18,7 @@
 import { ACTORS } from '../github/lib/actors.mjs';
 import { mergeProviders, resolveModel, resolveProvider } from './providers.mjs';
 
-const ALIASES = ['fable', 'opus', 'sonnet', 'haiku'];
+const ALIASES = ['opus', 'sonnet', 'haiku'];
 
 /**
  * @param {object} [config]
@@ -31,7 +31,7 @@ export function resolveDefaultProvider(config = {}) {
 /**
  * @param {string} role
  * @param {Readonly<Record<string, string|null>>} [actors]
- * @returns {string|null} alias (fable/opus/sonnet/haiku) ou null se desconhecido
+ * @returns {string|null} alias (opus/sonnet/haiku) ou null se desconhecido
  */
 export function getRoleAlias(role, actors = ACTORS) {
   return Object.prototype.hasOwnProperty.call(actors, role) ? actors[role] : null;

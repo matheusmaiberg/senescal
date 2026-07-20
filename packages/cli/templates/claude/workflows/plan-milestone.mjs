@@ -1,10 +1,10 @@
 export const meta = {
   name: 'plan-milestone',
-  description: 'Planeja uma fase completa: milestone da spec (determinístico) → issues-playbook (fable) → verificação de cobertura (determinística)',
+  description: 'Planeja uma fase completa: milestone da spec (determinístico) → issues-playbook (spec-planner) → verificação de cobertura (determinística)',
   phases: [
-    { title: 'Generate', detail: 'milestone-from-spec via CLI (parsing puro, zero IA)', model: 'sonnet' },
-    { title: 'Plan', detail: 'spec-planner (fable) escreve as issues-playbook da fase', model: 'fable' },
-    { title: 'Verify', detail: 'gates determinísticos: deps nativas + ears + playbook + queue', model: 'sonnet' },
+    { title: 'Generate', detail: 'milestone-from-spec via CLI (parsing puro, zero IA)' },
+    { title: 'Plan', detail: 'spec-planner escreve as issues-playbook da fase' },
+    { title: 'Verify', detail: 'gates determinísticos: deps nativas + ears + playbook + queue' },
   ],
 }
 
@@ -12,7 +12,7 @@ export const meta = {
 //
 // Desacoplamento em 3 camadas independentes:
 //   1. GERAÇÃO é CLI puro (milestone-from-spec) — nenhuma criatividade.
-//   2. PLANEJAMENTO é o único passo criativo — fable, com formato validável.
+//   2. PLANEJAMENTO é o único passo criativo — spec-planner, com formato validável.
 //   3. VERIFICAÇÃO é CLI puro (deps/ears/playbook/queue) — nenhum julgamento.
 // A fase 2 pode falhar/ser refeita sem re-rodar 1; a 3 audita qualquer estado.
 
@@ -63,16 +63,16 @@ const gen = await agent(
    (se o milestone da fase JÁ existir com o título "${feature}/f${fase} — …", use
     --update <numero> em vez de --create; descubra com: prismanage github check milestones)
 2. Retorne { milestone_number, title } de results[0].`,
-  { schema: GEN_SCHEMA, label: 'generate', phase: 'Generate', model: 'sonnet' },
+  { schema: GEN_SCHEMA, label: 'generate', phase: 'Generate' },
 )
 
 if (!gen) return { status: 'failed', reason: 'generate_failed' }
 log(`Milestone #${gen.milestone_number}: ${gen.title}`)
 
-// ── Phase 2: Plan (fable — único passo criativo) ─────────────────────────────
+// ── Phase 2: Plan (spec-planner — único passo criativo) ──────────────────────
 
 phase('Plan')
-log('spec-planner (fable) escrevendo as issues-playbook…')
+log('spec-planner escrevendo as issues-playbook…')
 
 const plan = await agent(
   `Planeje a fase ${fase} da spec "${feature}" no milestone #${gen.milestone_number} ("${gen.title}").
@@ -92,13 +92,13 @@ Roteiro:
 6. Marque a primeira como pronta: prismanage github sync state <n> ready
 
 Retorne { umbrella_issue, issues: [números na ordem], notes }.`,
-  { agentType: 'spec-planner', model: 'fable', schema: PLAN_SCHEMA, label: 'plan', phase: 'Plan' },
+  { agentType: 'spec-planner', schema: PLAN_SCHEMA, label: 'plan', phase: 'Plan' },
 )
 
 if (!plan) return { status: 'failed', reason: 'plan_failed', milestone_number: gen.milestone_number }
 log(`Planejado: guarda-chuva #${plan.umbrella_issue} + ${plan.issues.length} sub-issue(s)`)
 
-// ── Phase 3: Verify (determinístico — audita o trabalho do fable) ────────────
+// ── Phase 3: Verify (determinístico — audita o trabalho do spec-planner) ─────
 
 phase('Verify')
 log('Verificando cobertura e executabilidade…')
@@ -111,7 +111,7 @@ const verify = await agent(
 3. prismanage github check queue --milestone ${gen.milestone_number}
 
 Retorne { ears_ok, playbook_ok (todas passaram), queue_ready (existe issue READY), problems: [mensagens de falha verbatim] }.`,
-  { schema: VERIFY_SCHEMA, label: 'verify', phase: 'Verify', model: 'sonnet' },
+  { schema: VERIFY_SCHEMA, label: 'verify', phase: 'Verify' },
 )
 
 const ok = !!(verify?.ears_ok && verify?.playbook_ok && verify?.queue_ready)

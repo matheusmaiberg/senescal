@@ -38,7 +38,7 @@ const BODY_NO_TIME_WITH_ACTOR = [
   '## 📓 Diário de implementação',
   JOURNAL_MARKER,
   '',
-  '### 2026-07-01 · spec · spec-planner · fable',
+  '### 2026-07-01 · spec · spec-planner',
   'planejado',
   '',
   '### 2026-07-02 · implementing · implementor · sonnet',
@@ -64,7 +64,7 @@ const BODY_WITH_TIME_WITH_ACTOR = [
   '## 📓 Diário de implementação',
   JOURNAL_MARKER,
   '',
-  '### 2026-07-01 09:00 · spec · spec-planner · fable',
+  '### 2026-07-01 09:00 · spec · spec-planner',
   'planejado',
   '',
   '### 2026-07-01 10:30 · implementing · implementor · sonnet',
@@ -110,7 +110,7 @@ test('parseJournalEntries: formato sem hora sem ator (v0.2.0)', () => {
 test('parseJournalEntries: formato sem hora com ator (v0.3.0)', () => {
   const entries = parseJournalEntries(BODY_NO_TIME_WITH_ACTOR);
   assert.equal(entries.length, 2);
-  assert.equal(entries[0].actor, 'spec-planner · fable');
+  assert.equal(entries[0].actor, 'spec-planner');
   assert.equal(entries[0].time, null);
   assert.equal(entries[1].actor, 'implementor · sonnet');
 });
@@ -127,7 +127,7 @@ test('parseJournalEntries: formato com hora e ator', () => {
   const entries = parseJournalEntries(BODY_WITH_TIME_WITH_ACTOR);
   assert.equal(entries.length, 4);
   assert.equal(entries[0].time, '09:00');
-  assert.equal(entries[0].actor, 'spec-planner · fable');
+  assert.equal(entries[0].actor, 'spec-planner');
   assert.equal(entries[2].stage, 'fix-1');
   assert.equal(entries[2].actor, 'implementor · sonnet');
 });
@@ -217,7 +217,7 @@ test('summarizeCycle: conta entradas por ator', () => {
   const entries = parseJournalEntries(BODY_WITH_TIME_WITH_ACTOR);
   const reviews = [];
   const s = summarizeCycle(entries, reviews);
-  assert.equal(s.actorCounts['spec-planner · fable'], 1);
+  assert.equal(s.actorCounts['spec-planner'], 1);
   assert.equal(s.actorCounts['implementor · sonnet'], 2); // implementing + fix-1
   assert.equal(s.actorCounts['pr-reviewer · opus'], 1);
 });

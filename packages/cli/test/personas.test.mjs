@@ -221,7 +221,7 @@ test('renderPersonaLabel (facade): null quando sem persona — caller cai pra re
     withIsolatedEnv(dir, () => {
       assert.equal(renderPersonaLabel('pr-reviewer'), null);
       // fallback natural do caller reproduz o comportamento de hoje:
-      assert.equal(renderActor('pr-reviewer'), 'pr-reviewer · opus');
+      assert.equal(renderActor('pr-reviewer'), 'pr-reviewer');
     });
   } finally {
     fsSync.rmSync(dir, { recursive: true, force: true });
@@ -283,7 +283,7 @@ test('resolveCommentIdentity: sem persona — signature=renderActor(role), shOpt
     writeCanonical(dir, { repo: { owner: 'a', name: 'b' } });
     withIsolatedEnv(dir, () => {
       const { signature, shOpts } = resolveCommentIdentity('pr-reviewer');
-      assert.equal(signature, 'pr-reviewer · opus');
+      assert.equal(signature, 'pr-reviewer');
       assert.deepEqual(shOpts, {});
     });
   } finally {

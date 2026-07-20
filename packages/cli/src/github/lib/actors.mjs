@@ -1,28 +1,31 @@
 /**
- * github/lib/actors.mjs — Mapa canônico papel→modelo (fonte única).
+ * github/lib/actors.mjs — Mapa canônico de papéis conhecidos (fonte única).
  *
- * Todo comentário escrito por um agente identifica papel + modelo.
- * O mapa é fixo para determinismo; o único ponto de variação permitido
- * é o override via config `journal.actors` (mesclado sobre o default).
+ * Nenhum papel PINA um modelo: todos herdam o modelo da sessão
+ * (`CLAUDE_CODE_SUBAGENT_MODEL='inherit'`). O mapa existe para (a) enumerar os
+ * papéis válidos — `renderActor` falha-loud em papel desconhecido — e (b) servir
+ * de ponto de extensão via config `journal.actors` (mesclado sobre o default),
+ * onde um projeto PODE anexar um rótulo de modelo por papel para exibição.
  *
  * Camada 0: sem dependências internas (importável sem config carregado).
  * O override via config é feito em camada 3 (github.mjs) na função
  * `resolveActors()`.
  */
 
-// ─── Mapa fixo papel→modelo ───────────────────────────────────────────────────
+// ─── Mapa de papéis conhecidos ────────────────────────────────────────────────
 
 /**
- * Mapa canônico papel → modelo.
- * `null` = papel humano (sem modelo a exibir).
+ * Mapa canônico papel → rótulo de modelo. `null` = papel sem modelo pinado
+ * (herda o da sessão; renderiza só o nome do papel). Todo papel do pipeline é
+ * `null` por padrão — um rótulo de modelo só entra via override de config.
  *
  * @type {Readonly<Record<string, string|null>>}
  */
 export const ACTORS = Object.freeze({
-  'spec-planner': 'fable',
-  'implementor':  'sonnet',
-  'pr-reviewer':  'opus',
-  'orquestrador': 'fable',
+  'spec-planner': null,
+  'implementor':  null,
+  'pr-reviewer':  null,
+  'orquestrador': null,
   'humano':       null,
 });
 
@@ -31,8 +34,8 @@ export const ACTORS = Object.freeze({
 /**
  * Renderiza o label de ator para exibição no diário ou em comentários.
  *
- * - Papel com modelo: `"implementor · sonnet"`
- * - Papel humano (modelo null): `"humano"`
+ * - Papel com rótulo de modelo (via override de config): `"qa-bot · gemini"`
+ * - Papel sem modelo pinado (null): só o nome (`"implementor"`, `"humano"`)
  * - Papel desconhecido: lança Error com lista de papéis válidos
  *
  * @param {string} role — papel do ator (chave do mapa ACTORS ou mapa customizado)

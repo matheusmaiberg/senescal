@@ -22,11 +22,11 @@ opcional no config) — **zero `if (provider === 'x')`** nos consumers.
 
 ## Registry canônico (`PROVIDERS`)
 
-| `id` | `baseUrl` | `apiKeyEnv` | `contextWindow` | `models` (fable/opus/sonnet/haiku/default) |
+| `id` | `baseUrl` | `apiKeyEnv` | `contextWindow` | `models` (opus/sonnet/haiku/default) |
 |---|---|---|---|---|
 | `anthropic` | `null` (oficial) | `ANTHROPIC_API_KEY` | `null` (CC decide, 1M) | `null` (alias Claude nativo) |
 | `kimi-code` | `https://api.kimi.com/coding` | `KIMI_API_KEY` | `256000` | `kimi-for-coding` (todos) |
-| `zai` | `https://api.z.ai/api/anthropic` | `ZAI_API_KEY` | `200000` | `glm-5.2` / `glm-5.2` / `glm-4.7` / `glm-4.5-flash` / `glm-5.2` |
+| `zai` | `https://api.z.ai/api/anthropic` | `ZAI_API_KEY` | `200000` | `glm-5.2` / `glm-4.7` / `glm-4.5-flash` / `glm-5.2` |
 
 `apiKeyEnv` é **sempre o nome** da env var (ex.: `ZAI_API_KEY`), **nunca** o valor.
 
@@ -64,7 +64,7 @@ efetivo continua 200K até haver um gateway/router que anuncie a janela. Overrid
 
 O Claude Code usa **uma** `ANTHROPIC_BASE_URL` por processo ⇒ a mesma sessão
 fala com **um** provider; o que varia por subagente é o **modelo**, via
-`ANTHROPIC_DEFAULT_FABLE/OPUS/SONNET/HAIKU_MODEL`. Por isso
+`ANTHROPIC_DEFAULT_OPUS/SONNET/HAIKU_MODEL`. Por isso
 `CLAUDE_CODE_SUBAGENT_MODEL=inherit` (não fixar um modelo, senão sobrescreve o
 `model:` do frontmatter de cada subagente).
 

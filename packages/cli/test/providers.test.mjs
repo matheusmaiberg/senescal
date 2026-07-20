@@ -48,7 +48,7 @@ test('resolveProvider retorna o provider e falha-loud em desconhecido', () => {
 
 test('resolveModel mapeia alias→model e cai em default', () => {
   const zai = PROVIDERS.zai;
-  assert.equal(resolveModel(zai, 'fable'), 'glm-5.2');
+  assert.equal(resolveModel(zai, 'opus'), 'glm-5.2');
   assert.equal(resolveModel(zai, 'sonnet'), 'glm-4.7');
   assert.equal(resolveModel(zai, 'haiku'), 'glm-4.5-flash');
   assert.equal(resolveModel(zai, 'default'), 'glm-5.2');

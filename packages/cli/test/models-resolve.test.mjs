@@ -25,11 +25,11 @@ import {
 
 // ── (a) Puros ────────────────────────────────────────────────────────────────
 
-test('getRoleAlias mapeia papel→alias (actors) e null para desconhecido', () => {
-  assert.equal(getRoleAlias('implementor'), 'sonnet');
-  assert.equal(getRoleAlias('spec-planner'), 'fable');
-  assert.equal(getRoleAlias('pr-reviewer'), 'opus');
-  assert.equal(getRoleAlias('orquestrador'), 'fable');
+test('getRoleAlias: nenhum papel pina alias (todos null → herda a sessão)', () => {
+  assert.equal(getRoleAlias('implementor'), null);
+  assert.equal(getRoleAlias('spec-planner'), null);
+  assert.equal(getRoleAlias('pr-reviewer'), null);
+  assert.equal(getRoleAlias('orquestrador'), null);
   assert.equal(getRoleAlias('papel-inexistente'), null);
 });
 
@@ -38,27 +38,28 @@ test('resolveDefaultProvider defaulta para anthropic e lê de config', () => {
   assert.equal(resolveDefaultProvider({ agents: { defaultProvider: 'zai' } }), 'zai');
 });
 
-test('resolveRoleModel: anthropic default → alias nativo (model null)', () => {
+test('resolveRoleModel: anthropic default → sem alias (herda; model null)', () => {
   const r = resolveRoleModel('implementor', { config: {}, env: {} });
   assert.equal(r.providerId, 'anthropic');
-  assert.equal(r.alias, 'sonnet');
+  assert.equal(r.alias, null); // papel não pina modelo → herda a sessão
   assert.equal(r.model, null); // passthrough Claude nativo
   assert.equal(r.baseUrl, null);
   assert.equal(r.apiKeyEnv, 'ANTHROPIC_API_KEY');
   assert.equal(r.apiKey, null);
 });
 
-test('resolveRoleModel: defaultProvider zai → modelo do tier do papel', () => {
+test('resolveRoleModel: defaultProvider zai → papel herda (model null), provider aplicado', () => {
   const cfg = { agents: { defaultProvider: 'zai' } };
   const env = { ZAI_API_KEY: 'segredo-123' };
   const impl = resolveRoleModel('implementor', { config: cfg, env });
   assert.equal(impl.providerId, 'zai');
-  assert.equal(impl.model, 'glm-4.7'); // sonnet → glm-4.7
+  assert.equal(impl.alias, null);  // nenhum papel pina alias
+  assert.equal(impl.model, null);  // sem pin ⇒ herda a sessão (ANTHROPIC_MODEL)
   assert.equal(impl.apiKey, 'segredo-123');
   assert.equal(impl.baseUrl, 'https://api.z.ai/api/anthropic');
 
   const rev = resolveRoleModel('pr-reviewer', { config: cfg, env });
-  assert.equal(rev.model, 'glm-5.2'); // opus → glm-5.2
+  assert.equal(rev.model, null);
 });
 
 test('resolveRoleModel: Modo A ignora persona.provider, mas honra persona.model', () => {
@@ -105,7 +106,6 @@ test('resolveSessionEnv: zai emite baseUrl + tiers + token + janela (em memória
   const out = resolveSessionEnv('zai', { config: {}, env });
   assert.equal(out.ANTHROPIC_BASE_URL, 'https://api.z.ai/api/anthropic');
   assert.equal(out.ANTHROPIC_AUTH_TOKEN, 'segredo-xyz');
-  assert.equal(out.ANTHROPIC_DEFAULT_FABLE_MODEL, 'glm-5.2');
   assert.equal(out.ANTHROPIC_DEFAULT_OPUS_MODEL, 'glm-5.2');
   assert.equal(out.ANTHROPIC_DEFAULT_SONNET_MODEL, 'glm-4.7');
   assert.equal(out.ANTHROPIC_DEFAULT_HAIKU_MODEL, 'glm-4.5-flash');

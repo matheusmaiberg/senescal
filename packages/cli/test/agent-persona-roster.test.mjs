@@ -67,7 +67,7 @@ test('persona: papel sem persona mas ator válido — has_persona:false, actor_l
       const result = await personaPlugin.run(ctxWith({ positional: ['pr-reviewer'] }));
       assert.equal(result.ok, true);
       assert.equal(result.has_persona, false);
-      assert.equal(result.actor_label, 'pr-reviewer · opus');
+      assert.equal(result.actor_label, 'pr-reviewer');
       assert.equal(result.persona, null);
     });
   } finally {
@@ -145,7 +145,7 @@ test('AP-003: persona sem configuração — color do roster + claude_agent do r
       assert.equal(result.has_persona, false);
       assert.equal(result.color, 'cyan');
       assert.equal(result.claude_agent, 'spec-planner');
-      assert.equal(result.actor_label, 'spec-planner · fable');
+      assert.equal(result.actor_label, 'spec-planner');
     });
   } finally {
     fsSync.rmSync(dir, { recursive: true, force: true });
@@ -260,7 +260,7 @@ test('AP-003 (fix): detail do roster sem actor_label não interpola "null" — v
       assert.ok(!testAuthorDetail.includes('null'));
 
       const specPlannerDetail = result.details.find((d) => d.startsWith('spec-planner:'));
-      assert.equal(specPlannerDetail, 'spec-planner: (sem persona — spec-planner · fable) · cyan');
+      assert.equal(specPlannerDetail, 'spec-planner: (sem persona — spec-planner) · cyan');
     });
   } finally {
     fsSync.rmSync(dir, { recursive: true, force: true });

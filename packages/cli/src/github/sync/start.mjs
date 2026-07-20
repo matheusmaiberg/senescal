@@ -290,7 +290,7 @@ export default {
         ],
         next_command: (() => {
           const wt = findWorktreeForBranch(repoRoot, branch);
-          const impl = `Agent(github-implementor, model=sonnet) com o body da #${issue.number} → prismanage github check gates ${issue.number}`;
+          const impl = `Agent(github-implementor) com o body da #${issue.number} → prismanage github check gates ${issue.number}`;
           return wt && resolve(wt.path) !== resolve(repoRoot)
             ? `A branch ${branch} está com checkout na worktree ${wt.path} — implemente LÁ (cwd nessa worktree), sem git checkout em outro dir. ${impl}`
             : impl;

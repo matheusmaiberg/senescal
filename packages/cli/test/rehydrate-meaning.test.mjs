@@ -195,7 +195,7 @@ test('buildQueueNextCommand: ramo firstBroken (playbook incompleto)', () => {
     titleOf: () => null,
   });
   const ms = `milestone #12 "${truncTitle('rehydrate-meaning — snapshot com significado')}"`;
-  const expected = `spec-planner (fable) completa a issue ${issueRef(31, 'algum título')}: falta Objetivo; Critérios — ${ms}`;
+  const expected = `spec-planner completa a issue ${issueRef(31, 'algum título')}: falta Objetivo; Critérios — ${ms}`;
   assert.equal(result, expected);
 });
 

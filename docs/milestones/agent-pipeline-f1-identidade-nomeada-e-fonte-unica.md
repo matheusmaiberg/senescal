@@ -2,9 +2,9 @@
 
 > **Milestone doc** — fonte de verdade da fase. Descrição executável: objetivo, EARS,
 > sub-issues com ordem/dependências e Definition of Done. Convenção: `<feature>/f<N> — <título>`.
-> Feature: `agent-pipeline` · Prefixo EARS: `AP` · Modelos: fable planeja → sonnet implementa → opus revisa.
+> Feature: `agent-pipeline` · Prefixo EARS: `AP` · Papéis: spec-planner planeja → github-implementor implementa → pr-reviewer revisa.
 >
-> _Revisado após parecer do spec-planner (fable): split núcleo↔config, AP-002 só-cor, TG-03 ampliado,
+> _Revisado após parecer do spec-planner: split núcleo↔config, AP-002 só-cor, TG-03 ampliado,
 > gate corrigido, piloto na mudança. Ver seção **Decisões**._
 
 ## Objetivo
@@ -25,14 +25,14 @@ O prismanage é um **CLI publicado** (`@prismanage/cli`) — o núcleo não pode
 
 ## As 6 personas (deste repo)
 
-| Fase | Papel (`role`) | `claudeAgent` (`.md`) | Modelo (`actors`) | Cor (`roster`) | Nome (`config`) | Voz (`config`) |
-|---|---|---|---|---|---|---|
-| Orquestração | `orquestrador` | prismanage-orchestrator | fable | 🔵 blue | **Otto Rios** | sereno e diretivo; coordena sem microgerenciar |
-| Planejamento | `spec-planner` | spec-planner | fable | 🔷 cyan | **Matheus Almeida** | preciso e arquitetural; decide para que ninguém abaixo precise decidir |
-| Testes (Dev) | `test-author` | test-author *(f2)* | sonnet *(f2)* | 🟠 orange | **Caio Fontes** | cético e minucioso; escreve o teste que o código ainda não passa |
-| Implementação | `implementor` | github-implementor | sonnet | 🟣 purple | **Bruno Teixeira** | objetivo e direto; executa à risca e para na ambiguidade |
-| Revisão | `pr-reviewer` | pr-reviewer | opus | 🔴 red | **Ravi Salles** | crítico e afiado; assume que há bug até provar o contrário |
-| Qualidade | `quality-gate` | *(nó `sh()`, f3)* | — (`kind: gate`) | 🟢 green | **Gil Moraes** | determinístico e impessoal; só pergunta se os fatos passaram |
+| Fase | Papel (`role`) | `claudeAgent` (`.md`) | Cor (`roster`) | Nome (`config`) | Voz (`config`) |
+|---|---|---|---|---|---|
+| Orquestração | `orquestrador` | prismanage-orchestrator | 🔵 blue | **Otto Rios** | sereno e diretivo; coordena sem microgerenciar |
+| Planejamento | `spec-planner` | spec-planner | 🔷 cyan | **Matheus Almeida** | preciso e arquitetural; decide para que ninguém abaixo precise decidir |
+| Testes (Dev) | `test-author` | test-author *(f2)* | 🟠 orange | **Caio Fontes** | cético e minucioso; escreve o teste que o código ainda não passa |
+| Implementação | `implementor` | github-implementor | 🟣 purple | **Bruno Teixeira** | objetivo e direto; executa à risca e para na ambiguidade |
+| Revisão | `pr-reviewer` | pr-reviewer | 🔴 red | **Ravi Salles** | crítico e afiado; assume que há bug até provar o contrário |
+| Qualidade | `quality-gate` | *(nó `sh()`, f3)* | 🟢 green | **Gil Moraes** | determinístico e impessoal; só pergunta se os fatos passaram |
 
 > **Única mudança de cor vs. hoje:** Revisão **roxo → vermelho**, desfazendo a colisão (`github-implementor.md:12` e `pr-reviewer.md:12` são ambos `purple` hoje). `test-author`/`quality-gate` entram no roster como identidade já em f1 (cor + claudeAgent + kind); seus artefatos executáveis (o `.md`, a entrada de modelo em `actors`, o nó `sh()`) nascem em f2/f3.
 
