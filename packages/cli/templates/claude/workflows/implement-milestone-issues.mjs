@@ -1,10 +1,11 @@
 export const meta = {
   name: 'implement-milestone-issues',
-  description: 'Descobre issues abertas do milestone ativo e implementa cada uma em série: github-implementor implementa, pr-reviewer revisa, com loop de fix',
+  description: 'Descobre issues abertas do milestone ativo, isola o pipeline INTEIRO numa worktree dedicada (agent sync start milestone-<N>) e implementa cada uma em série: github-implementor implementa, pr-reviewer revisa, com loop de fix',
   phases: [
-    { title: 'Discover', detail: 'Busca milestone ativo + issues abertas' },
+    { title: 'Discover', detail: 'Busca milestone ativo + issues abertas (read-only, dir compartilhado)' },
+    { title: 'Isolate', detail: 'Isola o pipeline inteiro numa worktree dedicada — 1 escritor por dir (CLAUDE.md)' },
     { title: 'Classify', detail: 'Escolhe o papel de implementor por issue (roster) — no-op se só houver o papel legado único' },
-    { title: 'Implement', detail: 'github-implementor — uma issue por vez, em série' },
+    { title: 'Implement', detail: 'github-implementor — uma issue por vez, em série, na worktree isolada' },
     { title: 'Review', detail: 'pr-reviewer — verdict + até 2 ciclos de fix' },
   ],
 }
@@ -14,19 +15,21 @@ export const meta = {
 // Pipeline de papéis: o spec-planner planeja (fora deste workflow) → o
 // github-implementor implementa → o pr-reviewer revisa. Cada papel herda o
 // modelo da sessão (sem pin). Execução em SÉRIE: os implementadores compartilham
-// o working dir — paralelo colidiria branches; e sub-issues de uma fase costumam
-// ser encadeadas por dependência (Depende de: #N).
+// UMA worktree isolada (não o dir principal, não uma worktree por issue —
+// per-agente-worktree quebraria a cadeia de dependência entre sub-issues,
+// ver CLAUDE.md "Cadeia de issues dependentes"); sub-issues de uma fase
+// costumam ser encadeadas por dependência (Depende de: #N).
 
 const REPO = '{{REPO}}'
 const MAX_FIX_CYCLES = 2
 
-// WORKDIR: raiz do worktree PRINCIPAL do repo, resolvida em RUNTIME (não mais
-// baked em build time) — 1ª entrada de `git worktree list --porcelain`,
-// funciona de qualquer diretório do repositório (inclusive de dentro de uma
-// worktree). Um path absoluto baked travaria o valor à máquina/worktree que
-// rodou `setup run claude` (ver issue #69).
+// WORKDIR: raiz do worktree PRINCIPAL do repo, resolvida em RUNTIME — usada só
+// pela fase Discover (read-only: gh/prismanage check, nenhuma escrita). A
+// fase Isolate troca WORKDIR para a worktree dedicada do milestone antes de
+// qualquer implementação/commit (ver Phase 1.5 abaixo). `let` porque é
+// reatribuída ali.
 const worktreePorcelain = String(await sh('git', ['worktree', 'list', '--porcelain'])).trim()
-const WORKDIR = (worktreePorcelain.split('\n').find(line => line.startsWith('worktree ')) ?? '').replace(/^worktree\s+/, '')
+let WORKDIR = (worktreePorcelain.split('\n').find(line => line.startsWith('worktree ')) ?? '').replace(/^worktree\s+/, '')
 
 // ── prismanage helper (mesmo padrão de prismanage-task.mjs) ─────────────────────
 
@@ -54,13 +57,10 @@ async function runPrismanage(args) {
 
 const DISCOVERY_SCHEMA = {
   type: 'object',
-  required: ['milestone_number', 'milestone_title', 'issues', 'dirty_files'],
+  required: ['milestone_number', 'milestone_title', 'issues'],
   properties: {
     milestone_number: { type: 'number' },
     milestone_title: { type: 'string' },
-    // Guarda anti-colisão: working dir compartilhado deve estar LIMPO antes de
-    // implementar em série. Sujo ⇒ outra sessão/contexto pode estar escrevendo aqui.
-    dirty_files: { type: 'array', items: { type: 'string' } },
     issues: {
       type: 'array',
       items: {
@@ -122,8 +122,6 @@ log('Buscando milestone ativo e issues abertas…')
 const discovery = await agent(
   `Você é um executor de comandos — NÃO tome nenhuma decisão. Execute e retorne.
 
-0. Guarda anti-colisão — rode \`git status --porcelain\` no working dir. Retorne CADA linha (arquivo alterado/não-rastreado) no array \`dirty_files\`. Se estiver limpo, \`dirty_files: []\`. NÃO tente limpar nada.
-
 1. Fila determinística (a ordem já vem resolvida pelo CLI — topological sort por dependências):
    \`\`\`
    prismanage github check queue ${args?.milestone_number ? `--milestone ${args.milestone_number} ` : ''}--json
@@ -145,19 +143,6 @@ if (!discovery) {
   return { status: 'failed', reason: 'discovery_failed' }
 }
 
-// Guarda anti-colisão: este workflow implementa em SÉRIE no working dir COMPARTILHADO.
-// Se a árvore está suja, outra sessão/contexto pode estar escrevendo aqui — os
-// implementadores fariam `git add` por cima do trabalho alheio. Aborta (não é seu).
-if (discovery.dirty_files?.length) {
-  log(`ABORTADO: working dir sujo (${discovery.dirty_files.length} arquivo(s)) — risco de colisão multi-sessão.`)
-  return {
-    status: 'aborted',
-    reason: 'dirty_working_dir',
-    dirty_files: discovery.dirty_files,
-    hint: 'Commite/stashe o trabalho existente, OU rode este workflow numa worktree dedicada (git worktree add worktrees/<nome> origin/master). 1 escritor por dir.',
-  }
-}
-
 if (discovery.issues.length === 0) {
   log(`Milestone #${discovery.milestone_number} não tem issues abertas — nada a implementar`)
   return { status: 'no_issues', milestone_number: discovery.milestone_number, milestone_title: discovery.milestone_title }
@@ -166,7 +151,41 @@ if (discovery.issues.length === 0) {
 log(`Milestone #${discovery.milestone_number} "${discovery.milestone_title}" — ${discovery.issues.length} issue(s), em série`)
 log(`Ordem: ${discovery.issues.map(i => `#${i.number}`).join(' → ')}`)
 
-// ── Phase 1.5: Classify (roster buscado 1x fora do loop) ────────────────────
+// ── Phase 1.5: Isolate (isola o pipeline INTEIRO numa worktree dedicada) ────
+//
+// CLAUDE.md: "Cadeia de issues dependentes (milestone; Depende de: #N) →
+// isole o pipeline INTEIRO numa worktree dedicada ... rode a série lá.
+// Per-agente-worktree quebraria a cadeia." Uma worktree por MILESTONE (não
+// por issue): as sub-issues trocam de branch dentro da MESMA worktree ao
+// longo da série. `agent sync start` recusa nome/branch já existente — se
+// outra janela já estiver rodando ESTE milestone, abortamos (não forçamos).
+
+phase('Isolate')
+
+const agentName = `milestone-${discovery.milestone_number}`
+log(`Isolando o pipeline em worktree dedicada (${agentName})…`)
+
+const isolateResult = await runPrismanage([
+  'agent', 'sync', 'start', agentName,
+  '--task', `implementar milestone #${discovery.milestone_number} em série`,
+])
+const isolateData = firstResult(isolateResult)
+
+if (!isolateData?.ok) {
+  log(`ABORTADO: worktree "${agentName}" indisponível (provável outra janela já rodando este milestone).`)
+  return {
+    status: 'aborted',
+    reason: 'milestone_already_running',
+    details: isolateData?.message ?? isolateResult,
+    hint: `prismanage agent check status ${agentName}`,
+  }
+}
+
+const agentInfo = isolateData.agent ?? {}
+WORKDIR = agentInfo.path || WORKDIR
+log(`Worktree isolada: ${WORKDIR} (branch ${agentInfo.branch ?? '?'}) — a série roda LÁ, não no dir principal.`)
+
+// ── Phase 1.6: Classify (roster buscado 1x fora do loop) ────────────────────
 
 phase('Classify')
 
@@ -244,6 +263,15 @@ após implementar e ANTES de commitar, rode:
   prismanage github check gates ${issue.number}
 Só finalize com ok:true se TODOS os gates passarem; se falhar, corrija e rode de novo.
 
+WORKTREE ISOLADA (leia antes do seu Passo 1 — o orquestrador JÁ isolou o
+pipeline inteiro deste milestone, o padrão "raiz principal" do seu Passo 1
+NÃO se aplica aqui): trabalhe SEMPRE dentro de ${WORKDIR}. Se a branch da
+issue #${issue.number} ainda não existir em lugar nenhum, crie-a ali mesmo
+(não na raiz principal do repo):
+  git -C "${WORKDIR}" fetch origin
+  git -C "${WORKDIR}" checkout -b <tipo>/issue-${issue.number} origin/master
+  cd "${WORKDIR}"
+
 issue_number: ${issue.number}
 title: ${issue.title}
 milestone_title: ${discovery.milestone_title}
@@ -255,6 +283,17 @@ workdir: ${WORKDIR}`,
     log(`Issue #${issue.number}: implementação falhou (${impl?.message ?? 'sem detalhe'}) — interrompendo a série (dependências)`)
     results.push({ issue_number: issue.number, ok: false, stage: 'implement', message: impl?.message ?? 'falhou' })
     break
+  }
+
+  // Estado do pipeline anda junto com o trabalho (CLAUDE.md: "ao terminar:
+  // sync state N review --actor implementor"). Best-effort — não derruba a série.
+  const stateResult = await runPrismanage([
+    'github', 'sync', 'state', String(issue.number), 'review',
+    '--note', `implementação concluída — ${(impl.commits ?? []).length} commit(s)`,
+    '--actor', 'implementor',
+  ])
+  if (!firstResult(stateResult)?.ok) {
+    log(`AVISO: não foi possível marcar pipeline:review na #${issue.number} (best-effort, prosseguindo)`)
   }
 
   // Review com loop de fix (máx. MAX_FIX_CYCLES)
@@ -314,15 +353,20 @@ const failed = results.length - succeeded
 
 log(`Concluído: ${succeeded} aprovada(s), ${failed} falha(s), ${discovery.issues.length - results.length} não iniciada(s)`)
 
+// NÃO chamamos `agent sync finish/remove` aqui — devolvemos a worktree para o
+// orquestrador revisar antes de descartá-la (mesmo padrão de agent-task.mjs,
+// que devolve `branch` e deixa o caller decidir).
 return {
   status: failed === 0 && results.length === discovery.issues.length ? 'done' : 'partial',
   milestone_number: discovery.milestone_number,
   milestone_title: discovery.milestone_title,
+  worktree: WORKDIR,
+  agent_name: agentName,
   total: discovery.issues.length,
   succeeded,
   failed,
   results,
   next_steps: failed > 0
     ? 'Issue reprovada volta ao spec-planner para re-especificação'
-    : 'Criar PRs: prismanage github sync push && prismanage github sync pr',
+    : `Push/PR por issue (cwd = ${WORKDIR} — a detecção de branch é pelo cwd): prismanage github sync push && prismanage github sync pr. Ao concluir a série: prismanage agent sync finish ${agentName}`,
 }
