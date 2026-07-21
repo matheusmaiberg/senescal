@@ -37,8 +37,11 @@ const IMPL_SCHEMA = {
     files_changed: { type: 'array', items: { type: 'string' } },
     summary: { type: 'string' },
     message: { type: 'string' },
-    pr_number: { type: 'number' },
-    pr_url: { type: 'string' },
+    // (removidos pr_number/pr_url: nunca lidos após o schema — o prompt do
+    // Implement diz explicitamente "NÃO faça push nem abra PR", então esses
+    // campos convidavam o modelo a pensar em produzir dados de PR que
+    // contradiziam a própria instrução. O PR é aberto na Fase 4, pelo
+    // orquestrador, via prismanage github sync pr.)
   },
 }
 
