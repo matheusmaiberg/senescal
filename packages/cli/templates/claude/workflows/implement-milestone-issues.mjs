@@ -61,15 +61,20 @@ const DISCOVERY_SCHEMA = {
   properties: {
     milestone_number: { type: 'number' },
     milestone_title: { type: 'string' },
+    // `body` NÃO faz parte do schema — é lido no caminho comum (roster 0/1
+    // papel) só pelo github-implementor via `check packet`, nunca por este
+    // script. Buscar/schematizar o body de TODAS as issues do milestone aqui
+    // era desperdício puro (custo escala com o tamanho do milestone). O único
+    // consumidor real (classificação multi-papel) busca o body JUST-IN-TIME,
+    // só da issue sendo classificada — ver branch `implementorRoles.length > 1`.
     issues: {
       type: 'array',
       items: {
         type: 'object',
-        required: ['number', 'title', 'body'],
+        required: ['number', 'title'],
         properties: {
           number: { type: 'number' },
           title: { type: 'string' },
-          body: { type: 'string' },
         },
       },
     },
@@ -128,13 +133,14 @@ const discovery = await agent(
    \`\`\`
    De \`results[0]\`: extraia \`milestone_number\`, \`milestone_title\` e \`queue\` (array já ordenado; ignore issues com \`playbook_ok: false\` — reporte-as em vez de implementá-las).
 
-2. Bodies (a fila não os inclui):
+2. Títulos (a fila não os inclui; NÃO peça body aqui — ninguém no caminho comum
+   o lê, e o corpo de todas as issues do milestone escala mal):
    \`\`\`
-   gh issue list --repo ${REPO} --milestone "<milestone_title>" --state open --json number,title,body --limit 100
+   gh issue list --repo ${REPO} --milestone "<milestone_title>" --state open --json number,title --limit 100
    \`\`\`
    Faça o join por \`number\`, preservando EXATAMENTE a ordem da fila do passo 1.
 
-3. Retorne milestone_number, milestone_title e o array de issues { number, title, body } na ordem da fila.`,
+3. Retorne milestone_number, milestone_title e o array de issues { number, title } na ordem da fila.`,
   { schema: DISCOVERY_SCHEMA, label: 'discovery', phase: 'Discover' },
 )
 
@@ -219,8 +225,11 @@ for (const issue of discovery.issues) {
     }
     const classification = await agent(
       `Classifique a issue abaixo em UM destes papéis: ${implementorRoles.map(r => r.role).join(', ')}.
+
 Título: ${issue.title}
-Corpo: ${issue.body}
+Busque o corpo SÓ desta issue (não a lista inteira do milestone) antes de decidir:
+  gh issue view ${issue.number} --repo ${REPO} --json body --jq .body
+
 Responda só com o "role" mais adequado ao TIPO de trabalho que a issue pede.`,
       { schema: CLASSIFY_SCHEMA, label: `classifier-${issue.number}`, phase: 'Classify' },
     )
