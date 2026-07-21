@@ -249,6 +249,15 @@ Contexto: ${context}
 Issue: #${issueNumber}
 Branch já criada: ${branch}
 
+CONTEXTO DA ISSUE (carregue PRIMEIRO — complementa a missão acima, montado
+FORA da janela do orquestrador):
+  prismanage github check packet ${issueNumber} --role implementor
+Esse recorte por papel = body-playbook + spec + reviews + journal (útil mesmo
+quando a issue nasceu de um draft agora mesmo — a Missão/Contexto acima cobre
+o que o orquestrador sabe, o packet cobre o que já está registrado na issue).
+Fallback se o comando degradar (sem auth/rede, seções marcadas [missing]):
+  gh issue view ${issueNumber} --json state,body
+
 Siga seu checklist com estas regras adicionais:
 1. PREFLIGHT de isolamento (antes de QUALQUER git): rode \`prismanage agent guard here\`.
    Se ele acusar risco de colisão (você está no working dir PRINCIPAL compartilhado),
