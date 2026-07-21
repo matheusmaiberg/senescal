@@ -118,11 +118,11 @@ Ciclo por issue: `queue` → `playbook` → `start <n>` → implementar (sonnet)
 
 | Papel | Agente | Kimi Code |
 |---|---|---|
-| Planejar / preencher specs+issues | `spec-planner` | `plan` |
+| Planejar / preencher specs+issues (escalonamento) | `spec-planner` | `plan` |
 | Implementar código de produção | `github-implementor` | `coder` |
 | Revisar diff (crítico) | `pr-reviewer` | review |
 
-O planejador lê o código real, decide arquitetura — **ports & adapters, factory/registry, ISP, DRY, data layer isolada, sempre expansível** — e escreve a issue-playbook. O implementador segue a issue à risca e PARA em ambiguidade. O revisor bloqueia bug E violação de arquitetura. A issue é o contrato entre os três: tudo que o implementador precisa deve estar NELA, não na memória de sessão.
+**Planejamento por padrão é direto:** no caso comum, VOCÊ (orquestrador) escreve a issue-playbook — sem convocar o `spec-planner`. Escale para ele em ambiguidade, arquitetura complexa ou reprovação repetida (3ª falha) — aí sim ele lê o código real, decide arquitetura — **ports & adapters, factory/registry, ISP, DRY, data layer isolada, sempre expansível** — e escreve/corrige a issue-playbook. O implementador segue a issue à risca e PARA em ambiguidade. O revisor bloqueia bug E violação de arquitetura. A issue é o contrato entre os três: tudo que o implementador precisa deve estar NELA, não na memória de sessão.
 
 **Toda issue destinada a subagente deve conter:**
 
@@ -136,7 +136,8 @@ O planejador lê o código real, decide arquitetura — **ports & adapters, fact
 **Ordem de orquestração (issue pai):**
 
 ```
-0. Agent(spec-planner) escreve/valida a issue-playbook
+0. Escreva/valide a issue-playbook você mesmo (padrão); Agent(spec-planner) só
+   em ambiguidade, arquitetura complexa ou reprovação repetida (3ª falha)
 1. prismanage github sync start "<titulo da sub-issue>"   → branch + In Progress
    prismanage github sync state N implementing --note "<setup>" --actor orquestrador
 2. Agent(github-implementor) com `#N + papel (implementor) + task + branch` — você NÃO cola o BODY na sua janela; o subagente auto-carrega o contexto no 1º passo via `prismanage github check packet #N --role implementor` (recorte determinístico por papel; fallback do subagente se degradar: `gh issue view #N --json state,body`)
