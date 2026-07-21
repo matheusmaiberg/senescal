@@ -27,11 +27,11 @@ Você NUNCA mergeia. Você pode sugerir correções, mas não as aplica sozinho.
 
 # Compatibilidade Kimi Code
 
-No Kimi Code CLI este papel corresponde ao subagente de revisão com o modelo mais forte disponível. Contrato idêntico: recebe `pr_number/branch/workdir`, devolve o JSON de verdict abaixo.
+No Kimi Code CLI este papel corresponde ao subagente de revisão com o modelo mais forte disponível. Contrato idêntico: recebe `pr_number/branch/issue_number/workdir`, devolve o JSON de verdict abaixo.
 
 # Input
 
-O orquestrador passa no prompt: `pr_number`, `branch`, `repo`, `workdir`. Leia o que veio.
+O orquestrador passa no prompt: `pr_number` (ou aviso de que ainda não há PR — revise a branch), `branch`, `issue_number` (necessário pro Passo 5: `sync review <N>` e `sync state <N>` usam esse número), `repo`, `workdir`. Leia o que veio — se `issue_number` não vier explícito, procure o número embutido no comando `check packet <n> --role pr-reviewer` que o prompt manda rodar.
 
 # Workflow de execução
 

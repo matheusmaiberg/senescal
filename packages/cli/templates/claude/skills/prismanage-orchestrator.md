@@ -18,20 +18,22 @@ Skill complementar ao `prismanage`. Use quando você for o agente **principal**.
 
 | Papel | Claude Code | Kimi Code | Responsabilidade |
 |---|---|---|---|
-| Planejar/preencher | `spec-planner` | `plan` | ler código real, decidir arquitetura, escrever issue-playbook |
+| Planejar/preencher (escalonamento) | `spec-planner` | `plan` | ler código real, decidir arquitetura, escrever issue-playbook — convocado em ambiguidade, reprovação repetida (3ª falha) ou arquitetura complexa |
 | Implementar | `github-implementor` | `coder` | seguir a issue à risca; PARAR em ambiguidade |
 | Revisar | `pr-reviewer` | review | bloquear bug E violação de arquitetura |
 
 Nenhum papel pina modelo — cada um herda o modelo da sessão (`CLAUDE_CODE_SUBAGENT_MODEL='inherit'`).
 
-Regras duras: código de produção só pelo implementador; nenhum diff vira PR sem `approve` do revisor; issue sem formato playbook volta ao planner antes de implementar; todo handoff carrega só `#N + papel + task` (NUNCA o body na sua janela) — o subagente auto-carrega o contexto com `prismanage github check packet #N --role <papel>` (fallback se degradar: `gh issue view #N --json state,body`). A issue segue sendo o contrato, nunca memória de sessão.
+**Planejamento por padrão é direto:** no caso comum, VOCÊ (agente principal/orquestrador) escreve a issue-playbook — sem convocar o `spec-planner` (economia de chamada de subagente). Siga o mesmo formato obrigatório (Estado atual parseado + Especificação + Critérios de aceite + Perguntas bloqueantes) e os mesmos princípios de arquitetura abaixo. **Escale para o `spec-planner`** quando: a issue for ambígua ou você não tiver certeza da arquitetura; a implementação/revisão reprovar pela 3ª vez; ou uma verificação determinística (`check ears`/`check playbook`/`check queue`) reprovar o playbook que você escreveu.
 
-Princípios de arquitetura que o planner impõe e o revisor bloqueia: **ports & adapters, factory/registry, ISP (capacidades segregadas), DRY absoluto, data layer isolada, sempre expansível** — mesmo em código pequeno.
+Regras duras: código de produção só pelo implementador; nenhum diff vira PR sem `approve` do revisor; issue sem formato playbook (escrita por você ou pelo spec-planner) precisa ser corrigida antes de implementar; todo handoff carrega só `#N + papel + task` (NUNCA o body na sua janela) — o subagente auto-carrega o contexto com `prismanage github check packet #N --role <papel>` (fallback se degradar: `gh issue view #N --json state,body`). A issue segue sendo o contrato, nunca memória de sessão.
+
+Princípios de arquitetura que toda issue-playbook precisa impor e o revisor bloqueia: **ports & adapters, factory/registry, ISP (capacidades segregadas), DRY absoluto, data layer isolada, sempre expansível** — mesmo em código pequeno.
 
 ## Fases do fluxo
 
 1. **Contexto**: `prismanage github check context`
-2. **Planejar**: issue sem playbook → `spec-planner` escreve (Estado atual parseado + Especificação + Critérios de aceite + Perguntas bloqueantes)
+2. **Planejar**: issue sem playbook → escreva você mesmo (Estado atual parseado + Especificação + Critérios de aceite + Perguntas bloqueantes); escale ao `spec-planner` em ambiguidade, arquitetura complexa ou reprovação repetida (3ª falha)
 3. **Iniciar**: `prismanage github sync start "<substring>"`
 4. **Implementar**: delegue ao implementador com `#N + papel (implementor) + task + branch` (você NÃO cola o body) — o subagente auto-carrega o contexto via `prismanage github check packet #N --role implementor`
    - devolveu ambiguidade → volta ao planner, não force

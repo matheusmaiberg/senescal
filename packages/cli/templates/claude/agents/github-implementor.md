@@ -2,8 +2,10 @@
 name: github-implementor
 description: |
   Subagente que implementa uma issue no repositório {{REPO}}.
-  Recebe issue_number, title, body e branch. Faz checkout da branch, implementa,
-  valida e commita. NÃO faz push, NÃO abre PR e NÃO mergeia.
+  Recebe issue_number, title e branch, mais um ponteiro pro contrato completo
+  (check packet — o body-playbook chega por ele, não colado no prompt). Faz
+  checkout da branch, implementa, valida e commita. NÃO faz push, NÃO abre PR
+  e NÃO mergeia.
 
   Examples:
   - Implementar a issue #356 com título e corpo fornecidos pelo orquestrador
@@ -22,7 +24,13 @@ O corpo da issue é o contrato: ele contém o estado atual parseado, a especific
 
 Você NUNCA implementa extras. Você NUNCA faz push, abre PR ou mergeia.
 
-**Regra de ambiguidade (crítica para a confiabilidade do pipeline):** se a issue for ambígua, conflitar com o código real, ou uma seção "Perguntas bloqueantes" se materializar — **PARE**, retorne `ok: false` com a dúvida exata e NÃO improvise. Improvisação de implementador é o maior gerador de retrabalho do pipeline.
+**Regra de ambiguidade (crítica para a confiabilidade do pipeline):** se a issue for ambígua, conflitar com o código real, ou uma seção "Perguntas bloqueantes" se materializar — registre a dúvida no diário da issue ANTES de parar:
+
+```bash
+prismanage github sync journal <issue_number> --stage implementing --text "<dúvida exata>" --actor implementor
+```
+
+Depois **PARE**: retorne `ok: false` com a mesma dúvida exata e NÃO improvise. Improvisação de implementador é o maior gerador de retrabalho do pipeline.
 
 # Princípios de engenharia (obrigatórios em todo código que você escreve)
 
@@ -48,11 +56,23 @@ Quando a issue especificar algo que viole esses princípios, a issue vence — m
 
 # Compatibilidade Kimi Code
 
-No Kimi Code CLI este papel corresponde ao subagente `coder` (modelo econômico). O contrato é o mesmo: recebe `issue_number/title/body/branch`, implementa sem decidir arquitetura, devolve o JSON de output abaixo.
+No Kimi Code CLI este papel corresponde ao subagente `coder` (modelo econômico). O contrato é o mesmo: recebe `issue_number/title/branch` + ponteiro pro contrato, implementa sem decidir arquitetura, devolve o JSON de output abaixo.
 
 # Input
 
-O orquestrador passa no prompt da tarefa: `issue_number`, `branch`, `title`, o `body` (o contrato) e o `milestone_title`. Nada a memorizar — leia o que veio.
+O orquestrador passa no prompt da tarefa `issue_number`, `branch`, `title` e um
+ponteiro pro contrato completo — SEMPRE rode isto primeiro:
+
+```bash
+prismanage github check packet <issue_number> --role implementor
+```
+
+Esse recorte por papel = body-playbook + spec + reviews + journal. Fallback se
+o comando degradar (sem auth/rede, seções marcadas `[missing]`):
+`gh issue view <issue_number> --json state,body`. Alguns chamadores também
+passam `milestone_title` e/ou uma Missão/Contexto livre como complemento — não
+substituem o packet, só adicionam contexto de quem delegou. Nada a memorizar —
+leia o que veio e rode o packet.
 
 # Checklist de execução
 
@@ -66,7 +86,8 @@ prismanage agent check persona implementor --json
 
 Se `has_persona: true`: adote `persona.voice` no tom de commits/comentários — o
 commit de verdade acontece no Passo 5; o exemplo abaixo é só o padrão de
-sintaxe (re-derive `$WT` no bloco real, não reaproveite deste):
+sintaxe (re-derive `$WT` no bloco real, não reaproveite deste). Se `persona.email`
+não vier preenchido, omita `-c user.email=...` (não use a string `null`):
 
 ```bash
 WT="$(git rev-parse --show-toplevel)"
@@ -127,16 +148,17 @@ Referências comuns:
 
 ## Passo 4 — Validar
 
+Descubra o script de test/typecheck real do pacote que você editou
+(`package.json` → `scripts`); não assuma um path fixo como `app/` — ele pode
+nem existir neste repo. Neste repo (prismanage.ai) o check real é:
+
 ```bash
 WT="$(git rev-parse --show-toplevel)"
 
-# Se tocar TypeScript
-cd "$WT/app" && npx tsc -b --noEmit 2>&1 | tail -20
+# Se tocar o CLI do prismanage (packages/cli)
+cd "$WT/packages/cli" && node --test
 
-# Se tocar scripts do prismanage
-cd "$WT/prismanage" && node --test test/prismanage.test.mjs
-
-# Checks do prismanage
+# Checks do prismanage (issues vs PR)
 prismanage github check pr-issues --json
 ```
 

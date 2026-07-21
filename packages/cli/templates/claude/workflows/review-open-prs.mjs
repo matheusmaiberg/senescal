@@ -1,8 +1,8 @@
 export const meta = {
   name: 'review-open-prs',
-  description: 'Descobre dinamicamente PRs de refactor/issue-* abertos e revisa cada um',
+  description: 'Descobre dinamicamente PRs de <tipo>/issue-* abertos (feat/fix/refactor/docs/chore) e revisa cada um',
   phases: [
-    { title: 'Discover', detail: 'Consulta PRs abertos via gh pr list e filtra branches refactor/issue-*' },
+    { title: 'Discover', detail: 'Consulta PRs abertos via gh pr list e filtra branches <tipo>/issue-* (feat|fix|refactor|docs|chore)' },
     { title: 'Review', detail: 'Revisa cada PR descoberto com bug hunter' },
   ],
 }
@@ -43,10 +43,10 @@ const raw = JSON.parse(
   (await sh('gh', ['pr', 'list', '--repo', REPO, '--state', 'open', '--json', 'number,headRefName,title', '--limit', '50']))
 )
 
-const prs = raw.filter(pr => /^refactor\/issue-/.test(pr.headRefName))
+const prs = raw.filter(pr => /^(feat|fix|refactor|docs|chore)\/issue-\d+/.test(pr.headRefName))
 
 if (prs.length === 0) {
-  log('Nenhum PR de refactor/issue-* encontrado — nada a revisar')
+  log('Nenhum PR de <tipo>/issue-* encontrado — nada a revisar')
   return { status: 'no_prs', repo: REPO }
 }
 
@@ -62,13 +62,27 @@ const results = []
 for (const pr of prs) {
   log(`Revisando PR #${pr.number} — ${pr.title}`)
 
+  // A branch segue <tipo>/issue-<N> (mesma convenção do filtro de Discover) —
+  // a issue original quase sempre existe e carrega o playbook/spec/journal
+  // que o diff sozinho não mostra. Extrai o número e aponta pro packet em vez
+  // de revisar só o diff cru; sem match (branch fora do padrão), review
+  // segue exatamente como antes.
+  const issueMatch = /issue-(\d+)/.exec(pr.headRefName)
+  const issueNumber = issueMatch ? Number(issueMatch[1]) : null
+
+  const packetBlock = issueNumber
+    ? `\n**Contrato da issue #${issueNumber}** (a branch segue <tipo>/issue-<N> — carregue PRIMEIRO, é o playbook original):
+  prismanage github check packet ${issueNumber} --role pr-reviewer
+Fallback se degradar (sem auth/rede): gh issue view ${issueNumber} --repo ${REPO} --json state,body\n`
+    : ''
+
   const review = await agent(
     `Você é um revisor de código crítico e bug hunter. Revise o PR abaixo:
 
 **PR:** #${pr.number} — ${pr.title}
 **Branch:** \`${pr.headRefName}\`
 **Repo:** ${REPO}
-
+${packetBlock}
 ## Sua missão
 
 1. Obtenha o diff completo:
@@ -88,14 +102,18 @@ for (const pr of prs) {
 4. Seja crítico mas justo — só reporte problemas reais, não estilo.
 
 Retorne: verdict=approve se está pronto pra merge, needs_fixes se tem bugs corrigíveis, reject se precisa reescrever.`,
-    { schema: REVIEW_SCHEMA, label: `bug-hunter-pr-${pr.number}`, phase: 'Review' },
+    // Com issue resolvida da branch, carrega o system prompt real do
+    // pr-reviewer (critérios de bloqueio + arquitetura), mesmo padrão já
+    // aplicado em agent-task.mjs/prismanage-task.mjs. Sem match, mantém o
+    // comportamento ad hoc anterior (branch fora do padrão <tipo>/issue-<N>).
+    { schema: REVIEW_SCHEMA, label: `bug-hunter-pr-${pr.number}`, phase: 'Review', ...(issueNumber ? { agentType: 'pr-reviewer' } : {}) },
   )
 
   const errorCount = review?.bugs?.filter(b => b.severity === 'error').length ?? 0
   const warnCount = review?.bugs?.filter(b => b.severity === 'warn').length ?? 0
   log(`PR #${pr.number}: ${review?.verdict} — ${errorCount} erro(s), ${warnCount} aviso(s)`)
 
-  results.push({ pr, review, errorCount, warnCount })
+  results.push({ pr, issue_number: issueNumber, review, errorCount, warnCount })
 }
 
 const approved = results.filter(r => r.review?.verdict === 'approve').length

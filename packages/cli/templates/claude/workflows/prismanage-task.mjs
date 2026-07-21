@@ -37,8 +37,11 @@ const IMPL_SCHEMA = {
     files_changed: { type: 'array', items: { type: 'string' } },
     summary: { type: 'string' },
     message: { type: 'string' },
-    pr_number: { type: 'number' },
-    pr_url: { type: 'string' },
+    // (removidos pr_number/pr_url: nunca lidos após o schema — o prompt do
+    // Implement diz explicitamente "NÃO faça push nem abra PR", então esses
+    // campos convidavam o modelo a pensar em produzir dados de PR que
+    // contradiziam a própria instrução. O PR é aberto na Fase 4, pelo
+    // orquestrador, via prismanage github sync pr.)
   },
 }
 
@@ -219,11 +222,21 @@ log(`Papel de implementor: ${implementorRole}`)
 const personaResult = await runPrismanage(['agent', 'check', 'persona', implementorRole])
 const personaData = firstResult(personaResult)
 
+// Qual subagente `.md` carregar na fase Implement — campo de topo do check
+// persona (claudeAgent do papel/roster), não `persona.claude_agent`. Fallback
+// para o papel legado único quando não resolvido.
+const claudeAgentType = personaData?.claude_agent || 'github-implementor'
+
 if (personaData?.has_persona) {
   const persona = personaData.persona
+  // Guarda: persona sem email (config futura incompleta) não pode gerar
+  // `user.email="null"` no commit — omite o `-c user.email` quando falsy.
+  const identity = persona.email
+    ? `git -c user.name="${persona.name}" -c user.email="${persona.email}"`
+    : `git -c user.name="${persona.name}"`
   personaPreamble = `Você é ${persona.name}${persona.title ? `, ${persona.title}` : ''}.${persona.voice ? ` Voz: ${persona.voice}.` : ''}
 Ao commitar, identifique-se como esta persona (sem tocar a config global do git):
-  git -c user.name="${persona.name}" -c user.email="${persona.email}" commit -m "tipo(escopo): descrição breve"`
+  ${identity} commit -m "tipo(escopo): descrição breve"`
 }
 
 // ── Phase 2: Implement ───────────────────────────────────────────────────────
@@ -238,6 +251,15 @@ Missão: ${task}
 Contexto: ${context}
 Issue: #${issueNumber}
 Branch já criada: ${branch}
+
+CONTEXTO DA ISSUE (carregue PRIMEIRO — complementa a missão acima, montado
+FORA da janela do orquestrador):
+  prismanage github check packet ${issueNumber} --role implementor
+Esse recorte por papel = body-playbook + spec + reviews + journal (útil mesmo
+quando a issue nasceu de um draft agora mesmo — a Missão/Contexto acima cobre
+o que o orquestrador sabe, o packet cobre o que já está registrado na issue).
+Fallback se o comando degradar (sem auth/rede, seções marcadas [missing]):
+  gh issue view ${issueNumber} --json state,body
 
 Siga seu checklist com estas regras adicionais:
 1. PREFLIGHT de isolamento (antes de QUALQUER git): rode \`prismanage agent guard here\`.
@@ -254,7 +276,7 @@ Siga seu checklist com estas regras adicionais:
 7. Retorne ok=true com branch, commits, files_changed e, se possível, um resumo.
 
 NUNCA use git push, gh pr create ou prismanage done.`,
-  { schema: IMPL_SCHEMA, label: implementorRole, phase: 'Implement' },
+  { agentType: claudeAgentType, schema: IMPL_SCHEMA, label: implementorRole, phase: 'Implement' },
 )
 
 if (!impl || !impl.ok) {
@@ -263,6 +285,18 @@ if (!impl || !impl.ok) {
 
 log(`Implementação concluída — ${impl.commits.length} commit(s)`)
 log(`Arquivos: ${impl.files_changed.join(', ')}`)
+
+// Estado do pipeline anda junto com o trabalho (CLAUDE.md: "ao terminar:
+// sync state N review --actor implementor"). Best-effort — uma falha aqui
+// (ex.: rede) não deve derrubar o resto do ciclo, só fica registrada no log.
+const stateResult = await runPrismanage([
+  'github', 'sync', 'state', String(issueNumber), 'review',
+  '--note', `implementação concluída — ${impl.commits.length} commit(s)`,
+  '--actor', 'implementor',
+])
+if (!firstResult(stateResult)?.ok) {
+  log(`AVISO: não foi possível marcar pipeline:review na #${issueNumber} (best-effort, prosseguindo)`)
+}
 
 // ── Phase 3: Push ────────────────────────────────────────────────────────────
 
@@ -303,16 +337,23 @@ phase('Review')
 log('Delegando revisão para pr-reviewer...')
 
 const review = await agent(
-  `Você é o pr-reviewer.
+  `Revise o PR abaixo.
 
-Revise o PR #${prNumber} (branch ${branch}).
-NÃO chame prismanage done e NÃO mergeie. Apenas analise o diff e retorne:
+pr_number: ${prNumber}
+branch: ${branch}
+issue_number: ${issueNumber}
+
+NÃO chame prismanage done e NÃO mergeie. Siga seu workflow completo (Passos 1-5
+do seu system prompt) — incluindo publicar o review como comentário assinado na
+issue #${issueNumber} (\`prismanage github sync review ${issueNumber} --verdict <v> --cycle 1 --body-file review-c1.md\`)
+e atualizar o estado dela (\`prismanage github sync state ${issueNumber} <próximo-estado> --actor pr-reviewer\`).
+NÃO pare em só retornar o verdict — isso é o Passo 5 do seu papel, não um extra.
+
+Ao orquestrador, retorne apenas:
 - verdict: approve | needs_fixes | reject
 - bugs: lista de problemas reais (error/warn/info)
-- summary: resumo da revisão
-
-Se encontrar erros corrigíveis, descreva-os; o orquestrador decidirá se aplica correções.`,
-  { schema: REVIEW_SCHEMA, label: 'reviewer', phase: 'Review' },
+- summary: resumo de 2 frases`,
+  { agentType: 'pr-reviewer', schema: REVIEW_SCHEMA, label: 'reviewer', phase: 'Review' },
 )
 
 if (!review) {

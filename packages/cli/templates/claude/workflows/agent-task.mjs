@@ -17,7 +17,7 @@ export const meta = {
 
 const EXECUTION_SCHEMA = {
   type: 'object',
-  required: ['branch', 'commits', 'summary', 'files_changed'],
+  required: ['branch', 'commits', 'summary', 'files_changed', 'checks_passed'],
   properties: {
     branch: { type: 'string' },
     commits: { type: 'array', items: { type: 'string' } },
@@ -91,12 +91,11 @@ ${packetBlock}${context ? `\nContexto adicional${issueRef ? ' (complementa o rec
 
 1. Implemente a tarefa completamente no codebase atual (você está em uma worktree isolada).
 2. Após implementar, rode a verificação apropriada ao que você tocou —
-   adapte ao pacote/diretório real editado, não assuma um path fixo. Exemplos
-   deste monorepo: \`cd packages/cli && node --test\` (se mexeu no CLI);
-   \`cd app && npx tsc -b --noEmit 2>&1 | tail -20\` (se mexeu no
-   frontend/app). Se nenhum desses bater com o que você editou, procure o
-   script de teste/typecheck do pacote correto (\`package.json\` → \`scripts\`)
-   antes de reportar \`checks_passed\`.
+   adapte ao pacote/diretório real editado, não assuma um path fixo. Exemplo
+   deste monorepo: \`cd packages/cli && node --test\` (se mexeu no CLI). Se
+   esse não bater com o que você editou, procure o script de teste/typecheck
+   do pacote correto (\`package.json\` → \`scripts\`) antes de reportar
+   \`checks_passed\`.
 3. Faça git add dos arquivos modificados e commite:
    \`\`\`
    git add <arquivo1> <arquivo2> ...
@@ -111,7 +110,10 @@ ${packetBlock}${context ? `\nContexto adicional${issueRef ? ' (complementa o rec
 - Não crie arquivos de documentação ou README.
 - Prefira editar arquivos existentes a criar novos.
 - Não implemente mais do que o pedido.`,
-  { isolation: 'worktree', schema: EXECUTION_SCHEMA, label: 'executor', phase: 'Execute' },
+  // Com issue vinculada, carrega o system prompt real do github-implementor
+  // (checklist pré-commit + princípios de arquitetura). Sem issue, é tarefa
+  // livre — o prompt ad hoc acima basta, não force o subagente especializado.
+  { isolation: 'worktree', schema: EXECUTION_SCHEMA, label: 'executor', phase: 'Execute', ...(issueRef ? { agentType: 'github-implementor' } : {}) },
 )
 
 if (!execution) {
@@ -173,7 +175,9 @@ ${execution.warnings?.length ? `**Avisos do executor:** ${execution.warnings.joi
 4. Seja crítico mas justo — só reporte problemas reais, não estilo.
 
 Retorne: verdict=approve se está pronto pra merge, needs_fixes se tem bugs corrigíveis, reject se precisa reescrever.`,
-  { schema: REVIEW_SCHEMA, label: 'bug-hunter', phase: 'Review' },
+  // Com issue vinculada, carrega o system prompt real do pr-reviewer (critérios
+  // de bloqueio + arquitetura). Sem issue, o prompt ad hoc acima basta.
+  { schema: REVIEW_SCHEMA, label: 'bug-hunter', phase: 'Review', ...(issueRef ? { agentType: 'pr-reviewer' } : {}) },
 )
 
 const errorCount = review?.bugs?.filter((b) => b.severity === 'error').length ?? 0

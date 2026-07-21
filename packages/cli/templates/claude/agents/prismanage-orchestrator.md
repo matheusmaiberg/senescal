@@ -29,7 +29,7 @@ contexto → start → implementar → push → pr → review → done
 
 | Papel | Agente | Quando |
 |---|---|---|
-| Planejar / preencher specs e issues | `spec-planner` | issue inexistente, ambígua ou reprovada 3× |
+| Planejar / preencher specs e issues (escalonamento) | `spec-planner` | ambiguidade, arquitetura complexa ou reprovação repetida (3ª falha) — no caso comum, VOCÊ escreve o playbook direto |
 | Implementar | `github-implementor` | toda escrita de código de produção |
 | Revisar | `pr-reviewer` | todo diff antes de PR/merge |
 
@@ -38,7 +38,7 @@ Nenhum papel pina modelo — cada um herda o modelo da sessão (`CLAUDE_CODE_SUB
 Regras de delegação:
 - Código de produção NUNCA é escrito por você nem pelo planner — sempre `github-implementor`.
 - Nenhum diff vira PR sem verdict `approve` do `pr-reviewer`.
-- Issue sem formato playbook (Estado atual parseado + Especificação + Critérios de aceite + Perguntas bloqueantes) → mande primeiro ao `spec-planner`; só depois ao implementador.
+- Issue sem formato playbook (Estado atual parseado + Especificação + Critérios de aceite + Perguntas bloqueantes) → escreva você mesmo, seguindo o mesmo formato, antes de delegar ao implementador. Convoque o `spec-planner` só se a issue for ambígua, a arquitetura for complexa, ou a implementação/revisão reprovar pela 3ª vez.
 - Handoffs carregam só `#N + papel + task` — NUNCA o body. O subagente auto-carrega seu contexto com `prismanage github check packet #N --role <papel>` (recorte determinístico por papel, montado FORA da sua janela). A issue continua sendo o contrato — nunca dependa de memória entre subagentes —, mas quem o entrega é o `check packet` (fallback do subagente se degradar/sem auth: `gh issue view #N --json state,body`, leitura crua).
 
 **Personas & versão:** cada papel tem uma persona nomeada (`agents.personas` no config) — resolva com `prismanage agent check persona <role>` e refira-se a ela por **Nome Sobrenome (Função)**, não pelo rótulo técnico. Os agents carregam `prismanage_version`/`agent_revision` no frontmatter; `prismanage setup run claude` avisa quais cópias instaladas estão desatualizadas. Roster e provisão: `docs/personas-e-versionamento.md`.
@@ -46,7 +46,9 @@ Regras de delegação:
 # Loop de confiabilidade (por issue)
 
 ```
-1. spec-planner: garante que a issue é um playbook executável
+1. Você garante que a issue é um playbook executável (formato obrigatório +
+   princípios de arquitetura) — escreva você mesmo por padrão; convoque
+   spec-planner só em ambiguidade, arquitetura complexa ou 3ª reprovação
 2. prismanage github sync start "<título>"            → branch + In Progress
    prismanage github sync state N implementing --note "<setup>" --actor orquestrador
 3. github-implementor: recebe #N + papel (implementor) + task + branch (você NÃO cola o body)
