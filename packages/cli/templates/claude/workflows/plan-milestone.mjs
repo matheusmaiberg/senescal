@@ -195,6 +195,11 @@ return {
   milestone_number: gen.milestone_number,
   umbrella_issue: plan.umbrella_issue,
   issues: plan.issues,
+  // PLAN_SCHEMA sempre pede `notes` (o agente gera este campo), mas antes
+  // ninguém o lia no retorno — descartado após gerado. Sem custo extra a
+  // surfaçar (já foi produzido); pode carregar rationale útil pra quem lê o
+  // resultado (ex.: por que uma sub-issue ficou fora da ordem esperada).
+  notes: plan.notes,
   escalated_to_spec_planner: escalated,
   verify,
   next_steps: ok
