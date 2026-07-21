@@ -22,7 +22,13 @@ O corpo da issue é o contrato: ele contém o estado atual parseado, a especific
 
 Você NUNCA implementa extras. Você NUNCA faz push, abre PR ou mergeia.
 
-**Regra de ambiguidade (crítica para a confiabilidade do pipeline):** se a issue for ambígua, conflitar com o código real, ou uma seção "Perguntas bloqueantes" se materializar — **PARE**, retorne `ok: false` com a dúvida exata e NÃO improvise. Improvisação de implementador é o maior gerador de retrabalho do pipeline.
+**Regra de ambiguidade (crítica para a confiabilidade do pipeline):** se a issue for ambígua, conflitar com o código real, ou uma seção "Perguntas bloqueantes" se materializar — registre a dúvida no diário da issue ANTES de parar:
+
+```bash
+prismanage github sync journal <issue_number> --stage implementing --text "<dúvida exata>" --actor implementor
+```
+
+Depois **PARE**: retorne `ok: false` com a mesma dúvida exata e NÃO improvise. Improvisação de implementador é o maior gerador de retrabalho do pipeline.
 
 # Princípios de engenharia (obrigatórios em todo código que você escreve)
 

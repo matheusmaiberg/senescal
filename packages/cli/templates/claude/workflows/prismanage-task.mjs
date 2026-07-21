@@ -274,6 +274,18 @@ if (!impl || !impl.ok) {
 log(`Implementação concluída — ${impl.commits.length} commit(s)`)
 log(`Arquivos: ${impl.files_changed.join(', ')}`)
 
+// Estado do pipeline anda junto com o trabalho (CLAUDE.md: "ao terminar:
+// sync state N review --actor implementor"). Best-effort — uma falha aqui
+// (ex.: rede) não deve derrubar o resto do ciclo, só fica registrada no log.
+const stateResult = await runPrismanage([
+  'github', 'sync', 'state', String(issueNumber), 'review',
+  '--note', `implementação concluída — ${impl.commits.length} commit(s)`,
+  '--actor', 'implementor',
+])
+if (!firstResult(stateResult)?.ok) {
+  log(`AVISO: não foi possível marcar pipeline:review na #${issueNumber} (best-effort, prosseguindo)`)
+}
+
 // ── Phase 3: Push ────────────────────────────────────────────────────────────
 
 phase('Push')
@@ -313,15 +325,22 @@ phase('Review')
 log('Delegando revisão para pr-reviewer...')
 
 const review = await agent(
-  `Você é o pr-reviewer.
+  `Revise o PR abaixo.
 
-Revise o PR #${prNumber} (branch ${branch}).
-NÃO chame prismanage done e NÃO mergeie. Apenas analise o diff e retorne:
+pr_number: ${prNumber}
+branch: ${branch}
+issue_number: ${issueNumber}
+
+NÃO chame prismanage done e NÃO mergeie. Siga seu workflow completo (Passos 1-5
+do seu system prompt) — incluindo publicar o review como comentário assinado na
+issue #${issueNumber} (\`prismanage github sync review ${issueNumber} --verdict <v> --cycle 1 --body-file review-c1.md\`)
+e atualizar o estado dela (\`prismanage github sync state ${issueNumber} <próximo-estado> --actor pr-reviewer\`).
+NÃO pare em só retornar o verdict — isso é o Passo 5 do seu papel, não um extra.
+
+Ao orquestrador, retorne apenas:
 - verdict: approve | needs_fixes | reject
 - bugs: lista de problemas reais (error/warn/info)
-- summary: resumo da revisão
-
-Se encontrar erros corrigíveis, descreva-os; o orquestrador decidirá se aplica correções.`,
+- summary: resumo de 2 frases`,
   { agentType: 'pr-reviewer', schema: REVIEW_SCHEMA, label: 'reviewer', phase: 'Review' },
 )
 
