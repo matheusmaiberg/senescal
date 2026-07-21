@@ -208,6 +208,12 @@ phase('Implement')
 
 const results = []
 
+// Cache de persona por papel (chamada de CLI barata, não agent() — mas trivial
+// de evitar repetir quando implementorRole não muda entre issues, caso comum
+// com roster 0/1 papel). Continua correto quando o papel VARIA entre issues
+// (roster > 1): cada papel novo é buscado 1x e fica cacheado para o resto da série.
+const personaCache = new Map()
+
 for (const issue of discovery.issues) {
   log(`— Issue #${issue.number}: implementando…`)
 
@@ -241,8 +247,12 @@ Responda só com o "role" mais adequado ao TIPO de trabalho que a issue pede.`,
   // subagente (Passo 0 do seu .md) também se auto-identifica via Bash, mas
   // pode não saber qual dos vários papéis está representando nesta invocação
   // específica quando há mais de um — por isso o role é sempre dito aqui.
-  const personaResult = await runPrismanage(['agent', 'check', 'persona', implementorRole])
-  const personaData = firstResult(personaResult)
+  let personaData = personaCache.get(implementorRole)
+  if (personaData === undefined) {
+    const personaResult = await runPrismanage(['agent', 'check', 'persona', implementorRole])
+    personaData = firstResult(personaResult)
+    personaCache.set(implementorRole, personaData)
+  }
   // Guarda: persona sem email (config futura incompleta) não pode gerar
   // `user.email="null"` no commit — omite o `-c user.email` quando falsy.
   const personaIdentity = personaData?.has_persona
@@ -294,6 +304,16 @@ workdir: ${WORKDIR}`,
     break
   }
 
+  // IMPL_SCHEMA exige issue_number de volta — usa-se aqui como checagem de
+  // sanidade (nunca lido antes disso): se o implementador ecoou um número
+  // diferente do que a série pediu, é sinal de cross-talk entre issues da
+  // série (ex.: confundiu #N com a issue anterior/seguinte). Não aborta —
+  // é sinal de alerta, o diff real ainda é a fonte de verdade — mas fica
+  // visível no log em vez de passar em silêncio.
+  if (impl.issue_number !== issue.number) {
+    log(`AVISO: implementor reportou issue_number=${impl.issue_number}, esperado #${issue.number} — possível cross-talk entre issues da série`)
+  }
+
   // Estado do pipeline anda junto com o trabalho (CLAUDE.md: "ao terminar:
   // sync state N review --actor implementor"). Best-effort — não derruba a série.
   const stateResult = await runPrismanage([
@@ -314,6 +334,7 @@ de arquitetura (DRY, ports & adapters, factory/registry, ISP, camadas).
 
 pr_number: (ainda sem PR — revise a branch)
 branch: ${impl.branch}
+issue_number: ${issue.number}
 workdir: ${WORKDIR}
 
 O contrato (carregue PRIMEIRO — recorte por papel, FORA da janela do orquestrador):
@@ -329,6 +350,16 @@ Fallback se degradar (sem auth/rede): gh issue view ${issue.number} --repo ${REP
     if (verdict === 'approve') break
     if (verdict === 'reject' || cycle === MAX_FIX_CYCLES) break
 
+    // NOTA (investigado, não corrigido como "ponteiro" — ver relatório): o
+    // packet do implementor (`check packet --role implementor`) inclui uma
+    // seção "reviews", mas ela é só um resumo de 1 linha por ciclo
+    // (`c<N> — <assinatura> — <verdict>`) sem file/line/description/fix —
+    // ver context-read.mjs `buildReviewsOutcome`. Substituir este payload por
+    // um ponteiro ao packet cortaria o fixer da lista real de bugs. Mantido
+    // como JSON — só remove `severity` (constante 'error' após o filter acima,
+    // logo redundante dentro do próprio payload).
+    const errorsForPrompt = errors.map(({ file, line, description, fix }) => ({ file, line, description, fix }))
+
     impl = await agent(
       `${personaNote}
 
@@ -336,10 +367,11 @@ Corrija os problemas apontados pela revisão na branch ${impl.branch} (issue #${
 NÃO reimplemente do zero; corrija exatamente os itens listados e commite.
 
 branch: ${impl.branch}
+issue_number: ${issue.number}
 workdir: ${WORKDIR}
 
-Bugs a corrigir:
-${JSON.stringify(errors, null, 2)}
+Bugs a corrigir (todos severity=error):
+${JSON.stringify(errorsForPrompt, null, 2)}
 
 Contrato (carregue PRIMEIRO — recorte por papel, FORA da janela do orquestrador):
   prismanage github check packet ${issue.number} --role implementor
@@ -349,7 +381,23 @@ Fallback se degradar (sem auth/rede): gh issue view ${issue.number} --repo ${REP
     if (!impl?.ok) { verdict = 'reject'; break }
   }
 
-  results.push({ issue_number: issue.number, ok: verdict === 'approve', stage: 'review', verdict, branch: impl?.branch })
+  // IMPL_SCHEMA exige files_changed/summary/commits do implementor mas, até
+  // aqui, nada no script os lia depois de pedidos (achado da mesma varredura
+  // de Fix 13/14) — o implementor gastava tokens compilando essa info e ela
+  // era descartada. Diferente de prismanage-task.mjs (que tem um PR como
+  // "ponteiro" natural pro diff), este workflow NÃO abre PR por issue — não
+  // há outro lugar pra essa info aparecer. Em vez de parar de pedir, surfaça
+  // no resultado (custo zero: já foi gerado, só não estava sendo lido).
+  results.push({
+    issue_number: issue.number,
+    ok: verdict === 'approve',
+    stage: 'review',
+    verdict,
+    branch: impl?.branch,
+    files_changed: impl?.files_changed,
+    summary: impl?.summary,
+    commits: impl?.commits,
+  })
 
   if (verdict !== 'approve') {
     log(`Issue #${issue.number}: ${verdict} após ${MAX_FIX_CYCLES} ciclo(s) — escale ao spec-planner p/ re-especificar. Série interrompida.`)
