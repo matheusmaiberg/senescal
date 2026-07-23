@@ -109,9 +109,9 @@ export function classifyCommand(cmd, { cwd = process.cwd(), mainDir = null } = {
 
 // prismanage global (o CLI e um pacote npm; invocar via PATH com shell:true —
 // string unica p/ resolver o .cmd no Windows sem DEP0190).
-function checkSession(fast) {
+function checkSession(fast, cwd) {
   const sub = 'agent check session --json' + (fast ? ' --fast' : '');
-  const r = spawnSync('prismanage ' + sub, { shell: true, encoding: 'utf8', timeout: 15000 });
+  const r = spawnSync('prismanage ' + sub, { shell: true, encoding: 'utf8', timeout: 15000, cwd });
   try {
     return JSON.parse(r.stdout).results[0];
   } catch {
@@ -203,7 +203,7 @@ function main() {
     if (!risky && !starting) process.exit(0);
 
     // Checa LOCAL (fast, sem rede).
-    const res = checkSession(true);
+    const res = checkSession(true, cwd);
 
     // Sem sinais, ou worktree isolada -> permite (fail-open / dono da arvore).
     if (!res || !res.signals || res.signals.isMain !== true) process.exit(0);
