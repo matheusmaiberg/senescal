@@ -31,8 +31,47 @@ Formato da entrada gerada:
 
 > `tools make flaw` substituiu o `cat >>` cru — logar falha via shell era, ele mesmo, um hole.
 
+> **Auditoria 2026-07-23:** este arquivo é append-only e nunca marcava resolução —
+> 13/17 entradas abaixo já estavam corrigidas no código (confirmado por leitura
+> direta, não pelo protocolo de dedup). Reorganizado em **Abertos** (ainda reais)
+> e **Resolvidos** (mantidos como histórico, não apagados). Auditar aqui antes de
+> abrir issue nova: um item "resolvido" que reaparecer é regressão, não hole novo.
+
 ---
-## Inventário
+## Abertos
+
+### [P1] board-drift-nunca-cura — cura de drift existe mas está órfã (nenhum comando chama)
+- Onde: packages/cli/src/github/lib/reconcile.mjs:196-233 (`reconcileClosedPipelineIssues`, implementada) · zero call-sites fora de reconcile.mjs
+- Sintoma: a função de cura (varre issues CLOSED com label `pipeline:*` órfã, limpa label + move board) foi escrita mas nenhum plugin/CLI a invoca — código morto, o drift ainda não se autocura na prática.
+- Fix: expor via `github sync reconcile --closed` (ou flag equivalente) chamando `reconcileClosedPipelineIssues`.
+- Casa: app-layer/f2 (novo)
+- Verificado: sim · auditoria 2026-07-23 (leitura direta do código)
+
+### [P1] sync-sem-retarget-base-pr — sem comando p/ retargetar base de PR (stacked) -> gh api cru
+- Onde: packages/cli/src/github/sync/pr.mjs
+- Sintoma: retargetar a base de um PR (empilhar/desempilhar) exige `gh api -X PATCH repos/O/R/pulls/N -f base=<ref>` cru; `gh pr edit --base` quebra em GraphQL 'Projects classic deprecado'. Sem equivalente prismanage.
+- Fix: `github sync pr --base <ref>` (ou `github pr retarget <N>`) via REST PATCH.
+- Casa: #21
+- Verificado: sim · matheus 2026-07-20 (stacked PR #194) · reconfirmado 2026-07-23
+
+### [P1] checksession-cwd-ignorado — pretool-guard.mjs: checkSession() ignora o cwd do payload, falso positivo em worktree isolada
+- Onde: packages/cli/templates/claude/hooks/pretool-guard.mjs:112-120 (`checkSession(fast)` sem parâmetro `cwd`, `spawnSync` sem opção `cwd`) · :206 (call-site tem `cwd` em escopo desde a linha 177 e não repassa)
+- Sintoma: git commit numa worktree isolada foi negado com 'working dir PRINCIPAL com risco de colisao', apesar de `git rev-parse --show-toplevel` confirmar toplevel distinto. `classifyCommand` (linha 200) já recebe `{ cwd }` corretamente — só `checkSession` ficou de fora.
+- Fix: `checkSession(fast, cwd)` repassando `{ cwd }` pro `spawnSync`; editar o TEMPLATE (não o `.claude/` gerado) + `prismanage setup run claude --overwrite`.
+- Casa: worktree doc-multi-round-design, sessao orquestrador fimdatrilha 2026-07-22
+- Verificado: sim · auditoria 2026-07-23 (leitura direta do código, ambos template e gerado)
+
+### [P2] no-close-issue-command — Sem comando prismanage para fechar issue (gh issue close cru)
+- Onde: ausência de `github/sync/close.mjs` — `sync/journal` só comenta, não fecha
+- Sintoma: fechar uma issue como redundante (achado por análise, sem PR/merge) exige `gh issue close` cru; nenhum comando prismanage cobre esse caminho.
+- Fix: novo `github sync close <n> --reason <not-planned|completed> [--comment texto]` — comenta via journal e fecha via gh, expondo o caminho completo.
+- Casa: app-layer/f2 (novo)
+- Verificado: sim · matheus 2026-07-20 (fechamento do #63) · reconfirmado 2026-07-23
+
+---
+## Resolvidos
+
+_Mantidos como histórico (append-only) — cada um confirmado corrigido por leitura direta do código em 2026-07-23. Se algum destes reaparecer, é regressão, não achado novo._
 
 ### [P0] sync-done-so-aceita-pr — `github sync done <N>` só aceita nº de PR, não de issue
 - Onde: packages/cli/src/github/sync/done.mjs:126-137 (trata N como PR via `gh pr view`) · :175-181 (erro)
@@ -173,3 +212,10 @@ Formato da entrada gerada:
 - Fix: novo github sync close <n> --reason <not-planned|completed> [--comment texto] — comenta via journal e fecha via gh, expondo o caminho completo
 - Casa: app-layer/f1
 - Verificado: sim · matheus 2026-07-20 (fechamento do #63)
+
+### [P1] checksession-cwd-ignorado — pretool-guard.mjs: checkSession() ignora o cwd do payload, falso positivo em worktree isolada
+- Onde: .claude/hooks/pretool-guard.mjs:114
+- Sintoma: git commit numa worktree isolada (worktrees/<nome>, branch agent/<nome>) foi negado com 'working dir PRINCIPAL com risco de colisao', apesar de git rev-parse --show-toplevel confirmar toplevel distinto e 'prismanage agent check session' rodado manualmente na worktree confirmar sem risco
+- Fix: checkSession() chama spawnSync('prismanage agent check session --json --fast', {shell:true,...}) SEM passar {cwd}. O processo do hook herda seu proprio process.cwd() (provavelmente o dir principal de onde a sessao Claude Code foi lancada), entao a checagem roda no dir ERRADO mesmo quando input.cwd (linha 177) aponta pra worktree isolada do comando Bash real. Corrigir: passar cwd (o mesmo resolvido na linha 177) como opcao de spawnSync em checkSession(), e propagar esse cwd para o commando prismanage
+- Casa: worktree doc-multi-round-design, sessao orquestrador fimdatrilha 2026-07-22
+- Verificado: não
