@@ -1,5 +1,5 @@
 import React from "react";
-import { BookOpen, Search, ArrowRight, Library, FileText, Blocks, Terminal } from "lucide-react";
+import { BookOpen, Search, ArrowRight, Library, FileText, Blocks, Terminal, ChevronRight } from "lucide-react";
 import { FileNode } from "../domain/models/types";
 
 interface DashboardProps {
