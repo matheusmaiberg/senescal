@@ -32,9 +32,9 @@ import { spawnSync } from 'node:child_process';
 
 // prismanage global (o CLI e um pacote npm; invocar via PATH com shell:true —
 // string unica p/ resolver o .cmd no Windows sem DEP0190).
-function checkSession(fast) {
+function checkSession(fast, cwd) {
   const sub = 'agent check session --json' + (fast ? ' --fast' : '');
-  const r = spawnSync('prismanage ' + sub, { shell: true, encoding: 'utf8', timeout: 15000 });
+  const r = spawnSync('prismanage ' + sub, { shell: true, encoding: 'utf8', timeout: 15000, cwd });
   try {
     return JSON.parse(r.stdout).results[0];
   } catch {
@@ -225,7 +225,8 @@ try {
     );
   }
 
-  const res = checkSession(false); // COM fetch (once-per-session)
+  const cwd = input.cwd || process.cwd();
+  const res = checkSession(false, cwd); // COM fetch (once-per-session)
 
   if (res && res.ok === false) {
     const details = (res.details || []).map((d) => '  ' + d).join('\n');
