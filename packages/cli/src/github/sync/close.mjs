@@ -68,6 +68,12 @@ export default {
     if (!reasonCheck.ok) return fail(reasonCheck.message, reasonCheck.fix_hint);
     const { ghReason } = reasonCheck;
 
+    if (args.flags.comment === true) {
+      return fail(
+        '--comment sem texto',
+        'Passe o texto do comentário (--comment "...") ou omita a flag para fechar sem comentar',
+      );
+    }
     const comment = typeof args.flags.comment === 'string' ? args.flags.comment : null;
 
     const actorRole = args.flags.actor ?? 'orquestrador';

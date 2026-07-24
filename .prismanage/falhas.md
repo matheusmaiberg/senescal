@@ -48,15 +48,17 @@ Formato da entrada gerada:
 ---
 ## Abertos
 
-### [P2] no-close-issue-command — Sem comando prismanage para fechar issue (gh issue close cru)
-- Onde: ausência de `github/sync/close.mjs` — `sync/journal` só comenta, não fecha
-- Sintoma: fechar uma issue como redundante (achado por análise, sem PR/merge) exige `gh issue close` cru; nenhum comando prismanage cobre esse caminho.
-- Fix: novo `github sync close <n> --reason <not-planned|completed> [--comment texto]` — comenta via journal e fecha via gh, expondo o caminho completo.
-- Casa: app-layer/f2 (issue nova a criar)
-- Verificado: sim · matheus 2026-07-20 (fechamento do #63) · reconfirmado 2026-07-23 (grep em `packages/cli/src/github/sync/`: só existe `milestone-close.mjs`, nenhum `close.mjs` de issue)
+_Nenhum item aberto no momento (2026-07-23) — o último (`no-close-issue-command`) foi resolvido pela #245/PR #246._
 
 ---
 ## Resolvidos
+
+### [P2] no-close-issue-command — Sem comando prismanage para fechar issue (gh issue close cru)
+- Onde: `packages/cli/src/github/sync/close.mjs` (novo)
+- Sintoma: fechar uma issue como redundante (achado por análise, sem PR/merge) exigia `gh issue close` cru; nenhum comando prismanage cobria esse caminho.
+- Fix: `github sync close <n> --reason <not-planned|completed> [--comment texto]` — comenta via journal e fecha via gh, expondo o caminho completo.
+- Casa: #245 · app-layer/f2
+- Verificado: sim · matheus 2026-07-20 (fechamento do #63) · resolvido 2026-07-23 (PR #246)
 
 _Mantidos como histórico (append-only) — cada um confirmado corrigido por leitura direta do código em 2026-07-23. Se algum destes reaparecer, é regressão, não achado novo._
 
