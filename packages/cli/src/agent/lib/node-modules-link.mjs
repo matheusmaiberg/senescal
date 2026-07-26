@@ -24,6 +24,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { parseYaml } from '#lib/yaml';
+
 /**
  * Decide, PURAMENTE, quais subdirs linkar: os que têm node_modules no principal
  * e que a worktree ainda não tem. `''` representa a raiz.
@@ -38,11 +40,12 @@ export function planNodeModulesLinks(mainWithNodeModules, worktreeAlreadyHas = [
 }
 
 /**
- * Lê os globs de `packages:` do pnpm-workspace.yaml na raiz. Parser mínimo —
- * só o padrão `- 'prefixo/*'` (1 wildcard final), suficiente pro formato real
- * gerado por pnpm; qualquer linha fora desse padrão é ignorada. Arquivo
- * ausente ou sem `packages:` → [] (caller cai só no scan de 1 nível, igual
- * hoje — zero regressão pra quem não usa pnpm workspaces).
+ * Lê os globs de `packages:` do pnpm-workspace.yaml na raiz, via o parser YAML
+ * compartilhado (`#lib/yaml`) — evita reimplementar parsing ad-hoc e escopa
+ * corretamente à chave `packages:` (não casa `- 'x/*'` soltos em outro lugar
+ * do arquivo). Arquivo ausente ou sem `packages:` válido → [] (caller cai só
+ * no scan de 1 nível, igual hoje — zero regressão pra quem não usa pnpm
+ * workspaces).
  * @param {string} root
  * @returns {string[]} globs brutos (ex.: ['packages/*'])
  */
@@ -53,12 +56,8 @@ export function readWorkspaceGlobs(root) {
   } catch {
     return [];
   }
-  const globs = [];
-  for (const line of text.split(/\r?\n/)) {
-    const m = /^\s*-\s*['"]?([^'"#\s]+)['"]?\s*$/.exec(line);
-    if (m) globs.push(m[1]);
-  }
-  return globs;
+  const parsed = parseYaml(text);
+  return Array.isArray(parsed?.packages) ? parsed.packages.filter((s) => typeof s === 'string') : [];
 }
 
 /**
