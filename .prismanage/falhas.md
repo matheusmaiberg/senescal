@@ -76,6 +76,20 @@ Formato da entrada gerada:
 - Casa: app-layer/f2
 - Verificado: sim · explorer 2026-07-25, confirmado por leitura direta
 
+### [P2] perf-status-flaky-threshold — perf.test.mjs: threshold de 8000ms para 'status' é flaky em máquina sob carga
+- Onde: packages/cli/test/perf.test.mjs:52
+- Sintoma: prismanage status ocasionalmente excede 8000ms (visto 8159ms), não relacionado à mudança de fixHint da issue #251
+- Fix: aumentar threshold ou usar média de N execuções
+- Casa: 251
+- Verificado: não
+
+### [P2] flaw-tool-no-abertos-section — tools make flaw sempre appenda no fim do arquivo, sem nocao de secao Abertos vs Resolvidos
+- Onde: packages/cli/src/tools/make/flaw.mjs:210
+- Sintoma: entradas com Verificado: nao (achado aberto, sem fix) caem fisicamente dentro da secao ## Resolvidos por estar no fim do arquivo -- contradiz a semantica documentada da secao
+- Fix: flaw.mjs deveria inserir antes do header ## Resolvidos quando --verificado comeca com nao, ou pelo menos avisar/perguntar a secao-alvo
+- Casa: 251
+- Verificado: não
+
 ---
 ## Resolvidos
 
@@ -189,6 +203,7 @@ _Mantidos como histórico (append-only) — cada um confirmado corrigido por lei
 - Fix: threading do `fixHint` por `makeErrorResponse`.
 - Casa: Config Error Layer (escopo oculto do #61)
 - Verificado: sim · verificador 2026-07-19
+- Verificado: sim · 4/4 call-sites confirmados 2026-07-25 (issue #251) — os 2 restantes (plugin inválido, exceção não mapeada) agora passam `fixHint`; testes em `packages/cli/__tests__/runner.test.mjs`
 
 ### [P2] status-fixhint-errado — hint manda refazer auth; problema é config vazio
 - Onde: packages/cli/src/github/check/status.mjs:40 (`REPO_OWNER` cru) · :42-48 (hint `gh auth refresh -s project`)
