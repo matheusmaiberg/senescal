@@ -15,19 +15,75 @@
  */
 
 /**
+ * Spans [start, end) de CORPO de heredoc (`<<EOF`, `<<-EOF`, `<<'EOF'`,
+ * `<<"EOF"`) na string ORIGINAL — do fim do marcador (inclusive a quebra de
+ * linha seguinte) até e incluindo a linha delimitadora de fechamento. Corpo de
+ * heredoc é conteúdo arbitrário (nunca comando) — mesma razão pela qual aspas
+ * são mascaradas. Sem fechamento encontrado → mascara até o fim da string
+ * (mesmo espírito conservador do "aspa sem par" já documentado em maskQuotes).
+ *
+ * Subconjunto deliberado (mesma filosofia do arquivo — "não reinventamos um
+ * shell completo"): delimitador só `\w+` (cobre EOF/END/PYEOF/etc., a esmagadora
+ * maioria dos casos reais); não lida com heredoc aninhado dentro de outro
+ * heredoc; um marcador `<<PALAVRA` dentro de uma aspa comum (raríssimo, ex.:
+ * `echo "exemplo: <<EOF"`) pode gerar falso-positivo de span — aceito pelo
+ * mesmo motivo que aspas sem par já são tratadas de forma conservadora.
+ * @param {string} cmd
+ * @returns {Array<[number, number]>}
+ */
+export function heredocSpans(cmd) {
+  const s = String(cmd ?? '');
+  const spans = [];
+  const markerRe = /<<(-)?\s*(?:(['"])(\w+)\2|(\w+))/g;
+  let m;
+  while ((m = markerRe.exec(s)) !== null) {
+    const stripTabs = m[1] === '-';
+    const delim = m[3] ?? m[4];
+    if (!delim) continue;
+    const afterMarker = markerRe.lastIndex;
+    const firstNl = s.indexOf('\n', afterMarker);
+    // Conteúdo entre o marcador e a 1ª quebra de linha é o RESTO DA LINHA DO
+    // COMANDO (ex.: `| gh pr create ...` depois de `cat <<'EOF'`) — nunca é
+    // corpo do heredoc, NÃO mascarar (precisa continuar parseável). Mas a
+    // quebra de linha em SI (firstNl) precisa ENTRAR no span mascarado —
+    // senão ela mesma age como separador de segmento e quebra o resto da
+    // linha do marcador do corpo do heredoc em 2 segmentos, perdendo o
+    // contexto de que o 2º é corpo (não comando).
+    if (firstNl === -1) { spans.push([afterMarker, s.length]); break; }
+    const searchFrom = firstNl + 1;
+    const closeRe = new RegExp(`^${stripTabs ? '\\t*' : ''}${delim}[ \\t]*$`, 'm');
+    const rest = s.slice(searchFrom);
+    const closeMatch = closeRe.exec(rest);
+    const bodyEnd = closeMatch ? searchFrom + closeMatch.index + closeMatch[0].length : s.length;
+    spans.push([firstNl, bodyEnd]);
+    markerRe.lastIndex = bodyEnd;
+    if (!closeMatch) break;
+  }
+  return spans;
+}
+
+/**
  * Mascara o conteúdo entre aspas (simples/duplas) por espaços, PRESERVANDO
  * índices (1 char → 1 char). Aspas delimitadoras permanecem; o conteúdo some.
  * `\"` dentro de aspas duplas NÃO fecha (escape consome o próximo char). Aspa
  * sem par → mascara até o fim (conservador). Em aspas simples, `\` é literal
- * (shell) — não vimos isso como escape.
+ * (shell) — não vimos isso como escape. Corpo de heredoc (`<<EOF`/`<<-EOF`/
+ * `<<'EOF'`/`<<"EOF"`) também é mascarado por espaços (ver heredocSpans) —
+ * evita que uma linha de texto dentro do heredoc vire um segmento de comando
+ * próprio (bypass corrigido nesta função).
  * @param {string} cmd
  * @returns {string} mesmo comprimento; separadores dentro de aspas ficam ocultos
  */
 export function maskQuotes(cmd) {
   const s = String(cmd ?? '');
+  const heredocMask = new Uint8Array(s.length);
+  for (const [start, end] of heredocSpans(s)) {
+    for (let i = start; i < end && i < s.length; i++) heredocMask[i] = 1;
+  }
   const out = new Array(s.length);
   let quote = null; // '"' | "'" | null
   for (let i = 0; i < s.length; i++) {
+    if (heredocMask[i]) { out[i] = ' '; continue; }
     const ch = s[i];
     if (quote === '"') {
       if (ch === '\\' && i + 1 < s.length) { out[i] = ' '; out[i + 1] = ' '; i++; continue; }

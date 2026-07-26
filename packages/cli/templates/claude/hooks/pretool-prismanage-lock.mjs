@@ -41,6 +41,58 @@ export const RULES_USE = {
   worktreeAdd: 'prismanage agent sync start <issue> (cria worktree REGISTRADA no radar de colisao)',
 };
 
+// Endpoints REST equivalentes aos verbos já travados — `gh api` é outro
+// caminho pro MESMO efeito (criar/mergear PR, criar issue), sem passar pelo
+// subcomando de alto nível que decide() já reconhece.
+const GH_API_MUTATIONS = [
+  { methods: new Set(['POST']),                path: /^\/?repos\/[^/]+\/[^/]+\/pulls$/,             use: 'ghPrCreate' },
+  { methods: new Set(['PUT', 'POST', 'PATCH']), path: /^\/?repos\/[^/]+\/[^/]+\/pulls\/\d+\/merge$/, use: 'ghPrMerge' },
+  { methods: new Set(['POST']),                path: /^\/?repos\/[^/]+\/[^/]+\/issues$/,             use: 'ghIssueCreate' },
+];
+
+// Flags de `gh api` que consomem o PRÓXIMO token como valor — usado só pra não
+// confundir o VALOR de uma flag com o endpoint posicional.
+const API_VALUE_FLAGS = new Set(['-X', '--method', '-H', '--header', '-f', '-F', '--raw-field', '--field', '--jq', '--template', '--hostname']);
+
+/** Verbo HTTP de uma chamada `gh api` — GET é o default do gh quando ausente. */
+function apiHttpMethod(words) {
+  for (let i = 0; i < words.length; i++) {
+    const inline = words[i].match(/^(?:-X|--method)=(.+)$/);
+    if (inline) return inline[1].toUpperCase();
+    if ((words[i] === '-X' || words[i] === '--method') && words[i + 1]) return words[i + 1].toUpperCase();
+  }
+  return 'GET';
+}
+
+/** 1º argumento posicional (o endpoint) de uma chamada `gh api ...`. */
+function apiEndpoint(words) {
+  for (let i = 2; i < words.length; i++) { // words[0]='gh', words[1]='api'
+    const w = words[i];
+    if (/^--?[A-Za-z-]+=/.test(w)) continue; // flag=valor inline
+    if (API_VALUE_FLAGS.has(w)) { i++; continue; } // flag + valor no próximo token
+    if (w.startsWith('-')) continue; // flag booleana (--paginate, --silent, -i, ...)
+    return w;
+  }
+  return null;
+}
+
+/**
+ * `gh api` que atinge um endpoint REST equivalente a um verbo já travado
+ * (criar PR, mergear PR, criar issue) — mesma trava, caminho diferente.
+ * @param {{cmd:string, sub:string|null, words:string[]}} seg
+ * @returns {{use:string}|null}
+ */
+export function apiEquivalent(seg) {
+  if (!seg || seg.cmd !== 'gh' || seg.sub !== 'api') return null;
+  const endpoint = apiEndpoint(seg.words);
+  if (!endpoint) return null;
+  const method = apiHttpMethod(seg.words);
+  for (const rule of GH_API_MUTATIONS) {
+    if (rule.methods.has(method) && rule.path.test(endpoint)) return { use: RULES_USE[rule.use] };
+  }
+  return null;
+}
+
 /**
  * Decisão pura (exportada para teste): devolve {use} do 1º verbo de publicação
  * cru encontrado num segmento REAL (fora de aspas), ou null se permite. Comandos
@@ -60,6 +112,8 @@ export function decide(cmd) {
     if (seg.cmd === 'gh' && seg.sub === 'issue' && seg.words[2] === 'create') return { use: RULES_USE.ghIssueCreate };
     if (seg.cmd === 'git' && seg.sub === 'push') return { use: RULES_USE.gitPush };
     if (seg.cmd === 'git' && seg.sub === 'worktree' && nextWordAfterSub(seg) === 'add') return { use: RULES_USE.worktreeAdd };
+    const apiHit = apiEquivalent(seg);
+    if (apiHit) return apiHit;
   }
   return null;
 }
