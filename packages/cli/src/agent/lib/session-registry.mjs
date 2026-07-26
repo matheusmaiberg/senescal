@@ -127,13 +127,18 @@ export class JsonFileSessionRegistry {
    * @param {{ filePath: string,
    *           personaSource: { list(): Persona[] },
    *           ttlMs?: number,
-   *           now?: () => number }} opts
+   *           now?: () => number,
+   *           lockOpts?: { timeoutMs?: number, staleMs?: number, retryDelayMs?: number } }} opts
+   *   `lockOpts` repassado a `withFileLock` em `register`/`remove` — só existe
+   *   pra permitir teste determinístico do caminho de degradação (lock preso);
+   *   produção usa os defaults do próprio `#lib/file-lock`.
    */
-  constructor({ filePath, personaSource, ttlMs = DEFAULT_TTL_MS, now = Date.now }) {
+  constructor({ filePath, personaSource, ttlMs = DEFAULT_TTL_MS, now = Date.now, lockOpts = {} }) {
     this.filePath = filePath;
     this.personaSource = personaSource;
     this.ttlMs = ttlMs;
     this.now = now;
+    this.lockOpts = lockOpts;
   }
 
   /** @returns {SessionRecord[]} — arquivo ausente/corrompido ⇒ [] (first-run) */
@@ -188,13 +193,23 @@ export class JsonFileSessionRegistry {
    * ENOENT antes mesmo de tentar o lock. Garante o diretório ANTES de adquirir
    * o lock (mesma responsabilidade que `_write()` já tinha).
    *
+   * `withFileLock` pode lançar (timeout esperando um lock preso — ex.: outro
+   * processo crashou segurando a seção crítica). Esse método promete
+   * "fail-open, não lança" (ver acima); o catch degrada pro MESMO shape do
+   * caminho "sem persona livre" — nunca inventa identidade, nunca propaga a
+   * exceção do lock pro chamador (review c1, issue #254).
+   *
    * @param {string} sessionId
    * @param {{ provider?: string, worktreePath?: string|null }} [opts]
    * @returns {{ session: SessionRecord|null, persona: Persona|null, reused: boolean }}
    */
   register(sessionId, opts = {}) {
     fs.mkdirSync(path.dirname(this.filePath), { recursive: true });
-    return withFileLock(this.filePath, () => this._registerLocked(sessionId, opts));
+    try {
+      return withFileLock(this.filePath, () => this._registerLocked(sessionId, opts), this.lockOpts);
+    } catch {
+      return { session: null, persona: null, reused: false };
+    }
   }
 
   /**
@@ -259,10 +274,27 @@ export class JsonFileSessionRegistry {
 
   /**
    * Remove a sessão (libera a persona para o próximo round-robin).
+   * Read-modify-write sob o mesmo lock de `register()` (mesma classe de race
+   * fechada ali; achado do review c1, issue #254). Sem laço/recursão — corpo
+   * simples, só precisa da exclusão mútua.
+   *
    * @param {string} sessionId
-   * @returns {boolean} true se removeu; false se não existia
+   * @returns {boolean} true se removeu; false se não existia (ou lock indisponível)
    */
   remove(sessionId) {
+    try {
+      return withFileLock(this.filePath, () => this._removeLocked(sessionId), this.lockOpts);
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Corpo de `remove()` — só deve ser chamado de DENTRO do lock de `this.filePath`.
+   * @param {string} sessionId
+   * @returns {boolean}
+   */
+  _removeLocked(sessionId) {
     const sessions = this._read();
     const filtered = sessions.filter((s) => s.id !== sessionId);
     if (filtered.length === sessions.length) return false;

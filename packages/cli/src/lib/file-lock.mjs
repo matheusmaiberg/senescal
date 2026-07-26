@@ -10,8 +10,16 @@
 
 import fs from 'node:fs';
 
-const DEFAULT_TIMEOUT_MS = 5000;
+// DEFAULT_TIMEOUT_MS DEVE ficar acima de DEFAULT_STALE_MS, com margem real.
+// O loop só remove o lock como órfão quando `Date.now() - mtime > staleMs`, e só
+// checa isso enquanto ainda não passou do `deadline` (agora + timeoutMs). Se
+// timeoutMs <= staleMs, qualquer chamador que comece a esperar logo após um
+// crash (0..staleMs de diferença) desiste por timeout ANTES do lock cruzar o
+// limiar de staleness — exatamente o cenário que staleMs existe pra recuperar
+// (review c1, issue #254: reproduzido com SIGKILL real nos defaults antigos
+// 5000/10000, onde o 1º chamador subsequente ao crash sempre lançava timeout).
 const DEFAULT_STALE_MS = 10000;
+const DEFAULT_TIMEOUT_MS = 15000;
 const DEFAULT_RETRY_DELAY_MS = 25;
 
 /** Sleep síncrono via Atomics.wait — não busy-loop, não bloqueia em polling apertado. */
