@@ -22,6 +22,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 
 import { assertNonEmpty } from '../../lib/validation.mjs';
+import { withFileLock } from '#lib/file-lock';
 
 // ── constantes de formato ──────────────────────────────────────────────────────
 
@@ -177,37 +178,51 @@ export default {
     const file = join(paths.root, '.prismanage', 'falhas.md');
     const rel = relative(paths.root, file).split('\\').join('/');
 
-    const existing = existsSync(file) ? readFileSync(file, 'utf8') : '';
-    const duplicate = hasFlawSlug(existing, entry.slug);
-
+    // Preview (fora do lock): só usado pra compor a mensagem de dry-run e o
+    // sufixo informativo — nunca decide o caminho REAL (esse relê dentro do
+    // lock, ver abaixo, pra fechar o TOCTOU entre dedup-check e append).
+    const previewExisting = existsSync(file) ? readFileSync(file, 'utf8') : '';
+    const previewDuplicate = hasFlawSlug(previewExisting, entry.slug);
     const block = renderFlawEntry(entry);
-
-    if (duplicate && !force) {
-      return {
-        ok: true,
-        result: 'skipped',
-        message: `já existe: ${entry.slug}`,
-        details: [`${rel} já contém o slug "${entry.slug}" — use --force para reescrever`],
-      };
-    }
 
     if (dryRun) {
       return {
         ok: true,
         result: 'dry-run',
-        message: `dry-run: registraria [${entry.sev}] ${entry.slug}${duplicate ? ' (--force sobre existente)' : ''}`,
+        message: `dry-run: registraria [${entry.sev}] ${entry.slug}${previewDuplicate ? ' (--force sobre existente)' : ''}`,
         details: [rel, ...block.trimEnd().split('\n')],
       };
     }
 
-    // Separador: garante uma linha em branco antes do bloco (estilo do inventário).
-    const sep = existing.length === 0
-      ? ''
-      : existing.endsWith('\n\n') ? '' : existing.endsWith('\n') ? '\n' : '\n\n';
-
     try {
-      mkdirSync(dirname(file), { recursive: true });
-      appendFileSync(file, sep + block, 'utf8');
+      return withFileLock(file, () => {
+        const existing = existsSync(file) ? readFileSync(file, 'utf8') : '';
+        const duplicate = hasFlawSlug(existing, entry.slug); // relido dentro do lock (TOCTOU-safe)
+
+        if (duplicate && !force) {
+          return {
+            ok: true,
+            result: 'skipped',
+            message: `já existe: ${entry.slug}`,
+            details: [`${rel} já contém o slug "${entry.slug}" — use --force para reescrever`],
+          };
+        }
+
+        // Separador: garante uma linha em branco antes do bloco (estilo do inventário).
+        const sep = existing.length === 0
+          ? ''
+          : existing.endsWith('\n\n') ? '' : existing.endsWith('\n') ? '\n' : '\n\n';
+
+        mkdirSync(dirname(file), { recursive: true });
+        appendFileSync(file, sep + block, 'utf8');
+
+        return {
+          ok: true,
+          result: force && duplicate ? 'forced' : 'appended',
+          message: `falha registrada: ${entry.slug}`,
+          details: [rel, `[${entry.sev}] ${entry.slug} ${EMDASH} ${entry.titulo}`],
+        };
+      });
     } catch (err) {
       return {
         ok: false,
@@ -215,12 +230,5 @@ export default {
         fix_hint: 'Confira permissões/existência de .prismanage/ na raiz do projeto.',
       };
     }
-
-    return {
-      ok: true,
-      result: force && duplicate ? 'forced' : 'appended',
-      message: `falha registrada: ${entry.slug}`,
-      details: [rel, `[${entry.sev}] ${entry.slug} ${EMDASH} ${entry.titulo}`],
-    };
   },
 };

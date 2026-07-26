@@ -27,6 +27,7 @@ import {
   detectOverlaps,
   worktreePath,
   registrySet,
+  registryDelete,
 } from '../src/agent/lib/worktree.mjs';
 import { KIND } from '../src/agent/lib/worktrees.mjs';
 import listCmd from '../src/agent/check/list.mjs';
@@ -368,4 +369,38 @@ test('RAD-010: sync remove segue removendo agente prismanage normal', async () =
   const r = await removeCmd.run(makeCtx({ root, positional: ['gone'] }));
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.match(r.message, /descartado/);
+});
+
+// ─── Degradação sob lock indisponível (review c1, issue #254) ───────────────
+// registrySet/registryDelete são void e best-effort por design (a fonte da
+// verdade de existência de um agente é a git worktree, não o registry) — um
+// erro do withFileLock (aqui: lock cujo diretório pai não existe -> ENOENT
+// imediato, sem precisar esperar timeout) deve virar warn silencioso, nunca
+// uma exceção não mapeada que quebraria `agent sync start/finish`.
+
+test('registrySet(): erro do withFileLock (dir do registry ausente) degrada com warn, nunca lança', () => {
+  const root = tmpDir('reg-set-degrade-');
+  // Sem git init: mainWorktreePath cai em ctx.paths.root; worktreesRoot()
+  // (root/worktrees) nunca foi criado -> lock ENOENT imediato (sem timeout).
+  const warnings = [];
+  const ctx = makeCtx({ root });
+  ctx.log = { ...noopLog, warn: (m) => warnings.push(m) };
+
+  registrySet(ctx, 'x', { path: 'whatever' });
+
+  assert.equal(fsSync.existsSync(worktreesRoot(ctx)), false, 'precondição: dir do registry não deve existir');
+  assert.equal(warnings.length, 1, 'deve logar 1 warn em vez de lançar');
+  assert.match(warnings[0], /registrySet.*lock indisponível/);
+});
+
+test('registryDelete(): erro do withFileLock (dir do registry ausente) degrada com warn, nunca lança', () => {
+  const root = tmpDir('reg-del-degrade-');
+  const warnings = [];
+  const ctx = makeCtx({ root });
+  ctx.log = { ...noopLog, warn: (m) => warnings.push(m) };
+
+  registryDelete(ctx, 'x');
+
+  assert.equal(warnings.length, 1, 'deve logar 1 warn em vez de lançar');
+  assert.match(warnings[0], /registryDelete.*lock indisponível/);
 });

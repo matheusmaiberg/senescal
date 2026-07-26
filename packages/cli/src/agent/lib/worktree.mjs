@@ -20,6 +20,7 @@ import {
 } from '../../lib/git.mjs';
 import { reconcileWorktrees } from './worktrees.mjs';
 import { discoverNodeModulesDirs } from './node-modules-link.mjs';
+import { withFileLock } from '#lib/file-lock';
 
 // ── Config (lê o bloco `agents` de manage.config.json, com defaults) ─────────
 
@@ -140,19 +141,44 @@ export function readRegistry(ctx) {
     return { agents: {} };
   }
 }
+/** Escrita atômica (tmp + rename) — igual session-registry.mjs. */
 function writeRegistry(ctx, reg) {
+  const file = registryFile(ctx);
   fs.mkdirSync(worktreesRoot(ctx), { recursive: true });
-  fs.writeFileSync(registryFile(ctx), JSON.stringify(reg, null, 2) + '\n', 'utf-8');
+  const tmp = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(reg, null, 2) + '\n', 'utf-8');
+  fs.renameSync(tmp, file);
 }
+/**
+ * Grava metadata do agente no registry, sob lock. `withFileLock` pode lançar
+ * (timeout esperando um lock preso — ex.: outro processo crashou no meio da
+ * seção crítica); esta função é void e best-effort por design (chamadores
+ * como `provision.mjs` já toleram registry desatualizado — a fonte da verdade
+ * de existência é a git worktree, não este arquivo), então o timeout vira
+ * warn silencioso em vez de exceção não mapeada (review c1, issue #254).
+ */
 export function registrySet(ctx, name, meta) {
-  const reg = readRegistry(ctx);
-  reg.agents[name] = { ...(reg.agents[name] ?? {}), ...meta };
-  writeRegistry(ctx, reg);
+  try {
+    withFileLock(registryFile(ctx), () => {
+      const reg = readRegistry(ctx);
+      reg.agents[name] = { ...(reg.agents[name] ?? {}), ...meta };
+      writeRegistry(ctx, reg);
+    });
+  } catch (err) {
+    ctx.log?.warn?.(`registrySet(${name}): lock indisponível, registry não atualizado (${err.message})`);
+  }
 }
+/** Ver `registrySet` — mesmo tratamento de timeout de lock (best-effort, void). */
 export function registryDelete(ctx, name) {
-  const reg = readRegistry(ctx);
-  delete reg.agents[name];
-  writeRegistry(ctx, reg);
+  try {
+    withFileLock(registryFile(ctx), () => {
+      const reg = readRegistry(ctx);
+      delete reg.agents[name];
+      writeRegistry(ctx, reg);
+    });
+  } catch (err) {
+    ctx.log?.warn?.(`registryDelete(${name}): lock indisponível, registry não atualizado (${err.message})`);
+  }
 }
 
 // ── Leitura de worktrees ─────────────────────────────────────────────────────

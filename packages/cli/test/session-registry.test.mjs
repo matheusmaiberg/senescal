@@ -199,3 +199,42 @@ test('detectProvider: ANTHROPIC_BASE_URL casando com provider do registry ⇒ id
     'zai',
   );
 });
+
+// ─── Degradação sob lock preso (review c1, issue #254) ──────────────────────
+// `withFileLock` pode lançar (timeout esperando um lock que não vira órfão a
+// tempo). `register()`/`remove()` prometem "fail-open, nunca lança" — o
+// `lockOpts` do construtor existe só pra tornar esse caminho testável de
+// forma rápida e determinística (timeoutMs pequeno), sem esperar os defaults
+// de produção (15s).
+
+test('register(): lock preso (não-órfão dentro da janela) -> degrada fail-open, nunca lança', () => {
+  const root = tmpRoot();
+  const reg = createSessionRegistry(root, CONFIG, {
+    lockOpts: { timeoutMs: 30, staleMs: 60_000, retryDelayMs: 5 },
+  });
+  const lockPath = `${sessionsFilePath(root)}.lock`;
+  fsSync.mkdirSync(nodePath.dirname(lockPath), { recursive: true });
+  fsSync.writeFileSync(lockPath, ''); // simula lock preso por outro processo (não-órfão: mtime fresco)
+
+  // Se withFileLock não fosse capturado, register() lançaria timeout aqui —
+  // a própria chamada (sem try/catch do lado do teste) já prova o fail-open.
+  const result = reg.register('sess-x');
+  assert.deepEqual(result, { session: null, persona: null, reused: false });
+
+  fsSync.rmSync(lockPath, { force: true });
+});
+
+test('remove(): lock preso -> degrada devolvendo false, nunca lança', () => {
+  const root = tmpRoot();
+  const reg = createSessionRegistry(root, CONFIG, {
+    lockOpts: { timeoutMs: 30, staleMs: 60_000, retryDelayMs: 5 },
+  });
+  reg.register('sess-1'); // registra normalmente (lock livre nesse momento)
+
+  const lockPath = `${sessionsFilePath(root)}.lock`;
+  fsSync.writeFileSync(lockPath, '');
+
+  assert.equal(reg.remove('sess-1'), false);
+
+  fsSync.rmSync(lockPath, { force: true });
+});
