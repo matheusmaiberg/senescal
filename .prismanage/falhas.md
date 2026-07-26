@@ -48,6 +48,34 @@ Formato da entrada gerada:
 ---
 ## Abertos
 
+### [P1] gates-shell-sem-authz-issue-body — check gates roda shell:true sobre bloco da issue sem checar autoria (denylist, nao allowlist)
+- Onde: packages/cli/src/github/check/gates.mjs:24,26-42
+- Sintoma: qualquer linha do bloco ```gates do corpo da issue e executada via spawnSync shell:true, barrada so por denylist que nao cobre curl/node -e/powershell/redirecionamento/env exfil; nenhum check de authorAssociation da issue; workflow implement-milestone-issues.mjs roda isso automatico, em serie, sem checkpoint humano
+- Fix: exigir authorAssociation (OWNER|MEMBER|COLLABORATOR) via gh issue view --json author,authorAssociation antes de aceitar o bloco gates, ou trocar denylist por allowlist de comandos conhecidos com args fixos
+- Casa: app-layer/f2
+- Verificado: sim · explorer 2026-07-25, confirmado por leitura direta
+
+### [P1] sessions-registry-race-persona-collision — register() de sessions.json e read-modify-write sem lock, pode atribuir a mesma persona a 2 sessoes
+- Onde: packages/cli/src/agent/lib/session-registry.mjs:139-160,185-224
+- Sintoma: 2 sessoes chamando register() quase simultaneamente leem o mesmo snapshot, calculam a MESMA persona livre via round-robin, e cada uma escreve seu proprio registro; a 2a escrita vence no arquivo mas ambas ja receberam em memoria a mesma persona -- quebra a garantia de identidade unica (TG-16)
+- Fix: lock de arquivo (.sessions.json.lock via wx/O_EXCL com retry/backoff) envolvendo read-decide-write, ou CAS por mtime/hash antes de sobrescrever
+- Casa: app-layer/f2
+- Verificado: sim · explorer 2026-07-25, confirmado por leitura direta
+
+### [P2] flaw-append-race-duplica-falha — tools make flaw tem TOCTOU entre dedup-check e append em falhas.md
+- Onde: packages/cli/src/tools/make/flaw.mjs:180-181,210
+- Sintoma: le falhas.md e roda hasFlawSlug, so depois grava com appendFileSync, sem lock nem reler antes do append; 2 invocacoes concorrentes do mesmo slug (cenario real: o proprio protocolo fim-de-issue rodando em worktrees paralelas) podem ambas passar no dedup-check antes de qualquer uma escrever, duplicando a entrada
+- Fix: mesmo lock de arquivo sugerido pra sessions-registry-race, ou reconfirmar hasFlawSlug imediatamente antes do appendFileSync dentro de uma secao protegida
+- Casa: app-layer/f2
+- Verificado: sim · explorer 2026-07-25, confirmado por leitura direta
+
+### [P2] agent-registry-race-perde-metadata — registrySet/registryDelete de .registry.json tambem e read-modify-write sem lock, sem tmp+rename
+- Onde: packages/cli/src/agent/lib/worktree.mjs:135-156
+- Sintoma: 2 agent sync start concorrentes podem ambos ler o mesmo registry.json; o writeRegistry que terminar por ultimo sobrescreve o outro -- a worktree perdedora existe de verdade (git real) mas fica sem task/base/createdAt no registry, o que faz calculos de ahead/behind/merged caírem no fallback errado de base
+- Fix: mesmo lock sugerido acima, + trocar writeFileSync direto por escrita atomica tmp+rename (padrao ja existe em session-registry.mjs:149-160, extrair pra helper comum)
+- Casa: app-layer/f2
+- Verificado: sim · explorer 2026-07-25, confirmado por leitura direta
+
 ### [P2] perf-status-flaky-threshold — perf.test.mjs: threshold de 8000ms para 'status' é flaky em máquina sob carga
 - Onde: packages/cli/test/perf.test.mjs:52
 - Sintoma: prismanage status ocasionalmente excede 8000ms (visto 8159ms), não relacionado à mudança de fixHint da issue #251
@@ -242,3 +270,10 @@ _Mantidos como histórico (append-only) — cada um confirmado corrigido por lei
 - Fix: checkSession(fast, cwd) repassando {cwd} pro spawnSync — ver entrada completa acima (topo de Resolvidos) com commits e verificação de 2026-07-23
 - Casa: #240 (fechada, PR #242 merged)
 - Verificado: sim · confirmado 2026-07-23 (duplicata da entrada acima, consolidada aqui)
+
+### [P2] milestone-from-spec-path-traversal — milestone-from-spec ignora resolveFeatureDir e faz join cru com argumento da CLI
+- Onde: packages/cli/src/github/make/milestone-from-spec.mjs:128
+- Sintoma: feature vem de args.positional[0] sem validacao e vai direto pro join(); um valor com ../ escapa de docs/especificacoes/ e le tasks.md/ears.md/prd.md de qualquer lugar do disco; com --create/--update publica esse conteudo num milestone GitHub publico
+- Fix: trocar o join cru por resolveFeatureDir(ctx, { featureName: feature }) (packages/cli/src/lib/specs.mjs:99), mesmo padrao ja usado em sync/pr.mjs, sync/spec-pr.mjs e make/issues-from-spec.mjs
+- Casa: app-layer/f2
+- Verificado: sim · resolvido pela issue atual (PR desta issue), 2026-07-25

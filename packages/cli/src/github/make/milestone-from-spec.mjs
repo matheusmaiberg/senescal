@@ -21,6 +21,7 @@ import { requireAuth, fail, succeed } from '../lib/plugin-kit.mjs';
 import { createMilestone } from '../lib/milestones.mjs';
 import { ghCli } from '../lib/sh.mjs';
 import { repoPath } from '../lib/config.mjs';
+import { resolveFeatureDir } from '#lib/specs';
 
 // ─── parsing puro ────────────────────────────────────────────────────────────
 
@@ -109,7 +110,7 @@ export default {
   ],
 
   async run(ctx) {
-    const { log, args, paths } = ctx;
+    const { log, args } = ctx;
     const feature = args.positional[0];
     const fase = args.flags.fase;
     const updateNumber = args.flags.update != null && args.flags.update !== true ? Number(args.flags.update) : null;
@@ -125,13 +126,16 @@ export default {
     const auth = requireAuth();
     if (auth.fail) return auth.fail;
 
-    const specDir = join(paths.docs ?? join(paths.root, 'docs'), 'especificacoes', String(feature));
+    const specDir = resolveFeatureDir(ctx, { featureName: feature });
+    if (!specDir) {
+      return fail(`Spec não encontrada: "${feature}"`, `Crie com: prismanage docs make spec ${feature}`);
+    }
     const tasksPath = join(specDir, 'tasks.md');
     const earsPath = join(specDir, 'ears.md');
     const prdPath = join(specDir, 'prd.md');
 
     if (!existsSync(tasksPath)) {
-      return fail(`Spec não encontrada: ${tasksPath}`, `Crie com: prismanage docs make spec ${feature}`);
+      return fail(`Spec "${feature}" não tem tasks.md`, `Verifique ${specDir}`);
     }
 
     const section = parseFaseSection(readFileSync(tasksPath, 'utf-8'), Number(fase));
