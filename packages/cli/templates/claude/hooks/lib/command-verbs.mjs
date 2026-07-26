@@ -14,6 +14,42 @@
  * ser óbvio de auditar.
  */
 
+/** Mascara SÓ aspas simples/duplas (sem heredoc) — usado internamente por
+ * heredocSpans pra sanitizar `restOfLine` (o resto da linha do marcador)
+ * antes de checar por um 2º `<<` — evita que um `<<` DENTRO de uma aspa
+ * (`grep "a<<b"`) ou depois de um comentário (`# nota: a<<b`) dispare o
+ * branch conservador por engano. Não pode ser a `maskQuotes` exportada (essa
+ * já inclui heredocSpans — dependência circular); versão isolada, sem
+ * heredoc, só pra este uso pontual. */
+function maskQuotesOnly(s) {
+  const str = String(s ?? '');
+  const out = new Array(str.length);
+  let quote = null;
+  for (let i = 0; i < str.length; i++) {
+    const ch = str[i];
+    if (quote === '"') {
+      if (ch === '\\' && i + 1 < str.length) { out[i] = ' '; out[i + 1] = ' '; i++; continue; }
+      if (ch === '"') { quote = null; out[i] = ch; continue; }
+      out[i] = ' '; continue;
+    }
+    if (quote === "'") {
+      if (ch === "'") { quote = null; out[i] = ch; continue; }
+      out[i] = ' '; continue;
+    }
+    if (ch === '"' || ch === "'") { quote = ch; out[i] = ch; continue; }
+    out[i] = ch;
+  }
+  return out.join('');
+}
+
+/** Trunca no 1º `#` FORA de aspas (comentário de shell até o fim da linha) —
+ * usado só na sanitização de `restOfLine` em heredocSpans (ver acima). */
+function stripLineComment(s) {
+  const str = String(s ?? '');
+  const idx = maskQuotesOnly(str).indexOf('#');
+  return idx === -1 ? str : str.slice(0, idx);
+}
+
 /**
  * Spans [start, end) de CORPO de heredoc (`<<EOF`, `<<-EOF`, `<<'EOF'`,
  * `<<"EOF"`) na string ORIGINAL — do fim do marcador (inclusive a quebra de
@@ -53,8 +89,9 @@ export function heredocSpans(cmd) {
     // NUNCA mascarar o "resto da linha" em si (pode conter comando real
     // depois de um `|`, como `<<B | gh pr create ...`); só o que vem DEPOIS
     // da linha do marcador é, por construção, sempre corpo de heredoc.
-    const restOfLine = s.slice(afterMarker, firstNl);
-    if (/(?<!<)<<(?!<)/.test(restOfLine)) { spans.push([firstNl, s.length]); break; }
+    const restOfLine = stripLineComment(s.slice(afterMarker, firstNl));
+    const restOfLineMasked = maskQuotesOnly(restOfLine);
+    if (/(?<!<)<<(?!<)/.test(restOfLineMasked)) { spans.push([firstNl, s.length]); break; }
     const searchFrom = firstNl + 1;
     const closeRe = new RegExp(`^${stripTabs ? '\\t*' : ''}${delim}[ \\t]*$`, 'm');
     const rest = s.slice(searchFrom);

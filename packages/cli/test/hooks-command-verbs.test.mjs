@@ -391,3 +391,17 @@ test('lock decide: gh api graphql com mutation conhecida bloqueia; sem mutation 
 test('lock decide: heredoc legitimo (escrever arquivo) e prosa mencionando gh continuam permitidos', () => {
   assert.equal(lockDecide("cat <<'EOF' > file.txt\nconteudo qualquer\nEOF"), null);
 });
+
+test('heredocSpans: << dentro de aspas na linha do marcador nao esconde comando real depois', () => {
+  const cmd = 'cat <<\'EOF\' | grep "a<<b"\nharmless body\nEOF\ngh pr create --title x --fill';
+  assert.ok(lockDecide(cmd));
+});
+
+test('heredocSpans: << depois de comentario # na linha do marcador nao esconde comando real', () => {
+  const cmd = 'cat <<\'EOF\' # note: a<<b is a thing\nharmless body\nEOF\ngh pr create --title x --fill';
+  assert.ok(lockDecide(cmd));
+});
+
+test('lock decide: gh api graphql com query lida de arquivo externo bloqueia (fail-closed)', () => {
+  assert.ok(lockDecide('gh api graphql -F query=@mutation.graphql -f owner=o -f repo=r'));
+});

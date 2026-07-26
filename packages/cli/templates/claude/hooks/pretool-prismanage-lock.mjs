@@ -121,10 +121,18 @@ export function apiEquivalent(seg) {
   const normalized = normalizeApiEndpoint(endpoint);
   if (normalized === 'graphql') {
     // gh api graphql sempre manda POST por baixo (não há GET em graphql) — o
-    // método não é sinal confiável aqui. Heurística: nome de mutation
-    // conhecido no texto do segmento — bloqueia se achar. Não detecta
-    // mutation ofuscada/aliased (mesma filosofia de subconjunto deliberado
-    // do resto do arquivo).
+    // método não é sinal confiável aqui.
+    // 1) Valor de campo lido de ARQUIVO EXTERNO (`-f query=@arquivo` — forma
+    //    idiomática do gh api pra queries não-triviais, não é ofuscação) —
+    //    o hook não pode inspecionar o conteúdo do arquivo; fail-closed
+    //    (bloqueia por padrão) é a postura consistente com o resto do
+    //    arquivo em casos ambíguos (heredoc sem fechamento, aspa sem par).
+    if (rawWords.some((w) => /=@/.test(w))) return { use: RULES_USE.ghPrCreate };
+    // 2) Nome de mutation conhecido INLINE no texto do comando (não
+    //    mascarado — o valor de -f query=... normalmente vem entre aspas,
+    //    que maskQuotes já apaga de `words`; por isso usamos seg.raw). Não
+    //    detecta mutation ofuscada/aliased — mesma filosofia de subconjunto
+    //    deliberado do resto do arquivo.
     for (const rule of GRAPHQL_MUTATION_RULES) {
       if (rule.re.test(seg.raw ?? '')) return { use: RULES_USE[rule.use] };
     }
