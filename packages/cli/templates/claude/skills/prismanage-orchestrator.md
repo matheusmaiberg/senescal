@@ -46,6 +46,18 @@ Princípios de arquitetura que toda issue-playbook precisa impor e o revisor blo
 
 > Antes de `done`, peça confirmação humana a menos que o usuário tenha autorizado merge autônomo.
 
+## Bugs fora de escopo (descoberta lateral)
+
+Handoff a subagente (implementor/reviewer) já embute esta regra por padrão —
+não precisa repetir a cada delegação, é invariante do papel (ver agent
+definitions): bug/hole notado FORA do escopo da issue atual (dependência
+quebrada, teste pré-existente falho, comando prismanage com resultado errado)
+NUNCA vira fix ad-hoc nem justifica tocar em outra worktree. O subagente
+registra com `prismanage tools make flaw --sev <P0|P1|P2|surface> --slug <s>
+--titulo "..." --onde "arquivo:linha" --sintoma "..." --fix "..." --casa
+<#issue-atual>` (`.prismanage/falhas.md`, dedup por slug) e segue o fluxo
+normal da SUA issue.
+
 ## No Claude Code
 
 Use os agentes e workflows nativos:

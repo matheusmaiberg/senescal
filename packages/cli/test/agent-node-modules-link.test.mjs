@@ -14,6 +14,8 @@ import {
   discoverNodeModulesDirs,
   applyNodeModulesLinks,
   provisionNodeModules,
+  readWorkspaceGlobs,
+  expandWorkspaceGlob,
 } from '../src/agent/lib/node-modules-link.mjs';
 import { unlinkNodeModulesLinks } from '../src/agent/lib/worktree.mjs';
 
@@ -43,6 +45,45 @@ test('discover: acha raiz + subdir de 1º nível; ignora dotdirs/worktrees/docs'
     mkNm(root, '.hidden'); // dotdir — ignorado
     mkNm(root, 'worktrees'); // ignorado por nome
     assert.deepEqual(discoverNodeModulesDirs(root).sort(), ['', 'app']);
+  } finally { rm(root); }
+});
+
+test('discover: alcança pacote pnpm 2 níveis abaixo via pnpm-workspace.yaml', () => {
+  const root = tmp('nm-disc-ws-');
+  try {
+    fs.writeFileSync(path.join(root, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n", 'utf8');
+    mkNm(root, 'packages/cli');
+    mkNm(root, 'packages/web');
+    fs.mkdirSync(path.join(root, 'packages', 'sem-deps'), { recursive: true }); // sem node_modules
+    assert.deepEqual(discoverNodeModulesDirs(root).sort(), ['packages/cli', 'packages/web']);
+  } finally { rm(root); }
+});
+
+test('discover: sem pnpm-workspace.yaml continua só raiz + 1º nível (sem regressão)', () => {
+  const root = tmp('nm-disc-nows-');
+  try {
+    mkNm(root, '');
+    mkNm(root, 'app');
+    assert.deepEqual(discoverNodeModulesDirs(root).sort(), ['', 'app']);
+  } finally { rm(root); }
+});
+
+test('readWorkspaceGlobs: le packages: do pnpm-workspace.yaml; ausente -> []', () => {
+  const root = tmp('nm-globs-');
+  try {
+    assert.deepEqual(readWorkspaceGlobs(root), []);
+    fs.writeFileSync(path.join(root, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n  - 'apps/*'\n", 'utf8');
+    assert.deepEqual(readWorkspaceGlobs(root), ['packages/*', 'apps/*']);
+  } finally { rm(root); }
+});
+
+test('expandWorkspaceGlob: expande prefixo/* nos subdirs reais; ignora glob fora do padrao', () => {
+  const root = tmp('nm-expand-');
+  try {
+    fs.mkdirSync(path.join(root, 'packages', 'cli'), { recursive: true });
+    fs.mkdirSync(path.join(root, 'packages', 'web'), { recursive: true });
+    assert.deepEqual(expandWorkspaceGlob(root, 'packages/*').sort(), ['packages/cli', 'packages/web']);
+    assert.deepEqual(expandWorkspaceGlob(root, 'packages/**'), []);
   } finally { rm(root); }
 });
 
