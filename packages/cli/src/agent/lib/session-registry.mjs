@@ -26,6 +26,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { PROVIDERS } from '#lib/providers';
+import { withFileLock } from '#lib/file-lock';
 
 // ─── Detecção de provider (best-effort, via env) ─────────────────────────────
 
@@ -178,49 +179,72 @@ export class JsonFileSessionRegistry {
    * do mesmo id atualiza heartbeat e devolve a MESMA persona, `reused: true`).
    * Sem persona livre ⇒ `{ session: null, persona: null }` (fail-open, não lança).
    *
+   * Roda inteiro dentro de UMA única aquisição de `withFileLock` — o lock não é
+   * reentrante, então a lógica interna é um LAÇO (não recursão): o caso "persona
+   * sumiu do config" não pode reentrar no mesmo lock (deadlock).
+   *
+   * `withFileLock` só cria o arquivo `.lock`, não o diretório pai — no first-run
+   * (`.prismanage/` ainda não existe) o `fs.openSync(lockPath, 'wx')` lançaria
+   * ENOENT antes mesmo de tentar o lock. Garante o diretório ANTES de adquirir
+   * o lock (mesma responsabilidade que `_write()` já tinha).
+   *
    * @param {string} sessionId
    * @param {{ provider?: string, worktreePath?: string|null }} [opts]
    * @returns {{ session: SessionRecord|null, persona: Persona|null, reused: boolean }}
    */
-  register(sessionId, { provider = 'unknown', worktreePath = null } = {}) {
+  register(sessionId, opts = {}) {
+    fs.mkdirSync(path.dirname(this.filePath), { recursive: true });
+    return withFileLock(this.filePath, () => this._registerLocked(sessionId, opts));
+  }
+
+  /**
+   * Corpo de `register()` — só deve ser chamado de DENTRO do lock de `this.filePath`.
+   * @param {string} sessionId
+   * @param {{ provider?: string, worktreePath?: string|null }} [opts]
+   * @returns {{ session: SessionRecord|null, persona: Persona|null, reused: boolean }}
+   */
+  _registerLocked(sessionId, { provider = 'unknown', worktreePath = null } = {}) {
     const nowIso = new Date(this.now()).toISOString();
-    const sessions = this._pruneStale(this._read());
+    let sessions = this._pruneStale(this._read());
 
-    const existing = sessions.find((s) => s.id === sessionId);
-    if (existing) {
-      existing.last_heartbeat = nowIso;
-      if (provider !== 'unknown') existing.provider = provider;
-      if (worktreePath) existing.worktree_path = worktreePath;
-      const persona = this._personaByRole(existing.persona);
-      if (persona) {
-        this._write(sessions);
-        return { session: existing, persona, reused: true };
+    for (;;) {
+      const existing = sessions.find((s) => s.id === sessionId);
+      if (existing) {
+        existing.last_heartbeat = nowIso;
+        if (provider !== 'unknown') existing.provider = provider;
+        if (worktreePath) existing.worktree_path = worktreePath;
+        const persona = this._personaByRole(existing.persona);
+        if (persona) {
+          this._write(sessions);
+          return { session: existing, persona, reused: true };
+        }
+        // Persona sumiu do config (renomeada/removida) → re-atribui do zero,
+        // MESMO lock (era recursão; agora é o laço).
+        sessions = sessions.filter((s) => s.id !== sessionId);
+        continue;
       }
-      // Persona sumiu do config (renomeada/removida) → re-atribui do zero.
-      this._write(sessions.filter((s) => s.id !== sessionId));
-      return this.register(sessionId, { provider, worktreePath });
-    }
 
-    const persona = this._assignFrom(sessions, provider);
-    if (!persona) {
-      // Mais sessões que personas: registra nada (não inventa identidade).
+      const persona = this._assignFrom(sessions, provider);
+      if (!persona) {
+        // Mais sessões que personas: registra nada (não inventa identidade).
+        this._write(sessions);
+        return { session: null, persona: null, reused: false };
+      }
+
+      /** @type {SessionRecord} */
+      const record = {
+        id: sessionId,
+        persona: persona.role,
+        persona_name: persona.name,
+        provider,
+        worktree_path: worktreePath,
+        started_at: nowIso,
+        last_heartbeat: nowIso,
+      };
+      sessions.push(record);
       this._write(sessions);
-      return { session: null, persona: null, reused: false };
+      return { session: record, persona, reused: false };
     }
-
-    /** @type {SessionRecord} */
-    const record = {
-      id: sessionId,
-      persona: persona.role,
-      persona_name: persona.name,
-      provider,
-      worktree_path: worktreePath,
-      started_at: nowIso,
-      last_heartbeat: nowIso,
-    };
-    sessions.push(record);
-    this._write(sessions);
-    return { session: record, persona, reused: false };
   }
 
   /** @returns {SessionRecord[]} */

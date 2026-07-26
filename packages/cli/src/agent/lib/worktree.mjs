@@ -20,6 +20,7 @@ import {
 } from '../../lib/git.mjs';
 import { reconcileWorktrees } from './worktrees.mjs';
 import { discoverNodeModulesDirs } from './node-modules-link.mjs';
+import { withFileLock } from '#lib/file-lock';
 
 // ── Config (lê o bloco `agents` de manage.config.json, com defaults) ─────────
 
@@ -140,19 +141,27 @@ export function readRegistry(ctx) {
     return { agents: {} };
   }
 }
+/** Escrita atômica (tmp + rename) — igual session-registry.mjs. */
 function writeRegistry(ctx, reg) {
+  const file = registryFile(ctx);
   fs.mkdirSync(worktreesRoot(ctx), { recursive: true });
-  fs.writeFileSync(registryFile(ctx), JSON.stringify(reg, null, 2) + '\n', 'utf-8');
+  const tmp = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(reg, null, 2) + '\n', 'utf-8');
+  fs.renameSync(tmp, file);
 }
 export function registrySet(ctx, name, meta) {
-  const reg = readRegistry(ctx);
-  reg.agents[name] = { ...(reg.agents[name] ?? {}), ...meta };
-  writeRegistry(ctx, reg);
+  withFileLock(registryFile(ctx), () => {
+    const reg = readRegistry(ctx);
+    reg.agents[name] = { ...(reg.agents[name] ?? {}), ...meta };
+    writeRegistry(ctx, reg);
+  });
 }
 export function registryDelete(ctx, name) {
-  const reg = readRegistry(ctx);
-  delete reg.agents[name];
-  writeRegistry(ctx, reg);
+  withFileLock(registryFile(ctx), () => {
+    const reg = readRegistry(ctx);
+    delete reg.agents[name];
+    writeRegistry(ctx, reg);
+  });
 }
 
 // ── Leitura de worktrees ─────────────────────────────────────────────────────
