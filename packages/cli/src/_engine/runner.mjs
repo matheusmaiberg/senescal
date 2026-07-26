@@ -73,6 +73,7 @@ export async function runPlugin(domain, action, subcommand, args = [], opts = {}
       startMs, dryRun: ctx.args.dryRun, unexpected: false,
       message: `Plugin inválido: ${shape.errors.join('; ')}`,
       rawError: null,
+      fixHint: `Corrija o export default do plugin ${domain}/${action}/${subcommand} (contrato esperado: name, run(ctx), when[], supports_dry_run — ver validatePlugin em _engine/validate.mjs).`,
     });
   }
 
@@ -86,6 +87,7 @@ export async function runPlugin(domain, action, subcommand, args = [], opts = {}
       startMs, dryRun: ctx.args.dryRun, unexpected: true,
       message: 'Erro não mapeado no plugin',
       rawError: err.message,
+      fixHint: `Erro inesperado dentro do plugin ${domain}/${action}/${subcommand} — veja rawError para o stack. Se persistir, é bug do prismanage; abra uma issue.`,
     });
   }
 
