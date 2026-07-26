@@ -357,3 +357,37 @@ test('apiEquivalent / lock decide: PERMITE gh api de leitura (GET) e endpoints n
   assert.equal(lockDecide('gh api repos/o/r/pulls --paginate'), null); // GET (default), não é POST
   assert.equal(lockDecide('gh api repos/o/r/git/refs/heads/x -X DELETE'), null); // método/endpoint não cobertos
 });
+
+test('heredocSpans: here-string <<<PALAVRA nao e confundido com heredoc', () => {
+  const cmd = 'gh api repos/o/r/issues/1 <<<PRISMANAGE\ngh pr create --title y --fill';
+  assert.ok(lockDecide(cmd), 'deveria bloquear o gh pr create real da 2a linha');
+});
+
+test('heredocSpans: <<\\EOF (delimitador com barra invertida) e reconhecido', () => {
+  const cmd = "cat <<\\EOF | gh pr create --title x --body-file -\nprismanage decoy\nEOF";
+  assert.ok(lockDecide(cmd));
+});
+
+test('heredocSpans: 2 marcadores << na mesma linha nao escondem o comando real depois do pipe', () => {
+  const cmd = "cat <<A <<B | gh pr create --title x --body-file -\nfirst\nA\nprismanage decoy\nB";
+  assert.ok(lockDecide(cmd));
+});
+
+test('lock decide: gh api com endpoint contendo barra final/querystring/URL absoluta', () => {
+  assert.ok(lockDecide('gh api repos/o/r/pulls/ -X POST -f title=x'));
+  assert.ok(lockDecide('gh api "repos/o/r/pulls?state=open" -X POST -f title=x'));
+  assert.ok(lockDecide('gh api https://api.github.com/repos/o/r/pulls -X POST -f title=x'));
+});
+
+test('lock decide: -XPOST colado (sem espaço) e reconhecido como POST', () => {
+  assert.ok(lockDecide('gh api repos/o/r/pulls -XPOST -f title=x'));
+});
+
+test('lock decide: gh api graphql com mutation conhecida bloqueia; sem mutation permite', () => {
+  assert.ok(lockDecide('gh api graphql -f query="mutation{createPullRequest(input:{}){pullRequest{id}}}"'));
+  assert.equal(lockDecide('gh api graphql -f query="query{viewer{login}}"'), null);
+});
+
+test('lock decide: heredoc legitimo (escrever arquivo) e prosa mencionando gh continuam permitidos', () => {
+  assert.equal(lockDecide("cat <<'EOF' > file.txt\nconteudo qualquer\nEOF"), null);
+});

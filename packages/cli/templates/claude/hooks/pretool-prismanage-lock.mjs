@@ -57,9 +57,13 @@ const API_VALUE_FLAGS = new Set(['-X', '--method', '-H', '--header', '-f', '-F',
 /** Verbo HTTP de uma chamada `gh api` — GET é o default do gh quando ausente. */
 function apiHttpMethod(words) {
   for (let i = 0; i < words.length; i++) {
-    const inline = words[i].match(/^(?:-X|--method)=(.+)$/);
-    if (inline) return inline[1].toUpperCase();
-    if ((words[i] === '-X' || words[i] === '--method') && words[i + 1]) return words[i + 1].toUpperCase();
+    const w = words[i];
+    if (w === '--method' && words[i + 1]) return words[i + 1].toUpperCase();
+    const longInline = w.match(/^--method=(.+)$/);
+    if (longInline) return longInline[1].toUpperCase();
+    if (w === '-X' && words[i + 1]) return words[i + 1].toUpperCase();
+    const glued = w.match(/^-X(.+)$/); // -XPOST colado (idioma curl/gh, sem espaço nem =)
+    if (glued) return glued[1].toUpperCase();
   }
   return 'GET';
 }
@@ -76,19 +80,59 @@ function apiEndpoint(words) {
   return null;
 }
 
+/** Normaliza endpoint de `gh api` antes de testar contra GH_API_MUTATIONS —
+ * remove esquema+host (URL absoluta), querystring e barra(s) final(is). */
+function normalizeApiEndpoint(raw) {
+  return String(raw ?? '')
+    .replace(/^https?:\/\/[^/]+/i, '')
+    .split('?')[0]
+    .replace(/\/+$/, '');
+}
+
+/** Remove caracteres de aspas SEM apagar conteúdo (diferente de maskQuotes) —
+ * usado só pra extrair valores de flags de `gh api` (endpoint, método), onde
+ * preservar o valor real (ex.: endpoint citado por conter `?`) importa mais
+ * que robustez total de parser de shell (não lida com espaço DENTRO de um
+ * valor citado — não é o caso de endpoint/método, sempre 1 token). */
+function dequote(s) {
+  return String(s ?? '').replace(/['"]/g, '');
+}
+
+const GRAPHQL_MUTATION_RULES = [
+  { re: /\bcreatePullRequest\b/i, use: 'ghPrCreate' },
+  { re: /\bmergePullRequest\b/i, use: 'ghPrMerge' },
+  { re: /\bcreateIssue\b/i, use: 'ghIssueCreate' },
+];
+
 /**
  * `gh api` que atinge um endpoint REST equivalente a um verbo já travado
  * (criar PR, mergear PR, criar issue) — mesma trava, caminho diferente.
- * @param {{cmd:string, sub:string|null, words:string[]}} seg
+ * Usa `seg.raw` (texto ORIGINAL do segmento, não mascarado) pra extrair
+ * endpoint/método — `seg.words` já veio de maskQuotes e apagaria o valor de
+ * qualquer argumento citado (ex.: endpoint entre aspas por conter `?`).
+ * @param {{cmd:string, sub:string|null, words:string[], raw:string}} seg
  * @returns {{use:string}|null}
  */
 export function apiEquivalent(seg) {
   if (!seg || seg.cmd !== 'gh' || seg.sub !== 'api') return null;
-  const endpoint = apiEndpoint(seg.words);
+  const rawWords = dequote(seg.raw ?? '').split(/\s+/).filter(Boolean);
+  const endpoint = apiEndpoint(rawWords);
   if (!endpoint) return null;
-  const method = apiHttpMethod(seg.words);
+  const normalized = normalizeApiEndpoint(endpoint);
+  if (normalized === 'graphql') {
+    // gh api graphql sempre manda POST por baixo (não há GET em graphql) — o
+    // método não é sinal confiável aqui. Heurística: nome de mutation
+    // conhecido no texto do segmento — bloqueia se achar. Não detecta
+    // mutation ofuscada/aliased (mesma filosofia de subconjunto deliberado
+    // do resto do arquivo).
+    for (const rule of GRAPHQL_MUTATION_RULES) {
+      if (rule.re.test(seg.raw ?? '')) return { use: RULES_USE[rule.use] };
+    }
+    return null;
+  }
+  const method = apiHttpMethod(rawWords);
   for (const rule of GH_API_MUTATIONS) {
-    if (rule.methods.has(method) && rule.path.test(endpoint)) return { use: RULES_USE[rule.use] };
+    if (rule.methods.has(method) && rule.path.test(normalized)) return { use: RULES_USE[rule.use] };
   }
   return null;
 }

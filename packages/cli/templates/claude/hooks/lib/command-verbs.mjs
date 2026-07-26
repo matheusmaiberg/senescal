@@ -34,7 +34,10 @@
 export function heredocSpans(cmd) {
   const s = String(cmd ?? '');
   const spans = [];
-  const markerRe = /<<(-)?\s*(?:(['"])(\w+)\2|(\w+))/g;
+  // (?<!<)...(?!<) exclui here-string `<<<PALAVRA` (não é heredoc — termina
+  // na mesma linha, nunca tem linha delimitadora de fechamento). `\\?(\w+)`
+  // aceita a forma `<<\EOF` (barra antes do delimitador sem aspas).
+  const markerRe = /(?<!<)<<(?!<)(-)?\s*(?:(['"])(\w+)\2|\\?(\w+))/g;
   let m;
   while ((m = markerRe.exec(s)) !== null) {
     const stripTabs = m[1] === '-';
@@ -42,14 +45,16 @@ export function heredocSpans(cmd) {
     if (!delim) continue;
     const afterMarker = markerRe.lastIndex;
     const firstNl = s.indexOf('\n', afterMarker);
-    // Conteúdo entre o marcador e a 1ª quebra de linha é o RESTO DA LINHA DO
-    // COMANDO (ex.: `| gh pr create ...` depois de `cat <<'EOF'`) — nunca é
-    // corpo do heredoc, NÃO mascarar (precisa continuar parseável). Mas a
-    // quebra de linha em SI (firstNl) precisa ENTRAR no span mascarado —
-    // senão ela mesma age como separador de segmento e quebra o resto da
-    // linha do marcador do corpo do heredoc em 2 segmentos, perdendo o
-    // contexto de que o 2º é corpo (não comando).
     if (firstNl === -1) { spans.push([afterMarker, s.length]); break; }
+    // 2º marcador `<<` na MESMA linha (heredocs empilhados: `cmd <<A <<B`) —
+    // conservador: não tentamos parear corpo->marcador em sequência (heredocs
+    // múltiplos por linha são raros); mascara DEPOIS da linha do marcador até
+    // o fim da string (mesmo ponto de início do caso normal, `firstNl`) —
+    // NUNCA mascarar o "resto da linha" em si (pode conter comando real
+    // depois de um `|`, como `<<B | gh pr create ...`); só o que vem DEPOIS
+    // da linha do marcador é, por construção, sempre corpo de heredoc.
+    const restOfLine = s.slice(afterMarker, firstNl);
+    if (/(?<!<)<<(?!<)/.test(restOfLine)) { spans.push([firstNl, s.length]); break; }
     const searchFrom = firstNl + 1;
     const closeRe = new RegExp(`^${stripTabs ? '\\t*' : ''}${delim}[ \\t]*$`, 'm');
     const rest = s.slice(searchFrom);
@@ -136,7 +141,7 @@ const GIT_VALUE_FLAGS = new Set(['-C', '-c', '--git-dir', '--work-tree']);
  * não-git, `sub` é a 2ª palavra. `words` vem do segmento MASCARADO (literais
  * entre aspas viram espaços — não vazam para o verbo).
  * @param {string} segment
- * @returns {{ cmd: string, sub: string|null, gitDirTarget: string|null, words: string[] }|null} null p/ vazio
+ * @returns {{ cmd: string, sub: string|null, gitDirTarget: string|null, words: string[], raw: string }|null} null p/ vazio
  */
 export function segmentVerb(segment) {
   const seg = String(segment ?? '').trim();
@@ -172,7 +177,7 @@ export function segmentVerb(segment) {
     sub = words[1] ?? null;
   }
 
-  return { cmd, sub, gitDirTarget, words };
+  return { cmd, sub, gitDirTarget, words, raw: seg };
 }
 
 /** Todos os segmentos parseados de um comando (nulls descartados). */
