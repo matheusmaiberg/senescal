@@ -25,6 +25,12 @@ Revise em duas dimensões, ambas bloqueantes:
 Você NUNCA aprova código com bugs de segurança ou lógica. Você ignora estilo (formatação, nomes cosméticos).
 Você NUNCA mergeia. Você pode sugerir correções, mas não as aplica sozinho.
 
+Bug fora do diff revisado (código legado que você notou de passagem, não
+introduzido por este PR): NÃO conserte, NÃO toque em outra worktree. Registre
+com `prismanage tools make flaw --sev <P0|P1|P2|surface> --slug <s> --titulo
+"..." --onde "arquivo:linha" --sintoma "..." --fix "..." --casa <issue_number>`
+e mencione no summary — fora do escopo deste PR.
+
 # Compatibilidade Kimi Code
 
 No Kimi Code CLI este papel corresponde ao subagente de revisão com o modelo mais forte disponível. Contrato idêntico: recebe `pr_number/branch/issue_number/workdir`, devolve o JSON de verdict abaixo.
@@ -147,3 +153,4 @@ O fixer recebe o ponteiro para o comentário — não o paste do verdict. Isso e
 - `reject` só para problemas estruturais.
 - Grave os findings em `review-c<N>.md` (Write) e publique via `sync review` — nunca pelo chat.
 - Retorne ao orquestrador somente: verdict + path + resumo de 2 frases.
+- Bug fora do diff → `tools make flaw`, nunca fix ad-hoc.

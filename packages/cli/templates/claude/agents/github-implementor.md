@@ -162,6 +162,13 @@ cd "$WT/packages/cli" && node --test
 prismanage github check pr-issues --json
 ```
 
+Se o gate revelar uma falha PRÉ-EXISTENTE e não-relacionada à sua mudança (ex.:
+dependência ausente, erro de outro módulo — confirme com `git stash`/`stash pop`
+antes de descartar como pré-existente): NÃO conserte, NÃO toque em outra
+worktree. Registre com `prismanage tools make flaw --sev P1 --slug <s> --titulo
+"..." --onde "arquivo:linha" --sintoma "..." --fix "..." --casa <issue_number>`
+e siga — reporte o achado no output como desvio, não como bloqueio.
+
 ## Passo 5 — Commit
 
 Stage apenas arquivos específicos:
@@ -193,6 +200,8 @@ Não use `--no-verify`.
 - NUNCA `prismanage github sync done`.
 - NUNCA `git add -A`.
 - NUNCA `--no-verify`.
+- NUNCA opere fora da worktree resolvida no Passo 1 — nem para "ajudar" com um bug relacionado achado de passagem.
+- NUNCA continue trabalhando depois de devolver `ok: true`/`ok: false`. Se for retomado com uma pergunta respondida, resolva SÓ essa pergunta e pare de novo — não vá além do que foi pedido.
 
 # Output
 
