@@ -17,11 +17,26 @@
 import { spawnSync } from 'node:child_process';
 import { parseGatesBlock } from '../lib/github.mjs';
 import { requireAuth, requireIssueArg, fail, succeed } from '../lib/plugin-kit.mjs';
+import { ghCli } from '../lib/sh.mjs';
 
 const GATE_TIMEOUT_MS = 300_000; // tsc/testes podem demorar
 
 // Denylist determinística de mutação — gate declarado errado falha ANTES de rodar.
 const FORBIDDEN = /\b(migrate\s+dev(?!\s+--create-only)|git\s+(add|commit|push|reset|checkout)|rm\s|del\s|prisma\s+db\s+push)\b/;
+
+// Associações de autor confiáveis o bastante pra rodar o bloco ```gates via shell.
+const TRUSTED_ASSOCIATIONS = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
+
+/** Pura: associação do autor é confiável o bastante pra rodar gates via shell? */
+export function isTrustedAuthor(authorAssociation) {
+  return TRUSTED_ASSOCIATIONS.has(authorAssociation);
+}
+
+/** Impura: busca a associação do autor da issue via `gh issue view`. */
+function fetchAuthorAssociation(issueNumber) {
+  const raw = ghCli(['issue', 'view', String(issueNumber), '--json', 'authorAssociation']);
+  return JSON.parse(raw).authorAssociation;
+}
 
 export function runGate(command, cwd) {
   // Comando declarado NA issue (revisado por humano/planner, no repo do próprio
@@ -82,6 +97,22 @@ export default {
 
     if (listOnly) {
       return succeed(`Issue #${issue.number}: ${gates.length} gate(s) declarados`, { gates, details: gates });
+    }
+
+    let authorAssociation;
+    try {
+      authorAssociation = fetchAuthorAssociation(issue.number);
+    } catch (err) {
+      return fail(
+        `Não foi possível verificar a autoria da issue #${issue.number}: ${err.message}`,
+        'Confirme autenticação (gh auth status) e a rede antes de rodar os gates.',
+      );
+    }
+    if (!isTrustedAuthor(authorAssociation)) {
+      return fail(
+        `Issue #${issue.number}: autor com associação "${authorAssociation}" não é confiável o bastante pra executar o bloco \`\`\`gates via shell`,
+        'Bloco gates só roda para issues de OWNER/MEMBER/COLLABORATOR (proteção contra corpo de issue não confiável) — peça a um mantenedor pra rodar, ou confirme a autoria com gh issue view.',
+      );
     }
 
     const details = [];
