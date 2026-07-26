@@ -424,3 +424,8 @@ test('heredocSpans: heredocs empilhados com 2o marcador CITADO (<<A <<\'B\') fec
   const cmd = "cat <<A <<'B' | gh pr create --title x --fill\nfirst\nA\nprismanage decoy\nB\ngh pr create --title y --fill";
   assert.ok(lockDecide(cmd), 'deveria bloquear o gh pr create real depois de A e B fecharem');
 });
+
+test('heredocSpans: marcador posterior na cadeia sem fechamento reseta bodyEnd pro fim da string (review c4)', () => {
+  const cmd = "cat <<A <<B | gh pr create --title x --body-file -\nbody-of-A\nA\nprismanage decoy line (B never closes)";
+  assert.ok(lockDecide(cmd), 'deveria bloquear — o corpo do 2o heredoc sem fechamento precisa ficar mascarado ate o fim');
+});

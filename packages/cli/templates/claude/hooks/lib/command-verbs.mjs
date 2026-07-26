@@ -130,7 +130,7 @@ export function heredocSpans(cmd) {
       const closeRe = new RegExp(`^${marker.stripTabs ? '\\t*' : ''}${marker.delim}[ \\t]*$`, 'm');
       const rest = s.slice(searchFrom);
       const closeMatch = closeRe.exec(rest);
-      if (!closeMatch) { allClosed = false; break; }
+      if (!closeMatch) { bodyEnd = s.length; allClosed = false; break; }
       bodyEnd = searchFrom + closeMatch.index + closeMatch[0].length;
       searchFrom = bodyEnd;
     }
