@@ -163,6 +163,7 @@ _Mantidos como histórico (append-only) — cada um confirmado corrigido por lei
 - Fix: threading do `fixHint` por `makeErrorResponse`.
 - Casa: Config Error Layer (escopo oculto do #61)
 - Verificado: sim · verificador 2026-07-19
+- Verificado: sim · 4/4 call-sites confirmados 2026-07-25 (issue #251) — os 2 restantes (plugin inválido, exceção não mapeada) agora passam `fixHint`; testes em `packages/cli/__tests__/runner.test.mjs`
 
 ### [P2] status-fixhint-errado — hint manda refazer auth; problema é config vazio
 - Onde: packages/cli/src/github/check/status.mjs:40 (`REPO_OWNER` cru) · :42-48 (hint `gh auth refresh -s project`)
@@ -229,3 +230,10 @@ _Mantidos como histórico (append-only) — cada um confirmado corrigido por lei
 - Fix: checkSession(fast, cwd) repassando {cwd} pro spawnSync — ver entrada completa acima (topo de Resolvidos) com commits e verificação de 2026-07-23
 - Casa: #240 (fechada, PR #242 merged)
 - Verificado: sim · confirmado 2026-07-23 (duplicata da entrada acima, consolidada aqui)
+
+### [P2] perf-status-flaky-threshold — perf.test.mjs: threshold de 8000ms para 'status' é flaky em máquina sob carga
+- Onde: packages/cli/test/perf.test.mjs:52
+- Sintoma: prismanage status ocasionalmente excede 8000ms (visto 8159ms), não relacionado à mudança de fixHint da issue #251
+- Fix: aumentar threshold ou usar média de N execuções
+- Casa: 251
+- Verificado: não
