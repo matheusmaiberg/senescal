@@ -405,3 +405,22 @@ test('heredocSpans: << depois de comentario # na linha do marcador nao esconde c
 test('lock decide: gh api graphql com query lida de arquivo externo bloqueia (fail-closed)', () => {
   assert.ok(lockDecide('gh api graphql -F query=@mutation.graphql -f owner=o -f repo=r'));
 });
+
+test('heredocSpans: bit-shift aritmetico $((1<<2)) na linha do marcador NAO e tratado como 2o heredoc (review c3 ERROR 9)', () => {
+  const cmd = "cat <<'EOF' | echo $((1<<2))\nharmless body\nEOF\ngh pr create --title x --fill";
+  assert.ok(lockDecide(cmd), 'deveria bloquear o gh pr create real depois do heredoc fechado');
+});
+
+test('heredocSpans: delimitador bareword puramente numerico nao e reconhecido como heredoc', () => {
+  assert.deepEqual(heredocSpans('echo $((1<<2))'), []);
+});
+
+test('heredocSpans: \\<< com 1o < escapado (redirect normal, nao heredoc) NAO e tratado como 2o heredoc (review c3 ERROR 10)', () => {
+  const cmd = "cat <<'EOF' | cat \\<<decoyfile\nharmless body\nEOF\ngh pr create --title x --fill";
+  assert.ok(lockDecide(cmd), 'deveria bloquear o gh pr create real depois do heredoc fechado');
+});
+
+test('heredocSpans: heredocs empilhados com 2o marcador CITADO (<<A <<\'B\') fecha corpo corretamente', () => {
+  const cmd = "cat <<A <<'B' | gh pr create --title x --fill\nfirst\nA\nprismanage decoy\nB\ngh pr create --title y --fill";
+  assert.ok(lockDecide(cmd), 'deveria bloquear o gh pr create real depois de A e B fecharem');
+});

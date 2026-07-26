@@ -14,66 +14,100 @@
  * ser óbvio de auditar.
  */
 
-/** Mascara SÓ aspas simples/duplas (sem heredoc) — usado internamente por
- * heredocSpans pra sanitizar `restOfLine` (o resto da linha do marcador)
- * antes de checar por um 2º `<<` — evita que um `<<` DENTRO de uma aspa
- * (`grep "a<<b"`) ou depois de um comentário (`# nota: a<<b`) dispare o
- * branch conservador por engano. Não pode ser a `maskQuotes` exportada (essa
- * já inclui heredocSpans — dependência circular); versão isolada, sem
- * heredoc, só pra este uso pontual. */
-function maskQuotesOnly(s) {
-  const str = String(s ?? '');
-  const out = new Array(str.length);
-  let quote = null;
-  for (let i = 0; i < str.length; i++) {
-    const ch = str[i];
-    if (quote === '"') {
-      if (ch === '\\' && i + 1 < str.length) { out[i] = ' '; out[i + 1] = ' '; i++; continue; }
-      if (ch === '"') { quote = null; out[i] = ch; continue; }
-      out[i] = ' '; continue;
-    }
-    if (quote === "'") {
-      if (ch === "'") { quote = null; out[i] = ch; continue; }
-      out[i] = ' '; continue;
-    }
-    if (ch === '"' || ch === "'") { quote = ch; out[i] = ch; continue; }
-    out[i] = ch;
-  }
-  return out.join('');
-}
+/**
+ * Regex-TEMPLATE dos marcadores de heredoc (`<<EOF`, `<<-EOF`, `<<'EOF'`,
+ * `<<"EOF"`, `<<\EOF`) — nunca usada diretamente (regex `g` guarda
+ * `lastIndex` mutável); heredocSpans() e findLineMarkers() clonam via
+ * `new RegExp(MARKER_RE.source, MARKER_RE.flags)`, cada uma com seu próprio
+ * estado. Reaproveitada tanto pro 1º marcador de cada heredoc quanto pro
+ * RECONHECIMENTO POSITIVO de um 2º/3º marcador empilhado na mesma linha
+ * (findLineMarkers) — ver review c3 da #259: a versão antiga usava uma
+ * checagem de "qualquer `<<` que pareça suspeito" (lista negra) pra decidir
+ * se havia um 2º heredoc; aqui a MESMA gramática que já reconhece o 1º
+ * marcador corretamente decide se há um 2º — sem depender de detectar cada
+ * disfarce (aspas, comentário, aritmética, escape) um por um.
+ *
+ * `(?<![\\<])` exclui here-string `<<<PALAVRA` (2º/3º `<` da tripla) E um
+ * `<<` cujo 1º `<` está escapado por barra invertida (`\<<arquivo` — o `\`
+ * torna o 1º `<` literal; o 2º é um redirect de entrada comum, NÃO heredoc;
+ * review c3 ERROR 10). Delimitador bareword exige iniciar por letra/underscore
+ * (identificadores reais de heredoc: EOF/END/PYEOF/...; nunca puramente
+ * numéricos) — rejeita "2" como delimitador, fechando de graça o disfarce
+ * aritmético `$((1<<2))` (review c3 ERROR 9) sem detectar aritmética
+ * explicitamente. Delimitador CITADO (`<<'2'`/`<<"2"`) continua aceito sem
+ * essa restrição — aspas já são sinal suficiente de intenção.
+ */
+const MARKER_RE = /(?<![\\<])<<(?!<)(-)?\s*(?:(['"])([A-Za-z_]\w*)\2|\\?([A-Za-z_]\w*))/g;
 
-/** Trunca no 1º `#` FORA de aspas (comentário de shell até o fim da linha) —
- * usado só na sanitização de `restOfLine` em heredocSpans (ver acima). */
-function stripLineComment(s) {
-  const str = String(s ?? '');
-  const idx = maskQuotesOnly(str).indexOf('#');
-  return idx === -1 ? str : str.slice(0, idx);
+/**
+ * Markers REAIS (fora de aspas, antes de qualquer `#`) numa ÚNICA linha, na
+ * ordem em que aparecem — usada por heredocSpans pra achar heredocs
+ * EMPILHADOS (`cmd <<A <<B`). Rastreia aspas/comentário POR POSIÇÃO
+ * (percorre a linha char a char), NÃO por "mascarar tudo e então casar": essa
+ * técnica apagaria o texto do delimitador de um 2º marcador CITADO (`<<'B'`
+ * viraria `<<'  '`, perdendo o "B" necessário pra achar a linha de
+ * fechamento depois). Usa uma instância PRÓPRIA de MARKER_RE (não a do
+ * caller) — zero estado compartilhado entre a busca do 1º marcador
+ * (heredocSpans) e a busca de marcadores adicionais aqui.
+ * @param {string} line — texto entre o fim do 1º marcador e o fim da sua linha
+ * @returns {Array<{stripTabs: boolean, delim: string}>}
+ */
+function findLineMarkers(line) {
+  const re = new RegExp(MARKER_RE.source, MARKER_RE.flags);
+  const markers = [];
+  let quote = null;
+  let i = 0;
+  while (i < line.length) {
+    const ch = line[i];
+    if (quote) {
+      if (quote === '"' && ch === '\\' && i + 1 < line.length) { i += 2; continue; }
+      if (ch === quote) quote = null;
+      i++;
+      continue;
+    }
+    if (ch === '#') break; // comentário até o fim da linha — nada depois conta
+    if (ch === '"' || ch === "'") { quote = ch; i++; continue; }
+    if (ch === '<' && line[i + 1] === '<') {
+      re.lastIndex = i;
+      const m = re.exec(line);
+      if (m && m.index === i) {
+        const delim = m[3] ?? m[4];
+        if (delim) markers.push({ stripTabs: m[1] === '-', delim });
+        i = re.lastIndex;
+        continue;
+      }
+    }
+    i++;
+  }
+  return markers;
 }
 
 /**
  * Spans [start, end) de CORPO de heredoc (`<<EOF`, `<<-EOF`, `<<'EOF'`,
- * `<<"EOF"`) na string ORIGINAL — do fim do marcador (inclusive a quebra de
- * linha seguinte) até e incluindo a linha delimitadora de fechamento. Corpo de
- * heredoc é conteúdo arbitrário (nunca comando) — mesma razão pela qual aspas
- * são mascaradas. Sem fechamento encontrado → mascara até o fim da string
- * (mesmo espírito conservador do "aspa sem par" já documentado em maskQuotes).
+ * `<<"EOF"`, `<<\EOF`) na string ORIGINAL — do fim da linha do marcador até e
+ * incluindo a linha delimitadora de fechamento. Corpo de heredoc é conteúdo
+ * arbitrário (nunca comando) — mesma razão pela qual aspas são mascaradas.
+ * Sem fechamento encontrado → mascara até o fim da string (mesmo espírito
+ * conservador do "aspa sem par" já documentado em maskQuotes).
+ *
+ * Heredocs EMPILHADOS na mesma linha (`cmd <<A <<B`) são reconhecidos
+ * POSITIVAMENTE via findLineMarkers (mesma gramática do 1º marcador) e têm o
+ * corpo computado em SEQUÊNCIA: o corpo do 2º começa onde o corpo do 1º
+ * termina — nunca "desiste e mascara tudo" só porque um `<<` qualquer
+ * (aritmética, escape, decoy) aparece na linha do marcador (review c3, #259).
  *
  * Subconjunto deliberado (mesma filosofia do arquivo — "não reinventamos um
- * shell completo"): delimitador só `\w+` (cobre EOF/END/PYEOF/etc., a esmagadora
- * maioria dos casos reais); não lida com heredoc aninhado dentro de outro
- * heredoc; um marcador `<<PALAVRA` dentro de uma aspa comum (raríssimo, ex.:
- * `echo "exemplo: <<EOF"`) pode gerar falso-positivo de span — aceito pelo
- * mesmo motivo que aspas sem par já são tratadas de forma conservadora.
+ * shell completo"): não lida com heredoc aninhado DENTRO de outro heredoc; um
+ * marcador `<<PALAVRA` dentro de uma aspa que já estava aberta ANTES desta
+ * linha (raríssimo) não é considerado — mesmo motivo que aspas sem par já são
+ * tratadas de forma conservadora.
  * @param {string} cmd
  * @returns {Array<[number, number]>}
  */
 export function heredocSpans(cmd) {
   const s = String(cmd ?? '');
   const spans = [];
-  // (?<!<)...(?!<) exclui here-string `<<<PALAVRA` (não é heredoc — termina
-  // na mesma linha, nunca tem linha delimitadora de fechamento). `\\?(\w+)`
-  // aceita a forma `<<\EOF` (barra antes do delimitador sem aspas).
-  const markerRe = /(?<!<)<<(?!<)(-)?\s*(?:(['"])(\w+)\2|\\?(\w+))/g;
+  const markerRe = new RegExp(MARKER_RE.source, MARKER_RE.flags);
   let m;
   while ((m = markerRe.exec(s)) !== null) {
     const stripTabs = m[1] === '-';
@@ -82,24 +116,28 @@ export function heredocSpans(cmd) {
     const afterMarker = markerRe.lastIndex;
     const firstNl = s.indexOf('\n', afterMarker);
     if (firstNl === -1) { spans.push([afterMarker, s.length]); break; }
-    // 2º marcador `<<` na MESMA linha (heredocs empilhados: `cmd <<A <<B`) —
-    // conservador: não tentamos parear corpo->marcador em sequência (heredocs
-    // múltiplos por linha são raros); mascara DEPOIS da linha do marcador até
-    // o fim da string (mesmo ponto de início do caso normal, `firstNl`) —
-    // NUNCA mascarar o "resto da linha" em si (pode conter comando real
-    // depois de um `|`, como `<<B | gh pr create ...`); só o que vem DEPOIS
-    // da linha do marcador é, por construção, sempre corpo de heredoc.
-    const restOfLine = stripLineComment(s.slice(afterMarker, firstNl));
-    const restOfLineMasked = maskQuotesOnly(restOfLine);
-    if (/(?<!<)<<(?!<)/.test(restOfLineMasked)) { spans.push([firstNl, s.length]); break; }
-    const searchFrom = firstNl + 1;
-    const closeRe = new RegExp(`^${stripTabs ? '\\t*' : ''}${delim}[ \\t]*$`, 'm');
-    const rest = s.slice(searchFrom);
-    const closeMatch = closeRe.exec(rest);
-    const bodyEnd = closeMatch ? searchFrom + closeMatch.index + closeMatch[0].length : s.length;
+
+    // Heredocs empilhados na MESMA linha: acha markers REAIS adicionais no
+    // resto da linha via reconhecimento positivo (não é mais uma lista negra
+    // de "<< suspeito").
+    const restOfLine = s.slice(afterMarker, firstNl);
+    const allMarkers = [{ stripTabs, delim }, ...findLineMarkers(restOfLine)];
+
+    let searchFrom = firstNl + 1;
+    let bodyEnd = s.length;
+    let allClosed = true;
+    for (const marker of allMarkers) {
+      const closeRe = new RegExp(`^${marker.stripTabs ? '\\t*' : ''}${marker.delim}[ \\t]*$`, 'm');
+      const rest = s.slice(searchFrom);
+      const closeMatch = closeRe.exec(rest);
+      if (!closeMatch) { allClosed = false; break; }
+      bodyEnd = searchFrom + closeMatch.index + closeMatch[0].length;
+      searchFrom = bodyEnd;
+    }
+
     spans.push([firstNl, bodyEnd]);
     markerRe.lastIndex = bodyEnd;
-    if (!closeMatch) break;
+    if (!allClosed) break;
   }
   return spans;
 }
