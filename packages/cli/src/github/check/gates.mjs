@@ -18,6 +18,7 @@ import { spawnSync } from 'node:child_process';
 import { parseGatesBlock } from '../lib/github.mjs';
 import { requireAuth, requireIssueArg, fail, succeed } from '../lib/plugin-kit.mjs';
 import { ghCli } from '../lib/sh.mjs';
+import { repoPath } from '../lib/config.mjs';
 
 const GATE_TIMEOUT_MS = 300_000; // tsc/testes podem demorar
 
@@ -32,10 +33,10 @@ export function isTrustedAuthor(authorAssociation) {
   return TRUSTED_ASSOCIATIONS.has(authorAssociation);
 }
 
-/** Impura: busca a associação do autor da issue via `gh issue view`. */
+/** Impura: busca a associação do autor da issue via REST API (`gh api`). */
 function fetchAuthorAssociation(issueNumber) {
-  const raw = ghCli(['issue', 'view', String(issueNumber), '--json', 'authorAssociation']);
-  return JSON.parse(raw).authorAssociation;
+  const raw = ghCli(['api', repoPath('issues', String(issueNumber))]);
+  return JSON.parse(raw).author_association; // snake_case — API REST, não GraphQL
 }
 
 export function runGate(command, cwd) {
