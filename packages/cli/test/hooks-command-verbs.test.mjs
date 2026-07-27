@@ -17,6 +17,7 @@ import os from 'node:os';
 
 import {
   maskQuotes,
+  heredocSpans,
   commandSegments,
   segmentVerb,
   parseCommand,
@@ -294,4 +295,137 @@ test('appendCruLog: erro de escrita → false, NUNCA lança (fail-open preservad
   let ret;
   assert.doesNotThrow(() => { ret = appendCruLog(badPath, 'linha\n'); });
   assert.equal(ret, false);
+});
+
+// ─── 10. heredoc — furo real desta sessão ────────────────────────────────────
+
+test('heredocSpans: mascara corpo de heredoc simples ate a linha delimitadora', () => {
+  const cmd = "cat <<'EOF'\nlinha 1\nlinha 2\nEOF\necho depois";
+  const spans = heredocSpans(cmd);
+  assert.equal(spans.length, 1);
+  const [start, end] = spans[0];
+  assert.equal(cmd.slice(end), '\necho depois');
+  assert.ok(cmd.slice(start, end).includes('linha 1'));
+});
+
+test('heredocSpans: <<-EOF com fechamento indentado por tabs', () => {
+  const cmd = "cat <<-EOF\n\tprismanage no corpo\n\tEOF\necho fim";
+  assert.equal(heredocSpans(cmd).length, 1);
+});
+
+test('heredocSpans: sem fechamento -> mascara ate o fim (conservador)', () => {
+  const cmd = "cat <<'EOF'\nsem fechamento nunca mais";
+  const [start, end] = heredocSpans(cmd)[0];
+  assert.equal(end, cmd.length);
+});
+
+test('maskQuotes: corpo de heredoc vira espacos, indices preservados', () => {
+  const cmd = "cat <<'EOF'\nprismanage no corpo\nEOF";
+  const out = maskQuotes(cmd);
+  assert.equal(out.length, cmd.length);
+  assert.doesNotMatch(out, /prismanage/);
+});
+
+test('commandSegments: heredoc multi-linha NAO fragmenta em varios segmentos', () => {
+  const cmd = "cat <<'EOF' | gh pr create --title x --body-file -\nprismanage explica isso.\nmais uma linha.\nEOF";
+  const segs = commandSegments(cmd);
+  // deve haver exatamente 2 segmentos reais: o `cat <<...` (heredoc inteiro) e o `gh pr create...`
+  assert.equal(segs.filter((s) => /gh pr create/.test(s)).length, 1);
+  assert.equal(segs.some((s) => /^prismanage /.test(s.trim())), false); // nenhuma linha do corpo virou segmento próprio
+});
+
+test('lock decide: BLOQUEIA gh pr create cru mesmo com "prismanage" no corpo do heredoc (regressao desta sessão)', () => {
+  const cmd = "cat <<'EOF' | gh pr create --title x --body-file -\nprismanage explica isso no README.\nEOF";
+  assert.ok(lockDecide(cmd), 'deveria bloquear — antes do fix retornava null');
+});
+
+test('lock decide: heredoc com "prismanage" dentro de aspas duplas continua OK (regressao nao quebrada)', () => {
+  // Caso do teste original (linha 39-51 do arquivo): literal comum entre aspas,
+  // sem heredoc — não pode virar false positive por causa do fix de heredoc.
+  assert.equal(lockDecide('git commit -m "usa gh pr merge para integrar"'), null);
+});
+
+test('apiEquivalent / lock decide: BLOQUEIA gh api equivalente a criar/mergear PR e criar issue', () => {
+  assert.ok(lockDecide('gh api repos/o/r/pulls -X POST -f title=x -f head=a -f base=b'));
+  assert.ok(lockDecide('gh api -X POST repos/o/r/pulls -f title=x'));
+  assert.ok(lockDecide('gh api repos/o/r/pulls/12/merge -X PUT'));
+  assert.ok(lockDecide('gh api repos/o/r/issues -X POST -f title=x'));
+});
+
+test('apiEquivalent / lock decide: PERMITE gh api de leitura (GET) e endpoints nao cobertos', () => {
+  assert.equal(lockDecide('gh api repos/o/r/issues/253 --jq .author_association'), null); // GET, não é criar
+  assert.equal(lockDecide('gh api repos/o/r/pulls --paginate'), null); // GET (default), não é POST
+  assert.equal(lockDecide('gh api repos/o/r/git/refs/heads/x -X DELETE'), null); // método/endpoint não cobertos
+});
+
+test('heredocSpans: here-string <<<PALAVRA nao e confundido com heredoc', () => {
+  const cmd = 'gh api repos/o/r/issues/1 <<<PRISMANAGE\ngh pr create --title y --fill';
+  assert.ok(lockDecide(cmd), 'deveria bloquear o gh pr create real da 2a linha');
+});
+
+test('heredocSpans: <<\\EOF (delimitador com barra invertida) e reconhecido', () => {
+  const cmd = "cat <<\\EOF | gh pr create --title x --body-file -\nprismanage decoy\nEOF";
+  assert.ok(lockDecide(cmd));
+});
+
+test('heredocSpans: 2 marcadores << na mesma linha nao escondem o comando real depois do pipe', () => {
+  const cmd = "cat <<A <<B | gh pr create --title x --body-file -\nfirst\nA\nprismanage decoy\nB";
+  assert.ok(lockDecide(cmd));
+});
+
+test('lock decide: gh api com endpoint contendo barra final/querystring/URL absoluta', () => {
+  assert.ok(lockDecide('gh api repos/o/r/pulls/ -X POST -f title=x'));
+  assert.ok(lockDecide('gh api "repos/o/r/pulls?state=open" -X POST -f title=x'));
+  assert.ok(lockDecide('gh api https://api.github.com/repos/o/r/pulls -X POST -f title=x'));
+});
+
+test('lock decide: -XPOST colado (sem espaço) e reconhecido como POST', () => {
+  assert.ok(lockDecide('gh api repos/o/r/pulls -XPOST -f title=x'));
+});
+
+test('lock decide: gh api graphql com mutation conhecida bloqueia; sem mutation permite', () => {
+  assert.ok(lockDecide('gh api graphql -f query="mutation{createPullRequest(input:{}){pullRequest{id}}}"'));
+  assert.equal(lockDecide('gh api graphql -f query="query{viewer{login}}"'), null);
+});
+
+test('lock decide: heredoc legitimo (escrever arquivo) e prosa mencionando gh continuam permitidos', () => {
+  assert.equal(lockDecide("cat <<'EOF' > file.txt\nconteudo qualquer\nEOF"), null);
+});
+
+test('heredocSpans: << dentro de aspas na linha do marcador nao esconde comando real depois', () => {
+  const cmd = 'cat <<\'EOF\' | grep "a<<b"\nharmless body\nEOF\ngh pr create --title x --fill';
+  assert.ok(lockDecide(cmd));
+});
+
+test('heredocSpans: << depois de comentario # na linha do marcador nao esconde comando real', () => {
+  const cmd = 'cat <<\'EOF\' # note: a<<b is a thing\nharmless body\nEOF\ngh pr create --title x --fill';
+  assert.ok(lockDecide(cmd));
+});
+
+test('lock decide: gh api graphql com query lida de arquivo externo bloqueia (fail-closed)', () => {
+  assert.ok(lockDecide('gh api graphql -F query=@mutation.graphql -f owner=o -f repo=r'));
+});
+
+test('heredocSpans: bit-shift aritmetico $((1<<2)) na linha do marcador NAO e tratado como 2o heredoc (review c3 ERROR 9)', () => {
+  const cmd = "cat <<'EOF' | echo $((1<<2))\nharmless body\nEOF\ngh pr create --title x --fill";
+  assert.ok(lockDecide(cmd), 'deveria bloquear o gh pr create real depois do heredoc fechado');
+});
+
+test('heredocSpans: delimitador bareword puramente numerico nao e reconhecido como heredoc', () => {
+  assert.deepEqual(heredocSpans('echo $((1<<2))'), []);
+});
+
+test('heredocSpans: \\<< com 1o < escapado (redirect normal, nao heredoc) NAO e tratado como 2o heredoc (review c3 ERROR 10)', () => {
+  const cmd = "cat <<'EOF' | cat \\<<decoyfile\nharmless body\nEOF\ngh pr create --title x --fill";
+  assert.ok(lockDecide(cmd), 'deveria bloquear o gh pr create real depois do heredoc fechado');
+});
+
+test('heredocSpans: heredocs empilhados com 2o marcador CITADO (<<A <<\'B\') fecha corpo corretamente', () => {
+  const cmd = "cat <<A <<'B' | gh pr create --title x --fill\nfirst\nA\nprismanage decoy\nB\ngh pr create --title y --fill";
+  assert.ok(lockDecide(cmd), 'deveria bloquear o gh pr create real depois de A e B fecharem');
+});
+
+test('heredocSpans: marcador posterior na cadeia sem fechamento reseta bodyEnd pro fim da string (review c4)', () => {
+  const cmd = "cat <<A <<B | gh pr create --title x --body-file -\nbody-of-A\nA\nprismanage decoy line (B never closes)";
+  assert.ok(lockDecide(cmd), 'deveria bloquear — o corpo do 2o heredoc sem fechamento precisa ficar mascarado ate o fim');
 });

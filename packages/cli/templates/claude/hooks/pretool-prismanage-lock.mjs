@@ -41,6 +41,110 @@ export const RULES_USE = {
   worktreeAdd: 'prismanage agent sync start <issue> (cria worktree REGISTRADA no radar de colisao)',
 };
 
+// Endpoints REST equivalentes aos verbos já travados — `gh api` é outro
+// caminho pro MESMO efeito (criar/mergear PR, criar issue), sem passar pelo
+// subcomando de alto nível que decide() já reconhece.
+const GH_API_MUTATIONS = [
+  { methods: new Set(['POST']),                path: /^\/?repos\/[^/]+\/[^/]+\/pulls$/,             use: 'ghPrCreate' },
+  { methods: new Set(['PUT', 'POST', 'PATCH']), path: /^\/?repos\/[^/]+\/[^/]+\/pulls\/\d+\/merge$/, use: 'ghPrMerge' },
+  { methods: new Set(['POST']),                path: /^\/?repos\/[^/]+\/[^/]+\/issues$/,             use: 'ghIssueCreate' },
+];
+
+// Flags de `gh api` que consomem o PRÓXIMO token como valor — usado só pra não
+// confundir o VALOR de uma flag com o endpoint posicional.
+const API_VALUE_FLAGS = new Set(['-X', '--method', '-H', '--header', '-f', '-F', '--raw-field', '--field', '--jq', '--template', '--hostname']);
+
+/** Verbo HTTP de uma chamada `gh api` — GET é o default do gh quando ausente. */
+function apiHttpMethod(words) {
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i];
+    if (w === '--method' && words[i + 1]) return words[i + 1].toUpperCase();
+    const longInline = w.match(/^--method=(.+)$/);
+    if (longInline) return longInline[1].toUpperCase();
+    if (w === '-X' && words[i + 1]) return words[i + 1].toUpperCase();
+    const glued = w.match(/^-X(.+)$/); // -XPOST colado (idioma curl/gh, sem espaço nem =)
+    if (glued) return glued[1].toUpperCase();
+  }
+  return 'GET';
+}
+
+/** 1º argumento posicional (o endpoint) de uma chamada `gh api ...`. */
+function apiEndpoint(words) {
+  for (let i = 2; i < words.length; i++) { // words[0]='gh', words[1]='api'
+    const w = words[i];
+    if (/^--?[A-Za-z-]+=/.test(w)) continue; // flag=valor inline
+    if (API_VALUE_FLAGS.has(w)) { i++; continue; } // flag + valor no próximo token
+    if (w.startsWith('-')) continue; // flag booleana (--paginate, --silent, -i, ...)
+    return w;
+  }
+  return null;
+}
+
+/** Normaliza endpoint de `gh api` antes de testar contra GH_API_MUTATIONS —
+ * remove esquema+host (URL absoluta), querystring e barra(s) final(is). */
+function normalizeApiEndpoint(raw) {
+  return String(raw ?? '')
+    .replace(/^https?:\/\/[^/]+/i, '')
+    .split('?')[0]
+    .replace(/\/+$/, '');
+}
+
+/** Remove caracteres de aspas SEM apagar conteúdo (diferente de maskQuotes) —
+ * usado só pra extrair valores de flags de `gh api` (endpoint, método), onde
+ * preservar o valor real (ex.: endpoint citado por conter `?`) importa mais
+ * que robustez total de parser de shell (não lida com espaço DENTRO de um
+ * valor citado — não é o caso de endpoint/método, sempre 1 token). */
+function dequote(s) {
+  return String(s ?? '').replace(/['"]/g, '');
+}
+
+const GRAPHQL_MUTATION_RULES = [
+  { re: /\bcreatePullRequest\b/i, use: 'ghPrCreate' },
+  { re: /\bmergePullRequest\b/i, use: 'ghPrMerge' },
+  { re: /\bcreateIssue\b/i, use: 'ghIssueCreate' },
+];
+
+/**
+ * `gh api` que atinge um endpoint REST equivalente a um verbo já travado
+ * (criar PR, mergear PR, criar issue) — mesma trava, caminho diferente.
+ * Usa `seg.raw` (texto ORIGINAL do segmento, não mascarado) pra extrair
+ * endpoint/método — `seg.words` já veio de maskQuotes e apagaria o valor de
+ * qualquer argumento citado (ex.: endpoint entre aspas por conter `?`).
+ * @param {{cmd:string, sub:string|null, words:string[], raw:string}} seg
+ * @returns {{use:string}|null}
+ */
+export function apiEquivalent(seg) {
+  if (!seg || seg.cmd !== 'gh' || seg.sub !== 'api') return null;
+  const rawWords = dequote(seg.raw ?? '').split(/\s+/).filter(Boolean);
+  const endpoint = apiEndpoint(rawWords);
+  if (!endpoint) return null;
+  const normalized = normalizeApiEndpoint(endpoint);
+  if (normalized === 'graphql') {
+    // gh api graphql sempre manda POST por baixo (não há GET em graphql) — o
+    // método não é sinal confiável aqui.
+    // 1) Valor de campo lido de ARQUIVO EXTERNO (`-f query=@arquivo` — forma
+    //    idiomática do gh api pra queries não-triviais, não é ofuscação) —
+    //    o hook não pode inspecionar o conteúdo do arquivo; fail-closed
+    //    (bloqueia por padrão) é a postura consistente com o resto do
+    //    arquivo em casos ambíguos (heredoc sem fechamento, aspa sem par).
+    if (rawWords.some((w) => /=@/.test(w))) return { use: RULES_USE.ghPrCreate };
+    // 2) Nome de mutation conhecido INLINE no texto do comando (não
+    //    mascarado — o valor de -f query=... normalmente vem entre aspas,
+    //    que maskQuotes já apaga de `words`; por isso usamos seg.raw). Não
+    //    detecta mutation ofuscada/aliased — mesma filosofia de subconjunto
+    //    deliberado do resto do arquivo.
+    for (const rule of GRAPHQL_MUTATION_RULES) {
+      if (rule.re.test(seg.raw ?? '')) return { use: RULES_USE[rule.use] };
+    }
+    return null;
+  }
+  const method = apiHttpMethod(rawWords);
+  for (const rule of GH_API_MUTATIONS) {
+    if (rule.methods.has(method) && rule.path.test(normalized)) return { use: RULES_USE[rule.use] };
+  }
+  return null;
+}
+
 /**
  * Decisão pura (exportada para teste): devolve {use} do 1º verbo de publicação
  * cru encontrado num segmento REAL (fora de aspas), ou null se permite. Comandos
@@ -60,6 +164,8 @@ export function decide(cmd) {
     if (seg.cmd === 'gh' && seg.sub === 'issue' && seg.words[2] === 'create') return { use: RULES_USE.ghIssueCreate };
     if (seg.cmd === 'git' && seg.sub === 'push') return { use: RULES_USE.gitPush };
     if (seg.cmd === 'git' && seg.sub === 'worktree' && nextWordAfterSub(seg) === 'add') return { use: RULES_USE.worktreeAdd };
+    const apiHit = apiEquivalent(seg);
+    if (apiHit) return apiHit;
   }
   return null;
 }
