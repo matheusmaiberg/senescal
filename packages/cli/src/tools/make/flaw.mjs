@@ -50,6 +50,28 @@ const VALID_ORIGEM = new Set(['cru-direto', 'handoff-humano', 'resultado-errado'
 const REQUIRED = ['slug', 'titulo', 'onde', 'sintoma', 'fix', 'casa'];
 
 /**
+ * Header canônico escrito UMA vez, quando `falhas.md` ainda não existe neste
+ * repositório (bootstrap automático — portável: qualquer repo que rode este
+ * comando ganha a explicação de `--origem` sem depender de alguém copiar o
+ * texto à mão de outro repo). Escritas subsequentes NUNCA reescrevem o header
+ * (só a 1ª, ver run() abaixo).
+ */
+export const DEFAULT_HEADER =
+  '# Falhas do prismanage — inventário (append-only)\n\n' +
+  '> Cada entrada é um comando que um agente precisou rodar cru (git/gh direto ou\n' +
+  '> pedido ao humano via `!`) por falta de equivalente `prismanage`, ou um comando\n' +
+  '> `prismanage` que devolveu resultado errado.\n\n' +
+  '## Origem (`--origem`, opcional)\n\n' +
+  '- cru-direto: agente rodou git/gh cru via Bash (rastro determinístico em `.prismanage/git-gh-cru.log`).\n' +
+  '- handoff-humano: agente pediu pro HUMANO rodar via `! <comando>` em vez de rodar ele mesmo —\n' +
+  '  passa por FORA do Bash tool, nenhum hook vê, não entra no log. Registre na hora, não dá pra reler depois.\n' +
+  '- resultado-errado: um comando `prismanage` existente devolveu resultado incorreto.\n\n' +
+  '## Comando de append\n\n' +
+  '    prismanage tools make flaw --sev <P0|P1|P2|surface> --slug <s> --titulo "..." \\\n' +
+  '      --origem <cru-direto|handoff-humano|resultado-errado> \\\n' +
+  '      --onde "arquivo:linha" --sintoma "..." --fix "..." --casa "<#issue>"\n';
+
+/**
  * @typedef {Object} FlawEntry
  * @property {string} sev        Severidade — P0 | P1 | P2 | surface
  * @property {string} slug       Identificador kebab-case (chave de dedup)
@@ -223,6 +245,7 @@ export default {
     // lock, ver abaixo, pra fechar o TOCTOU entre dedup-check e append).
     const previewExisting = existsSync(file) ? readFileSync(file, 'utf8') : '';
     const previewDuplicate = hasFlawSlug(previewExisting, entry.slug);
+    const previewIsNewFile = previewExisting.length === 0;
     const block = renderFlawEntry(entry);
 
     if (dryRun) {
@@ -230,7 +253,11 @@ export default {
         ok: true,
         result: 'dry-run',
         message: `dry-run: registraria [${entry.sev}] ${entry.slug}${previewDuplicate ? ' (--force sobre existente)' : ''}`,
-        details: [rel, ...block.trimEnd().split('\n')],
+        details: [
+          rel,
+          ...(previewIsNewFile ? ['(arquivo novo — header canônico será escrito antes da 1ª entrada)'] : []),
+          ...block.trimEnd().split('\n'),
+        ],
       };
     }
 
@@ -248,13 +275,16 @@ export default {
           };
         }
 
+        const isNewFile = existing.length === 0;
+        // Header canônico só na 1ª escrita (bootstrap) — nunca reescrito depois.
+        const header = isNewFile ? DEFAULT_HEADER + '\n' : '';
         // Separador: garante uma linha em branco antes do bloco (estilo do inventário).
-        const sep = existing.length === 0
+        const sep = isNewFile
           ? ''
           : existing.endsWith('\n\n') ? '' : existing.endsWith('\n') ? '\n' : '\n\n';
 
         mkdirSync(dirname(file), { recursive: true });
-        appendFileSync(file, sep + block, 'utf8');
+        appendFileSync(file, header + sep + block, 'utf8');
 
         return {
           ok: true,

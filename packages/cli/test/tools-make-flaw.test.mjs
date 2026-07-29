@@ -19,6 +19,7 @@ import flawCmd, {
   hasFlawSlug,
   entryFromFlags,
   flagStr,
+  DEFAULT_HEADER,
 } from '../src/tools/make/flaw.mjs';
 
 const noopLog = { info() {}, warn() {}, error() {}, success() {}, debug() {} };
@@ -202,6 +203,36 @@ test('run(): appenda entrada bem-formada em .prismanage/falhas.md', async () => 
   assert.match(content, /- Onde: done\.mjs:126-137/);
   assert.match(content, /- Verificado: sim · v 2026-07-19/);
   assert.equal(countSlug(content, 'sync-done-so-aceita-pr'), 1);
+});
+
+test('run(): arquivo novo ganha o header canônico (bootstrap automático — portável entre repos)', async () => {
+  const root = tmpRoot();
+  const res = await flawCmd.run(makeCtx(root, { ...FULL, sev: 'P0' }));
+  assert.equal(res.ok, true);
+
+  const content = readFalhas(root);
+  assert.ok(content.startsWith(DEFAULT_HEADER));
+  assert.match(content, /--origem/); // header explica o campo
+});
+
+test('run(): 2ª entrada NÃO reescreve o header (só a 1ª escrita faz bootstrap)', async () => {
+  const root = tmpRoot();
+  await flawCmd.run(makeCtx(root, { ...FULL, slug: 'primeiro', sev: 'P0' }));
+  await flawCmd.run(makeCtx(root, { ...FULL, slug: 'segundo', sev: 'P1' }));
+
+  const content = readFalhas(root);
+  // header aparece exatamente 1 vez (o título do inventário é a âncora mais simples)
+  const headerTitle = '# Falhas do prismanage';
+  const occurrences = content.split(headerTitle).length - 1;
+  assert.equal(occurrences, 1);
+});
+
+test('run(): --dry-run em arquivo inexistente avisa que o header será criado', async () => {
+  const root = tmpRoot();
+  const res = await flawCmd.run(makeCtx(root, { ...FULL, sev: 'P0' }, { dryRun: true }));
+  assert.equal(res.ok, true);
+  assert.ok(res.details.some((d) => d.includes('header canônico')));
+  assert.equal(readFalhas(root), ''); // dry-run continua sem gravar nada
 });
 
 test('run(): dedup por slug — segundo append NÃO duplica (idempotente)', async () => {
