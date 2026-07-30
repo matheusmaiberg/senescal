@@ -17,6 +17,10 @@ Cada papel do pipeline tem uma **persona nomeada** (Nome Sobrenome + função). 
 
 > Os nomes são placeholders memoráveis — troque pelos reais. A **fonte de verdade em runtime** é `agents.personas` no `.prismanage/config.json`; resolva com `prismanage agent check persona <role>` e assine comentários/commits com a identidade retornada.
 
+> **Neste repo (dogfood):** a fonte real das personas é `.prismanage/agents.json` (migrado
+> de `config.json` pelo commit `f8fa565`, ver `agent-comms/f1`) — a tabela acima é o exemplo
+> genérico do template. Rode `prismanage agent check roster` para o valor efetivo.
+
 ## 2. Modo de ativação
 
 - **Leve (memorável):** persona só com `name` + `title`. Serve para referência e para assinar comentários (`sync comment/review --role <papel>`). Não exige conta GitHub.

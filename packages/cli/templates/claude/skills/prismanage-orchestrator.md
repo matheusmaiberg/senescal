@@ -19,6 +19,7 @@ Skill complementar ao `prismanage`. Use quando você for o agente **principal**.
 | Papel | Claude Code | Kimi Code | Responsabilidade |
 |---|---|---|---|
 | Planejar/preencher (escalonamento) | `spec-planner` | `plan` | ler código real, decidir arquitetura, escrever issue-playbook — convocado em ambiguidade, reprovação repetida (3ª falha) ou arquitetura complexa |
+| Testar (TDD, opcional) | `test-author` | `test` | SOMENTE quando a issue-playbook tiver uma seção `## TDD` — escreve teste(s) que falham antes do implementor codar; commita SÓ arquivos de teste |
 | Implementar | `github-implementor` | `coder` | seguir a issue à risca; PARAR em ambiguidade |
 | Revisar | `pr-reviewer` | review | bloquear bug E violação de arquitetura |
 
@@ -35,14 +36,16 @@ Princípios de arquitetura que toda issue-playbook precisa impor e o revisor blo
 1. **Contexto**: `prismanage github check context`
 2. **Planejar**: issue sem playbook → escreva você mesmo (Estado atual parseado + Especificação + Critérios de aceite + Perguntas bloqueantes); escale ao `spec-planner` em ambiguidade, arquitetura complexa ou reprovação repetida (3ª falha)
 3. **Iniciar**: `prismanage github sync start "<substring>"`
-4. **Implementar**: delegue ao implementador com `#N + papel (implementor) + task + branch` (você NÃO cola o body) — o subagente auto-carrega o contexto via `prismanage github check packet #N --role implementor`
+4. **Testar (opcional, TDD)**: SE a issue tiver seção `## TDD` → delegue ao `test-author` (mesma branch, `#N + papel test-author + task`); ao terminar ele registra `sync journal N --stage testing --text "test-lock: <sha>" --actor test-author` — rode `prismanage github check test-lock N` ANTES de liberar o implementador (deve passar limpo, sem violação ainda). SE a issue NÃO tiver `## TDD` → pule este passo, siga direto pro próximo (comportamento idêntico a hoje)
+5. **Implementar**: delegue ao implementador com `#N + papel (implementor) + task + branch` (você NÃO cola o body) — o subagente auto-carrega o contexto via `prismanage github check packet #N --role implementor`
    - devolveu ambiguidade → volta ao planner, não force
-5. **Gates**: `tsc --noEmit` · testes · `prisma validate` (se schema) — falhou → volta ao implementador com o output
-6. **Commit**: `git add <arquivos>` + `git commit -m "tipo(escopo): ..."`
-7. **Push**: `prismanage github sync push`
-8. **PR**: `prismanage github sync pr "<substring>"`
-9. **Revisar**: `pr-reviewer` → `needs_fixes` volta ao implementador (máx. 2 ciclos; 3ª falha → planner re-especifica); `reject` → planner
-10. **Done**: `prismanage github sync done "<substring>"`
+6. **Gates**: `tsc --noEmit` · testes · `prisma validate` (se schema) — falhou → volta ao implementador com o output
+   - SE esta issue passou pelo passo 4 (TDD): rode `prismanage github check test-lock N` de novo, DEPOIS do implementor commitar — deve continuar passando (nenhum arquivo de teste tocado); falhou → devolva ao implementador (é bloqueante, igual a um teste que quebrou)
+7. **Commit**: `git add <arquivos>` + `git commit -m "tipo(escopo): ..."`
+8. **Push**: `prismanage github sync push`
+9. **PR**: `prismanage github sync pr "<substring>"`
+10. **Revisar**: `pr-reviewer` → `needs_fixes` volta ao implementador (máx. 2 ciclos; 3ª falha → planner re-especifica); `reject` → planner
+11. **Done**: `prismanage github sync done "<substring>"`
 
 > Antes de `done`, peça confirmação humana a menos que o usuário tenha autorizado merge autônomo.
 
