@@ -4,6 +4,8 @@
 
 ### Features
 
+- **cli**: `setup run claude` estampa `model:` no frontmatter do agent a partir de
+  `agents.personas.<role>.model` (opt-in; sem config = comportamento atual) (#278)
 - **agent-pipeline**: papel `test-author` (TDD) + `github check test-lock` — contrato de
   teste travado, opt-in via seção `## TDD` na issue (#274)
 

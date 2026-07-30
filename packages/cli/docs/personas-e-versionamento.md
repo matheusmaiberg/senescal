@@ -45,6 +45,9 @@ Cada papel do pipeline tem uma **persona nomeada** (Nome Sobrenome + função). 
 }
 ```
 
+> `model` é estampado fisicamente no frontmatter do agent `.md` por `setup run claude`
+> (ver `providers.md` § Estampagem física) — não é só um valor de inspeção.
+
 ### Checklist do modo Completo (por persona)
 
 1. Criar conta GitHub própria (com foto e bio) e adicioná-la como **colaboradora com permissão Write** no repo.
