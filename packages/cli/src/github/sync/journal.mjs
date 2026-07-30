@@ -18,7 +18,7 @@
 import fsSync from 'node:fs';
 import nodePath from 'node:path';
 import { requireAuth, requireIssueArg, fail, succeed } from '../lib/plugin-kit.mjs';
-import { appendJournalEntry, renderActor } from '../lib/github.mjs';
+import { appendJournalEntry, renderActor, resolveActors } from '../lib/github.mjs';
 
 export default {
   name: 'github-sync-journal',
@@ -62,7 +62,7 @@ export default {
     try {
       actorLabel = renderActor(actorRole);
     } catch (err) {
-      return fail(err.message, 'Use um papel válido: spec-planner, implementor, pr-reviewer, orquestrador, humano');
+      return fail(err.message, `Use um papel válido: ${Object.keys(resolveActors()).join(', ')}`);
     }
 
     const iso = new Date().toISOString();

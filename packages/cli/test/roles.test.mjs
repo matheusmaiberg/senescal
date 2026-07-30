@@ -50,13 +50,12 @@ test('DEFAULT_ROLE_SPECS: humano não tem color (ausente, não null)', () => {
   assert.ok(!('color' in DEFAULT_ROLE_SPECS.humano));
 });
 
-test('DEFAULT_ROLE_SPECS: test-author e quality-gate não têm model (ausente, não null)', () => {
-  assert.ok(!('model' in DEFAULT_ROLE_SPECS['test-author']));
+test('DEFAULT_ROLE_SPECS: quality-gate não tem model (ausente, não null)', () => {
   assert.ok(!('model' in DEFAULT_ROLE_SPECS['quality-gate']));
 });
 
-test('DEFAULT_ROLE_SPECS: os 5 papéis presentes em ACTORS têm model null explícito (sem pin, pós-#182)', () => {
-  for (const role of ['orquestrador', 'spec-planner', 'implementor', 'pr-reviewer', 'humano']) {
+test('DEFAULT_ROLE_SPECS: os 6 papéis presentes em ACTORS têm model null explícito (sem pin, pós-#182, test-author ativado no TG-01)', () => {
+  for (const role of ['orquestrador', 'spec-planner', 'test-author', 'implementor', 'pr-reviewer', 'humano']) {
     assert.equal(DEFAULT_ROLE_SPECS[role].model, null);
   }
 });
@@ -95,12 +94,11 @@ test('project(DEFAULT_ROLE_SPECS, [view]): igual ao ROLE_VIEWS atual para os pap
   }
 });
 
-test('ROLE_VIEWS: contém exatamente as 5 chaves esperadas (sem test-author/quality-gate)', () => {
+test('ROLE_VIEWS: contém exatamente as 6 chaves esperadas (test-author ativado no TG-01; sem quality-gate)', () => {
   assert.deepEqual(
     Object.keys(ROLE_VIEWS).sort(),
-    ['humano', 'implementor', 'orquestrador', 'pr-reviewer', 'spec-planner'].sort(),
+    ['humano', 'implementor', 'orquestrador', 'pr-reviewer', 'spec-planner', 'test-author'].sort(),
   );
-  assert.ok(!('test-author'  in ROLE_VIEWS), 'test-author não tem view própria');
   assert.ok(!('quality-gate' in ROLE_VIEWS), 'quality-gate não tem view própria');
 });
 
@@ -112,7 +110,7 @@ test('ROLE_VIEWS: view de spec-planner é a view sem corte (order completo, tail
 
 test('project(): campo ausente no spec não vira chave "undefined" na projeção', () => {
   const projected = project(DEFAULT_ROLE_SPECS, ['color', 'claudeAgent', 'kind', 'model']);
-  assert.ok(!('model' in projected['test-author']));
+  assert.ok(!('model' in projected['quality-gate']));
   assert.ok(!('color' in projected['humano']));
 });
 

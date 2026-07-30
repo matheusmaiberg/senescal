@@ -11,9 +11,9 @@
  * ver docs/especificacoes/personas-registry). Nenhum consumidor é migrado
  * aqui. `model` reflete o `actors.mjs` PÓS-#182 (commit 9dba3e4): nenhum
  * papel pina modelo — `null` explícito para os papéis que existem em ACTORS
- * hoje, ausente (`undefined`) para os que nunca existiram lá
- * (`test-author`, `quality-gate`). Nunca reintroduza `fable`/`sonnet`/`opus`
- * como literal fixo aqui.
+ * hoje (inclusive `test-author`, ativado em ACTORS via TG-01), ausente
+ * (`undefined`) só para `quality-gate` (kind `gate`, nunca existiu em ACTORS).
+ * Nunca reintroduza `fable`/`sonnet`/`opus` como literal fixo aqui.
  *
  * Camada 0: sem imports internos — `cfg` é sempre injetado pelo chamador
  * (nunca lido daqui via loadManageConfig; importável sem config carregado).
@@ -55,7 +55,8 @@ export const DEFAULT_ROLE_SPECS = Object.freeze({
     color: 'orange',
     claudeAgent: 'test-author',
     kind: 'llm',
-    // model ausente: papel nunca existiu em ACTORS.
+    model: null,
+    view: Object.freeze({ order: Object.freeze(['body', 'spec', 'journal']), tail: Object.freeze({ journal: 5 }) }),
   }),
   'implementor': Object.freeze({
     color: 'purple',
