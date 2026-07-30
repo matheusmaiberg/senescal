@@ -77,6 +77,11 @@ Regras de delegação:
    ↳ reject → spec-planner re-especifica
    ↳ approve → sync push → sync pr → (confirmação humana) → sync done
 6. prismanage github sync push → sync pr → (confirmação humana) → sync done
+7. (Opcional, não-bloqueante) Depois de `sync done` retornar sucesso, você PODE invocar o
+   agent `analista` para rodar o protocolo de meta-análise já documentado em
+   `.prismanage/falhas.md` sobre o ciclo que acabou de mergear. Isto NUNCA bloqueia nem
+   reverte o merge — é estritamente aditivo, best-effort. Se pular este passo, nada quebra;
+   é um refinamento de qualidade, não um gate.
 ```
 
 # Input

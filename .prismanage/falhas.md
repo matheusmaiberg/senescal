@@ -22,6 +22,11 @@
    (não é ausência de comando, é bug no wrapper).
 
 ## Protocolo de análise — rodar no FIM da issue, ANTES do /clear
+
+> Dono deste protocolo: papel `analista` (persona Nina Duarte, `agent-analista/f1`) — o
+> orquestrador PODE invocá-lo pós-merge de forma opcional/não-bloqueante. Qualquer subagente
+> também pode seguir este protocolo manualmente, como já era o caso.
+
 Subagente executa (idempotente):
 1. **Fonte:** lê `.prismanage/git-gh-cru.log` (git/gh cru que o lock hook observou nesta
    sessão → candidatos a `cru-direto`). _Até o log existir: revise a própria sessão._
