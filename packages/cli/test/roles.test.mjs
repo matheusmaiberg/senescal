@@ -30,12 +30,13 @@ const CORE_ROLES = [
   'implementor',
   'pr-reviewer',
   'quality-gate',
+  'analista',
   'humano',
 ];
 
 // ─── DEFAULT_ROLE_SPECS ────────────────────────────────────────────────────
 
-test('DEFAULT_ROLE_SPECS: cobre exatamente os 7 papéis', () => {
+test('DEFAULT_ROLE_SPECS: cobre exatamente os 8 papéis (analista ativado no TG-01)', () => {
   assert.deepEqual(Object.keys(DEFAULT_ROLE_SPECS).sort(), [...CORE_ROLES].sort());
 });
 
@@ -54,8 +55,8 @@ test('DEFAULT_ROLE_SPECS: quality-gate não tem model (ausente, não null)', () 
   assert.ok(!('model' in DEFAULT_ROLE_SPECS['quality-gate']));
 });
 
-test('DEFAULT_ROLE_SPECS: os 6 papéis presentes em ACTORS têm model null explícito (sem pin, pós-#182, test-author ativado no TG-01)', () => {
-  for (const role of ['orquestrador', 'spec-planner', 'test-author', 'implementor', 'pr-reviewer', 'humano']) {
+test('DEFAULT_ROLE_SPECS: os 7 papéis presentes em ACTORS têm model null explícito (sem pin, pós-#182, test-author/analista ativados no TG-01)', () => {
+  for (const role of ['orquestrador', 'spec-planner', 'test-author', 'implementor', 'pr-reviewer', 'analista', 'humano']) {
     assert.equal(DEFAULT_ROLE_SPECS[role].model, null);
   }
 });
@@ -67,7 +68,7 @@ test('DEFAULT_VIEW: é o view de humano (≡ ROLE_VIEWS.humano de context/render
 
 // ─── allRoles ───────────────────────────────────────────────────────────────
 
-test('allRoles(): sem cfg devolve as 7 chaves canônicas', () => {
+test('allRoles(): sem cfg devolve as 8 chaves canônicas', () => {
   assert.deepEqual(allRoles().sort(), [...CORE_ROLES].sort());
 });
 
@@ -94,10 +95,10 @@ test('project(DEFAULT_ROLE_SPECS, [view]): igual ao ROLE_VIEWS atual para os pap
   }
 });
 
-test('ROLE_VIEWS: contém exatamente as 6 chaves esperadas (test-author ativado no TG-01; sem quality-gate)', () => {
+test('ROLE_VIEWS: contém exatamente as 7 chaves esperadas (test-author/analista ativados no TG-01; sem quality-gate)', () => {
   assert.deepEqual(
     Object.keys(ROLE_VIEWS).sort(),
-    ['humano', 'implementor', 'orquestrador', 'pr-reviewer', 'spec-planner', 'test-author'].sort(),
+    ['humano', 'implementor', 'orquestrador', 'pr-reviewer', 'spec-planner', 'test-author', 'analista'].sort(),
   );
   assert.ok(!('quality-gate' in ROLE_VIEWS), 'quality-gate não tem view própria');
 });
@@ -121,7 +122,7 @@ test('resolveRoles(): sem cfg devolve DEFAULT_ROLE_SPECS (mesma referência, def
   assert.equal(resolveRoles(undefined), DEFAULT_ROLE_SPECS);
 });
 
-test('resolveRoles(cfg): papel novo do config é adicionado, os 7 defaults são mantidos', () => {
+test('resolveRoles(cfg): papel novo do config é adicionado, os 8 defaults são mantidos', () => {
   const cfg = { agents: { roles: { devops: { color: 'teal', claudeAgent: 'devops', kind: 'llm', model: 'sonnet' } } } };
   const resolved = resolveRoles(cfg);
 

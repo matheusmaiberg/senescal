@@ -13,10 +13,10 @@ import { ACTORS } from '../src/github/lib/actors.mjs';
 
 // ─── ROSTER ──────────────────────────────────────────────────────────────────
 
-test('ROSTER: contém exatamente os 6 papéis esperados', () => {
+test('ROSTER: contém exatamente os 7 papéis esperados (analista ativado no TG-01)', () => {
   assert.deepEqual(
     Object.keys(ROSTER).sort(),
-    ['implementor', 'orquestrador', 'pr-reviewer', 'quality-gate', 'spec-planner', 'test-author'].sort(),
+    ['implementor', 'orquestrador', 'pr-reviewer', 'quality-gate', 'spec-planner', 'test-author', 'analista'].sort(),
   );
 });
 
@@ -32,6 +32,7 @@ test('ROSTER: valores exatos por papel', () => {
   assert.equal(ROSTER['implementor'].color,  'purple');
   assert.equal(ROSTER['pr-reviewer'].color,  'red');
   assert.equal(ROSTER['quality-gate'].color, 'green');
+  assert.equal(ROSTER['analista'].color,     'yellow');
 });
 
 test('ROSTER: é imutável (Object.freeze no mapa e em cada entrada)', () => {
