@@ -164,5 +164,19 @@ está coberta por `test/setup-run-providers.test.mjs`.
 
 No Modo A a sessão usa **sempre** `agents.defaultProvider`. `personas.<role>.provider` é um
 *pedido* (honrado só na Fase 2/router) — `agent check providers` sinaliza com `⚠ override
-ignorado` quando difere do default. `personas.<role>.model` **é** honrado. Papel sem alias em
-`ACTORS` e sem `model` explícito resolve para `model: null` (não inventa o `default`).
+ignorado` quando difere do default. `personas.<role>.model` **é** honrado — e, desde
+`model-pin` (milestone), fisicamente **estampado** no frontmatter do agent `.md` instalado
+por `setup run claude` (`model: <valor>` logo após `color:`), fazendo o subagente Claude Code
+de fato carregar com esse model ID (via `ANTHROPIC_DEFAULT_*_MODEL` + `CLAUDE_CODE_SUBAGENT_MODEL=inherit`,
+que resolve o alias do frontmatter em vez de forçar um valor único de sessão). Sem essa config,
+nenhuma linha `model:` existe (comportamento idêntico ao de hoje: todo subagente herda o
+modelo da sessão). Papel sem alias em `ACTORS` e sem `model` explícito resolve para
+`model: null` (não inventa o `default`).
+
+### Estampagem física (setup run claude)
+
+`setup run claude` casa `.claude/agents/<claudeAgent>.md` → papel (mesmo mecanismo de
+`color`, AP-002 de `agent-pipeline/f1`) e, quando `agents.personas.<role>.model` está
+definido, insere `model: <valor>` no frontmatter. Reporta divergência instalado × config
+mesmo sem `--overwrite` (mesmo padrão do relatório de `color`/versão). Sem `--overwrite`,
+nada é escrito — só reportado.
