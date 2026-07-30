@@ -20,12 +20,12 @@ test('ACTORS: contém todos os papéis esperados', () => {
   assert.ok('humano'       in ACTORS);
 });
 
-test('ACTORS: contém exatamente as 5 chaves esperadas (sem test-author/quality-gate)', () => {
+test('ACTORS: contém exatamente as 6 chaves esperadas (test-author ativado no TG-01; sem quality-gate)', () => {
   assert.deepEqual(
     Object.keys(ACTORS).sort(),
-    ['humano', 'implementor', 'orquestrador', 'pr-reviewer', 'spec-planner'].sort(),
+    ['humano', 'implementor', 'orquestrador', 'pr-reviewer', 'spec-planner', 'test-author'].sort(),
   );
-  assert.ok(!('test-author'  in ACTORS), 'test-author nunca existiu em ACTORS');
+  assert.ok('test-author'  in ACTORS, 'test-author agora existe em ACTORS (model: null, TG-01)');
   assert.ok(!('quality-gate' in ACTORS), 'quality-gate nunca existiu em ACTORS');
 });
 
@@ -35,6 +35,7 @@ test('ACTORS: nenhum papel pina modelo (todos null → herda a sessão)', () => 
   assert.equal(ACTORS['pr-reviewer'],  null);
   assert.equal(ACTORS['orquestrador'], null);
   assert.equal(ACTORS['humano'],       null);
+  assert.equal(ACTORS['test-author'],  null);
 });
 
 test('ACTORS: é imutável (Object.freeze)', () => {
@@ -61,6 +62,10 @@ test('renderActor: orquestrador → "orquestrador" (sem modelo pinado)', () => {
 
 test('renderActor: humano → "humano" (sem modelo)', () => {
   assert.equal(renderActor('humano'), 'humano');
+});
+
+test('renderActor: test-author → "test-author" (sem modelo pinado; não lança mais, TG-01)', () => {
+  assert.equal(renderActor('test-author'), 'test-author');
 });
 
 test('renderActor: papel desconhecido → lança Error', () => {

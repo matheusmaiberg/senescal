@@ -207,7 +207,7 @@ test('roster: sem filtro, lista ACTORS default + ROSTER (AP-003: inclui papéis 
 
 // ─── AP-003: color do roster em check roster ───────────────────────────────────
 
-test('AP-003: roster sem personas — test-author/quality-gate aparecem com color e actor_label:null; humano sem color', async () => {
+test('AP-003: roster sem personas — test-author aparece com color e actor_label:"test-author" (ativado no TG-01); quality-gate com color e actor_label:null; humano sem color', async () => {
   const dir = tmpDir('roster-color-');
   try {
     writeCanonical(dir, { repo: { owner: 'a', name: 'b' } });
@@ -216,7 +216,7 @@ test('AP-003: roster sem personas — test-author/quality-gate aparecem com colo
       const byRole = Object.fromEntries(result.roster.map((r) => [r.role, r]));
 
       assert.equal(byRole['test-author'].color, 'orange');
-      assert.equal(byRole['test-author'].actor_label, null);
+      assert.equal(byRole['test-author'].actor_label, 'test-author');
       assert.equal(byRole['test-author'].has_persona, false);
 
       assert.equal(byRole['quality-gate'].color, 'green');
@@ -255,9 +255,15 @@ test('AP-003 (fix): detail do roster sem actor_label não interpola "null" — v
     await withIsolatedEnv(dir, async () => {
       const result = await rosterPlugin.run(ctxWith());
 
+      // test-author agora é ator de 1ª classe (TG-01, model: null) — mesmo
+      // padrão de detail que os demais papéis do pipeline (actor_label presente).
       const testAuthorDetail = result.details.find((d) => d.startsWith('test-author:'));
-      assert.equal(testAuthorDetail, 'test-author: (sem persona) · orange');
+      assert.equal(testAuthorDetail, 'test-author: (sem persona — test-author) · orange');
       assert.ok(!testAuthorDetail.includes('null'));
+
+      // quality-gate segue sem model/ACTORS (kind gate) — mantém o "(sem persona)" puro.
+      const qualityGateDetail = result.details.find((d) => d.startsWith('quality-gate:'));
+      assert.equal(qualityGateDetail, 'quality-gate: (sem persona) · green');
 
       const specPlannerDetail = result.details.find((d) => d.startsWith('spec-planner:'));
       assert.equal(specPlannerDetail, 'spec-planner: (sem persona — spec-planner) · cyan');

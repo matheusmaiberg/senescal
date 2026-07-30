@@ -47,8 +47,9 @@ import { resolveRoles, project } from '../roles.mjs';
  * TG-03 (docs/especificacoes/personas-registry): `ROLE_VIEWS` é uma PROJEÇÃO
  * do registro unificado `lib/roles.mjs` (`resolveRoles()`/`project()`) sobre o
  * campo `view`, mantendo só os papéis onde `view` está PRESENTE no RoleSpec —
- * mesmos 5 papéis do frozen object pré-refactor (test-author/quality-gate não
- * têm `view`, caem em DEFAULT_VIEW no render).
+ * os 5 papéis do frozen object pré-refactor mais `test-author` (ativado no
+ * TG-01: body+spec+journal, tail journal:5). `quality-gate` não tem `view` —
+ * cai em DEFAULT_VIEW no render.
  */
 function buildRoleViews() {
   const projected = project(resolveRoles(), ['view']);
