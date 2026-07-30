@@ -20,6 +20,8 @@ import flawCmd, {
   entryFromFlags,
   flagStr,
   DEFAULT_HEADER,
+  __setCreateIssueForTest,
+  _realCreateIssue,
 } from '../src/tools/make/flaw.mjs';
 
 const noopLog = { info() {}, warn() {}, error() {}, success() {}, debug() {} };
@@ -302,4 +304,109 @@ test('run(): campos obrigatórios ausentes → ok:false com fix_hint, sem gravar
   assert.equal(res.ok, false);
   assert.ok(res.fix_hint);
   assert.equal(readFalhas(root), '');
+});
+
+// ─── --open-issue ──────────────────────────────────────────────────────────────
+// Usa o seam __setCreateIssueForTest() para substituir createSimpleIssue.
+// Mutex simples serializa os testes que mexem no seam (module-level state é
+// compartilhado entre testes rodando em paralelo no mesmo processo).
+
+let _stubLock = Promise.resolve();
+function withStub(stub, fn) {
+  const prev = _stubLock;
+  let release;
+  _stubLock = new Promise((r) => { release = r; });
+  return prev.then(async () => {
+    __setCreateIssueForTest(stub);
+    try {
+      return await fn();
+    } finally {
+      __setCreateIssueForTest(_realCreateIssue);
+      release();
+    }
+  });
+}
+
+test('run(): --open-issue com P0 em dry-run avisa no details SEM criar issue', async () => {
+  let called = false;
+  await withStub(() => { called = true; return { number: 1, url: 'x' }; }, async () => {
+    const root = tmpRoot();
+    const res = await flawCmd.run(makeCtx(root, { ...FULL, sev: 'P0', 'open-issue': true }, { dryRun: true }));
+    assert.equal(res.ok, true);
+    assert.equal(res.result, 'dry-run');
+    assert.ok(res.details.some((d) => d.includes('[dry-run] abriria issue automática')));
+    assert.equal(called, false, 'dry-run não deve chamar createSimpleIssue');
+    assert.equal(readFalhas(root), '');
+  });
+});
+
+test('run(): --open-issue com P2 em dry-run NÃO avisa sobre issue', async () => {
+  await withStub(() => { throw new Error('não deveria chamar'); }, async () => {
+    const root = tmpRoot();
+    const res = await flawCmd.run(makeCtx(root, { ...FULL, sev: 'P2', 'open-issue': true }, { dryRun: true }));
+    assert.equal(res.ok, true);
+    assert.ok(!res.details.some((d) => typeof d === 'string' && d.includes('abriria issue')));
+  });
+});
+
+test('run(): --open-issue com P0 após append cria issue e inclui nota nos details', async () => {
+  let captured = null;
+  await withStub((opts) => {
+    captured = opts;
+    return { number: 99, url: 'https://github.com/o/r/issues/99' };
+  }, async () => {
+    const root = tmpRoot();
+    const res = await flawCmd.run(makeCtx(root, { ...FULL, sev: 'P0', 'open-issue': true }));
+    assert.equal(res.ok, true);
+    assert.equal(res.result, 'appended');
+    assert.ok(captured, 'createSimpleIssue deveria ter sido chamada');
+    assert.equal(captured.title, FULL.titulo);
+    assert.ok(captured.body.includes('### [P0]'));
+    assert.deepEqual(captured.labels, ['bug']); // config default: error → bug
+    assert.ok(res.details.some((d) => d.includes('Issue criada: #99')));
+  });
+});
+
+test('run(): --open-issue com surface NÃO cria issue (só P0/P1)', async () => {
+  await withStub(() => { throw new Error('não deveria chamar'); }, async () => {
+    const root = tmpRoot();
+    const res = await flawCmd.run(makeCtx(root, { ...FULL, sev: 'surface', 'open-issue': true }));
+    assert.equal(res.ok, true);
+    assert.equal(res.result, 'appended');
+    assert.ok(!res.details.some((d) => typeof d === 'string' && d.includes('Issue criada')));
+  });
+});
+
+test('run(): --open-issue com slug duplicado (skipped) NÃO cria issue', async () => {
+  let called = false;
+  await withStub(() => { called = true; return { number: 1, url: 'x' }; }, async () => {
+    const root = tmpRoot();
+    // Primeiro append
+    await flawCmd.run(makeCtx(root, { ...FULL, sev: 'P0' }));
+    // Segundo com --open-issue — deveria ser skipped (dedup) e NÃO criar issue
+    const res = await flawCmd.run(makeCtx(root, { ...FULL, sev: 'P0', 'open-issue': true }));
+    assert.equal(res.result, 'skipped');
+    assert.equal(called, false, 'dedup deve impedir criação de issue');
+  });
+});
+
+test('run(): --open-issue falha → AVISO nos details, mas append ok', async () => {
+  await withStub(() => { throw new Error('gh offline'); }, async () => {
+    const root = tmpRoot();
+    const res = await flawCmd.run(makeCtx(root, { ...FULL, sev: 'P1', 'open-issue': true }));
+    assert.equal(res.ok, true);
+    assert.equal(res.result, 'appended');
+    assert.ok(res.details.some((d) => d.includes('AVISO: falha ao abrir issue automática')));
+    assert.ok(res.details.some((d) => d.includes('gh offline')));
+  });
+});
+
+test('run(): sem --open-issue → append normal sem criar issue', async () => {
+  await withStub(() => { throw new Error('não deveria chamar'); }, async () => {
+    const root = tmpRoot();
+    const res = await flawCmd.run(makeCtx(root, { ...FULL, sev: 'P0' }));
+    assert.equal(res.ok, true);
+    assert.equal(res.result, 'appended');
+    assert.ok(!res.details.some((d) => typeof d === 'string' && d.includes('Issue criada')));
+  });
 });
