@@ -3,12 +3,18 @@
  * topo da branch de integração (master), liberando o ref para que os merges de
  * agente avancem SEMPRE (sem o caminho 'pending').
  *
- * Comando: prismanage agent sync detach [--dry-run]
+ * Comando: prismanage agent sync detach [--dry-run] [--ide]
  *
  * Modelo "master fixo": nenhuma working tree segura `master` como branch
- * checked-out. O dir principal vira uma superfície de build/inspeção detached;
- * todo trabalho acontece em worktrees de agente (`agent sync start`). Re-rodar
- * após um merge re-detacha no novo topo de master (refresh da árvore principal).
+ * checked-out (exceto a worktree IDE — ver #300). O dir principal vira uma
+ * superfície de build/inspeção detached; todo trabalho acontece em worktrees
+ * de agente (`agent sync start`). Re-rodar após um merge re-detacha no novo
+ * topo de master (refresh da árvore principal).
+ *
+ * --ide : detacha SÓ a worktree IDE (worktrees/ide), sem tocar no dir principal.
+ *         Usado pelo `github sync done` antes do merge (libera master p/ ff) e
+ *         pelo usuário quando quer forçar a IDE a ficar detached temporariamente.
+ *         Idempotente: se a worktree IDE já estiver detached, no-op.
  *
  * Recusa em árvore suja (não clobbera trabalho não commitado). Só roda no dir
  * principal — numa worktree isolada o agente é dono da sua própria branch.
@@ -19,8 +25,107 @@
 import path from 'node:path';
 import { git, isDirty, detachAtRef } from '#lib/git';
 import { agentConfig, listWorktrees } from '../lib/worktree.mjs';
+import { ideWorktreePath, clearIdeMarker } from './ide.mjs';
 
 const sameDir = (a, b) => path.resolve(a) === path.resolve(b);
+
+/**
+ * Descobre se a worktree IDE existe e qual branch está com checkout nela.
+ * Pura (sem rede), best-effort: se a worktree não existir ou estiver
+ * inaccessible, retorna { exists:false }.
+ * @param {object} ctx
+ * @returns {{ exists: boolean, path?: string, branch?: string|null, detached?: boolean }}
+ */
+function inspectIdeWorktree(ctx) {
+  const target = path.resolve(ideWorktreePath(ctx));
+  const out = git(['worktree', 'list', '--porcelain'], { cwd: ctx.paths.root, allowFail: true }).stdout;
+  let found = null;
+  for (const block of out.split(/\n\n+/)) {
+    const entry = {};
+    for (const line of block.split('\n')) {
+      if (line.startsWith('worktree ')) entry.path = line.slice(9);
+      else if (line.startsWith('branch ')) entry.branch = line.slice(7).replace(/^refs\/heads\//, '');
+      else if (line === 'detached') entry.detached = true;
+    }
+    if (entry.path && path.resolve(entry.path) === target) {
+      found = entry;
+      break;
+    }
+  }
+  if (!found) return { exists: false };
+  return {
+    exists: true,
+    path: found.path,
+    branch: found.branch ?? null,
+    detached: found.detached === true,
+  };
+}
+
+/**
+ * Fluxo exclusivo da flag --ide: detacha SÓ a worktree IDE (libera master
+ * sem tocar no dir principal). Usado pelo github sync done antes do merge.
+ * @param {object} ctx
+ * @param {{ dryRun: boolean }} opts
+ */
+async function detachIdeOnly(ctx, { dryRun }) {
+  const intb = agentConfig(ctx).integrationBranch;
+  const ide = inspectIdeWorktree(ctx);
+
+  if (!ide.exists) {
+    return {
+      ok: true,
+      message: `Worktree IDE não existe — nada a detachar.`,
+      details: [`Crie com: prismanage agent sync ide`],
+      changed: false,
+    };
+  }
+
+  // Já detached (ou em outra branch que não master): idempotente.
+  if (ide.detached || ide.branch !== intb) {
+    return {
+      ok: true,
+      message: `Worktree IDE já está detached (branch: ${ide.branch ?? 'HEAD'}).`,
+      changed: false,
+    };
+  }
+
+  if (dryRun) {
+    return {
+      ok: true, dry_run: true,
+      message: `[dry-run] Detacharia a worktree IDE (${ide.path}) de ${intb}.`,
+      changed: false,
+    };
+  }
+
+  // Recusa em árvore suja (não arrisca clobberar trabalho não commitado).
+  const dirt = isDirty(ide.path, { ignoreEol: true });
+  if (dirt.dirty) {
+    return {
+      ok: false,
+      message: `Worktree IDE (${ide.path}) tem mudanças não-commitadas — não vou detachar e arriscar perder trabalho.`,
+      fix_hint: `Commite/descarte em ${ide.path} e rode de novo.`,
+    };
+  }
+
+  const co = git(['checkout', '--detach', 'HEAD'], { cwd: ide.path, allowFail: true });
+  if (!co.ok) {
+    return {
+      ok: false,
+      message: `Falha ao detachar worktree IDE: ${co.stderr || 'erro git'}`,
+      fix_hint: `Verifique o estado de ${ide.path} (git status).`,
+    };
+  }
+
+  // Marker não é mais válido (a worktree não está mais em master).
+  clearIdeMarker(ctx);
+
+  return {
+    ok: true,
+    message: `Worktree IDE detached (${ide.path}) — ${intb} livre para merges sempre-ff.`,
+    details: [`Re-atache com: prismanage agent sync ide`],
+    changed: true,
+  };
+}
 
 export default {
   name: 'agent-sync-detach',
@@ -31,9 +136,14 @@ export default {
 
   async run(ctx) {
     const root = ctx.paths.root;
-    const { dryRun } = ctx.args;
+    const { dryRun, flags } = ctx.args;
     const intb = agentConfig(ctx).integrationBranch;
+    const ideOnly = flags?.ide === true;
 
+    // ── Fluxo --ide: detacha só a worktree IDE ──────────────────────────────
+    if (ideOnly) return detachIdeOnly(ctx, { dryRun });
+
+    // ── Fluxo default: detacha o dir principal ──────────────────────────────
     // Só faz sentido no working dir PRINCIPAL (1a entrada do worktree list).
     const wts = listWorktrees(ctx);
     const isMain = wts.length > 0 && sameDir(wts[0].path, root);
