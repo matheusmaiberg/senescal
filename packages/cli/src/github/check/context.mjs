@@ -425,18 +425,20 @@ export default {
     // (issue-switch.mjs) cruzado com a branch dos PRs abertos já buscados
     // (item 5, openPRs) — zero round-trip extra.
     if (!pr && (!branch || branch.trim() === '' || branch === 'HEAD')) {
-      const activeIssue = getAgentState({ paths }, normPath(paths.root))?.active_issue ?? null;
-      const activeIssueNumber = activeIssue ? Number(String(activeIssue).replace(/^#+/, '')) : null;
-      if (activeIssueNumber) {
-        const candidates = openPRs.filter((p) => {
-          const m = String(p.head ?? '').match(/[/-]issue-(\d+)(?:[-_]|$)/i);
-          return m && Number(m[1]) === activeIssueNumber;
-        });
-        if (candidates.length === 1) {
-          const c = candidates[0];
-          pr = { number: c.number, title: c.title, url: `https://github.com/${repo}/pull/${c.number}`, isDraft: c.draft ?? false };
+      try {
+        const activeIssue = getAgentState({ paths }, normPath(paths.root))?.active_issue ?? null;
+        const activeIssueNumber = activeIssue ? Number(String(activeIssue).replace(/^#+/, '')) : null;
+        if (activeIssueNumber) {
+          const candidates = openPRs.filter((p) => {
+            const m = String(p.head ?? '').match(/[/-]issue-(\d+)(?:[-_]|$)/i);
+            return m && Number(m[1]) === activeIssueNumber;
+          });
+          if (candidates.length === 1) {
+            const c = candidates[0];
+            pr = { number: c.number, title: c.title, url: `https://github.com/${repo}/pull/${c.number}`, isDraft: c.draft ?? false };
+          }
         }
-      }
+      } catch { /* best-effort — mesmo padrão do resto deste arquivo */ }
     }
 
     // ── --agent-format: output estruturado para injeção em prompt de subagente ──

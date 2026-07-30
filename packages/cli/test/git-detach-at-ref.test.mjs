@@ -115,6 +115,49 @@ test('detachAtRef: com remoteRef, avança o ref local sem precisar anexar nele (
   }
 });
 
+test('detachAtRef: remoteRef que NÃO é fast-forward (ref local à frente) → recusa e preserva o commit local', () => {
+  // Reproduz o cenário real do review c1 (PR #265): `agent sync merge` avança
+  // `refs/heads/master` localmente via update-ref, SEM push (é puramente
+  // local — CLAUDE.md: "Merge é local, sem remoto"). Se em seguida `sync done`
+  // chamar detachAtRef com remoteRef=origin/master (que ainda está atrás),
+  // NÃO pode sobrescrever o ref local e descartar esse commit.
+  const bareDir = tmpDir('detach-ref-ff-bare-');
+  const localDir = tmpDir('detach-ref-ff-local-');
+  try {
+    git(['init', '-q', '--bare'], { cwd: bareDir });
+
+    initRepo(localDir);
+    git(['checkout', '-q', '-b', 'master'], { cwd: localDir });
+    commit(localDir, 'a.txt', 'hello', 'init');
+    git(['remote', 'add', 'origin', bareDir], { cwd: localDir });
+    git(['push', '-q', '-u', 'origin', 'master'], { cwd: localDir });
+
+    // Commit LOCAL-only em master (simula agent sync merge via update-ref) —
+    // nunca pushado. origin/master fica intocado, atrás deste commit.
+    detachAtRef(localDir, 'master'); // detached primeiro (senão o commit ia pra branch atual mesmo)
+    git(['checkout', '-q', 'master'], { cwd: localDir });
+    commit(localDir, 'local-only.txt', 'integracao local', 'chore: integracao local (nunca pushada)');
+    const localOnlySha = git(['rev-parse', 'master'], { cwd: localDir }).stdout;
+    git(['fetch', 'origin', 'master'], { cwd: localDir });
+    const staleOriginSha = git(['rev-parse', 'origin/master'], { cwd: localDir }).stdout;
+    assert.notEqual(localOnlySha, staleOriginSha, 'sanity: local está à frente do origin (não fast-forward pra frente)');
+
+    const r = detachAtRef(localDir, 'master', { remoteRef: 'origin/master' });
+
+    assert.equal(r.ok, false, 'deve recusar — remoteRef não é descendente do ref local');
+    assert.match(r.stderr, /fast-forward/i);
+    // O ponto central do bug: o ref local NUNCA pode ser sobrescrito/perdido.
+    assert.equal(
+      git(['rev-parse', 'master'], { cwd: localDir }).stdout,
+      localOnlySha,
+      'commit local-only precisa sobreviver — branch -f NÃO pode ter rodado',
+    );
+  } finally {
+    fsSync.rmSync(bareDir, { recursive: true, force: true });
+    fsSync.rmSync(localDir, { recursive: true, force: true });
+  }
+});
+
 test('detachAtRef: falha graciosamente (ok:false) se o checkout final falhar', () => {
   const root = tmpDir('detach-ref-fail-');
   try {

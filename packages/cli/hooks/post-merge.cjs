@@ -19,12 +19,21 @@
  * detacharia a main NO MEIO do merge em _integration. O guard por cwd corta
  * isso antes de qualquer spawn; o scrub de PRISMANAGE_ROOT é a segunda barreira.
  */
-const { spawnSync } = require("child_process");
-const path = require("path");
-const { pathToFileURL } = require("url");
-const { defaultLogger: log } = require("./lib/logger.cjs");
-
-const prismanage = path.join(__dirname, "../bin/prismanage.mjs");
+// Requires de topo também dentro de try/catch: se algum falhar (ex.: arquivo
+// relocado no futuro), o processo sairia com exceção não capturada e stack
+// trace cru ANTES do .finally(() => process.exit(0)) sequer ser anexado —
+// ruído em TODO merge no dir principal, mesmo o hook sendo best-effort
+// (review c1 do PR #265).
+let spawnSync, path, pathToFileURL, log, prismanage;
+try {
+  ({ spawnSync } = require("child_process"));
+  path = require("path");
+  ({ pathToFileURL } = require("url"));
+  ({ defaultLogger: log } = require("./lib/logger.cjs"));
+  prismanage = path.join(__dirname, "../bin/prismanage.mjs");
+} catch {
+  process.exit(0); // best-effort: setup falhou -> não age, merge segue intocado
+}
 
 async function main() {
   let isWorktree;
