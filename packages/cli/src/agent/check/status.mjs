@@ -8,7 +8,21 @@
  * de um agente específico.
  */
 
-import { listSessions, agentFiles, detectOverlaps } from '../lib/worktree.mjs';
+import { listSessions, agentFiles, detectOverlaps, mainDirAttachment } from '../lib/worktree.mjs';
+
+/**
+ * Formata o aviso de dir principal attached (advisory) — null quando detached
+ * ou desconhecido (sem ruído no caso normal do modelo master-fixo).
+ * @param {{ known: boolean, attached: boolean, branch: string|null, holdsIntegration: boolean }} m
+ * @returns {string|null}
+ */
+function mainDirAdvisory(m) {
+  if (!m.known || !m.attached) return null;
+  if (m.holdsIntegration) {
+    return `⚠ dir principal: ATTACHED em ${m.branch} (segura a branch de integração — merges de agente vão dar 'pending'). Rode: prismanage agent sync detach`;
+  }
+  return `⚠ dir principal: attached em ${m.branch} (modelo master-fixo espera detached no topo da integração). Rode: prismanage agent sync detach`;
+}
 
 /**
  * Resolve um alvo (arg posicional) contra a lista de sessões, aceitando:
@@ -36,8 +50,17 @@ export default {
     const target = ctx.args.positional[0];
     const agents = listSessions(ctx);
 
+    const mainDir = mainDirAttachment(ctx);
+    const mainDirLine = mainDirAdvisory(mainDir);
+
     if (agents.length === 0) {
-      return { ok: true, message: 'Nenhum agente ativo.', details: [], overlaps: [] };
+      return {
+        ok: true,
+        message: 'Nenhum agente ativo.',
+        details: mainDirLine ? [mainDirLine] : [],
+        overlaps: [],
+        main_dir: mainDir,
+      };
     }
 
     // Detalhe de uma sessão (resolvida por name ou id qualificado)
@@ -70,6 +93,7 @@ export default {
     const overlaps = detectOverlaps(ctx, agents);
 
     const details = withFiles.map((a) => `${a.name}: ${a.files.length} arquivo(s)`);
+    if (mainDirLine) details.unshift(mainDirLine);
     if (overlaps.length) {
       details.push('');
       details.push(`⚠ ${overlaps.length} arquivo(s) tocado(s) por 2+ agentes (risco de conflito no merge):`);
@@ -86,6 +110,7 @@ export default {
       details,
       overlaps,
       files_by_agent: Object.fromEntries(withFiles.map((a) => [a.id, a.files])),
+      main_dir: mainDir,
     };
   },
 };
