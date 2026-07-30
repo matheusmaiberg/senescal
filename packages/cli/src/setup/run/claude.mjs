@@ -86,11 +86,15 @@ function frontmatterVersion(content) {
   return { version, revision: rev ? Number(rev) : 1 };
 }
 
+/** Papel dono de agents/<claudeAgent>.md; null = rel não é um agent mapeado no roster. */
+function roleForAgentFile(rel) {
+  const m = /^agents\/([^/]+)\.md$/.exec(rel);
+  return m ? findRoleByClaudeAgent(m[1]) : null;
+}
+
 /** Cor do roster para um recurso agents/<claudeAgent>.md; null = não é agent mapeado. */
 export function rosterColorFor(rel) {
-  const m = /^agents\/([^/]+)\.md$/.exec(rel);
-  if (!m) return null;
-  const role = findRoleByClaudeAgent(m[1]);
+  const role = roleForAgentFile(rel);
   return role ? getRosterEntry(role).color : null;
 }
 
@@ -102,19 +106,25 @@ export function colorDriftOf(rel, installedContent) {
   return installed === expected ? null : `${rel} (${installed ?? 'sem cor'} → ${expected})`;
 }
 
-/** Model configurado (agents.personas.<role>.model) para o agent; null = sem pin. */
+/** Model configurado (agents.personas.<role>.model) para o agent; null = sem pin.
+ *  `resolveRoleModel` chama `resolveProvider` incondicionalmente (mesmo sem
+ *  nenhum model explícito) — um `agents.defaultProvider` mal configurado não
+ *  pode derrubar o loop de provisionamento inteiro por causa desta função
+ *  opt-in; a validação fail-loud de provider já existe em outro caminho
+ *  (`run()`, quando `defaultProvider !== 'anthropic'`). */
 export function modelPinFor(rel, cfg) {
-  const m = /^agents\/([^/]+)\.md$/.exec(rel);
-  if (!m) return null;
-  const role = findRoleByClaudeAgent(m[1]);
+  const role = roleForAgentFile(rel);
   if (!role) return null;
-  return resolveRoleModel(role, { config: cfg }).model;
+  try { return resolveRoleModel(role, { config: cfg }).model; }
+  catch { return null; }
 }
 
-/** Insere `model: <modelId>` logo após a linha `color:`; null/ausente = não mexe (sem pin). */
+/** Insere `model: <modelId>` logo após a linha `color:`, preservando o
+ *  terminador de linha original (CRLF nos templates reais); null/ausente =
+ *  não mexe (sem pin). */
 export function applyModelLine(content, modelId) {
   if (!modelId) return content;
-  return content.replace(/^(color:.*)$/m, `$1\nmodel: ${modelId}`);
+  return content.replace(/^(color:.*?)(\r?\n)/m, (_, line, eol) => `${line}${eol}model: ${modelId}${eol}`);
 }
 
 /** Divergência de model instalado × config esperada: "agents/x.md (atual → esperada)" ou null. */

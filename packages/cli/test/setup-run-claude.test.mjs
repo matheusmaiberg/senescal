@@ -379,6 +379,17 @@ test('applyModelLine: insere `model:` logo após `color:`; sem modelId não mexe
   assert.equal(applyModelLine(content, undefined), content);
 });
 
+// Achado de review (issue #279, c1): os templates reais são CRLF — a linha
+// inserida deve reutilizar o MESMO terminador da linha `color:`, sem misturar
+// EOL no arquivo gerado.
+test('applyModelLine: preserva o terminador de linha original (CRLF) da linha color:', () => {
+  const content = 'name: x\r\ncolor: purple\r\ndescription: y\r\n';
+  assert.equal(
+    applyModelLine(content, 'claude-opus-4-5-20260101'),
+    'name: x\r\ncolor: purple\r\nmodel: claude-opus-4-5-20260101\r\ndescription: y\r\n',
+  );
+});
+
 test('modelDriftOf: reporta divergência instalado × config; null quando bate ou sem pin dos dois lados', () => {
   const cfg = { agents: { personas: { implementor: { model: 'claude-opus-4-5-20260101' } } } };
   assert.equal(
@@ -422,7 +433,8 @@ test('(l) com agents.personas.<role>.model configurado + --overwrite: estampa mo
       const r = await claudePlugin.run(ctx(dir, { overwrite: true }));
       assert.equal(r.ok, true);
       const implContent = fsSync.readFileSync(nodePath.join(dir, '.claude', 'agents', 'github-implementor.md'), 'utf8');
-      assert.match(implContent, /^color: purple\nmodel: claude-opus-4-5-20260101$/m);
+      // Templates reais são CRLF — aceita \r?\n (não assume LF hardcoded).
+      assert.match(implContent, /^color: purple\r?\nmodel: claude-opus-4-5-20260101\r?\n/m);
     });
   } finally { fsSync.rmSync(dir, { recursive: true, force: true }); }
 });
@@ -447,6 +459,34 @@ test('(m) model divergente da config é reportado mesmo sem --overwrite', async 
         'esperava detail de model divergente citando github-implementor.md',
       );
       assert.match(r2.fix_hint, /model divergente da config/);
+    });
+  } finally { fsSync.rmSync(dir, { recursive: true, force: true }); }
+});
+
+// Regressão — review c1 (issue #279): `resolveRoleModel` chama `resolveProvider`
+// incondicionalmente (mesmo sem NENHUM agents.personas.<role>.model setado).
+// `modelPinFor` não pode deixar essa exceção derrubar o loop de arquivos —
+// a validação fail-loud de defaultProvider já existe adiante em run() e deve
+// seguir sendo o único responsável pelo ok:false amigável.
+test('(n) defaultProvider mal configurado + personas vazio: modelPinFor não derruba o loop — mesmo ok:false amigável que já existia (nunca o genérico)', async () => {
+  const dir = tmpDir('src-model-badprovider-');
+  try {
+    writeCanonical(dir, {
+      repo: { owner: 'a', name: 'b' },
+      agents: { defaultProvider: 'nope-not-real' },
+    });
+    await withRoot(dir, async () => {
+      const r = await claudePlugin.run(ctx(dir));
+      assert.equal(r.ok, false);
+      assert.match(r.message, /defaultProvider "nope-not-real" inválido/);
+      assert.doesNotMatch(r.message, /Erro não mapeado/i);
+      // Prova de ponta: o loop de arquivos completou (todos os agents foram
+      // escritos) ANTES do erro de defaultProvider — modelPinFor não abortou
+      // o loop no meio.
+      assert.ok(
+        fsSync.existsSync(nodePath.join(dir, '.claude', 'agents', 'github-implementor.md')),
+        'esperava o loop de arquivos ter completado antes do erro de defaultProvider',
+      );
     });
   } finally { fsSync.rmSync(dir, { recursive: true, force: true }); }
 });
