@@ -41,6 +41,14 @@ import { dirname, join, relative } from 'node:path';
 
 import { assertNonEmpty } from '../../lib/validation.mjs';
 import { withFileLock } from '#lib/file-lock';
+import { createSimpleIssue as _realCreateIssue } from '../../github/lib/issue-create.mjs';
+import { issuesConfig } from '../../lib/issues.mjs';
+
+// Seam de teste — mutável via __setCreateIssueForTest(). Produção usa o real.
+let _createIssue = _realCreateIssue;
+/** @internal — apenas para testes. Restaura com `_realCreateIssue`. */
+export function __setCreateIssueForTest(fn) { _createIssue = fn; }
+export { _realCreateIssue };
 
 // ── constantes de formato ──────────────────────────────────────────────────────
 
@@ -48,6 +56,8 @@ const EMDASH = '—'; // — separador slug↔título no heading canônico
 const VALID_SEV = new Set(['P0', 'P1', 'P2', 'surface']);
 const VALID_ORIGEM = new Set(['cru-direto', 'handoff-humano', 'resultado-errado']);
 const REQUIRED = ['slug', 'titulo', 'onde', 'sintoma', 'fix', 'casa'];
+/** Severidades que disparam criação automática de issue via `--open-issue`. */
+const OPEN_ISSUE_SEVS = new Set(['P0', 'P1']);
 
 /**
  * Header canônico escrito UMA vez, quando `falhas.md` ainda não existe neste
@@ -224,6 +234,7 @@ export default {
     'prismanage tools make flaw --slug s ... --origem resultado-errado  # comando prismanage existente devolveu resultado incorreto',
     'prismanage tools make flaw --slug s ... --force   # reescreve mesmo se o slug já existe',
     'prismanage tools make flaw --slug s ... --dry-run # imprime o bloco sem gravar',
+    'prismanage tools make flaw --slug s ... --sev P0 --open-issue  # cria issue GitHub automática (só P0/P1)',
   ],
 
   async run(ctx) {
@@ -249,6 +260,9 @@ export default {
     const block = renderFlawEntry(entry);
 
     if (dryRun) {
+      const openIssueDry = flags['open-issue'] === true && OPEN_ISSUE_SEVS.has(entry.sev)
+        ? [`[dry-run] abriria issue automática (sev ${entry.sev})`]
+        : [];
       return {
         ok: true,
         result: 'dry-run',
@@ -257,12 +271,14 @@ export default {
           rel,
           ...(previewIsNewFile ? ['(arquivo novo — header canônico será escrito antes da 1ª entrada)'] : []),
           ...block.trimEnd().split('\n'),
+          ...openIssueDry,
         ],
       };
     }
 
+    let fileResult;
     try {
-      return withFileLock(file, () => {
+      fileResult = withFileLock(file, () => {
         const existing = existsSync(file) ? readFileSync(file, 'utf8') : '';
         const duplicate = hasFlawSlug(existing, entry.slug); // relido dentro do lock (TOCTOU-safe)
 
@@ -300,5 +316,28 @@ export default {
         fix_hint: 'Confira permissões/existência de .prismanage/ na raiz do projeto.',
       };
     }
+
+    // ─── --open-issue: cria issue automática DEPOIS do file-lock ──────────────
+    // (I/O de rede não deve segurar o lock local; dedup de slug já garante que
+    // slug existente retorna 'skipped' acima e nunca chega aqui.)
+    if (flags['open-issue'] === true && OPEN_ISSUE_SEVS.has(entry.sev) && fileResult.result !== 'skipped') {
+      let issueNote;
+      try {
+        const iCfg = issuesConfig(ctx);
+        const label = iCfg.labels.error; // P0/P1 mapeiam pra severidade "error"
+        const created = _createIssue({
+          title: entry.titulo,
+          body: `${renderFlawEntry(entry)}\n\n_Aberta automaticamente por \`tools make flaw --open-issue\` (severidade ${entry.sev})._`,
+          labels: label ? [label] : [],
+          cwd: paths.root,
+        });
+        issueNote = `Issue criada: #${created.number} (${created.url})`;
+      } catch (err) {
+        issueNote = `AVISO: falha ao abrir issue automática: ${err.message}`;
+      }
+      if (issueNote) fileResult.details.push(issueNote);
+    }
+
+    return fileResult;
   },
 };

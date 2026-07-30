@@ -18,12 +18,12 @@
  *   --force                Cria mesmo se já existir issue aberta com título equivalente
  */
 
-import { writeFileSync, unlinkSync, readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 import { requireToken, addItemToProject, moveToStatus } from '../lib/github.mjs';
-import { ghCli, sh } from '../lib/sh.mjs';
+import { ghCli } from '../lib/sh.mjs';
+import { createSimpleIssue } from '../lib/issue-create.mjs';
 import { REPO_OWNER, REPO_NAME, STATUS_OPTIONS } from '../lib/config.mjs';
 import { listMilestones, resolveMilestone, setIssueMilestone } from '../lib/milestones.mjs';
 import { findDuplicateIssues } from '../lib/issue-search.mjs';
@@ -186,12 +186,10 @@ export default {
       }
     }
 
-    // ─── Montar args do gh ─────────────────────────────────────────────────────
-    const labelArgs = allLabels.flatMap((l) => ['--label', l]);
-    const assigneeArgs = assignee ? ['--assignee', assignee] : [];
-
     // ─── Dry-run ───────────────────────────────────────────────────────────────
     if (dryRun) {
+      const labelArgs = allLabels.flatMap((l) => ['--label', l]);
+      const assigneeArgs = assignee ? ['--assignee', assignee] : [];
       const ghPreview = [
         'gh issue create',
         `--title "${title}"`,
@@ -211,80 +209,62 @@ export default {
       };
     }
 
-    // ─── Escrever corpo em arquivo temporário ──────────────────────────────────
-    const tmpPath = join(tmpdir(), `prismanage-issue-${Date.now()}-${Math.random().toString(36).slice(2)}.md`);
-    let tmpWritten = false;
-
+    // ─── Criar issue via primitivo DRY (github/lib/issue-create.mjs) ───────────
+    let result;
     try {
-      writeFileSync(tmpPath, body, 'utf-8');
-      tmpWritten = true;
-
-      const repoRoot = paths.root;
-
-      let url;
-      try {
-        url = sh(
-          'gh',
-          [
-            'issue', 'create',
-            '--title', title,
-            '--body-file', tmpPath,
-            ...labelArgs,
-            ...assigneeArgs,
-          ],
-          { cwd: repoRoot },
-        );
-      } catch (err) {
-        return {
-          ok: false,
-          message: `Falha ao criar issue: ${err.message}`,
-          fix_hint: 'Verifique auth: gh auth status',
-        };
-      }
-
-      const number = parseInt(url.split('/').pop(), 10);
-
-      // Milestone via PATCH REST (gh issue create --milestone exige título exato;
-      // o PATCH por número é determinístico).
-      let milestoneNote = null;
-      if (milestone) {
-        try {
-          setIssueMilestone(number, milestone.number);
-          milestoneNote = `Milestone: #${milestone.number} "${milestone.title}"`;
-        } catch (err) {
-          milestoneNote = `AVISO: issue criada, mas falhou ao setar milestone: ${err.message}`;
-        }
-      }
-
-      // ─── Board: best-effort add + move to Todo ────────────────────────────
-      const details = milestoneNote ? [milestoneNote] : [];
-      let boardNote;
-      try {
-        const nodeId = JSON.parse(
-          ghCli(['issue', 'view', String(number), '--json', 'id'], { cwd: paths.root }),
-        ).id;
-        const addResult = await addItemToProject(nodeId);
-        const itemId = addResult.data?.itemId ?? null;
-        if (itemId && STATUS_OPTIONS.todo) {
-          await moveToStatus(itemId, STATUS_OPTIONS.todo);
-        }
-        boardNote = 'Board: adicionada em Todo';
-      } catch (err) {
-        boardNote = `Board: aviso — ${err.message}`;
-      }
-      details.push(boardNote);
-
+      result = createSimpleIssue({
+        title,
+        body,
+        labels: allLabels,
+        assignee: assignee || null,
+        cwd: paths.root,
+      });
+    } catch (err) {
       return {
-        ok: true,
-        number,
-        url,
-        message: `Issue #${number} criada: ${url}`,
-        details,
+        ok: false,
+        message: `Falha ao criar issue: ${err.message}`,
+        fix_hint: 'Verifique auth: gh auth status',
       };
-    } finally {
-      if (tmpWritten) {
-        try { unlinkSync(tmpPath); } catch { /* ignorar falha de cleanup */ }
+    }
+
+    const { number, url } = result;
+
+    // Milestone via PATCH REST (gh issue create --milestone exige título exato;
+    // o PATCH por número é determinístico).
+    let milestoneNote = null;
+    if (milestone) {
+      try {
+        setIssueMilestone(number, milestone.number);
+        milestoneNote = `Milestone: #${milestone.number} "${milestone.title}"`;
+      } catch (err) {
+        milestoneNote = `AVISO: issue criada, mas falhou ao setar milestone: ${err.message}`;
       }
     }
+
+    // ─── Board: best-effort add + move to Todo ────────────────────────────
+    const details = milestoneNote ? [milestoneNote] : [];
+    let boardNote;
+    try {
+      const nodeId = JSON.parse(
+        ghCli(['issue', 'view', String(number), '--json', 'id'], { cwd: paths.root }),
+      ).id;
+      const addResult = await addItemToProject(nodeId);
+      const itemId = addResult.data?.itemId ?? null;
+      if (itemId && STATUS_OPTIONS.todo) {
+        await moveToStatus(itemId, STATUS_OPTIONS.todo);
+      }
+      boardNote = 'Board: adicionada em Todo';
+    } catch (err) {
+      boardNote = `Board: aviso — ${err.message}`;
+    }
+    details.push(boardNote);
+
+    return {
+      ok: true,
+      number,
+      url,
+      message: `Issue #${number} criada: ${url}`,
+      details,
+    };
   },
 };
