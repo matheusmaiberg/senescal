@@ -284,3 +284,17 @@ _Mantidos como histórico (append-only) — cada um confirmado corrigido por lei
 - Fix: usar REST direto: gh api repos/OWNER/REPO/pulls/N -X PATCH -f body="..." em vez de gh pr edit --body-file
 - Casa: #265
 - Verificado: não
+
+### [P2] eslint-no-unused-vars-pre-existentes — 3 erros de eslint no-unused-vars pré-existentes em packages/cli (master)
+- Onde: packages/cli/src/github/lib/playbook.mjs:11; packages/cli/test/hooks-command-verbs.test.mjs:318; packages/cli/test/session-registry.test.mjs:23
+- Sintoma: pnpm exec eslint . falha com 3 erros no-unused-vars (ghCliAsync, start, JsonFileSessionRegistry) já presentes em origin/master, fora do escopo do PR #268
+- Fix: remover os imports/vars não usados ou prefixar com _ conforme a regra do projeto
+- Casa: 267
+- Verificado: não
+
+### [P1] prismanage-root-vaza-entre-worktrees — PRISMANAGE_ROOT herdado faz comando resolver a raiz ERRADA quando rodado de dentro de uma worktree
+- Onde: packages/cli/src/_engine/root.mjs:96 (envRoot = process.env.PRISMANAGE_ROOT, prioridade 1 na resolucao de paths.root)
+- Sintoma: um subagente pr-reviewer rodando `prismanage tools make flaw` de dentro de worktrees/defesa-master-fixo escreveu a entrada em .prismanage/falhas.md do DIR PRINCIPAL (nao da worktree), deixando o dir principal sujo sem nenhum comando "de escrita" ter sido rodado la — mesma classe de vazamento que a review c1 do PR #265 ja tinha achado (agent sync merge propagando PRISMANAGE_ROOT=MAIN pro processo de git() em _integration). paths.root = join(paths.root, '.prismanage', 'falhas.md') em tools/make/flaw.mjs:178 e correto (usa paths.root, nao mainWorktreePath) — o bug e paths.root em si resolver errado quando PRISMANAGE_ROOT esta setado no ambiente (variavel de usuario/OS, nao por-processo) enquanto cwd esta numa worktree secundaria.
+- Fix: root.mjs deveria preferir a deteccao por cwd (git rev-parse --show-toplevel / git worktree list) sobre PRISMANAGE_ROOT quando cwd claramente esta dentro de uma worktree secundaria registrada — ou todo spawn interno (sh/git/ghCli) deveria dar scrub de PRISMANAGE_ROOT por padrao, nao so o hook post-merge (fix pontual do PR #265). Precisa de investigacao de escopo antes de mexer — root.mjs e fundacional.
+- Casa: #267
+- Verificado: não
