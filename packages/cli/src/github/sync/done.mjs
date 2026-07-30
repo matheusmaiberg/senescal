@@ -19,7 +19,7 @@
 
 import { requireToken, findPR, execGraphQL } from '../lib/github.mjs';
 import { ghCli, getCurrentBranch } from '../lib/sh.mjs';
-import { git, gitConfig, isWorktree, isBranchCheckedOut } from '../../lib/git.mjs';
+import { git, gitConfig, isWorktree, isBranchCheckedOut, detachAtRef } from '../../lib/git.mjs';
 import { classifyPRAction } from '../lib/sync-helpers.mjs';
 import { reconcileMergedPR, explicitLinkedIssues } from '../lib/reconcile.mjs';
 import { scanDiffForConflictMarkers } from '../lib/conflict-markers.mjs';
@@ -559,12 +559,13 @@ export default {
 
     let branchNote = '';
     if (action === 'merge') {
-      // Antes do merge: se o working dir está NA branch do PR, sair para a branch de
-      // integração (evita detached HEAD quando --delete-branch apaga a branch atual).
+      // Antes do merge: se o working dir está NA branch do PR, sai dela — detached
+      // (modelo master-fixo; nunca anexa em `integ`) — para não perder a branch
+      // quando --delete-branch a apagar.
       const preTreeClean = git(['status', '--porcelain'], { cwd: repoRoot, allowFail: true }).stdout === '';
       if (getCurrentBranch(repoRoot) === status.headRefName && preTreeClean) {
-        const co = git(['checkout', integ], { cwd: repoRoot, allowFail: true });
-        if (co.ok) log.info(`Working dir movido para ${integ} antes do merge (evita detached HEAD)`);
+        const co = git(['checkout', '--detach', 'HEAD'], { cwd: repoRoot, allowFail: true });
+        if (co.ok) log.info('Working dir detached antes do merge (evita perder a branch do PR ao deletá-la)');
       }
 
       // Windows: se a branch head continua com checkout em ALGUMA worktree, o
@@ -637,22 +638,23 @@ export default {
       if (!fetched.ok) {
         log.warn(`git fetch falhou (offline?) — pulei a sincronizacao do ${integ}`);
       } else {
-        let onInteg =
-          git(['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: repoRoot, allowFail: true }).stdout === integ;
         const treeClean = git(['status', '--porcelain'], { cwd: repoRoot, allowFail: true }).stdout === '';
-        // Se ficou em detached HEAD (ou noutra branch) e a árvore está limpa, volta ao integ.
-        if (!onInteg && treeClean) {
-          onInteg = git(['checkout', integ], { cwd: repoRoot, allowFail: true }).ok;
-        }
-        if (onInteg && treeClean) {
-          git(['merge', '--ff-only', `${remote}/${integ}`], { cwd: repoRoot, allowFail: true });
-          log.info(`${integ} sincronizado (fetch + ff de ${remote}/${integ})`);
+        if (treeClean) {
+          // Modelo master-fixo: o dir principal nunca segura `integ` como branch
+          // checked-out — avança o ref local e detacha no novo topo (mesma dança
+          // de `agent sync detach`; dono único em lib/git.mjs/detachAtRef).
+          const synced = detachAtRef(repoRoot, integ, { remoteRef: `${remote}/${integ}` });
+          if (synced.ok) {
+            log.info(`${integ} sincronizado e dir principal detached no novo topo (fetch + ${remote}/${integ})`);
+          } else {
+            log.info(`Fetch de ${remote}/${integ} concluido. Working dir intocado (${synced.stderr || `${integ} em uso por outra worktree?`}).`);
+          }
         } else {
-          log.info(`Fetch de ${remote}/${integ} concluido. Working dir intocado (branch/arvore em uso).`);
+          log.info(`Fetch de ${remote}/${integ} concluido. Working dir intocado (árvore suja).`);
         }
       }
     } else {
-      log.info(`Sync local de ${integ} desabilitado (worktree secundaria); pulando checkout/ff-only`);
+      log.info(`Sync local de ${integ} desabilitado (worktree secundaria); pulando detach/branch-force`);
     }
 
     // Reconciliação pós-merge: resolve Closes #N, move board e limpa label pipeline:* órfã.

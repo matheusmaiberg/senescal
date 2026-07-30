@@ -274,3 +274,36 @@ export function isWorktree(cwd) {
   const mainPath = nodePath.resolve(wts[0].path);
   return current !== mainPath;
 }
+
+/**
+ * Detacha `cwd` no topo de `ref` (branch de integracao), opcionalmente
+ * avancando o ref local antes via `remoteRef`. Sequencia segura: detach no
+ * commit atual PRIMEIRO (libera `ref` de estar checked-out neste worktree —
+ * só assim `git branch -f` funciona sem "used by worktree"), depois avanca
+ * `ref` se `remoteRef` foi passado, depois detach final no novo topo.
+ *
+ * Dono UNICO da danca "devolver o dir principal ao modelo master-fixo" —
+ * reusada por `agent sync detach` (detach manual, sem avancar) e
+ * `github sync done` (pos-merge: avanca + detach). Nunca lanca; falha vira
+ * `{ ok:false }` com o stderr do passo que falhou.
+ *
+ * @param {string} cwd
+ * @param {string} ref — branch de integracao (ex.: 'master')
+ * @param {{ remoteRef?: string }} [opts] — se dado, `git branch -f ref remoteRef` antes do detach final
+ * @returns {{ ok: boolean, sha?: string, stderr?: string }}
+ */
+export function detachAtRef(cwd, ref, { remoteRef } = {}) {
+  const step1 = git(['checkout', '--detach', 'HEAD'], { cwd, allowFail: true });
+  if (!step1.ok) return { ok: false, stderr: step1.stderr };
+
+  if (remoteRef) {
+    const step2 = git(['branch', '-f', ref, remoteRef], { cwd, allowFail: true });
+    if (!step2.ok) return { ok: false, stderr: step2.stderr };
+  }
+
+  const step3 = git(['checkout', '--detach', ref], { cwd, allowFail: true });
+  if (!step3.ok) return { ok: false, stderr: step3.stderr };
+
+  const sha = git(['rev-parse', 'HEAD'], { cwd, allowFail: true });
+  return { ok: true, sha: sha.ok ? sha.stdout : undefined };
+}

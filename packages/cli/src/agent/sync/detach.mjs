@@ -17,7 +17,7 @@
  */
 
 import path from 'node:path';
-import { git, isDirty } from '#lib/git';
+import { git, isDirty, detachAtRef } from '#lib/git';
 import { agentConfig, listWorktrees } from '../lib/worktree.mjs';
 
 const sameDir = (a, b) => path.resolve(a) === path.resolve(b);
@@ -95,7 +95,8 @@ export default {
     }
 
     // Detacha no topo do ref de integração (avança a árvore se estava atrás).
-    const co = git(['checkout', '--detach', intb], { cwd: root, allowFail: true });
+    // Dança compartilhada com o pós-merge de `sync done` — dono único em lib/git.mjs.
+    const co = detachAtRef(root, intb);
     if (!co.ok) {
       return {
         ok: false,
