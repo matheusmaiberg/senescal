@@ -274,3 +274,54 @@ export function isWorktree(cwd) {
   const mainPath = nodePath.resolve(wts[0].path);
   return current !== mainPath;
 }
+
+/**
+ * Detacha `cwd` no topo de `ref` (branch de integracao), opcionalmente
+ * avancando o ref local antes via `remoteRef`. Sequencia segura: detach no
+ * commit atual PRIMEIRO (libera `ref` de estar checked-out neste worktree —
+ * só assim `git branch -f` funciona sem "used by worktree"), depois avanca
+ * `ref` se `remoteRef` foi passado — só quando for fast-forward real (`ref`
+ * ancestral de `remoteRef`; ver review c1 do PR #265) — depois detach final
+ * no novo topo.
+ *
+ * `branch -f` é reset incondicional do ponteiro do ref: sem a checagem de
+ * ancestralidade, avançar `master` local para `origin/master` descartaria
+ * silenciosamente um commit LOCAL nunca pushado (ex.: `agent sync merge`
+ * avança `refs/heads/master` via `update-ref`, puramente local, sem push —
+ * ver `agent/lib/worktree.mjs`). O `git merge --ff-only` que este código
+ * substituiu falhava nesse caso (seguro); preservamos essa mesma garantia
+ * aqui em vez de trocá-la por overwrite silencioso.
+ *
+ * Dono UNICO da danca "devolver o dir principal ao modelo master-fixo" —
+ * reusada por `agent sync detach` (detach manual, sem avancar) e
+ * `github sync done` (pos-merge: avanca + detach). Nunca lanca; falha vira
+ * `{ ok:false }` com o stderr do passo que falhou.
+ *
+ * @param {string} cwd
+ * @param {string} ref — branch de integracao (ex.: 'master')
+ * @param {{ remoteRef?: string }} [opts] — se dado, `git branch -f ref remoteRef` antes do detach final (só se for fast-forward)
+ * @returns {{ ok: boolean, sha?: string, stderr?: string }}
+ */
+export function detachAtRef(cwd, ref, { remoteRef } = {}) {
+  const step1 = git(['checkout', '--detach', 'HEAD'], { cwd, allowFail: true });
+  if (!step1.ok) return { ok: false, stderr: step1.stderr };
+
+  if (remoteRef) {
+    // Fast-forward safety: só avança se `remoteRef` for descendente de `ref`.
+    // `merge-base --is-ancestor` sai != 0 tanto se `ref` está à frente quanto
+    // se divergiu — nos dois casos recusamos (fail-closed, nunca sobrescreve
+    // história local sem aviso).
+    const ffCheck = git(['merge-base', '--is-ancestor', ref, remoteRef], { cwd, allowFail: true });
+    if (!ffCheck.ok) {
+      return { ok: false, stderr: `${ref} não é fast-forward para ${remoteRef} (divergiu ou está à frente) — recuso sobrescrever` };
+    }
+    const step2 = git(['branch', '-f', ref, remoteRef], { cwd, allowFail: true });
+    if (!step2.ok) return { ok: false, stderr: step2.stderr };
+  }
+
+  const step3 = git(['checkout', '--detach', ref], { cwd, allowFail: true });
+  if (!step3.ok) return { ok: false, stderr: step3.stderr };
+
+  const sha = git(['rev-parse', 'HEAD'], { cwd, allowFail: true });
+  return { ok: true, sha: sha.ok ? sha.stdout : undefined };
+}

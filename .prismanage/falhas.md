@@ -277,3 +277,10 @@ _Mantidos como histórico (append-only) — cada um confirmado corrigido por lei
 - Fix: trocar o join cru por resolveFeatureDir(ctx, { featureName: feature }) (packages/cli/src/lib/specs.mjs:99), mesmo padrao ja usado em sync/pr.mjs, sync/spec-pr.mjs e make/issues-from-spec.mjs
 - Casa: app-layer/f2
 - Verificado: sim · resolvido pela issue atual (PR desta issue), 2026-07-25
+
+### [P2] gh-pr-edit-projects-classic — gh pr edit --body-file falha com erro de Projects (classic) deprecado
+- Onde: gh pr edit (CLI externo)
+- Sintoma: gh pr edit --body-file retorna exit 1 com 'GraphQL: Projects (classic) is being deprecated ... (repository.pullRequest.projectCards)' e NAO aplica a mudanca (body fica intocado), mesmo em PR sem nenhum Project classic vinculado
+- Fix: usar REST direto: gh api repos/OWNER/REPO/pulls/N -X PATCH -f body="..." em vez de gh pr edit --body-file
+- Casa: #265
+- Verificado: não

@@ -33,6 +33,8 @@ import nodePath from 'node:path';
 import { requireToken, listProjectItemsAsync, hasJournalMarker } from '../lib/github.mjs';
 import { REPO_OWNER, REPO_NAME, repoPath } from '../lib/config.mjs';
 import { getCurrentBranch } from '../lib/sh.mjs';
+import { getAgentState } from '../../agent/lib/state.mjs';
+import { normPath } from '../../agent/lib/paths.mjs';
 import { execRESTAsync } from '../lib/transport/graphql.mjs';
 import { getActiveMilestone, getActiveMilestoneDocPath, listMilestonesAsync, resolveMilestoneDocPath, milestoneSlug } from '../lib/milestones.mjs';
 import { HEADER_RE } from '../sync/review.mjs';
@@ -408,12 +410,36 @@ export default {
       })(),
     ]);
 
-    const pr = prResult.status === 'fulfilled' ? prResult.value : null;
+    let pr = prResult.status === 'fulfilled' ? prResult.value : null;
     const allBoardItems = boardResult.status === 'fulfilled' ? boardResult.value : [];
     const allMilestones = milestonesResult.status === 'fulfilled' ? milestonesResult.value : [];
     const failedRuns = ciRunsResult.status === 'fulfilled' ? ciRunsResult.value : [];
     const openPRs = openPrsResult.status === 'fulfilled' ? openPrsResult.value : [];
     const lastMergedPr = lastMergedResult.status === 'fulfilled' ? lastMergedResult.value : null;
+
+    // Fallback: dir principal detached (modelo master-fixo) → getCurrentBranch()
+    // devolve vazio e a busca por head=branch acima nunca acha PR nenhum, mesmo
+    // havendo um PR aberto para a issue em que você está trabalhando — a seção
+    // de PR sumia justamente quando o dir principal está no estado CORRETO do
+    // modelo. Resolve pelo active_issue registrado nesta worktree
+    // (issue-switch.mjs) cruzado com a branch dos PRs abertos já buscados
+    // (item 5, openPRs) — zero round-trip extra.
+    if (!pr && (!branch || branch.trim() === '' || branch === 'HEAD')) {
+      try {
+        const activeIssue = getAgentState({ paths }, normPath(paths.root))?.active_issue ?? null;
+        const activeIssueNumber = activeIssue ? Number(String(activeIssue).replace(/^#+/, '')) : null;
+        if (activeIssueNumber) {
+          const candidates = openPRs.filter((p) => {
+            const m = String(p.head ?? '').match(/[/-]issue-(\d+)(?:[-_]|$)/i);
+            return m && Number(m[1]) === activeIssueNumber;
+          });
+          if (candidates.length === 1) {
+            const c = candidates[0];
+            pr = { number: c.number, title: c.title, url: `https://github.com/${repo}/pull/${c.number}`, isDraft: c.draft ?? false };
+          }
+        }
+      } catch { /* best-effort — mesmo padrão do resto deste arquivo */ }
+    }
 
     // ── --agent-format: output estruturado para injeção em prompt de subagente ──
     // Retorna texto plano key: value e encerra — sem as etapas pesadas (board, CI).

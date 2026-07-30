@@ -71,6 +71,7 @@ test('detach: na branch master limpa → detacha no topo de master', async () =>
 
     const r = await detach.run(makeCtx({ root }));
     assert.equal(r.ok, true);
+    assert.equal(r.changed, true);
     assert.equal(isDetached(root), true);
     assert.equal(git(['rev-parse', 'HEAD'], { cwd: root }).stdout, masterSha);
     // O ref master continua existindo (só não está checked-out).
@@ -86,6 +87,7 @@ test('detach: idempotente → 2ª chamada é no-op', async () => {
     await detach.run(makeCtx({ root }));
     const r2 = await detach.run(makeCtx({ root }));
     assert.equal(r2.ok, true);
+    assert.equal(r2.changed, false);
     assert.match(r2.message, /já está detached/i);
     assert.equal(isDetached(root), true);
   } finally {
@@ -112,6 +114,7 @@ test('detach --dry-run: descreve sem mexer no HEAD', async () => {
     const r = await detach.run(makeCtx({ root, flags: { 'dry-run': true } }));
     assert.equal(r.ok, true);
     assert.equal(r.dry_run, true);
+    assert.equal(r.changed, false);
     assert.equal(isDetached(root), false); // dry-run não detacha
   } finally {
     fsSync.rmSync(root, { recursive: true, force: true });
