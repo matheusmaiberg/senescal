@@ -121,13 +121,17 @@ export default {
 
       // Já está em master → refresh idempotente (pull se estiver atrás).
       if (currentBranch === intb) {
-        const behindRes = git(['rev-list', '--left-right', '--count', `${intb}...HEAD`], {
+        // Atualiza o remote-tracking antes de comparar (senão o merge --ff-only
+        // usa um tracking velho e perde commits novos).
+        git(['fetch', 'origin', intb], { cwd: existingWt, allowFail: true });
+        const behindRes = git(['rev-list', '--left-right', '--count', `HEAD...origin/${intb}`], {
           cwd: existingWt, allowFail: true,
         });
         let behind = 0;
         if (behindRes.ok) {
           const parts = behindRes.stdout.split(/\s+/).map((n) => Number(n) || 0);
-          behind = parts[0] || 0;
+          // --left-right: parts[0] = ahead (HEAD), parts[1] = behind (origin).
+          behind = parts[1] || 0;
         }
 
         if (behind > 0) {

@@ -219,6 +219,59 @@ test('agent-sync-ide: reposiciona worktree em outra branch para master', async (
   git(['worktree', 'remove', '--force', wtPath], { cwd: root, allowFail: true });
 });
 
+test('agent-sync-ide: refresh — worktree em master absorve commits novos de origin/master', async () => {
+  // Cenário: worktree IDE já existe em master, mas origin/master avançou (outro
+  // agente mergeou PR). O sync ide deve detectar o behind e fazer fast-forward.
+  const bareDir = tmpDir('ide-refresh-bare-');
+  const root = tmpDir('ide-refresh-');
+
+  // "remoto" bare.
+  git(['init', '-q', '--bare'], { cwd: bareDir });
+
+  // Repo local com 1 commit + origin apontando pro bare.
+  initRepo(root);
+  fsSync.writeFileSync(nodePath.join(root, 'a.txt'), 'hello', 'utf8');
+  git(['add', 'a.txt'], { cwd: root });
+  git(['commit', '-q', '-m', 'init'], { cwd: root });
+  git(['remote', 'add', 'origin', bareDir], { cwd: root });
+  git(['push', '-q', '-u', 'origin', 'master'], { cwd: root });
+
+  // Detacha o dir principal (modelo master-fixo).
+  git(['checkout', '--detach', 'HEAD'], { cwd: root });
+
+  const ctx = makeCtx({ root });
+  const wtPath = ideWorktreePath(ctx);
+
+  // 1) Cria a worktree IDE em master.
+  const r1 = await ideCmd.run(ctx);
+  assert.equal(r1.ok, true, `criação falhou: ${r1.message}`);
+  const shaBefore = git(['rev-parse', 'HEAD'], { cwd: wtPath }).stdout;
+
+  // 2) Simula outro agente avançando origin/master (clone → commit → push).
+  const otherClone = tmpDir('ide-refresh-other-');
+  git(['clone', '-q', bareDir, otherClone], {});
+  git(['config', 'user.email', 'test@example.com'], { cwd: otherClone });
+  git(['config', 'user.name', 'Test'], { cwd: otherClone });
+  git(['config', 'commit.gpgsign', 'false'], { cwd: otherClone });
+  fsSync.writeFileSync(nodePath.join(otherClone, 'b.txt'), 'new stuff', 'utf8');
+  git(['add', 'b.txt'], { cwd: otherClone });
+  git(['commit', '-q', '-m', 'ahead commit'], { cwd: otherClone });
+  git(['push', '-q', 'origin', 'master'], { cwd: otherClone });
+  fsSync.rmSync(otherClone, { recursive: true, force: true });
+
+  // 3) Re-rodar agent sync ide deve detectar behind e fazer fast-forward.
+  const r2 = await ideCmd.run(ctx);
+  assert.equal(r2.ok, true, `refresh falhou: ${r2.message}`);
+  const shaAfter = git(['rev-parse', 'HEAD'], { cwd: wtPath }).stdout;
+  assert.notEqual(shaAfter, shaBefore, 'worktree IDE deveria ter avançado (fast-forward)');
+
+  // 4) Confere que o arquivo novo chegou.
+  assert.ok(fsSync.existsSync(nodePath.join(wtPath, 'b.txt')), 'arquivo do commit novo ausente na worktree IDE');
+
+  // Limpeza.
+  git(['worktree', 'remove', '--force', wtPath], { cwd: root, allowFail: true });
+});
+
 test('clearIdeMarker: best-effort (não lança se marker não existe)', () => {
   const root = repoDetachedOnMaster('ide-clear-');
   const ctx = makeCtx({ root });
