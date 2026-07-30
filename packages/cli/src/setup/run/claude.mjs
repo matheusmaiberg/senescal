@@ -43,6 +43,7 @@ import { getRosterEntry, findRoleByClaudeAgent } from '#lib/roster';
 import {
   listProviders,
   resolveDefaultProvider,
+  resolveRoleModel,
   resolveSessionEnv,
 } from '#lib/models';
 import { provisionVsCodeProfiles } from '../../lib/vscode-profiles.mjs';
@@ -99,6 +100,28 @@ export function colorDriftOf(rel, installedContent) {
   if (!expected) return null;
   const installed = installedContent.match(/^color:\s*(.+)$/m)?.[1]?.trim() ?? null;
   return installed === expected ? null : `${rel} (${installed ?? 'sem cor'} → ${expected})`;
+}
+
+/** Model configurado (agents.personas.<role>.model) para o agent; null = sem pin. */
+export function modelPinFor(rel, cfg) {
+  const m = /^agents\/([^/]+)\.md$/.exec(rel);
+  if (!m) return null;
+  const role = findRoleByClaudeAgent(m[1]);
+  if (!role) return null;
+  return resolveRoleModel(role, { config: cfg }).model;
+}
+
+/** Insere `model: <modelId>` logo após a linha `color:`; null/ausente = não mexe (sem pin). */
+export function applyModelLine(content, modelId) {
+  if (!modelId) return content;
+  return content.replace(/^(color:.*)$/m, `$1\nmodel: ${modelId}`);
+}
+
+/** Divergência de model instalado × config esperada: "agents/x.md (atual → esperada)" ou null. */
+export function modelDriftOf(rel, installedContent, cfg) {
+  const expected = modelPinFor(rel, cfg);
+  const installed = installedContent.match(/^model:\s*(.+)$/m)?.[1]?.trim() ?? null;
+  return installed === expected ? null : `${rel} (${installed ?? 'sem pin'} → ${expected ?? 'sem pin'})`;
 }
 
 /** Todos os `command` de hook dentro de um bloco de evento (p/ dedupe). */
@@ -209,6 +232,7 @@ export default {
     const skipped = [];
     const stale = []; // recursos versionados (agents) instalados fora de data vs o template
     const colorDrift = []; // agents instalados com color ≠ roster (AP-008)
+    const driftModel = []; // agents instalados com model ≠ agents.personas.<role>.model (MP-002)
 
     for (const rel of files) {
       const dst = nodePath.join(paths.root, '.claude', rel);
@@ -226,6 +250,8 @@ export default {
         }
         const drift = colorDriftOf(rel, installedContent);
         if (drift) colorDrift.push(drift);
+        const modelDrift = modelDriftOf(rel, installedContent, cfg);
+        if (modelDrift) driftModel.push(modelDrift);
         continue;
       }
       if (dryRun) { created.push(rel + (exists ? ' (sobrescreveria)' : '')); continue; }
@@ -240,6 +266,7 @@ export default {
           details: [], steps: [], open_questions: [],
         };
       }
+      content = applyModelLine(content, modelPinFor(rel, cfg));
       fsSync.mkdirSync(nodePath.dirname(dst), { recursive: true });
       fsSync.writeFileSync(dst, content, 'utf8');
       created.push(rel);
@@ -348,12 +375,15 @@ export default {
         ? `${stale.length} agent(s) desatualizado(s) vs a versão ${subs.PRISMANAGE_VERSION} do CLI — rode com --overwrite para atualizar`
         : (colorDrift.length
           ? `${colorDrift.length} agent(s) com cor divergente do roster — rode com --overwrite para atualizar`
-          : (skipped.length && !overwrite ? 'use --overwrite para sobrescrever os pulados' : (warnings[0] || null))),
+          : (driftModel.length
+            ? `${driftModel.length} agent(s) com model divergente da config — rode com --overwrite para atualizar`
+            : (skipped.length && !overwrite ? 'use --overwrite para sobrescrever os pulados' : (warnings[0] || null)))),
       details: [
         ...(created.length ? [`criados: ${created.join(', ')}`] : []),
         ...(skipped.length ? [`pulados (já existem): ${skipped.join(', ')}`] : []),
         ...(stale.length ? [`⚠️ desatualizados (instalado ≠ template): ${stale.join(', ')}`] : []),
         ...(colorDrift.length ? [`⚠️ cor divergente do roster: ${colorDrift.join(', ')}`] : []),
+        ...(driftModel.length ? [`⚠️ model divergente da config: ${driftModel.join(', ')}`] : []),
         settingsMsg,
         indexMsg,
         ...(vscodeMsg ? [vscodeMsg] : []),

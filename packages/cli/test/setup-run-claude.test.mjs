@@ -23,7 +23,13 @@ import nodePath from 'node:path';
 
 import { PACKAGE_ROOT, resetProjectRootCache } from '../src/_engine/root.mjs';
 import { invalidateManageConfig } from '../src/lib/manage-config.mjs';
-import claudePlugin, { rosterColorFor, colorDriftOf } from '../src/setup/run/claude.mjs';
+import claudePlugin, {
+  rosterColorFor,
+  colorDriftOf,
+  modelPinFor,
+  applyModelLine,
+  modelDriftOf,
+} from '../src/setup/run/claude.mjs';
 
 const TEMPLATES_AGENTS_DIR = nodePath.join(PACKAGE_ROOT, 'templates', 'claude', 'agents');
 
@@ -348,4 +354,99 @@ test('templates dos 4 agents usam {{AGENT_COLOR}} — nenhuma cor hardcodada res
     assert.match(content, /^color:\s*\{\{AGENT_COLOR\}\}\s*$/m, `${file}: esperava color: {{AGENT_COLOR}}`);
     assert.doesNotMatch(content, /^color:\s*(purple|blue|cyan|red)\s*$/m, `${file}: cor hardcodada residual`);
   }
+});
+
+// TG-01 (issue #279): `model` pin opt-in via agents.personas.<role>.model —
+// estampado no frontmatter do agent instalado só quando configurado (nenhum
+// template ganha `model:` hardcoded); reporta divergência instalado × config
+// mesmo sem `--overwrite`, no mesmo padrão de rosterColorFor/colorDriftOf.
+
+test('modelPinFor: resolve o model configurado (agents.personas.<role>.model); null sem config/agent desconhecido', () => {
+  const cfg = { agents: { personas: { implementor: { model: 'claude-opus-4-5-20260101' } } } };
+  assert.equal(modelPinFor('agents/github-implementor.md', cfg), 'claude-opus-4-5-20260101');
+  assert.equal(modelPinFor('agents/github-implementor.md', {}), null);
+  assert.equal(modelPinFor('workflows/x.md', cfg), null);
+  assert.equal(modelPinFor('agents/desconhecido.md', cfg), null);
+});
+
+test('applyModelLine: insere `model:` logo após `color:`; sem modelId não mexe no conteúdo', () => {
+  const content = 'name: x\ncolor: purple\ndescription: y\n';
+  assert.equal(
+    applyModelLine(content, 'claude-opus-4-5-20260101'),
+    'name: x\ncolor: purple\nmodel: claude-opus-4-5-20260101\ndescription: y\n',
+  );
+  assert.equal(applyModelLine(content, null), content);
+  assert.equal(applyModelLine(content, undefined), content);
+});
+
+test('modelDriftOf: reporta divergência instalado × config; null quando bate ou sem pin dos dois lados', () => {
+  const cfg = { agents: { personas: { implementor: { model: 'claude-opus-4-5-20260101' } } } };
+  assert.equal(
+    modelDriftOf('agents/github-implementor.md', 'color: purple\n', cfg),
+    'agents/github-implementor.md (sem pin → claude-opus-4-5-20260101)',
+  );
+  assert.equal(
+    modelDriftOf('agents/github-implementor.md', 'color: purple\nmodel: claude-opus-4-5-20260101\n', cfg),
+    null,
+  );
+  assert.equal(
+    modelDriftOf('agents/github-implementor.md', 'color: purple\nmodel: claude-sonnet-4-5\n', cfg),
+    'agents/github-implementor.md (claude-sonnet-4-5 → claude-opus-4-5-20260101)',
+  );
+  assert.equal(modelDriftOf('agents/github-implementor.md', 'color: purple\n', {}), null);
+});
+
+test('(k) sem config de model: instalação limpa não escreve linha model: em nenhum agent (nem menciona "model" no output)', async () => {
+  const dir = tmpDir('src-model-none-');
+  try {
+    writeCanonical(dir, { repo: { owner: 'a', name: 'b' } });
+    await withRoot(dir, async () => {
+      const r = await claudePlugin.run(ctx(dir));
+      assert.equal(r.ok, true);
+      assert.doesNotMatch(r.message, /model/i);
+      assert.ok(!r.details.some(d => /model/i.test(d)), 'nenhum detail deveria mencionar "model"');
+      const implContent = fsSync.readFileSync(nodePath.join(dir, '.claude', 'agents', 'github-implementor.md'), 'utf8');
+      assert.doesNotMatch(implContent, /^model:/m);
+    });
+  } finally { fsSync.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('(l) com agents.personas.<role>.model configurado + --overwrite: estampa model: logo após color:', async () => {
+  const dir = tmpDir('src-model-pin-');
+  try {
+    writeCanonical(dir, {
+      repo: { owner: 'a', name: 'b' },
+      agents: { personas: { implementor: { model: 'claude-opus-4-5-20260101' } } },
+    });
+    await withRoot(dir, async () => {
+      const r = await claudePlugin.run(ctx(dir, { overwrite: true }));
+      assert.equal(r.ok, true);
+      const implContent = fsSync.readFileSync(nodePath.join(dir, '.claude', 'agents', 'github-implementor.md'), 'utf8');
+      assert.match(implContent, /^color: purple\nmodel: claude-opus-4-5-20260101$/m);
+    });
+  } finally { fsSync.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('(m) model divergente da config é reportado mesmo sem --overwrite', async () => {
+  const dir = tmpDir('src-model-drift-');
+  try {
+    writeCanonical(dir, { repo: { owner: 'a', name: 'b' } });
+    await withRoot(dir, async () => {
+      await claudePlugin.run(ctx(dir)); // instala sem pin
+      // Reconfigura o projeto para pedir um pin — reinstalação SEM --overwrite
+      // deve reportar a divergência (instalado sem pin → config pede pin).
+      writeCanonical(dir, {
+        repo: { owner: 'a', name: 'b' },
+        agents: { personas: { implementor: { model: 'claude-opus-4-5-20260101' } } },
+      });
+      invalidateManageConfig();
+      const r2 = await claudePlugin.run(ctx(dir));
+      assert.equal(r2.ok, true);
+      assert.ok(
+        r2.details.some(d => d.includes('model divergente da config') && d.includes('github-implementor.md')),
+        'esperava detail de model divergente citando github-implementor.md',
+      );
+      assert.match(r2.fix_hint, /model divergente da config/);
+    });
+  } finally { fsSync.rmSync(dir, { recursive: true, force: true }); }
 });
