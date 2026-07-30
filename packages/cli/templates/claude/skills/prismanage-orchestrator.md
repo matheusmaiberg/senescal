@@ -46,6 +46,11 @@ Princípios de arquitetura que toda issue-playbook precisa impor e o revisor blo
 9. **PR**: `prismanage github sync pr "<substring>"`
 10. **Revisar**: `pr-reviewer` → `needs_fixes` volta ao implementador (máx. 2 ciclos; 3ª falha → planner re-especifica); `reject` → planner
 11. **Done**: `prismanage github sync done "<substring>"`
+12. **(Opcional, não-bloqueante)**: Depois de `sync done` retornar sucesso, você PODE invocar o
+    agent `analista` para rodar o protocolo de meta-análise já documentado em
+    `.prismanage/falhas.md` sobre o ciclo que acabou de mergear. Isto NUNCA bloqueia nem
+    reverte o merge — é estritamente aditivo, best-effort. Se pular este passo, nada quebra;
+    é um refinamento de qualidade, não um gate.
 
 > Antes de `done`, peça confirmação humana a menos que o usuário tenha autorizado merge autônomo.
 
