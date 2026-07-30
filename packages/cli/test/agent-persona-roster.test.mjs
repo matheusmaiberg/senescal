@@ -195,7 +195,7 @@ test('roster: sem filtro, lista ACTORS default + ROSTER (AP-003: inclui papéis 
       const result = await rosterPlugin.run(ctxWith());
       const roles = result.roster.map((r) => r.role).sort();
       assert.deepEqual(roles, [
-        'humano', 'implementor', 'orquestrador', 'pr-reviewer',
+        'analista', 'humano', 'implementor', 'orquestrador', 'pr-reviewer',
         'quality-gate', 'spec-planner', 'test-author',
       ]);
       assert.ok(result.roster.every((r) => r.has_persona === false));

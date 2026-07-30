@@ -78,6 +78,13 @@ export const DEFAULT_ROLE_SPECS = Object.freeze({
     kind: 'gate',
     // model ausente: papel nunca existiu em ACTORS.
   }),
+  'analista': Object.freeze({
+    color: 'yellow',
+    claudeAgent: 'analista',
+    kind: 'llm',
+    model: null,
+    view: Object.freeze({ order: Object.freeze(['body', 'reviews', 'journal']), tail: Object.freeze({ journal: 10 }) }),
+  }),
   'humano': Object.freeze({
     // color ausente: papel não existe em ROSTER.
     claudeAgent: null,

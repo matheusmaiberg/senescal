@@ -20,12 +20,13 @@ test('ACTORS: contém todos os papéis esperados', () => {
   assert.ok('humano'       in ACTORS);
 });
 
-test('ACTORS: contém exatamente as 6 chaves esperadas (test-author ativado no TG-01; sem quality-gate)', () => {
+test('ACTORS: contém exatamente as 7 chaves esperadas (test-author/analista ativados no TG-01; sem quality-gate)', () => {
   assert.deepEqual(
     Object.keys(ACTORS).sort(),
-    ['humano', 'implementor', 'orquestrador', 'pr-reviewer', 'spec-planner', 'test-author'].sort(),
+    ['humano', 'implementor', 'orquestrador', 'pr-reviewer', 'spec-planner', 'test-author', 'analista'].sort(),
   );
   assert.ok('test-author'  in ACTORS, 'test-author agora existe em ACTORS (model: null, TG-01)');
+  assert.ok('analista'     in ACTORS, 'analista agora existe em ACTORS (model: null, TG-01)');
   assert.ok(!('quality-gate' in ACTORS), 'quality-gate nunca existiu em ACTORS');
 });
 
@@ -36,6 +37,7 @@ test('ACTORS: nenhum papel pina modelo (todos null → herda a sessão)', () => 
   assert.equal(ACTORS['orquestrador'], null);
   assert.equal(ACTORS['humano'],       null);
   assert.equal(ACTORS['test-author'],  null);
+  assert.equal(ACTORS['analista'],     null);
 });
 
 test('ACTORS: é imutável (Object.freeze)', () => {
