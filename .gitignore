@@ -50,5 +50,9 @@ worktrees/
 # (Já casaria com `*.log`; explícito aqui para intenção e simetria com os demais.)
 .prismanage/git-gh-cru.log
 
+# ide-worktree.json (#300): marker runtime da worktree IDE (worktrees/ide).
+# Puro state local (path/branch da worktree que o VS Code abre); nunca versionado.
+.prismanage/ide-worktree.json
+
 # Secrets locais (nunca commitar)
 .env
