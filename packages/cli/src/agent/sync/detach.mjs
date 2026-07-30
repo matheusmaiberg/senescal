@@ -67,6 +67,7 @@ export default {
         message: `Dir principal já está detached no topo de ${intb} (${intSha.slice(0, 8)}).`,
         details: [`${intb} livre — merges de agente avançam sem 'pending'.`],
         sha: intSha,
+        changed: false,
       };
     }
 
@@ -91,6 +92,7 @@ export default {
             : `Atualmente na branch ${intb} (checked-out — segurando o ref).`,
           `${intb} ficaria livre para os merges de agente avançarem sem 'pending'.`,
         ],
+        changed: false,
       };
     }
 
@@ -113,6 +115,7 @@ export default {
         `Após um merge de agente, re-rode "prismanage agent sync detach" para atualizar esta árvore.`,
       ],
       sha: intSha,
+      changed: true,
     };
   },
 };

@@ -32,7 +32,7 @@ import { git } from '#lib/git';
 const PKG_ROOT = dirname(dirname(dirname(dirname(fileURLToPath(import.meta.url)))));
 const HOOKS_PATH = join(PKG_ROOT, 'hooks');
 
-const ACTIVE_HOOKS = ['pre-commit', 'pre-push', 'commit-msg', 'post-commit'];
+export const ACTIVE_HOOKS = ['pre-commit', 'pre-push', 'commit-msg', 'post-commit', 'post-merge'];
 
 export default {
   name: 'setup-run-hooks',
