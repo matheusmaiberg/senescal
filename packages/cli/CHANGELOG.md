@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Features
+
+- **agent-pipeline**: papel `test-author` (TDD) + `github check test-lock` — contrato de
+  teste travado, opt-in via seção `## TDD` na issue (#274)
+
 ## v0.9.0 — 2026-07-07
 
 ### Features

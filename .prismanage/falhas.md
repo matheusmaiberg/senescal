@@ -321,3 +321,10 @@ _Mantidos como histórico (append-only) — cada um confirmado corrigido por lei
 - Fix: root.mjs deveria preferir a deteccao por cwd (git rev-parse --show-toplevel / git worktree list) sobre PRISMANAGE_ROOT quando cwd claramente esta dentro de uma worktree secundaria registrada — ou todo spawn interno (sh/git/ghCli) deveria dar scrub de PRISMANAGE_ROOT por padrao, nao so o hook post-merge (fix pontual do PR #265). Precisa de investigacao de escopo antes de mexer — root.mjs e fundacional.
 - Casa: #267
 - Verificado: não
+
+### [P2] changelog-crlf-lf-mix-diff-noise — CHANGELOG.md mistura CRLF/LF no blob historico — qualquer edicao gera diff de arquivo inteiro
+- Onde: packages/cli/CHANGELOG.md:1-483
+- Sintoma: git diff/git status marca o arquivo inteiro como modificado mesmo restaurando bytes identicos ao HEAD anterior (confirmado via git show HEAD~1:arquivo > arquivo + git status ainda mostra M); causa: blob commitado historicamente com CRLF embutido (434 linhas) misturado com LF (49 linhas), e core.autocrlf=true (gitconfig global do Git for Windows) normaliza so o lado working-tree na comparacao, nunca o blob armazenado
+- Fix: normalizar o arquivo inteiro para um unico EOL (LF, batendo com o autocrlf=true) em um commit dedicado de 'chore(cli): normaliza EOL do CHANGELOG.md', separado de qualquer mudanca de conteudo, para nao poluir PRs futuros
+- Casa: 277
+- Verificado: não

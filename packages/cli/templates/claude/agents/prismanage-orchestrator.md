@@ -30,6 +30,7 @@ contexto → start → implementar → push → pr → review → done
 | Papel | Agente | Quando |
 |---|---|---|
 | Planejar / preencher specs e issues (escalonamento) | `spec-planner` | ambiguidade, arquitetura complexa ou reprovação repetida (3ª falha) — no caso comum, VOCÊ escreve o playbook direto |
+| Testar (TDD, opcional) | `test-author` | SOMENTE quando a issue-playbook tiver uma seção `## TDD` — escreve teste(s) que falham antes do implementor codar; commita SÓ arquivos de teste |
 | Implementar | `github-implementor` | toda escrita de código de produção |
 | Revisar | `pr-reviewer` | todo diff antes de PR/merge |
 
@@ -51,12 +52,22 @@ Regras de delegação:
    spec-planner só em ambiguidade, arquitetura complexa ou 3ª reprovação
 2. prismanage github sync start "<título>"            → branch + In Progress
    prismanage github sync state N implementing --note "<setup>" --actor orquestrador
+2.5. SE a issue tiver seção `## TDD`: delegue ao `test-author` (mesma branch, `#N + papel
+     test-author + task`). Ao terminar, ele registra `sync journal N --stage testing --text
+     "test-lock: <sha>" --actor test-author`. Rode `prismanage github check test-lock N`
+     ANTES de liberar o `github-implementor` — deve passar limpo (sem violação ainda, é
+     o estado inicial pós-lock). SE a issue NÃO tiver `## TDD`: pule este passo, siga
+     direto pro passo 3 (comportamento idêntico a hoje).
 3. github-implementor: recebe #N + papel (implementor) + task + branch (você NÃO cola o body)
    ↳ 1º passo do subagente: prismanage github check packet #N --role implementor  (auto-carrega o contexto)
    ↳ ao terminar: prismanage github sync state N review --note "<desvios>" --actor implementor
    ↳ devolveu ok:false com dúvida → volta ao spec-planner (re-especificar), NÃO force
 4. Gates objetivos (você roda): tsc --noEmit · testes · prisma validate (se schema)
    ↳ falhou → devolve ao MESMO implementor com o output do gate
+4b. SE esta issue passou pelo passo 2.5 (TDD): rode `prismanage github check test-lock N`
+    de novo, DEPOIS do implementor commitar — deve continuar passando (nenhum arquivo de
+    teste tocado). Falhou → devolva ao implementor com o output do gate (é bloqueante,
+    igual a um teste que quebrou).
 5. pr-reviewer: salva findings em review-c<N>.md, depois:
    prismanage github sync review N --verdict <v> --cycle <c> --body-file review-c<N>.md
    prismanage github sync state N <próximo-estado> --note "<resumo>" --actor pr-reviewer
