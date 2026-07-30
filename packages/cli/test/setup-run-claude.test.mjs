@@ -261,10 +261,10 @@ test('(f) --vscode provisiona perfis e atalhos do VS Code (sem segredos)', async
       assert.equal(r.ok, true);
       const settings = JSON.parse(fsSync.readFileSync(nodePath.join(appDataDir, 'Code', 'User', 'settings.json'), 'utf8'));
       const keybindings = JSON.parse(fsSync.readFileSync(nodePath.join(appDataDir, 'Code', 'User', 'keybindings.json'), 'utf8'));
-      assert.ok('Git Bash - Claude (Z.AI)' in settings['terminal.integrated.profiles.windows']);
-      assert.ok('Git Bash - Claude (Kimi)' in settings['terminal.integrated.profiles.windows']);
-      assert.ok(keybindings.some(b => b.key === 'ctrl+shift+alt+2'));
-      assert.ok(keybindings.some(b => b.key === 'ctrl+shift+alt+8'));
+      assert.ok('(Z.AI)' in settings['terminal.integrated.profiles.windows']);
+      assert.ok('(Kimi)' in settings['terminal.integrated.profiles.windows']);
+      assert.ok(keybindings.some(b => b.key === 'ctrl+shift+2'));
+      assert.ok(keybindings.some(b => b.key === 'ctrl+shift+1'));
       // Nenhum segredo deve aparecer nos arquivos gerados.
       const settingsText = fsSync.readFileSync(nodePath.join(appDataDir, 'Code', 'User', 'settings.json'), 'utf8');
       assert.ok(!settingsText.includes('c4c1db31640a42c3ad3870b6208c4658.kwFfPhAllToABPf2'));
