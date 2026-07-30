@@ -269,6 +269,27 @@ export function requireDetachedMain(ctx, { force = false } = {}) {
 }
 
 /**
+ * Sonda CANÔNICA (MFX-007) do attachment do working dir PRINCIPAL. Pura sobre
+ * listWorktrees (1ª entrada = principal) — nenhum spawn/disco novo. Não
+ * duplicar esta lógica: requireDetachedMain e session.mjs computam sinais
+ * sobrepostos hoje; a consolidação sobre este helper fica para depois.
+ * @param {object} ctx
+ * @returns {{ known: boolean, attached: boolean, branch: string|null, holdsIntegration: boolean }}
+ */
+export function mainDirAttachment(ctx) {
+  const main = listWorktrees(ctx)[0];
+  if (!main) return { known: false, attached: false, branch: null, holdsIntegration: false };
+  const intb = agentConfig(ctx).integrationBranch;
+  const attached = !main.detached && !!main.branch;
+  return {
+    known: true,
+    attached,
+    branch: attached ? main.branch : null,
+    holdsIntegration: attached && main.branch === intb,
+  };
+}
+
+/**
  * Reconcilia worktrees (fonte da verdade) + registry (metadata) numa lista de
  * agentes. Worktree com branch `agent/*` vira agente; entrada de registry sem
  * worktree vira agente "órfão" (limpável).
