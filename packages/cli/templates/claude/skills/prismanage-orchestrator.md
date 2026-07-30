@@ -55,8 +55,18 @@ quebrada, teste pré-existente falho, comando prismanage com resultado errado)
 NUNCA vira fix ad-hoc nem justifica tocar em outra worktree. O subagente
 registra com `prismanage tools make flaw --sev <P0|P1|P2|surface> --slug <s>
 --titulo "..." --onde "arquivo:linha" --sintoma "..." --fix "..." --casa
-<#issue-atual>` (`.prismanage/falhas.md`, dedup por slug) e segue o fluxo
-normal da SUA issue.
+<#issue-atual> --origem <cru-direto|handoff-humano|resultado-errado>`
+(`.prismanage/falhas.md`, dedup por slug) e segue o fluxo normal da SUA issue.
+
+**Caso específico — sugerir `!` ao humano NÃO é workaround normal:** se você
+(ou o subagente) está prestes a escrever "digite `! <comando>`" pro usuário
+rodar um `git`/`gh` cru — isso é o MESMO tipo de buraco de um comando cru
+rodado direto pela IA (`pretool-prismanage-lock.mjs` teria travado/logado se
+você tivesse rodado via Bash), só que invisível: passa por FORA do Bash tool,
+nenhum hook vê, não entra em `.prismanage/git-gh-cru.log`. Acontece o tempo
+todo com `gh` (comentar PR, ver run de Actions, etc.). **Registre a falha NO
+MESMO TURNO** em que sugerir o `!` — com `--origem handoff-humano` — em vez de
+adiar pro fim da issue (não vai sobrar rastro nenhum pra reler depois).
 
 ## No Claude Code
 

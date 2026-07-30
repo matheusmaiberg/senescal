@@ -19,6 +19,7 @@ import flawCmd, {
   hasFlawSlug,
   entryFromFlags,
   flagStr,
+  DEFAULT_HEADER,
 } from '../src/tools/make/flaw.mjs';
 
 const noopLog = { info() {}, warn() {}, error() {}, success() {}, debug() {} };
@@ -72,6 +73,33 @@ test('renderFlawEntry: bloco canônico byte-exato', () => {
   );
 });
 
+test('renderFlawEntry: origem ausente não gera linha (entradas antigas ficam byte-idênticas)', () => {
+  const out = renderFlawEntry({
+    sev: 'P0', slug: 'foo-bar', titulo: 'Título',
+    onde: 'a.mjs:10', sintoma: 'quebra', fix: 'consertar',
+    casa: '#1', origem: '', verificado: 'não',
+  });
+  assert.ok(!out.includes('Origem'));
+});
+
+test('renderFlawEntry: origem presente vira linha logo após o heading', () => {
+  const out = renderFlawEntry({
+    sev: 'P1', slug: 'foo-bar', titulo: 'Título',
+    onde: 'a.mjs:10', sintoma: 'quebra', fix: 'consertar',
+    casa: '#1', origem: 'handoff-humano', verificado: 'não',
+  });
+  assert.equal(
+    out,
+    '### [P1] foo-bar — Título\n' +
+    '- Origem: handoff-humano\n' +
+    '- Onde: a.mjs:10\n' +
+    '- Sintoma: quebra\n' +
+    '- Fix: consertar\n' +
+    '- Casa: #1\n' +
+    '- Verificado: não\n',
+  );
+});
+
 test('flagStr: boolean/ausente vira "" (= faltando); número vira string', () => {
   assert.equal(flagStr(true), '');
   assert.equal(flagStr(false), '');
@@ -116,6 +144,21 @@ test('validateFlaw: slug inválido e sev inválida são reprovados', () => {
   assert.equal(good.ok, true);
 });
 
+test('validateFlaw: origem é opcional — ausente passa, valor fora do enum reprova', () => {
+  const semOrigem = validateFlaw({ ...FULL, sev: 'P0', verificado: 'não' });
+  assert.equal(semOrigem.ok, true);
+
+  const origemInvalida = validateFlaw({ ...FULL, sev: 'P0', origem: 'chute', verificado: 'não' });
+  assert.equal(origemInvalida.ok, false);
+  assert.match(origemInvalida.message, /origem inválida/);
+  assert.match(origemInvalida.fix_hint, /handoff-humano/);
+
+  for (const origem of ['cru-direto', 'handoff-humano', 'resultado-errado']) {
+    const r = validateFlaw({ ...FULL, sev: 'P0', origem, verificado: 'não' });
+    assert.equal(r.ok, true, `origem "${origem}" deveria ser válida`);
+  }
+});
+
 test('entryFromFlags: apelidos EN, normalização de sev e default de verificado', () => {
   const e = entryFromFlags({
     severity: 'p1', slug: 's', title: 'T', where: 'a:1',
@@ -131,6 +174,20 @@ test('entryFromFlags: apelidos EN, normalização de sev e default de verificado
   const e2 = entryFromFlags({ titulo: 'PT', title: 'EN', sev: 'surface' });
   assert.equal(e2.titulo, 'PT');
   assert.equal(e2.sev, 'surface');
+  // origem ausente -> '' (não força default; distinto de sev, que default P2)
+  assert.equal(e.origem, '');
+});
+
+test('entryFromFlags: origem aceita alias EN (origin) e normaliza para lowercase', () => {
+  const e = entryFromFlags({ ...FULL, origem: 'HANDOFF-HUMANO' });
+  assert.equal(e.origem, 'handoff-humano');
+
+  const e2 = entryFromFlags({ ...FULL, origin: 'cru-direto' });
+  assert.equal(e2.origem, 'cru-direto');
+
+  // pt-BR tem precedência sobre o alias EN quando ambos existem
+  const e3 = entryFromFlags({ ...FULL, origem: 'resultado-errado', origin: 'cru-direto' });
+  assert.equal(e3.origem, 'resultado-errado');
 });
 
 // ─── run() end-to-end ─────────────────────────────────────────────────────────
@@ -146,6 +203,36 @@ test('run(): appenda entrada bem-formada em .prismanage/falhas.md', async () => 
   assert.match(content, /- Onde: done\.mjs:126-137/);
   assert.match(content, /- Verificado: sim · v 2026-07-19/);
   assert.equal(countSlug(content, 'sync-done-so-aceita-pr'), 1);
+});
+
+test('run(): arquivo novo ganha o header canônico (bootstrap automático — portável entre repos)', async () => {
+  const root = tmpRoot();
+  const res = await flawCmd.run(makeCtx(root, { ...FULL, sev: 'P0' }));
+  assert.equal(res.ok, true);
+
+  const content = readFalhas(root);
+  assert.ok(content.startsWith(DEFAULT_HEADER));
+  assert.match(content, /--origem/); // header explica o campo
+});
+
+test('run(): 2ª entrada NÃO reescreve o header (só a 1ª escrita faz bootstrap)', async () => {
+  const root = tmpRoot();
+  await flawCmd.run(makeCtx(root, { ...FULL, slug: 'primeiro', sev: 'P0' }));
+  await flawCmd.run(makeCtx(root, { ...FULL, slug: 'segundo', sev: 'P1' }));
+
+  const content = readFalhas(root);
+  // header aparece exatamente 1 vez (o título do inventário é a âncora mais simples)
+  const headerTitle = '# Falhas do prismanage';
+  const occurrences = content.split(headerTitle).length - 1;
+  assert.equal(occurrences, 1);
+});
+
+test('run(): --dry-run em arquivo inexistente avisa que o header será criado', async () => {
+  const root = tmpRoot();
+  const res = await flawCmd.run(makeCtx(root, { ...FULL, sev: 'P0' }, { dryRun: true }));
+  assert.equal(res.ok, true);
+  assert.ok(res.details.some((d) => d.includes('header canônico')));
+  assert.equal(readFalhas(root), ''); // dry-run continua sem gravar nada
 });
 
 test('run(): dedup por slug — segundo append NÃO duplica (idempotente)', async () => {
@@ -188,6 +275,25 @@ test('run(): separa entradas por linha em branco quando o arquivo já tem conte�
   assert.match(content, /\n\n### \[P1\] segundo-slug /);
   assert.equal(countSlug(content, 'primeiro-slug'), 1);
   assert.equal(countSlug(content, 'segundo-slug'), 1);
+});
+
+test('run(): --origem handoff-humano grava a linha Origem; entrada sem --origem não a tem', async () => {
+  const root = tmpRoot();
+  await flawCmd.run(makeCtx(root, { ...FULL, slug: 'sem-origem', sev: 'P2' }));
+  await flawCmd.run(makeCtx(root, { ...FULL, slug: 'com-origem', sev: 'P1', origem: 'handoff-humano' }));
+
+  const content = readFalhas(root);
+  const semOrigemBlock = content.split('### [P1] com-origem')[0];
+  assert.ok(!semOrigemBlock.includes('- Origem:'));
+  assert.match(content, /### \[P1\] com-origem[^\n]*\n- Origem: handoff-humano\n/);
+});
+
+test('run(): --origem inválida → ok:false, sem gravar', async () => {
+  const root = tmpRoot();
+  const res = await flawCmd.run(makeCtx(root, { ...FULL, sev: 'P0', origem: 'nao-existe' }));
+  assert.equal(res.ok, false);
+  assert.match(res.message, /origem inválida/);
+  assert.equal(readFalhas(root), '');
 });
 
 test('run(): campos obrigatórios ausentes → ok:false com fix_hint, sem gravar', async () => {

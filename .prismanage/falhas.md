@@ -5,24 +5,47 @@
 > prismanage que deu **resultado errado**. Métrica: se o lock hook bloqueia git/gh cru e
 > não existe equivalente prismanage, é hole comprovado.
 
+## Origem — 3 categorias (campo `--origem`, opcional em entradas antigas)
+
+1. **`cru-direto`** — o agente rodou git/gh cru ele mesmo via Bash. O hook
+   `pretool-prismanage-lock.mjs` OBSERVA isso e grava em `.prismanage/git-gh-cru.log` —
+   tem rastro determinístico, é o caso "fácil".
+2. **`handoff-humano`** — o agente pediu para o HUMANO rodar via `! <comando>` (ou colar
+   manualmente) em vez de rodar ele mesmo. **Este é o caso perigoso**: passa por FORA do
+   Bash tool, nenhum hook o vê, não entra no `git-gh-cru.log` — só existe registro se o
+   próprio agente chamar `make flaw` NA HORA. Acontece o tempo todo com `gh` (comentar PR,
+   ver logs de Actions, etc.) e a IA tende a tratar isso como workaround normal em vez de
+   reconhecer que é exatamente o mesmo tipo de buraco do cru-direto, só que invisível.
+   **Regra:** sempre que sugerir `!` para git/gh ao usuário, registre a falha no mesmo
+   turno — não adie para o fim da issue (não tem log pra reler depois).
+3. **`resultado-errado`** — um comando `prismanage` existente devolveu resultado incorreto
+   (não é ausência de comando, é bug no wrapper).
+
 ## Protocolo de análise — rodar no FIM da issue, ANTES do /clear
 Subagente executa (idempotente):
-1. **Fonte:** lê `.prismanage/git-gh-cru.log` (git/gh cru que o lock hook observou nesta sessão).
-   _Até o log existir: revise a própria sessão._ Cada linha sem equivalente prismanage = 1 hole.
-2. Soma comandos prismanage que erraram / deram resultado errado / exigiram workaround.
-3. **Dedup por `<slug>`** contra as entradas abaixo — já existe → pula.
-4. Cada achado NOVO → roda o comando de append.
-5. Nada novo → não faz nada.
+1. **Fonte:** lê `.prismanage/git-gh-cru.log` (git/gh cru que o lock hook observou nesta
+   sessão → candidatos a `cru-direto`). _Até o log existir: revise a própria sessão._
+   Cada linha sem equivalente prismanage = 1 hole.
+2. Soma comandos prismanage que erraram / deram resultado errado / exigiram workaround
+   (`resultado-errado`).
+3. Revisa a PRÓPRIA conversa em busca de sugestões `! <comando>` que a IA tenha feito ao
+   usuário (`handoff-humano`) — isso NÃO aparece no log, só existe se já foi registrado na
+   hora; este passo é uma rede de segurança para o que escapou do registro imediato.
+4. **Dedup por `<slug>`** contra as entradas abaixo — já existe → pula.
+5. Cada achado NOVO → roda o comando de append.
+6. Nada novo → não faz nada.
 
 ## Comando de append (o que o subagente roda)
 Use o plugin — dedup por slug embutido (PR #193):
 
     prismanage tools make flaw --sev P1 --slug <slug> --titulo "..." \
+      --origem cru-direto|handoff-humano|resultado-errado \
       --onde "arquivo:linha" --sintoma "..." --fix "..." --casa app-layer/f1 --verificado "sim · <fonte>"
 
 Formato da entrada gerada:
 
     ### [P0|P1|P2] <slug> — <título>
+    - Origem: <cru-direto|handoff-humano|resultado-errado>   (opcional — ausente em entradas pré-existentes)
     - Onde: <arquivo:linha>
     - Sintoma: <resultado errado / hole>
     - Fix: <correção>

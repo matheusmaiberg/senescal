@@ -3,10 +3,28 @@
  *
  * Comando: prismanage tools make flaw --slug <s> --titulo <t> --onde <a:l> \
  *            --sintoma <s> --fix <f> --casa <#N> [--sev P0|P1|P2|surface] \
+ *            [--origem cru-direto|handoff-humano|resultado-errado] \
  *            [--verificado "sim · fonte/data"] [--force] [--dry-run]
  *
  * Substitui o `cat >> .prismanage/falhas.md` cru documentado no topo do próprio
  * inventário: valida o formato canônico, dedup por <slug> e é idempotente.
+ *
+ * `--origem` (opcional, sem default forçado): classifica a NATUREZA do buraco,
+ * não a gravidade (isso já é `--sev`). Três valores reconhecidos:
+ *
+ *   - cru-direto:       o próprio agente rodou git/gh cru via Bash — o hook
+ *                       `pretool-prismanage-lock.mjs` OBSERVA isso e grava em
+ *                       `.prismanage/git-gh-cru.log` (rastro determinístico).
+ *   - handoff-humano:   o agente pediu para o HUMANO rodar via `! <comando>`
+ *                       (ou colar manualmente) em vez de rodar ele mesmo. Este
+ *                       caso é MAIS perigoso que cru-direto: passa por FORA do
+ *                       Bash tool, então nenhum hook o vê — só existe registro
+ *                       se o próprio agente chamar `make flaw` na hora. Comum
+ *                       com `gh` (auth interativo, mas também usado às vezes
+ *                       como atalho pra escapar do lock hook) — tratar isso
+ *                       como "normal" é o próprio buraco não estar coberto.
+ *   - resultado-errado: um comando `prismanage` existente devolveu resultado
+ *                       incorreto (não é ausência de comando, é bug no wrapper).
  *
  * Nota de rota: `make` é a action válida do file-system routing (ver
  * _engine/actions.mjs). A ação semântica é "criar uma entrada de falha" — irmã
@@ -28,7 +46,30 @@ import { withFileLock } from '#lib/file-lock';
 
 const EMDASH = '—'; // — separador slug↔título no heading canônico
 const VALID_SEV = new Set(['P0', 'P1', 'P2', 'surface']);
+const VALID_ORIGEM = new Set(['cru-direto', 'handoff-humano', 'resultado-errado']);
 const REQUIRED = ['slug', 'titulo', 'onde', 'sintoma', 'fix', 'casa'];
+
+/**
+ * Header canônico escrito UMA vez, quando `falhas.md` ainda não existe neste
+ * repositório (bootstrap automático — portável: qualquer repo que rode este
+ * comando ganha a explicação de `--origem` sem depender de alguém copiar o
+ * texto à mão de outro repo). Escritas subsequentes NUNCA reescrevem o header
+ * (só a 1ª, ver run() abaixo).
+ */
+export const DEFAULT_HEADER =
+  '# Falhas do prismanage — inventário (append-only)\n\n' +
+  '> Cada entrada é um comando que um agente precisou rodar cru (git/gh direto ou\n' +
+  '> pedido ao humano via `!`) por falta de equivalente `prismanage`, ou um comando\n' +
+  '> `prismanage` que devolveu resultado errado.\n\n' +
+  '## Origem (`--origem`, opcional)\n\n' +
+  '- cru-direto: agente rodou git/gh cru via Bash (rastro determinístico em `.prismanage/git-gh-cru.log`).\n' +
+  '- handoff-humano: agente pediu pro HUMANO rodar via `! <comando>` em vez de rodar ele mesmo —\n' +
+  '  passa por FORA do Bash tool, nenhum hook vê, não entra no log. Registre na hora, não dá pra reler depois.\n' +
+  '- resultado-errado: um comando `prismanage` existente devolveu resultado incorreto.\n\n' +
+  '## Comando de append\n\n' +
+  '    prismanage tools make flaw --sev <P0|P1|P2|surface> --slug <s> --titulo "..." \\\n' +
+  '      --origem <cru-direto|handoff-humano|resultado-errado> \\\n' +
+  '      --onde "arquivo:linha" --sintoma "..." --fix "..." --casa "<#issue>"\n';
 
 /**
  * @typedef {Object} FlawEntry
@@ -39,6 +80,7 @@ const REQUIRED = ['slug', 'titulo', 'onde', 'sintoma', 'fix', 'casa'];
  * @property {string} sintoma    Sintoma / hole
  * @property {string} fix        Correção proposta
  * @property {string} casa       Onde "mora" — #issue / milestone
+ * @property {string} [origem]  Natureza do buraco — cru-direto | handoff-humano | resultado-errado (opcional; sem valor = não classificado, entradas antigas)
  * @property {string} verificado Estado de verificação — "sim|não · fonte/data"
  */
 
@@ -101,6 +143,14 @@ export function validateFlaw(entry) {
       fix_hint: `--sev deve ser: ${[...VALID_SEV].join(' | ')}`,
     };
   }
+  // origem é OPCIONAL (entradas antigas não a têm) — só valida quando informada.
+  if (entry.origem && !VALID_ORIGEM.has(entry.origem)) {
+    return {
+      ok: false,
+      message: `origem inválida: "${entry.origem}"`,
+      fix_hint: `--origem deve ser: ${[...VALID_ORIGEM].join(' | ')}`,
+    };
+  }
   return { ok: true };
 }
 
@@ -110,8 +160,10 @@ export function validateFlaw(entry) {
  * @returns {string}
  */
 export function renderFlawEntry(entry) {
+  const origemLine = entry.origem ? `- Origem: ${entry.origem}\n` : '';
   return (
     `### [${entry.sev}] ${entry.slug} ${EMDASH} ${entry.titulo}\n` +
+    origemLine +
     `- Onde: ${entry.onde}\n` +
     `- Sintoma: ${entry.sintoma}\n` +
     `- Fix: ${entry.fix}\n` +
@@ -127,6 +179,12 @@ function normalizeSev(raw) {
   if (/^p[012]$/i.test(s)) return s.toUpperCase();
   if (/^surface$/i.test(s)) return 'surface';
   return s; // deixa validateFlaw reprovar valores fora do conjunto
+}
+
+/** Normaliza origem (lowercase) — SEM default forçado; ausente fica '' (opcional). */
+function normalizeOrigem(raw) {
+  const s = flagStr(raw);
+  return s ? s.toLowerCase() : '';
 }
 
 /** Monta a FlawEntry a partir das flags (aceita apelidos pt-BR e EN). */
@@ -146,6 +204,7 @@ export function entryFromFlags(flags = {}) {
     sintoma:    pick('sintoma', 'symptom'),
     fix:        pick('fix'),
     casa:       pick('casa', 'home'),
+    origem:     normalizeOrigem(flags.origem ?? flags.origin),
     verificado: pick('verificado', 'verified') || 'não',
   };
 }
@@ -160,6 +219,9 @@ export default {
   usage: [
     'prismanage tools make flaw --slug s --titulo "t" --onde a.mjs:12 --sintoma "s" --fix "f" --casa "#180"',
     'prismanage tools make flaw --slug s ... --sev P0 --verificado "sim · verificador 2026-07-19"',
+    'prismanage tools make flaw --slug s ... --origem handoff-humano   # IA pediu pro humano rodar via ! — bypassa o lock hook, registre na hora',
+    'prismanage tools make flaw --slug s ... --origem cru-direto        # agente rodou git/gh cru via Bash (já visto em git-gh-cru.log)',
+    'prismanage tools make flaw --slug s ... --origem resultado-errado  # comando prismanage existente devolveu resultado incorreto',
     'prismanage tools make flaw --slug s ... --force   # reescreve mesmo se o slug já existe',
     'prismanage tools make flaw --slug s ... --dry-run # imprime o bloco sem gravar',
   ],
@@ -183,6 +245,7 @@ export default {
     // lock, ver abaixo, pra fechar o TOCTOU entre dedup-check e append).
     const previewExisting = existsSync(file) ? readFileSync(file, 'utf8') : '';
     const previewDuplicate = hasFlawSlug(previewExisting, entry.slug);
+    const previewIsNewFile = previewExisting.length === 0;
     const block = renderFlawEntry(entry);
 
     if (dryRun) {
@@ -190,7 +253,11 @@ export default {
         ok: true,
         result: 'dry-run',
         message: `dry-run: registraria [${entry.sev}] ${entry.slug}${previewDuplicate ? ' (--force sobre existente)' : ''}`,
-        details: [rel, ...block.trimEnd().split('\n')],
+        details: [
+          rel,
+          ...(previewIsNewFile ? ['(arquivo novo — header canônico será escrito antes da 1ª entrada)'] : []),
+          ...block.trimEnd().split('\n'),
+        ],
       };
     }
 
@@ -208,13 +275,16 @@ export default {
           };
         }
 
+        const isNewFile = existing.length === 0;
+        // Header canônico só na 1ª escrita (bootstrap) — nunca reescrito depois.
+        const header = isNewFile ? DEFAULT_HEADER + '\n' : '';
         // Separador: garante uma linha em branco antes do bloco (estilo do inventário).
-        const sep = existing.length === 0
+        const sep = isNewFile
           ? ''
           : existing.endsWith('\n\n') ? '' : existing.endsWith('\n') ? '\n' : '\n\n';
 
         mkdirSync(dirname(file), { recursive: true });
-        appendFileSync(file, sep + block, 'utf8');
+        appendFileSync(file, header + sep + block, 'utf8');
 
         return {
           ok: true,
