@@ -63,6 +63,95 @@ export function canonicalAgentName(name) {
   return /^\d+$/.test(s) ? `issue-${s}` : name;
 }
 
+// ── Nomenclatura de worktree de issue (#327) ───────────────────────────────────
+// Padrão novo: `i<N>-<slug>` (ex.: `i305-multi-editor`). Slug extraído do
+// título da issue — primeiras 3-4 palavras significativas, lowercase, hífens,
+// sem caracteres especiais. Fallback: se o título for vazio/inválido, só `i<N>`.
+//
+// Backward-compat: worktrees antigas usam `issue-<N>` — os comandos de cleanup
+// (sync done, agent prune) reconhecem ambos padrões (`i<N>-*` e `issue-<N>`).
+
+/**
+ * Palavras vazias de significado que são descartadas do slug (stopwords).
+ * Lista pequena e intencional — crescem por demanda real, não por palpite.
+ */
+const SLUG_STOPWORDS = new Set([
+  'a', 'o', 'as', 'os', 'um', 'uma', 'de', 'da', 'do', 'das', 'dos',
+  'em', 'na', 'no', 'nas', 'nos', 'para', 'pra', 'pro', 'com', 'sem',
+  'e', 'ou', 'the', 'of', 'in', 'on', 'at', 'to', 'for', 'and', 'is',
+]);
+
+/**
+ * Extrai slug do título da issue: primeiras 4 palavras significativas,
+ * lowercase, hífens, sem caracteres especiais.
+ *
+ * Regras:
+ *   1. Remove prefixo de conventional commit (`feat(x):`, `refactor:`, etc.)
+ *   2. Remove separadores (—, –, :) que separam subtítulos
+ *   3. Remove parênteses/colchetes com conteúdo (detalhes)
+ *   4. Remove stopwords (artigos/preposições curtos)
+ *   5. Pega as primeiras 4 palavras restantes
+ *
+ * Pura — zero I/O, 100% testável.
+ * @param {string} title
+ * @returns {string} slug vazio se não houver palavras significativas
+ */
+export function extractTitleSlug(title) {
+  const t = String(title ?? '').trim();
+  if (!t) return '';
+
+  // Remove prefixo conventional commit: "feat(scope): ..." → "..."
+  let cleaned = t.replace(/^[a-z]+(\([^)]*\))?:\s*/i, '');
+  // Remove separadores comuns (—, –, :) que separam subtítulos
+  cleaned = cleaned.replace(/[—–:]/g, ' ');
+  // Remove parênteses e colchetes com conteúdo (detalhes entre parênteses)
+  cleaned = cleaned.replace(/[([][^)\]]*[)\]]/g, ' ');
+
+  const words = cleaned
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, '')
+    .split(/\s+/)
+    .filter((w) => w.length > 0 && !SLUG_STOPWORDS.has(w) && !/^\d+$/.test(w));
+
+  // Pega 4 palavras significativas (4 dá nomes curtos e legíveis)
+  return words.slice(0, 4).join('-');
+}
+
+/**
+ * Nome determinístico da worktree de uma issue (#327 — nomenclatura nova).
+ * Formato: `i<N>-<slug>` (ex.: `i305-multi-editor`).
+ *
+ * Fallback: se o título for vazio ou não produzir slug válido, usa só `i<N>`.
+ * Limita a 40 chars (evita nomes de worktree gigantes).
+ * Pura — testável sem rede.
+ * @param {number} issueNumber
+ * @param {string} [title]
+ * @returns {string}
+ */
+export function buildIssueWorktreeName(issueNumber, title) {
+  const slug = extractTitleSlug(title);
+  return slug ? `i${issueNumber}-${slug}`.slice(0, 40) : `i${issueNumber}`;
+}
+
+/**
+ * Verifica se um nome de worktree corresponde ao padrão de issue (novo ou legacy).
+ * Aceita: `i<N>-*` (novo) e `issue-<N>` (legacy).
+ * Retorna o número da issue se casar, null se não casar.
+ * Pura — testável sem I/O.
+ * @param {string} name
+ * @returns {number|null}
+ */
+export function parseIssueWorktreeName(name) {
+  const s = String(name ?? '').trim();
+  // Padrão novo: i<N>-* (i305-multi-editor)
+  const newMatch = s.match(/^i(\d+)(?:-.+)?$/);
+  if (newMatch) return Number(newMatch[1]);
+  // Padrão legacy: issue-<N>
+  const legacyMatch = s.match(/^issue-(\d+)$/);
+  if (legacyMatch) return Number(legacyMatch[1]);
+  return null;
+}
+
 // ── Caminhos ─────────────────────────────────────────────────────────────────
 
 /**
