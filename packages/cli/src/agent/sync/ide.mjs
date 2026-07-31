@@ -182,6 +182,37 @@ export default {
   async run(ctx) {
     const { log, args } = ctx;
     const { dryRun, flags } = args;
+
+    // ─── L4 Health Check (--check / --check --fix) ───────────────────────
+    if (flags.check) {
+      const { defaultGitPort, defaultFsPort } = await import('./ide-ports.mjs');
+      const { checkHealth, autoHeal } = await import('./ide-health.mjs');
+      const deps = {
+        gitPort: ctx._gitPort ?? defaultGitPort(),
+        fsPort: ctx._fsPort ?? defaultFsPort(),
+      };
+      const report = checkHealth(deps, ctx);
+
+      if (flags.fix) {
+        const healResult = autoHeal(deps, ctx, report.issues);
+        return {
+          ok: healResult.ok,
+          message: healResult.message,
+          health: report,
+          heal: healResult,
+        };
+      }
+
+      return {
+        ok: report.ok,
+        message: report.ok
+          ? 'Health check: worktree IDE íntegra'
+          : `Health check: ${report.issues.length} issue(s) detectado(s)`,
+        health: report,
+        fix_hint: report.ok ? undefined : 'Rode com --fix para corrigir issues fixáveis automaticamente',
+      };
+    }
+
     const cfg = agentConfig(ctx);
     const intb = cfg.integrationBranch;
     const wtPath = ideWorktreePath(ctx);
