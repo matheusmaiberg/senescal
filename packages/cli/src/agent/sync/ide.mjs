@@ -3,12 +3,12 @@
  * de master, para o usuário abrir no VS Code sem ver "detached HEAD" no dir
  * principal (modelo master-fixo).
  *
- * Comando: prismanage agent sync ide [--dry-run] [--workspace] [--force]
+ * Comando: prismanage agent sync ide [--dry-run] [--workspace] [--force] [--editor <name>]
  *
  * Fluxo:
  *   1. Cria/atualiza worktrees/ide com checkout da branch de integração (master)
- *   2. Registra em .prismanage/ide-worktree.json ({ path, branch }) — runtime, gitignored
- *   3. Imprime o path absoluto (para o usuário abrir no VS Code: `code <path>`)
+ *   2. Registra em .prismanage/ide-worktree.json ({ path, branch, editor? }) — runtime, gitignored
+ *   3. Abre o editor na worktree (--editor <name> → específico; sem flag → auto-detect)
  *   4. Se já existe e está em master: só imprime o path (refresh idempotente)
  *   5. Se já existe mas está atrás: faz pull/rebase (fast-forward)
  *   6. Se já existe em outra branch/detached: reposiciona em master (se árvore limpa)
@@ -25,6 +25,7 @@ import path from 'node:path';
 import { git, isDirty } from '#lib/git';
 import { agentConfig, worktreesRoot, mainWorktreePath } from '../lib/worktree.mjs';
 import { writeWorkspace } from './ide-workspace.mjs';
+import { openEditor, defaultProcessPort } from './ide-editor.mjs';
 import { detectPlatform, detectBashPath } from '#lib/vscode-profiles';
 
 /** Nome canônico da worktree IDE (reservado, não pode colidir com nome de agente). */
@@ -125,6 +126,53 @@ function maybeWriteWorkspace(result, flags) {
   };
 }
 
+/**
+ * Resolve o nome do editor para gravar no marker.
+ * Prioridade: flag --editor > editor já gravado no marker > null (auto-detect).
+ * @param {object} ctx
+ * @returns {string|null}
+ */
+function resolveEditorForMarker(ctx) {
+  const editorFlag = ctx.args.flags?.editor;
+  if (editorFlag && typeof editorFlag === "string" && editorFlag !== "true" && editorFlag !== "false") {
+    return editorFlag;
+  }
+  const existing = readIdeMarker(ctx);
+  return existing?.editor || null;
+}
+
+/**
+ * Escreve o marker IDE incluindo campo `editor` (se resolvido).
+ * @param {object} ctx
+ * @param {string} wtPath
+ * @param {string} branch
+ */
+function writeMarkerWithEditor(ctx, wtPath, branch) {
+  const editor = resolveEditorForMarker(ctx);
+  const data = { path: wtPath, branch };
+  if (editor) data.editor = editor;
+  writeIdeMarker(ctx, data);
+}
+
+/**
+ * Abre o editor na worktree após sucesso (não em dry-run).
+ * Anexa o resultado ao `result` e retorna o objeto modificado.
+ * @param {object} result
+ * @param {object} ctx
+ * @returns {object}
+ */
+function maybeOpenEditor(result, ctx) {
+  if (!result.ok || result.dry_run) return result;
+  const processPort = ctx._processPort ?? defaultProcessPort();
+  const editorName = resolveEditorForMarker(ctx);
+  const openResult = openEditor(result.path, editorName, processPort);
+  return {
+    ...result,
+    message: `${result.message} · ${openResult.message}`,
+    editor: openResult,
+  };
+}
+
 export default {
   name: 'agent-sync-ide',
   description: 'Cria/atualiza worktrees/ide em master (abrir no VS Code sem "detached HEAD")',
@@ -184,17 +232,16 @@ export default {
         }
 
         // Garante o marker (pode estar corrompido/ausente).
-        writeIdeMarker(ctx, { path: existingWt, branch: intb });
+        writeMarkerWithEditor(ctx, existingWt, intb);
 
-        return maybeWriteWorkspace({
+        return maybeOpenEditor(maybeWriteWorkspace({
           ok: true,
           message: `Worktree IDE pronta em ${existingWt} (branch ${intb})`,
           details: [
             behind > 0 ? 'Atualizada (fast-forward)' : `Já estava no topo de ${intb}`,
-            `Abrir no VS Code: code ${existingWt}`,
           ],
           path: existingWt, branch: intb, changed: false,
-        }, flags);
+        }, flags), ctx);
       }
 
       // Existe em outra branch/detached → reposicionar em master (se árvore limpa).
@@ -221,14 +268,14 @@ export default {
           fix_hint: `Verifique se ${intb} existe (git branch -a) e o estado da worktree.`,
         };
       }
-      writeIdeMarker(ctx, { path: existingWt, branch: intb });
+      writeMarkerWithEditor(ctx, existingWt, intb);
       log.info(`Worktree IDE reposicionada: ${currentBranch ?? 'detached'} → ${intb}`);
-      return maybeWriteWorkspace({
+      return maybeOpenEditor(maybeWriteWorkspace({
         ok: true,
         message: `Worktree IDE pronta em ${existingWt} (branch ${intb})`,
-        details: [`Reposicionada de "${currentBranch ?? 'detached'}" para ${intb}`, `Abrir no VS Code: code ${existingWt}`],
+        details: [`Reposicionada de "${currentBranch ?? 'detached'}" para ${intb}`],
         path: existingWt, branch: intb, changed: true,
-      }, flags);
+      }, flags), ctx);
     }
 
     // --- Worktree NÃO existe — criar ---
@@ -247,13 +294,16 @@ export default {
     }
 
     if (dryRun) {
+      const editorHint = flags.editor
+        ? `Editor: ${flags.editor}`
+        : 'Editor: auto-detect (ou --editor <name>)';
       return {
         ok: true, dry_run: true,
         message: `[dry-run] Criaria worktree IDE em ${wtPath} (branch ${intb}).`,
         details: [
           `git worktree add ${wtPath} ${intb}`,
           `Marker: ${ideMarkerPath(ctx)}`,
-          `Abrir no VS Code: code ${wtPath}`,
+          editorHint,
         ],
       };
     }
@@ -267,18 +317,17 @@ export default {
       };
     }
 
-    writeIdeMarker(ctx, { path: wtPath, branch: intb });
+    writeMarkerWithEditor(ctx, wtPath, intb);
 
-    return maybeWriteWorkspace({
+    return maybeOpenEditor(maybeWriteWorkspace({
       ok: true,
       message: `Worktree IDE criada em ${wtPath} (branch ${intb})`,
       details: [
         `git worktree add ${wtPath} ${intb}`,
         `Marker gravado: ${ideMarkerPath(ctx)}`,
-        `Abrir no VS Code: code ${wtPath}`,
-        `Modelo master-fixo: o dir principal continua detached; a worktree IDE segura ${intb} para o VS Code.`,
+        `Modelo master-fixo: o dir principal continua detached; a worktree IDE segura ${intb} para o editor.`,
       ],
       path: wtPath, branch: intb, changed: true,
-    }, flags);
+    }, flags), ctx);
   },
 };
