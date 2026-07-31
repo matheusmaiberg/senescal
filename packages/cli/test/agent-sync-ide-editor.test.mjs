@@ -38,12 +38,12 @@ import {
  * @param {Record<string, string|null>} whichMap — binary → path (null = não encontrado)
  * @returns {{ port: import('../src/agent/sync/ide-editor.mjs').ProcessPort, spawnCalls: Array }}
  */
-function mockProcessPort(whichMap = {}) {
+function mockProcessPort(whichMap = {}, spawnResult = { ok: true }) {
   const spawnCalls = [];
   return {
     port: {
       which(bin) { return whichMap[bin] ?? null; },
-      spawn(cmd, args, opts) { spawnCalls.push({ cmd, args, opts }); },
+      spawn(cmd, args, opts) { spawnCalls.push({ cmd, args, opts }); return spawnResult; },
     },
     spawnCalls,
   };
@@ -163,7 +163,7 @@ test('openEditor: auto-detect via ProcessPort (primeiro disponível)', () => {
   assert.equal(spawnCalls[0].cmd, 'codium');
 });
 
-test('openEditor: fallback quando nenhum editor detectado', () => {
+test('openEditor: fallback quando nenhum editor detectado (mensagem genérica)', () => {
   const { port, spawnCalls } = mockProcessPort({});
 
   const result = openEditor('/tmp/wt', null, port);
@@ -171,9 +171,13 @@ test('openEditor: fallback quando nenhum editor detectado', () => {
   assert.equal(result.fallback, true);
   assert.equal(result.editor, null);
   assert.match(result.message, /Nenhum editor detectado/);
-  assert.match(result.message, /code \/tmp\/wt/);
+  assert.match(result.message, /abra manualmente/);
+  assert.match(result.message, /\/tmp\/wt/);
+  // NÃO deve mencionar "code" (VS Code) hardcoded.
+  assert.doesNotMatch(result.message, /code \/tmp\/wt/);
   assert.equal(spawnCalls.length, 0);
 });
+
 
 test('openEditor: nome inválido retorna mensagem de erro', () => {
   const { port, spawnCalls } = mockProcessPort({});
@@ -197,6 +201,39 @@ test('openEditor: nome explícito NÃO precisa de which (abre direto)', () => {
   assert.equal(spawnCalls.length, 1);
 });
 
+
+test('openEditor: spawn com erro retorna falha', () => {
+  const { port, spawnCalls } = mockProcessPort(
+    { cursor: '/usr/bin/cursor' },
+    { ok: false, message: 'Erro ao spawnar cursor: comando não encontrado' }
+  );
+
+  const result = openEditor('/tmp/wt', 'cursor', port);
+  assert.equal(result.opened, false);
+  assert.equal(result.fallback, false);
+  assert.ok(result.editor);
+  assert.equal(result.editor.key, 'cursor');
+  assert.match(result.message, /Falha ao abrir Cursor/);
+  assert.match(result.message, /comando não encontrado/);
+  assert.equal(spawnCalls.length, 1);
+});
+
+test('openEditor: spawn com status não-zero retorna falha', () => {
+  const { port, spawnCalls } = mockProcessPort(
+    { vscode: '/usr/bin/code' },
+    { ok: false, message: 'code exitou com código 1' }
+  );
+
+  const result = openEditor('/tmp/wt', 'vscode', port);
+  assert.equal(result.opened, false);
+  assert.equal(result.fallback, false);
+  assert.ok(result.editor);
+  assert.equal(result.editor.key, 'vscode');
+  assert.match(result.message, /Falha ao abrir VS Code/);
+  assert.match(result.message, /código 1/);
+  assert.equal(spawnCalls.length, 1);
+});
+
 // ─── defaultProcessPort (smoke test — I/O real, não mock) ─────────────────
 
 test('defaultProcessPort: which retorna string|null (smoke)', () => {
@@ -215,4 +252,14 @@ test('defaultProcessPort: which encontra binário real (node)', () => {
   const nodePath = port.which('node');
   assert.ok(nodePath, 'node deve ser encontrado no PATH');
   assert.equal(typeof nodePath, 'string');
+});
+
+test('defaultProcessPort: spawn retorna { ok: boolean }', () => {
+  const port = defaultProcessPort();
+  // Spawn de comando que não existe deve retornar ok: false.
+  const result = port.spawn('prismanage-nonexistent-cmd-xyz', [], {});
+  assert.equal(typeof result, 'object');
+  assert.equal(typeof result.ok, 'boolean');
+  assert.equal(result.ok, false);
+  assert.ok(result.message);
 });

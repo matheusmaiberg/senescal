@@ -133,7 +133,10 @@ function maybeWriteWorkspace(result, flags) {
  * @returns {string|null}
  */
 function resolveEditorForMarker(ctx) {
-  if (ctx.args.flags?.editor) return String(ctx.args.flags.editor);
+  const editorFlag = ctx.args.flags?.editor;
+  if (editorFlag && typeof editorFlag === "string" && editorFlag !== "true" && editorFlag !== "false") {
+    return editorFlag;
+  }
   const existing = readIdeMarker(ctx);
   return existing?.editor || null;
 }

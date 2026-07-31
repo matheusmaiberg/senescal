@@ -27,9 +27,15 @@ import { spawnSync } from 'node:child_process';
  */
 
 /**
+ * @typedef {Object} SpawnResult
+ * @property {boolean} ok — Sucesso do spawn.
+ * @property {string} [message] — Mensagem de erro se ok=false.
+ */
+
+/**
  * @typedef {Object} ProcessPort
  * @property {(bin: string) => string|null} which — Resolve binário no PATH (null se ausente).
- * @property {(cmd: string, args: string[], opts?: object) => void} spawn — Lança processo.
+ * @property {(cmd: string, args: string[], opts?: object) => SpawnResult} spawn — Lança processo.
  */
 
 // ─── Catálogo (dados puros) ───────────────────────────────────────────────
@@ -119,11 +125,18 @@ export function defaultProcessPort() {
     },
 
     spawn(cmd, args, opts) {
-      spawnSync(cmd, args, {
+      const res = spawnSync(cmd, args, {
         stdio: 'ignore',
         detached: true,
         ...opts,
       });
+      if (res.error) {
+        return { ok: false, message: `Erro ao spawnar ${cmd}: ${res.error.message}` };
+      }
+      if (res.status !== 0) {
+        return { ok: false, message: `${cmd} exitou com código ${res.status}` };
+      }
+      return { ok: true };
     },
   };
 }
@@ -157,12 +170,18 @@ export function openEditor(wtPath, editorName = null, processPort) {
   if (!spec) {
     return {
       opened: false, editor: null, fallback: true,
-      message: `Nenhum editor detectado. Abrir manualmente: code ${wtPath}`,
+      message: `Nenhum editor detectado — abra manualmente: ${wtPath}`,
     };
   }
 
   const { cmd, args } = buildOpenCommand(spec, wtPath);
-  port.spawn(cmd, args);
+  const spawnResult = port.spawn(cmd, args);
+  if (!spawnResult.ok) {
+    return {
+      opened: false, editor: spec, fallback: false,
+      message: `Falha ao abrir ${spec.name}: ${spawnResult.message}`,
+    };
+  }
   return {
     opened: true, editor: spec, fallback: false,
     message: `${spec.name} aberto em ${wtPath}`,
