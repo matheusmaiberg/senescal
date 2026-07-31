@@ -84,3 +84,31 @@ test('mergeProviders adiciona provider novo e sobrescreve tier sem redeclarar to
   // base default intacta
   assert.equal(merged.anthropic.baseUrl, null);
 });
+
+test('mergeProviders: override de provider NOVO sem apiKeyEnv throw com mensagem clara', () => {
+  assert.throws(
+    () => mergeProviders({ meu: { baseUrl: 'https://x' } }),
+    /Provider "meu" missing\/invalid apiKeyEnv/
+  );
+});
+
+test('mergeProviders: override sem models.default throw', () => {
+  assert.throws(
+    () => mergeProviders({ meu: { protocol: 'anthropic', baseUrl: 'https://x', apiKeyEnv: 'MEU_KEY' } }),
+    /Provider "meu" missing models\.default/
+  );
+});
+
+test('mergeProviders: override PARCIAL de provider existente é permitido (complementa)', () => {
+  // zai já existe na base; override só troca models.haiku — os demais campos vêm da base
+  const merged = mergeProviders({ zai: { models: { haiku: 'glm-4.5-air' } } });
+  assert.equal(merged.zai.apiKeyEnv, 'ZAI_API_KEY'); // herdado da base
+  assert.equal(merged.zai.models.haiku, 'glm-4.5-air');
+  assert.equal(merged.zai.models.default, 'glm-5.2');
+});
+
+test('mergeProviders: providers canônicos passam na validação (sanity)', () => {
+  // merge vazio = retorna base validada; não deve throw
+  const merged = mergeProviders();
+  assert.equal(Object.keys(merged).length, 4); // anthropic, kimi-code, zai, qwen
+});
