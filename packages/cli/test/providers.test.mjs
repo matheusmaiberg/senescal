@@ -12,20 +12,24 @@ import {
   resolveProvider,
 } from '../src/lib/providers.mjs';
 
-test('registry expõe os 3 providers canônicos com baseUrl/apiKeyEnv', () => {
+test('registry expõe os 4 providers canônicos com baseUrl/apiKeyEnv', () => {
   assert.ok(PROVIDERS.anthropic);
   assert.ok(PROVIDERS['kimi-code']);
   assert.ok(PROVIDERS.zai);
+  assert.ok(PROVIDERS.qwen);
   assert.equal(PROVIDERS.anthropic.baseUrl, null); // oficial = endpoint default
   assert.equal(PROVIDERS['kimi-code'].baseUrl, 'https://api.kimi.com/coding');
   assert.equal(PROVIDERS.zai.baseUrl, 'https://api.z.ai/api/anthropic');
   assert.equal(PROVIDERS.zai.apiKeyEnv, 'ZAI_API_KEY');
+  assert.equal(PROVIDERS.qwen.baseUrl, 'https://token-plan.ap-southeast-1.maas.aliyuncs.com/apps/anthropic');
+  assert.equal(PROVIDERS.qwen.apiKeyEnv, 'QWEN_API_KEY');
 });
 
 test('registry declara contextWindow por provider (null = auto no oficial)', () => {
   assert.equal(PROVIDERS.anthropic.contextWindow, null); // deixa o CC decidir (1M)
   assert.equal(PROVIDERS['kimi-code'].contextWindow, 256000);
   assert.equal(PROVIDERS.zai.contextWindow, 200000);
+  assert.equal(PROVIDERS.qwen.contextWindow, 200000);
 });
 
 test('registry NUNCA contém segredo — só o nome da env var', () => {
@@ -55,6 +59,15 @@ test('resolveModel mapeia alias→model e cai em default', () => {
   assert.equal(resolveModel(zai, undefined), 'glm-5.2'); // alias ausente → default
   // anthropic: aliases null = passthrough (modelo Claude nativo)
   assert.equal(resolveModel(PROVIDERS.anthropic, 'sonnet'), null);
+});
+
+test('resolveModel mapeia aliases do Qwen (opus=preview, sonnet=plus, haiku=flash)', () => {
+  const qwen = PROVIDERS.qwen;
+  assert.equal(resolveModel(qwen, 'opus'), 'qwen3.8-max-preview');
+  assert.equal(resolveModel(qwen, 'sonnet'), 'qwen3.7-plus');
+  assert.equal(resolveModel(qwen, 'haiku'), 'qwen3.6-flash');
+  assert.equal(resolveModel(qwen, 'default'), 'qwen3.7-plus');
+  assert.equal(resolveModel(qwen, undefined), 'qwen3.7-plus');
 });
 
 test('mergeProviders adiciona provider novo e sobrescreve tier sem redeclarar todos', () => {
