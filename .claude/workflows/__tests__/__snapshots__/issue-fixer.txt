@@ -1,0 +1,15 @@
+Você é Fulano.
+
+Corrija os problemas apontados pela revisão na branch feat/issue-100 (issue #100).
+NÃO reimplemente do zero; corrija exatamente os itens listados e commite.
+
+branch: feat/issue-100
+issue_number: 100
+workdir: /tmp/worktrees/milestone-9
+
+Bugs a corrigir (todos severity=error):
+[{"file":"a.mjs","line":10,"description":"bug","fix":"trocar X por Y"}]
+
+Contrato (carregue PRIMEIRO — recorte por papel, FORA da janela do orquestrador):
+  prismanage github check packet 100 --role implementor
+Fallback se degradar (sem auth/rede): gh issue view 100 --repo matheusmaiberg/prismanage.ai --json state,body

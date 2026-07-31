@@ -1,0 +1,15 @@
+A 1ª tentativa (agente padrão) de planejar a fase 1 da spec "app-layer" (milestone #9) reprovou na verificação determinística com estes problemas:
+playbook_ok=false em #100 (falta Objetivo)
+
+Issues já criadas — NÃO crie novas, CORRIJA o body das que falharem (mantendo
+o formato obrigatório de issue-playbook e os princípios de arquitetura do seu
+system prompt):
+  guarda-chuva: #99
+  sub-issues: 100, 101, 102
+
+Use `prismanage github sync update-desc --title "<substring do título>" --body-file <arquivo>`
+para reescrever o body de cada issue corrigida. Só feche e recrie uma issue
+específica se ela estiver estruturalmente incorrigível — prefira sempre corrigir.
+Depois de corrigir, garanta as dependências: prismanage github sync deps --milestone 9
+
+Retorne { umbrella_issue: 99, issues: [100, 101, 102], notes }.

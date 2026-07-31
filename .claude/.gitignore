@@ -1,0 +1,6 @@
+# Arquivos locais de máquina — não versionar
+.agent-seen.json
+scheduled_tasks.lock
+settings.local.json
+plans/
+worktrees/

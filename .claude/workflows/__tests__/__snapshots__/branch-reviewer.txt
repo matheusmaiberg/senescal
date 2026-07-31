@@ -1,0 +1,10 @@
+Revise o diff da branch abaixo contra a issue-playbook. Bloqueie bugs E violações
+de arquitetura (DRY, ports & adapters, factory/registry, ISP, camadas).
+
+pr_number: (ainda sem PR — revise a branch)
+branch: feat/issue-100
+issue_number: 100
+workdir: /tmp/worktrees/milestone-9
+
+**Contrato**: ...
+

@@ -17,8 +17,8 @@ yarn.lock
 # Cache do CLI (packages/cli)
 **/.plugin-manifest.json
 
-# Estado local de agentes/sessões
-.claude/
+# .claude/ agora é versionado (compartilhado entre worktrees).
+# Arquivos locais são ignorados via .claude/.gitignore interno.
 
 # Worktrees de agentes (prismanage agent sync start) — paths locais da máquina
 worktrees/
