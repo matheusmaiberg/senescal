@@ -48,6 +48,8 @@ function makeCtx({ root, flags = {}, positional = [], config = {} }) {
     paths: { root, scripts: SCRIPTS_DIR },
     config,
     args: { positional, flags, dryRun: flags['dry-run'] === true },
+    // ProcessPort no-op: evita que o auto-open tente abrir editor real nos testes (#305).
+    _processPort: { which() { return null; }, spawn() {} },
   };
 }
 
