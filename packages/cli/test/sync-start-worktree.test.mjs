@@ -127,10 +127,11 @@ describe('github/sync/start — worktree-first mode (issue #164)', () => {
   });
 
   describe('issueWorktreeName', () => {
-    it('retorna nome determinístico da worktree', () => {
-      assert.strictEqual(issueWorktreeName(95), 'issue-95');
-      assert.strictEqual(issueWorktreeName(164), 'issue-164');
-      assert.strictEqual(issueWorktreeName(1), 'issue-1');
+    it('retorna nome determinístico da worktree (formato novo i<N>)', () => {
+      // #327: formato novo é `i<N>` (sem título) — alias de buildIssueWorktreeName
+      assert.strictEqual(issueWorktreeName(95), 'i95');
+      assert.strictEqual(issueWorktreeName(164), 'i164');
+      assert.strictEqual(issueWorktreeName(1), 'i1');
     });
   });
 
@@ -249,16 +250,18 @@ describe('github/sync/start — worktree-first mode (issue #164)', () => {
   });
 
   describe('establishBranch (fonte única: numérico + draft)', () => {
-    it('mode=worktree provisiona worktree isolada issue-<N>', async () => {
+    it('mode=worktree provisiona worktree isolada i<N>-<slug>', async () => {
       const ctx = createMockContext(tempRepoRoot);
       const n = 900000 + Math.floor(Math.random() * 90000);
-      const branch = `feat/issue-${n}`;
+      // #327: título vazio → worktree é `i<N>` (fallback sem slug)
+      const branch = `i${n}`;
       const r = await establishBranch(ctx, {
         mode: 'worktree', branch, issueNumber: n, issueTitle: 'test', repoRoot: tempRepoRoot,
       });
       assert.strictEqual(r.ok, true);
       assert.ok(r.worktreePath && existsSync(r.worktreePath), 'worktree deve existir');
-      assert.ok(r.worktreePath.endsWith(join('worktrees', `issue-${n}`)), 'nome da worktree = issue-<N>');
+      // "test" → slug "test" → worktree `i<N>-test`
+      assert.ok(r.worktreePath.endsWith(join('worktrees', `i${n}-test`)), 'nome da worktree = i<N>-<slug>');
       git(['worktree', 'remove', '--force', r.worktreePath], { cwd: tempRepoRoot, allowFail: true });
       git(['branch', '-D', branch], { cwd: tempRepoRoot, allowFail: true });
     });

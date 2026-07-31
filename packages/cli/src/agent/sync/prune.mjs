@@ -37,8 +37,13 @@ import {
   git,
   worktreesRoot,
   claudeWorktreesRoot,
+  parseIssueWorktreeName,
+  worktreeStatus,
+  listWorktrees,
+  unlinkNodeModulesLinks,
 } from '../lib/worktree.mjs';
 import { reconcileWorktrees, KIND } from '../lib/worktrees.mjs';
+import { ghCli } from '../../github/lib/sh.mjs';
 
 /**
  * Guarda de escopo destrutivo: um path só pode ser apagado se resolver para
@@ -56,6 +61,84 @@ function isInsideWorktreeRoots(targetPath, ctx) {
     .some((root) => resolved !== root && resolved.startsWith(root + path.sep));
 }
 
+// ── Cleanup de worktrees de issues (#327) ─────────────────────────────────────
+// Estende o prune para também limpar worktrees de issues que já foram mergeadas
+// e fechadas. Critério: worktree com nome `i<N>-*` ou `issue-<N>` (legacy) +
+// issue CLOSED + branch mergeada (ancestral da integração). Se árvore limpa:
+// remove. Com --force: remove mesmo com árvore suja.
+
+/**
+ * Verifica se a issue está CLOSED no GitHub (best-effort — offline/erro → null).
+ * @param {number} issueNumber
+ * @returns {'closed'|'open'|null}
+ */
+function checkIssueState(issueNumber) {
+  try {
+    const raw = ghCli(['issue', 'view', String(issueNumber), '--json', 'state']);
+    const parsed = JSON.parse(raw);
+    return parsed.state === 'CLOSED' ? 'closed' : 'open';
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Verifica se uma branch já foi absorvida na branch de integração (mergeada).
+ * Usa `merge-base --is-ancestor` E confirma que o tip NÃO está na first-parent
+ * line (política --no-ff do repo) — mesmo critério de gatherGcInput.
+ * @param {string} branch
+ * @param {string} integrationBranch
+ * @param {string} repoRoot
+ * @returns {boolean}
+ */
+function isBranchMerged(branch, integrationBranch, repoRoot) {
+  if (!branch) return false;
+  const isAnc = git(['merge-base', '--is-ancestor', branch, integrationBranch], {
+    cwd: repoRoot, allowFail: true,
+  }).ok;
+  if (!isAnc) return false;
+  // Confirma que o tip NÃO está na first-parent line (branch real merged via --no-ff)
+  const tip = git(['rev-parse', branch], { cwd: repoRoot, allowFail: true });
+  if (!tip.ok) return false;
+  const fp = git(['rev-list', '--first-parent', integrationBranch], { cwd: repoRoot, allowFail: true });
+  if (!fp.ok) return true; // fail-open: se não conseguiu, assume mergeada
+  const firstParents = new Set(fp.stdout.split('\n').map((s) => s.trim()).filter(Boolean));
+  return !firstParents.has(tip.stdout.trim());
+}
+
+/**
+ * Coleta worktrees de issues (padrão novo `i<N>-*` ou legacy `issue-<N>`) que
+ * são candidatas a cleanup: issue CLOSED + branch mergeada na integração.
+ * @param {object} ctx
+ * @returns {Array<{ issueNumber: number, name: string, path: string, branch: string|null, clean: boolean }>}
+ */
+export function collectStaleIssueWorktrees(ctx) {
+  const cfg = agentConfig(ctx);
+  const worktrees = listWorktrees(ctx);
+  const candidates = [];
+  for (const wt of worktrees) {
+    if (!wt.path) continue;
+    const dirName = wt.path.split(/[\\/]/).pop();
+    const issueNumber = parseIssueWorktreeName(dirName);
+    if (!issueNumber) continue;
+    // Verifica se a branch foi mergeada na integração
+    const merged = isBranchMerged(wt.branch ?? '', cfg.integrationBranch, ctx.paths.root);
+    if (!merged) continue;
+    // Verifica se a issue está CLOSED (best-effort; offline → pula)
+    const state = checkIssueState(issueNumber);
+    if (state !== 'closed') continue;
+    const status = worktreeStatus(ctx, wt.path);
+    candidates.push({
+      issueNumber,
+      name: dirName,
+      path: wt.path,
+      branch: wt.branch ?? null,
+      clean: status.clean,
+    });
+  }
+  return candidates;
+}
+
 export default {
   name: 'agent-sync-prune',
   description:
@@ -65,10 +148,14 @@ export default {
 
   async run(ctx) {
     const { dryRun } = ctx.args;
+    const force = ctx.args.flags?.force === true;
     const cfg = agentConfig(ctx);
     const rootResolved = path.resolve(ctx.paths.root);
 
     const { items, summary } = reconcileWorktrees(gatherGcInput(ctx));
+
+    // #327: worktrees de issues mergeadas+fechadas são candidatas a cleanup.
+    const staleIssueWorktrees = collectStaleIssueWorktrees(ctx);
 
     const toDelete = items.filter((i) => i.kind === KIND.ORPHAN_EMPTY || i.kind === KIND.ORPHAN_DANGLING);
     const ghostRegistry = items.filter((i) => i.kind === KIND.ORPHAN_REGISTRY);
@@ -83,22 +170,37 @@ export default {
     // resíduo nem aviso de limpeza.
     const untouched = items.filter((i) => i.kind === KIND.ACTIVE || i.kind === KIND.CLAUDE_SESSION);
 
+    // Worktrees de issues com árvore suja (só removíveis com --force)
+    const dirtyIssueWts = staleIssueWorktrees.filter((w) => !w.clean);
+    const cleanIssueWts = staleIssueWorktrees.filter((w) => w.clean);
+
     if (dryRun) {
       const details = [
         `Integração: ${cfg.integrationBranch}`,
         `${untouched.length} sessão(ões) viva(s) — intocada(s)`,
         ...toDelete.map((i) => `[REMOVERIA] ${i.kind} — ${i.path} (${i.reason})`),
         ...ghostRegistry.map((i) => `[LIMPARIA registro] ${i.name} (${i.reason})`),
+        ...cleanIssueWts.map((w) => `[REMOVERIA] issue-worktree — #${w.issueNumber} ${w.path} (mergeada + CLOSED)`),
+        ...dirtyIssueWts.map((w) => `[AVISO — árvore suja, precisa --force] issue-worktree — #${w.issueNumber} ${w.path}`),
         ...warnOnly.map((i) => `[AVISO — não remove] ${i.kind} ${i.name}${i.path ? ` — ${i.path}` : ''}: ${i.reason}`),
         '"git worktree prune" seria executado.',
       ];
+      // Mensagem: mantém compat com a formulação histórica ("X diretório(s)
+      // órfão(s) + Y entrada(s) fantasma do registro") quando não há worktrees
+      // de issue; adiciona a contagem de issue worktrees apenas quando existem.
+      const legacyCount = toDelete.length || ghostRegistry.length
+        ? `removeria ${toDelete.length} diretório(s) órfão(s) + ${ghostRegistry.length} entrada(s) fantasma do registro`
+        : null;
+      const issueCount = cleanIssueWts.length || dirtyIssueWts.length
+        ? `${cleanIssueWts.length} worktree(s) de issue mergeada(s)${dirtyIssueWts.length ? ` + ${dirtyIssueWts.length} com árvore suja (use --force)` : ''}`
+        : null;
+      const msgParts = [legacyCount, issueCount].filter(Boolean);
       return {
         ok: true,
         dry_run: true,
-        message:
-          toDelete.length || ghostRegistry.length
-            ? `[dry-run] removeria ${toDelete.length} diretório(s) órfão(s) + ${ghostRegistry.length} entrada(s) fantasma do registro`
-            : '[dry-run] nada para remover automaticamente',
+        message: msgParts.length
+          ? `[dry-run] ${msgParts.join('; ')}`
+          : '[dry-run] nada para remover automaticamente',
         details,
         summary,
         items,
@@ -133,6 +235,59 @@ export default {
     for (const item of ghostRegistry) {
       registryDelete(ctx, item.name);
       removed.push(`registro: entrada fantasma "${item.name}" removida`);
+    }
+
+    // #327: remove worktrees de issues mergeadas + CLOSED (se árvore limpa ou --force)
+    for (const wt of cleanIssueWts) {
+      if (!isInsideWorktreeRoots(wt.path, ctx)) {
+        failed.push(`${wt.path}: recusado — fora de worktrees/ e .claude/worktrees/`);
+        continue;
+      }
+      try {
+        // Desvincula node_modules ANTES (data-loss guard — Windows junction)
+        unlinkNodeModulesLinks(wt.path);
+        const rmRes = git(['worktree', 'remove', wt.path], { cwd: ctx.paths.root, allowFail: true });
+        if (!rmRes.ok) {
+          failed.push(`${wt.path}: git worktree remove falhou: ${rmRes.stderr}`);
+          continue;
+        }
+        removed.push(`issue #${wt.issueNumber}: worktree removida (${wt.path})`);
+        // Deleta a branch local (se existir)
+        if (wt.branch) {
+          const branchBase = wt.branch.split('/').pop();
+          const brRm = git(['branch', '-d', branchBase], { cwd: ctx.paths.root, allowFail: true });
+          if (brRm.ok) removed.push(`issue #${wt.issueNumber}: branch apagada (${branchBase})`);
+        }
+      } catch (err) {
+        failed.push(`${wt.path}: ${err.message}`);
+      }
+    }
+    // Worktrees de issues com árvore suja: só com --force
+    for (const wt of dirtyIssueWts) {
+      if (force) {
+        try {
+          unlinkNodeModulesLinks(wt.path);
+          const rmRes = git(['worktree', 'remove', '--force', wt.path], { cwd: ctx.paths.root, allowFail: true });
+          if (!rmRes.ok) {
+            failed.push(`${wt.path}: git worktree remove --force falhou: ${rmRes.stderr}`);
+            continue;
+          }
+          removed.push(`issue #${wt.issueNumber}: worktree removida com --force (${wt.path})`);
+          if (wt.branch) {
+            const branchBase = wt.branch.split('/').pop();
+            git(['branch', '-D', branchBase], { cwd: ctx.paths.root, allowFail: true });
+          }
+        } catch (err) {
+          failed.push(`${wt.path}: ${err.message}`);
+        }
+      } else {
+        warnOnly.push({
+          kind: 'issue-worktree-dirty',
+          name: wt.name,
+          path: wt.path,
+          reason: `issue #${wt.issueNumber} mergeada + CLOSED, mas árvore suja — use --force para remover`,
+        });
+      }
     }
 
     const pruneRes = git(['worktree', 'prune'], { cwd: ctx.paths.root, allowFail: true });

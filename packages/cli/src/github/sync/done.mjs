@@ -30,6 +30,15 @@ import { REPO_OWNER, REPO_NAME } from '../lib/config.mjs';
 // Os hooks standalone (hooks/pre-merge-ide.mjs, post-merge-ide.mjs) continuam
 // úteis APENAS para quem faz `git merge` local manual (feature complementar).
 import { preMergeDetach, postMergeReattach } from '../../agent/sync/ide-merge-hooks.mjs';
+import {
+  parseIssueWorktreeName,
+  worktreeStatus,
+  listWorktrees as listAgentWorktrees,
+  worktreePath as agentWorktreePath,
+  unlinkNodeModulesLinks,
+  git as agentGit,
+  agentConfig,
+} from '../../agent/lib/worktree.mjs';
 
 function getPRStatus(prNumber) {
   const raw = ghCli([
@@ -406,6 +415,120 @@ export function buildDeleteRefArgs(owner, name, branch) {
   return ['api', `repos/${owner}/${name}/git/refs/heads/${branch}`, '-X', 'DELETE'];
 }
 
+/**
+ * Extrai o número da issue a partir do nome da branch do PR.
+ * Aceita: iN-slug (novo), issue-N (legacy), prefixo/issue-N (prefixo antigo).
+ * Pura — zero I/O, 100% testável.
+ * @param {string} branchName
+ * @returns {number|null}
+ */
+export function extractIssueNumberFromBranch(branchName) {
+  if (!branchName) return null;
+  // Padrão novo: i<N>-*
+  const newMatch = branchName.match(/^i(\d+)(?:-.+)?$/);
+  if (newMatch) return Number(newMatch[1]);
+  // Padrão legacy com prefixo: feat/issue-<N>, refactor/issue-<N>, etc.
+  const base = branchName.split('/').pop();
+  const legacyMatch = base.match(/^issue-(\d+)$/);
+  if (legacyMatch) return Number(legacyMatch[1]);
+  return null;
+}
+
+// ── Cleanup automático de worktree de issue (#327) ────────────────────────────
+// Após merge bem-sucedido, busca a worktree que corresponde à issue (padrão
+// novo `i<N>-<slug>` ou legacy `issue-<N>`). Se encontrada e árvore limpa:
+// remove worktree + deleta branch local. Se árvore suja: avisa e não remove.
+// Flag `--no-cleanup` pula a remoção (mantém worktree para debug).
+
+/**
+ * Encontra a worktree correspondente a uma issue (padrão novo `i<N>-*` ou
+ * legacy `issue-<N>`). Busca em todas as worktrees do repo (worktrees/ e
+ * .claude/worktrees/). Retorna a primeira que casar, ou null.
+ * Pura sobre listWorktrees — zero I/O adicional.
+ * @param {object} ctx
+ * @param {number} issueNumber
+ * @returns {{ name: string, path: string, branch: string|null }|null}
+ */
+export function findIssueWorktree(ctx, issueNumber) {
+  const worktrees = listAgentWorktrees(ctx);
+  for (const wt of worktrees) {
+    if (!wt.path) continue;
+    // Check pelo nome do diretório (basename)
+    const dirName = wt.path.split(/[\\/]/).pop();
+    const wtIssueNum = parseIssueWorktreeName(dirName);
+    if (wtIssueNum === issueNumber) {
+      return { name: dirName, path: wt.path, branch: wt.branch ?? null };
+    }
+    // Fallback: check pela branch (se a branch for `i<N>-<slug>` ou `issue-<N>`)
+    if (wt.branch) {
+      const branchBase = wt.branch.split('/').pop();
+      const branchIssueNum = parseIssueWorktreeName(branchBase);
+      if (branchIssueNum === issueNumber) {
+        return { name: dirName, path: wt.path, branch: wt.branch };
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Cleanup automático de worktree de issue após merge. Remove a worktree +
+ * branch local se a árvore estiver limpa. Se suja: avisa e não remove.
+ *
+ * Retorna um objeto descrevendo o que foi feito (para o payload do comando).
+ * @param {object} ctx
+ * @param {number} issueNumber
+ * @returns {{ removed: boolean, message: string, worktreePath?: string }}
+ */
+export function cleanupIssueWorktree(ctx, issueNumber) {
+  const { log } = ctx;
+  const wt = findIssueWorktree(ctx, issueNumber);
+  if (!wt) {
+    return { removed: false, message: `Nenhuma worktree encontrada para a issue #${issueNumber}` };
+  }
+
+  // Verifica se a árvore está limpa
+  const status = worktreeStatus(ctx, wt.path);
+  if (!status.exists) {
+    return { removed: false, message: `Worktree ${wt.name} já foi removida` };
+  }
+  if (!status.clean) {
+    const warn = `Worktree ${wt.name} tem mudanças não-commitadas (${status.staged} staged, ${status.modified} modified, ${status.untracked} untracked) — não removida`;
+    log.warn(warn);
+    return { removed: false, message: warn, worktreePath: wt.path };
+  }
+
+  // Desvincula node_modules ANTES de remover (data-loss guard — ver worktree.mjs)
+  const unlinked = unlinkNodeModulesLinks(wt.path);
+  if (unlinked.length) {
+    log.info(`node_modules desvinculado (junction) antes de remover: ${unlinked.map((r) => r || '.').join(', ')}`);
+  }
+
+  // Remove a worktree
+  const rmResult = agentGit(['worktree', 'remove', wt.path], { cwd: ctx.paths.root, allowFail: true });
+  if (!rmResult.ok) {
+    return { removed: false, message: `Falha ao remover worktree ${wt.name}: ${rmResult.stderr}`, worktreePath: wt.path };
+  }
+  agentGit(['worktree', 'prune'], { cwd: ctx.paths.root, allowFail: true });
+
+  // Deleta a branch local (se existir e não estiver checked-out)
+  let branchDeleted = false;
+  if (wt.branch) {
+    const branchBase = wt.branch.split('/').pop();
+    const branchExists = agentGit(['show-ref', '--verify', '--quiet', `refs/heads/${branchBase}`], {
+      cwd: ctx.paths.root, allowFail: true,
+    }).ok;
+    if (branchExists) {
+      const branchRm = agentGit(['branch', '-d', branchBase], { cwd: ctx.paths.root, allowFail: true });
+      branchDeleted = branchRm.ok;
+    }
+  }
+
+  const actions = [`worktree removida: ${wt.path}`];
+  if (branchDeleted) actions.push(`branch apagada: ${wt.branch}`);
+  return { removed: true, message: actions.join('; '), worktreePath: wt.path };
+}
+
 export default {
   name: 'github-sync-done',
   description: 'Merge do PR (--merge, delete branch), sincroniza master e move issue para Done',
@@ -425,6 +548,9 @@ export default {
       : args.flags?.['no-close'] === true
         ? false
         : undefined;
+    // #327: cleanup automático de worktree de issue após merge.
+    // `--no-cleanup` pula a remoção (mantém worktree para debug).
+    const noCleanup = args.flags?.['no-cleanup'] === true;
 
     const titleQuery = args.positional[0];
     const repoRoot = paths.root;
@@ -692,6 +818,31 @@ export default {
     // Extraído em lib/reconcile.mjs (reuso por sync reconcile standalone).
     await reconcileMergedPR(pr.number, pr.title, { log, repoRoot, forceClose });
 
+    // #327: cleanup automático de worktree de issue após merge.
+    // Deriva o número da issue do headRefName (padrão novo i<N>-* ou legacy
+    // issue-<N> ou prefixo/issue-<N>). Se encontrado e --no-cleanup não foi
+    // passado, tenta remover a worktree automaticamente.
+    let cleanupResult = null;
+    if (!noCleanup) {
+      const issueNum = extractIssueNumberFromBranch(status.headRefName);
+      if (issueNum) {
+        cleanupResult = cleanupIssueWorktree(ctx, issueNum);
+        if (cleanupResult.removed) {
+          log.info(`Cleanup: ${cleanupResult.message}`);
+        } else {
+          log.info(`Cleanup: ${cleanupResult.message}`);
+        }
+      }
+    }
+
+    const cleanupDetail = cleanupResult
+      ? cleanupResult.removed
+        ? `Cleanup: ${cleanupResult.message}`
+        : `Cleanup: ${cleanupResult.message} (use --no-cleanup para pular)`
+      : noCleanup
+        ? 'Cleanup: pulado (--no-cleanup)'
+        : null;
+
     return {
       ok: true,
       message: action === 'reconcile'
@@ -701,7 +852,8 @@ export default {
         `PR #${pr.number}: ${action === 'reconcile' ? 'já merged (reconcile)' : branchNote}`,
         `Branch: ${status.headRefName}`,
         `Status: Done`,
-      ],
+        cleanupDetail,
+      ].filter(Boolean),
     };
   },
 };
