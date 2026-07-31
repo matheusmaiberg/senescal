@@ -126,6 +126,18 @@ test('resolveSessionEnv: contextWindow é overridável via agents.providers', ()
   assert.equal(out.CLAUDE_CODE_AUTO_COMPACT_WINDOW, '128000');
 });
 
+test('resolveSessionEnv: contextWindow=0 é emitido como "0" (não confundir com null)', () => {
+  const cfg = { agents: { providers: { meu: { protocol: 'anthropic', baseUrl: 'https://x', apiKeyEnv: 'MEU_KEY', contextWindow: 0, models: { default: 'm1' } } } } };
+  const out = resolveSessionEnv('meu', { config: cfg, env: {} });
+  assert.equal(out.CLAUDE_CODE_AUTO_COMPACT_WINDOW, '0');
+});
+
+test('resolveSessionEnv: contextWindow=null (override) NÃO emite AUTO_COMPACT_WINDOW', () => {
+  const cfg = { agents: { providers: { zai: { contextWindow: null } } } };
+  const out = resolveSessionEnv('zai', { config: cfg, env: { ZAI_API_KEY: 'k' } });
+  assert.ok(!('CLAUDE_CODE_AUTO_COMPACT_WINDOW' in out));
+});
+
 test('resolveSessionEnv: provider desconhecido falha-loud', () => {
   assert.throws(() => resolveSessionEnv('nao-existe', { config: {}, env: {} }), /Provider desconhecido/);
 });
