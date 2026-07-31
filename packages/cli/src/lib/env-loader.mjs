@@ -28,9 +28,11 @@ export function readDotEnv(root) {
   if (!existsSync(path)) return {};
   const env = {};
   for (const line of readFileSync(path, 'utf-8').split(/\r?\n/)) {
-    const m = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/.exec(line);
-    if (m && !line.trim().startsWith('#')) {
-      env[m[1]] = m[2].replace(/^["']|["']$/g, '');
+    // 3 grupos alternados: "..." / '...' / sem-aspas (ate o # ou fim da linha).
+    // Comentarios de linha inteira (`# foo`) nao casam porque nao tem KEY=.
+    const m = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^#\n]*))\s*(?:#.*)?$/.exec(line);
+    if (m) {
+      env[m[1]] = (m[2] ?? m[3] ?? m[4] ?? '').trim();
     }
   }
   return env;

@@ -123,6 +123,51 @@ test('readDotEnv: não inclui chaves com valor vazio', () => {
   }
 });
 
+test('readDotEnv: comentário inline é removido (KEY=value # comment)', () => {
+  const dir = tmpDir('env-inline-comment-');
+  try {
+    writeDotEnv(dir, 'KEY=value # comment\nOUTRA=ok\n');
+    const env = readDotEnv(dir);
+    assert.equal(env.KEY, 'value');
+    assert.equal(env.OUTRA, 'ok');
+  } finally {
+    fsSync.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('readDotEnv: # dentro de aspas duplas NÃO é comentário', () => {
+  const dir = tmpDir('env-quoted-hash-');
+  try {
+    writeDotEnv(dir, 'KEY="value # not comment"\n');
+    const env = readDotEnv(dir);
+    assert.equal(env.KEY, 'value # not comment');
+  } finally {
+    fsSync.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('readDotEnv: # dentro de aspas simples NÃO é comentário', () => {
+  const dir = tmpDir('env-quoted-hash-single-');
+  try {
+    writeDotEnv(dir, "KEY='value # not comment'\n");
+    const env = readDotEnv(dir);
+    assert.equal(env.KEY, 'value # not comment');
+  } finally {
+    fsSync.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('readDotEnv: comentário inline com valor entre aspas', () => {
+  const dir = tmpDir('env-quoted-inline-');
+  try {
+    writeDotEnv(dir, 'KEY="valor" # comment\n');
+    const env = readDotEnv(dir);
+    assert.equal(env.KEY, 'valor');
+  } finally {
+    fsSync.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 // ─── loadEnvHierarchy: prioridade ────────────────────────────────────────────
 
 test('loadEnvHierarchy: shell vence cli-global e projeto', () => {

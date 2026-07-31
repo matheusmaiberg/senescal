@@ -333,3 +333,11 @@ _Mantidos como histórico (append-only) — cada um confirmado corrigido por lei
 - Fix: normalizar o arquivo inteiro para um unico EOL (LF, batendo com o autocrlf=true) em um commit dedicado de 'chore(cli): normaliza EOL do CHANGELOG.md', separado de qualquer mudanca de conteudo, para nao poluir PRs futuros
 - Casa: 277
 - Verificado: não
+
+### [P1] plugin-ide-editor-sem-default-export — Plugin agent/sync/ide-editor sem default export objeto
+- Origem: cru-direto
+- Onde: packages/cli/test/prismanage.test.mjs:33
+- Sintoma: Teste de contrato de plugins falha: 'agent/sync/ide-editor: sem default export objeto' — pré-existente na master, fora do escopo da issue #321
+- Fix: Corrigir o plugin agent/sync/ide-editor para exportar default object com run(), description, action e severity
+- Casa: 321
+- Verificado: não
