@@ -24,12 +24,12 @@ import { classifyPRAction } from '../lib/sync-helpers.mjs';
 import { reconcileMergedPR, explicitLinkedIssues } from '../lib/reconcile.mjs';
 import { scanDiffForConflictMarkers } from '../lib/conflict-markers.mjs';
 import { REPO_OWNER, REPO_NAME } from '../lib/config.mjs';
-
-// #308: a lógica de detach/re-attach da worktree IDE migrou para os hooks
-// standalone `hooks/pre-merge-ide.mjs` e `hooks/post-merge-ide.mjs` (DRY).
-// O `git merge` (invocado pelo `gh pr merge`) dispara `pre-merge-commit` e
-// `post-merge` automaticamente quando `core.hooksPath` está wirado (setup run
-// hooks). O `sync done` não precisa mais saber da IDE — os hooks fazem.
+// #308: fonte única do detach/re-attach da worktree IDE. `gh pr merge` é API
+// do GitHub (NÃO executa `git merge` local), então os hooks git pre-merge-commit
+// / post-merge NUNCA disparam neste fluxo — precisamos chamar explicitamente.
+// Os hooks standalone (hooks/pre-merge-ide.mjs, post-merge-ide.mjs) continuam
+// úteis APENAS para quem faz `git merge` local manual (feature complementar).
+import { preMergeDetach, postMergeReattach } from '../../agent/sync/ide-merge-hooks.mjs';
 
 function getPRStatus(prNumber) {
   const raw = ghCli([
@@ -564,10 +564,18 @@ export default {
     }
 
     let branchNote = '';
-    // #308: detach/re-attach da worktree IDE agora vive nos hooks standalone
-    // (pre-merge-ide.mjs / post-merge-ide.mjs). O `gh pr merge` dispara
-    // pre-merge-commit + post-merge via core.hooksPath — sem lógica inline aqui.
     if (action === 'merge') {
+      // #308: detach da worktree IDE ANTES do `gh pr merge`. `gh pr merge` é
+      // API do GitHub (NÃO executa `git merge` local), então hooks git
+      // pre-merge-commit NÃO disparam aqui — precisamos chamar explicitamente.
+      // (Ver src/agent/sync/ide-merge-hooks.mjs — fonte única da lógica.)
+      const ideDetach = preMergeDetach(repoRoot, integ);
+      if (ideDetach.action === 'detached') {
+        log.info(`Worktree IDE detached antes do merge (${ideDetach.message})`);
+      } else if (ideDetach.action === 'skipped' && ideDetach.message) {
+        log.info(`Worktree IDE: ${ideDetach.message}`);
+      }
+
       // Antes do merge: se o working dir está NA branch do PR, sai dela — detached
       // (modelo master-fixo; nunca anexa em `integ`) — para não perder a branch
       // quando --delete-branch a apagar.
@@ -666,8 +674,19 @@ export default {
       log.info(`Sync local de ${integ} desabilitado (worktree secundaria); pulando detach/branch-force`);
     }
 
-    // #308: re-attach da worktree IDE agora vive no hook post-merge-ide.mjs
-    // (via post-merge.cjs). O `gh pr merge` dispara post-merge automaticamente.
+    // #308: re-attach da worktree IDE DEPOIS do detachAtRef (que avançou master
+    // e detachou o dir principal no novo topo). `gh pr merge` é API do GitHub
+    // (NÃO executa `git merge` local), então hooks git post-merge NÃO disparam
+    // aqui — precisamos chamar explicitamente.
+    // (Ver src/agent/sync/ide-merge-hooks.mjs — fonte única da lógica.)
+    if (action === 'merge') {
+      const ideReattach = postMergeReattach(repoRoot, integ);
+      if (ideReattach.action === 'reattached') {
+        log.info(`Worktree IDE re-attachada em ${integ} (${ideReattach.message})`);
+      } else if (ideReattach.action === 'skipped' && ideReattach.message) {
+        log.info(`Worktree IDE: ${ideReattach.message}`);
+      }
+    }
 
     // Reconciliação pós-merge: resolve Closes #N, move board e limpa label pipeline:* órfã.
     // Extraído em lib/reconcile.mjs (reuso por sync reconcile standalone).
