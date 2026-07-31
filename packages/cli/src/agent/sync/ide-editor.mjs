@@ -6,15 +6,13 @@
  * 1. **Dados puros** — EDITORS: catálogo de editores conhecidos.
  * 2. **Funções puras** — detectEditor / buildOpenCommand: zero I/O,
  *    testáveis com ProcessPort mock.
- * 3. **Adapter** — defaultProcessPort: which/where + spawnSync (I/O real).
+ * 3. **Adapter** — defaultProcessPort em ide-ports.mjs (re-exportado aqui p/ compat).
  * 4. **I/O** — openEditor: compõe detect + build + spawn.
  *
  * Ports & adapters funcional (sem classes): typedef JSDoc + factory.
  *
  * severity: 'error'  ·  when: ['manual']
  */
-
-import { spawnSync } from 'node:child_process';
 
 // ─── Types ────────────────────────────────────────────────────────────────
 
@@ -32,11 +30,12 @@ import { spawnSync } from 'node:child_process';
  * @property {string} [message] — Mensagem de erro se ok=false.
  */
 
-/**
- * @typedef {Object} ProcessPort
- * @property {(bin: string) => string|null} which — Resolve binário no PATH (null se ausente).
- * @property {(cmd: string, args: string[], opts?: object) => SpawnResult} spawn — Lança processo.
- */
+/** @typedef {import('./ide-ports.mjs').ProcessPort} ProcessPort */
+
+// ─── Adapter re-export (fonte única em ide-ports.mjs) ────────────────────
+
+export { defaultProcessPort } from './ide-ports.mjs';
+import { defaultProcessPort } from './ide-ports.mjs';
 
 // ─── Catálogo (dados puros) ───────────────────────────────────────────────
 
@@ -96,49 +95,6 @@ export function resolveEditorName(name) {
   const entry = EDITORS[key];
   if (!entry) return null;
   return { ...entry, key };
-}
-
-// ─── Adapter default ──────────────────────────────────────────────────────
-
-/**
- * Adapter default: usa where.exe (Windows) ou which (Unix) + child_process.spawnSync.
- * @returns {ProcessPort}
- */
-export function defaultProcessPort() {
-  const isWin = process.platform === 'win32';
-  const whichCmd = isWin ? 'where.exe' : 'which';
-
-  return {
-    which(bin) {
-      try {
-        const res = spawnSync(whichCmd, [bin], {
-          encoding: 'utf-8',
-          stdio: ['pipe', 'pipe', 'pipe'],
-        });
-        if (res.status === 0 && res.stdout) {
-          // Windows (where) pode retornar múltiplas linhas; pega a primeira.
-          const first = res.stdout.split(/\r?\n/)[0].trim();
-          return first || null;
-        }
-      } catch { /* binary não encontrado — fallthrough */ }
-      return null;
-    },
-
-    spawn(cmd, args, opts) {
-      const res = spawnSync(cmd, args, {
-        stdio: 'ignore',
-        detached: true,
-        ...opts,
-      });
-      if (res.error) {
-        return { ok: false, message: `Erro ao spawnar ${cmd}: ${res.error.message}` };
-      }
-      if (res.status !== 0) {
-        return { ok: false, message: `${cmd} exitou com código ${res.status}` };
-      }
-      return { ok: true };
-    },
-  };
 }
 
 // ─── I/O ──────────────────────────────────────────────────────────────────
