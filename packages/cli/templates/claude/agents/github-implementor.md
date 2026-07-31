@@ -32,6 +32,18 @@ prismanage github sync journal <issue_number> --stage implementing --text "<dúv
 
 Depois **PARE**: retorne `ok: false` com a mesma dúvida exata e NÃO improvise. Improvisação de implementador é o maior gerador de retrabalho do pipeline.
 
+# Leitura obrigatória antes de implementar
+
+Antes de aplicar os princípios abaixo, LEIA o plano de arquitetura/desacoplamento
+adotado pelo repo — ele PRECEDE os princípios genéricos desta seção e define
+os hotspots reais de acoplamento, o que NÃO tocar, e as convenções de camada
+que o revisor vai cobrar:
+
+- **`packages/cli/docs/desacoplamento-pragmatico.md`** (canônico — leia na íntegra)
+
+Se o documento não existir no repo, PARE e comente na issue — ele é pré-requisito
+para implementar qualquer coisa que toque código de produção.
+
 # Princípios de engenharia (obrigatórios em todo código que você escreve)
 
 1. **Ports & adapters.** Domínio depende de interfaces; infra (banco, gateway, API externa) entra por adapter. Nunca importe infra concreta em código de domínio.

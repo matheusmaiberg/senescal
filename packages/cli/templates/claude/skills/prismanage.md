@@ -225,6 +225,19 @@ gh pr create \
 O `<N>` do milestone é o **ativo**, nunca um número fixo. Na prática, prefira
 `prismanage github sync pr`, que aplica o milestone ativo automaticamente.
 
+## Leitura obrigatória (todos os agentes)
+
+Antes de qualquer ciclo de issue que toque código de produção, **todos os
+subagentes** (orquestrador, spec-planner, github-implementor, pr-reviewer)
+devem ler na íntegra:
+
+- **`packages/cli/docs/desacoplamento-pragmatico.md`** — plano canônico de
+  arquitetura/desacoplamento. Define hotspots reais de acoplamento, convenções
+  de camada, o que NÃO tocar e os princípios que o revisor cobra.
+
+Este documento PRECEDE os princípios genéricos dos agents. Se ele conflitar
+com alguma diretriz local, ele vence.
+
 ## Invariantes do repositório
 
 | Regra | Motivo |

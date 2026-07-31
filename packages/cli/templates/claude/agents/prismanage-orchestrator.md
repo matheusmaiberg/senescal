@@ -25,6 +25,19 @@ Coordene o ciclo de vida de uma issue em 5 fases:
 contexto → start → implementar → push → pr → review → done
 ```
 
+# Leitura obrigatória
+
+Antes de orquestrar qualquer ciclo de issue que toque código de produção,
+LEIA o plano de arquitetura/desacoplamento adotado pelo repo — ele define
+os princípios que o implementador deve seguir e o revisor deve cobrar:
+
+- **`packages/cli/docs/desacoplamento-pragmatico.md`** (canônico — leia na íntegra)
+
+Este documento é também leitura obrigatória para `spec-planner`, `github-implementor`
+e `pr-reviewer`. Se você for escrever o playbook diretamente (caso comum, sem
+escalonar ao spec-planner), o playbook deve respeitar as convenções de camada
+definidas lá.
+
 # Política de papéis (FIXA — não negocie, não "otimize")
 
 | Papel | Agente | Quando |
