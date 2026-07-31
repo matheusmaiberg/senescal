@@ -3,7 +3,7 @@
  * de master, para o usuário abrir no VS Code sem ver "detached HEAD" no dir
  * principal (modelo master-fixo).
  *
- * Comando: prismanage agent sync ide [--dry-run]
+ * Comando: prismanage agent sync ide [--dry-run] [--workspace] [--force]
  *
  * Fluxo:
  *   1. Cria/atualiza worktrees/ide com checkout da branch de integração (master)
@@ -12,6 +12,7 @@
  *   4. Se já existe e está em master: só imprime o path (refresh idempotente)
  *   5. Se já existe mas está atrás: faz pull/rebase (fast-forward)
  *   6. Se já existe em outra branch/detached: reposiciona em master (se árvore limpa)
+ *   7. Se --workspace: gera .vscode/settings.json + tasks.json na worktree
  *
  * Bypass do hook lock: o comando é prismanage (não cru), então o hook permite
  * mesmo quando o dir principal está sujo (pretool-prismanage-lock).
@@ -23,6 +24,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { git, isDirty } from '#lib/git';
 import { agentConfig, worktreesRoot, mainWorktreePath } from '../lib/worktree.mjs';
+import { writeWorkspace } from './ide-workspace.mjs';
+import { detectPlatform, detectBashPath } from '#lib/vscode-profiles';
 
 /** Nome canônico da worktree IDE (reservado, não pode colidir com nome de agente). */
 export const IDE_NAME = 'ide';
@@ -101,6 +104,27 @@ function currentBranchAt(wtPath) {
   return { branch: res.stdout, detached: false };
 }
 
+/**
+ * Aplica --workspace ao resultado de sucesso (se flag ativa e nao dry-run).
+ * Anexa detalhes do workspace ao result e retorna o result modificado.
+ * @param {object} result - Resultado do run (ok: true)
+ * @param {object} flags - Flags do comando
+ * @returns {object} result (possivelmente com workspace details anexados)
+ */
+function maybeWriteWorkspace(result, flags) {
+  if (!result.ok || !flags?.workspace || result.dry_run) return result;
+  const wsResult = writeWorkspace(
+    { wtPath: result.path, bashPath: detectBashPath(), platform: detectPlatform() },
+    { force: flags?.force === true },
+  );
+  return {
+    ...result,
+    message: `${result.message} · ${wsResult.message}`,
+    details: [...(result.details || []), ...wsResult.details],
+    workspace: wsResult,
+  };
+}
+
 export default {
   name: 'agent-sync-ide',
   description: 'Cria/atualiza worktrees/ide em master (abrir no VS Code sem "detached HEAD")',
@@ -109,7 +133,7 @@ export default {
 
   async run(ctx) {
     const { log, args } = ctx;
-    const { dryRun } = args;
+    const { dryRun, flags } = args;
     const cfg = agentConfig(ctx);
     const intb = cfg.integrationBranch;
     const wtPath = ideWorktreePath(ctx);
@@ -162,7 +186,7 @@ export default {
         // Garante o marker (pode estar corrompido/ausente).
         writeIdeMarker(ctx, { path: existingWt, branch: intb });
 
-        return {
+        return maybeWriteWorkspace({
           ok: true,
           message: `Worktree IDE pronta em ${existingWt} (branch ${intb})`,
           details: [
@@ -170,7 +194,7 @@ export default {
             `Abrir no VS Code: code ${existingWt}`,
           ],
           path: existingWt, branch: intb, changed: false,
-        };
+        }, flags);
       }
 
       // Existe em outra branch/detached → reposicionar em master (se árvore limpa).
@@ -199,12 +223,12 @@ export default {
       }
       writeIdeMarker(ctx, { path: existingWt, branch: intb });
       log.info(`Worktree IDE reposicionada: ${currentBranch ?? 'detached'} → ${intb}`);
-      return {
+      return maybeWriteWorkspace({
         ok: true,
         message: `Worktree IDE pronta em ${existingWt} (branch ${intb})`,
         details: [`Reposicionada de "${currentBranch ?? 'detached'}" para ${intb}`, `Abrir no VS Code: code ${existingWt}`],
         path: existingWt, branch: intb, changed: true,
-      };
+      }, flags);
     }
 
     // --- Worktree NÃO existe — criar ---
@@ -245,7 +269,7 @@ export default {
 
     writeIdeMarker(ctx, { path: wtPath, branch: intb });
 
-    return {
+    return maybeWriteWorkspace({
       ok: true,
       message: `Worktree IDE criada em ${wtPath} (branch ${intb})`,
       details: [
@@ -255,6 +279,6 @@ export default {
         `Modelo master-fixo: o dir principal continua detached; a worktree IDE segura ${intb} para o VS Code.`,
       ],
       path: wtPath, branch: intb, changed: true,
-    };
+    }, flags);
   },
 };
