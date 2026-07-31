@@ -213,6 +213,57 @@ export default {
       };
     }
 
+    // ─── L2 Watcher (--watch / --watch --daemon / --stop) ────────────────
+    if (flags.stop) {
+      const { defaultPidPort, defaultLogPort, stopWatcher: stop } = await import('./ide-watch.mjs');
+      const { watcherPidPath } = await import('./ide-watch.mjs');
+      const pidFile = watcherPidPath(ctx);
+      const pidPort = ctx._pidPort ?? defaultPidPort(pidFile);
+      const logPort = ctx._logPort ?? defaultLogPort();
+      const result = stop(pidPort, logPort);
+      return { ok: result.ok, message: result.message };
+    }
+
+    if (flags.watch) {
+      const { defaultGitPort, defaultPidPort, defaultLogPort, fileLogPort, startWatcher, startWatcherDaemon, watcherPidPath } = await import('./ide-watch.mjs');
+      const existingWt = findIdeWorktree(ctx);
+      if (!existingWt) {
+        return {
+          ok: false,
+          message: 'Worktree IDE não existe. Rode `prismanage agent sync ide` primeiro para criá-la.',
+          fix_hint: 'O watcher requer a worktree IDE já criada.',
+        };
+      }
+      const cfg = agentConfig(ctx);
+      const intb = cfg.integrationBranch;
+      const pidFile = watcherPidPath(ctx);
+      const interval = Number(flags.interval) || 5000;
+
+      if (flags.daemon) {
+        const logFile = pidFile.replace(/\.pid$/, '.log');
+        const result = startWatcherDaemon({
+          idePath: existingWt,
+          integrationBranch: intb,
+          interval,
+          pidFile,
+          logFile,
+        });
+        return { ok: result.ok, message: result.message, pid: result.pid };
+      }
+
+      // Foreground: bloqueia até Ctrl+C
+      const deps = {
+        gitPort: ctx._gitPort ?? defaultGitPort(),
+        pidPort: ctx._pidPort ?? defaultPidPort(pidFile),
+        logPort: ctx._logPort ?? defaultLogPort(),
+      };
+      log.info(`Iniciando watcher (foreground, Ctrl+C para parar)...`);
+      startWatcher(deps, { idePath: existingWt, integrationBranch: intb, interval });
+      // startWatcher é bloqueante (loop com setTimeout + signal handlers)
+      // Nunca chega aqui em condições normais (process.exit no SIGINT)
+      return { ok: true, message: 'Watcher encerrado.' };
+    }
+
     const cfg = agentConfig(ctx);
     const intb = cfg.integrationBranch;
     const wtPath = ideWorktreePath(ctx);
