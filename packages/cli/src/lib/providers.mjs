@@ -15,9 +15,16 @@
  * Overrides/adições via config `agents.providers` são mesclados em camada 3
  * (lib/models.mjs) — mesma convenção de actors.mjs/personas.mjs.
  *
+ * Override chain (maior precedência primeiro):
+ *   1. User-local:  ~/.prismanage/providers/*.toml  (auto-discovery, camada 1)
+ *   2. Config:      agents.providers (config.json)  (camada 2)
+ *   3. Bundled:     PROVIDERS hardcoded              (fallback garantido)
+ *
  * Princípio: novo provider = entrada nova aqui (+ opcional override em config),
  * zero `if (provider === 'x')` espalhado por consumers.
  */
+
+import { loadUserProviders } from './providers-toml.mjs';
 
 /** @type {Readonly<Record<string, Provider>>} */
 export const PROVIDERS = Object.freeze({
@@ -58,21 +65,6 @@ export const PROVIDERS = Object.freeze({
       sonnet: 'glm-4.7',
       haiku: 'glm-4.5-flash',
       default: 'glm-5.2',
-    },
-  },
-  qwen: {
-    protocol: 'anthropic',
-    // Alibaba Cloud token-plan — endpoint Anthropic-compatible regional (AP-SE1).
-    baseUrl: 'https://token-plan.ap-southeast-1.maas.aliyuncs.com/apps/anthropic',
-    apiKeyEnv: 'QWEN_API_KEY',
-    // Qwen 3.x: 200K tokens de contexto (mesmo tier que Z.AI).
-    contextWindow: 200000,
-    // Tier por capacidade: opus=preview max, sonnet=plus (default), haiku=flash.
-    models: {
-      opus: 'qwen3.8-max-preview',
-      sonnet: 'qwen3.7-plus',
-      haiku: 'qwen3.6-flash',
-      default: 'qwen3.7-plus',
     },
   },
 });
@@ -124,4 +116,20 @@ export function mergeProviders(overrides = {}, base = PROVIDERS) {
     };
   }
   return merged;
+}
+
+/**
+ * Monta a cadeia completa de providers: bundled → config → user-local TOML.
+ * Override chain (maior precedência primeiro):
+ *   1. User-local:  ~/.prismanage/providers/*.toml
+ *   2. Config:      agents.providers (config.json)
+ *   3. Bundled:     PROVIDERS hardcoded
+ *
+ * @param {object} [config] — config do prismanage (opcional)
+ * @returns {Record<string, Provider>}
+ */
+export function resolveProviders(config = {}) {
+  const withConfig = mergeProviders(config?.agents?.providers, PROVIDERS);
+  const userLocal = loadUserProviders();
+  return mergeProviders(userLocal, withConfig);
 }

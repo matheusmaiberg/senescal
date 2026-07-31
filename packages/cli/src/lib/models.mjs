@@ -13,10 +13,17 @@
  *   - agents.personas.<role>.provider → pedido de provider do papel (IGNORADO no
  *       Modo A — a sessão usa defaultProvider; sinalizado via providerOverrideIgnored)
  *   - agents.personas.<role>.model    → força model ID do papel (bypassa alias)
+ *
+ * Override chain completa (maior precedência primeiro):
+ *   1. User-local:  ~/.prismanage/providers/*.toml  (auto-discovery)
+ *   2. Config:      agents.providers (config.json)
+ *   3. Bundled:     PROVIDERS hardcoded
+ *
+ * A cadeia é montada por `resolveProviders(config)` em lib/providers.mjs.
  */
 
 import { ACTORS } from '../github/lib/actors.mjs';
-import { mergeProviders, resolveModel, resolveProvider } from './providers.mjs';
+import { resolveProviders, resolveModel, resolveProvider, PROVIDERS } from './providers.mjs';
 
 const ALIASES = ['opus', 'sonnet', 'haiku'];
 
@@ -47,7 +54,7 @@ export function getRoleAlias(role, actors = ACTORS) {
  *   baseUrl:string|null, apiKeyEnv:string, apiKey:string|null, model:string|null }}
  */
 export function resolveRoleModel(role, { config = {}, env = process.env } = {}) {
-  const providers = mergeProviders(config?.agents?.providers);
+  const providers = resolveProviders(config);
   const persona = config?.agents?.personas?.[role] || {};
 
   // Modo A: a sessão usa SEMPRE o defaultProvider. persona.provider é um pedido
@@ -93,7 +100,7 @@ export function resolveRoleModel(role, { config = {}, env = process.env } = {}) 
  * @returns {Record<string, string>}
  */
 export function resolveSessionEnv(providerId, { config = {}, env = process.env } = {}) {
-  const providers = mergeProviders(config?.agents?.providers);
+  const providers = resolveProviders(config);
   const provider = resolveProvider(providerId, providers);
   const out = {};
 
@@ -124,10 +131,10 @@ export function resolveSessionEnv(providerId, { config = {}, env = process.env }
 }
 
 /**
- * Lista providers (default + overrides de config) para inspeção read-only.
+ * Lista providers (bundled + config + user-local TOML) para inspeção read-only.
  * @param {object} [config]
  * @returns {Record<string, import('./providers.mjs').Provider>}
  */
 export function listProviders(config = {}) {
-  return mergeProviders(config?.agents?.providers);
+  return resolveProviders(config);
 }
