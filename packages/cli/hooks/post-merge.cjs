@@ -57,12 +57,28 @@ async function main() {
     [prismanage, "agent", "sync", "detach", "--json"],
     { encoding: "utf-8", timeout: 20000, env }
   );
-  if (result.status !== 0 || !result.stdout.trim()) return;
+  if (result.status === 0 && result.stdout.trim()) {
+    let data;
+    try { data = JSON.parse(result.stdout); } catch { data = null; }
+    const r = data?.results?.[0];
+    if (r && r.ok && r.changed) log.info(`post-merge: ${r.message}`); // MFX-001
+  }
 
-  let data;
-  try { data = JSON.parse(result.stdout); } catch { return; }
-  const r = data.results?.[0];
-  if (r && r.ok && r.changed) log.info(`post-merge: ${r.message}`); // MFX-001
+  // #308: re-attach da worktree IDE no novo topo da integração (master).
+  // Irmão do pre-merge-commit (que detachou antes do merge). Best-effort:
+  // falha não bloqueia o hook principal (exit 0 sempre no finally).
+  try {
+    const ideModUrl = pathToFileURL(path.join(__dirname, "post-merge-ide.mjs")).href;
+    const ideMod = await import(ideModUrl);
+    if (typeof ideMod.run === "function") {
+      const ideRes = ideMod.run(process.cwd());
+      if (ideRes && ideRes.action === "reattached" && ideRes.message) {
+        log.info(`post-merge-ide: ${ideRes.message}`);
+      }
+    }
+  } catch {
+    // best-effort: falha do módulo IDE não bloqueia o hook principal
+  }
 }
 
 main().catch(() => {}).finally(() => process.exit(0)); // MFX-002: nunca bloqueia

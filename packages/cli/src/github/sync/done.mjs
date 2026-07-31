@@ -17,8 +17,6 @@
  * Política do repo: squash merge não permitido; usar --merge --delete-branch.
  */
 
-import fs from 'node:fs';
-import nodePath from 'node:path';
 import { requireToken, findPR, execGraphQL } from '../lib/github.mjs';
 import { ghCli, getCurrentBranch } from '../lib/sh.mjs';
 import { git, gitConfig, isWorktree, isBranchCheckedOut, detachAtRef } from '../../lib/git.mjs';
@@ -26,44 +24,12 @@ import { classifyPRAction } from '../lib/sync-helpers.mjs';
 import { reconcileMergedPR, explicitLinkedIssues } from '../lib/reconcile.mjs';
 import { scanDiffForConflictMarkers } from '../lib/conflict-markers.mjs';
 import { REPO_OWNER, REPO_NAME } from '../lib/config.mjs';
-import { ideWorktreePath } from '../../agent/sync/ide.mjs';
-
-// ─── Worktree IDE (#300) ────────────────────────────────────────────────────
-// O modelo master-fixo exige que NENHUMA worktree tenha `master` checked-out
-// para o `git branch -f master origin/master` do pós-merge funcionar. A worktree
-// IDE (worktrees/ide) é a ÚNICA exceção legítima — ela segura master para o
-// VS Code não mostrar "detached HEAD". Antes do merge, se a IDE estiver em
-// master, detachamos (libera o ref). Depois do merge, re-atachamos no novo topo.
-
-/**
- * Descobre se a worktree IDE existe e está com checkout na branch de integração.
- * Pura, sem rede. Retorna null se não existir ou não estiver em `integ`.
- * @param {string} repoRoot
- * @param {string} integ   — branch de integração (default 'master')
- * @returns {{ path: string }|null}
- */
-function findIdeOnIntegration(repoRoot, integ) {
-  const out = git(['worktree', 'list', '--porcelain'], { cwd: repoRoot, allowFail: true }).stdout;
-  for (const block of out.split(/\n\n+/)) {
-    let wtPath = null;
-    let wtBranch = null;
-    let wtDetached = false;
-    for (const line of block.split('\n')) {
-      if (line.startsWith('worktree ')) wtPath = line.slice(9);
-      else if (line.startsWith('branch ')) wtBranch = line.slice(7).replace(/^refs\/heads\//, '');
-      else if (line === 'detached') wtDetached = true;
-    }
-    if (
-      wtPath
-      && nodePath.resolve(wtPath) === nodePath.resolve(ideWorktreePath({ paths: { root: repoRoot } }))
-      && !wtDetached
-      && wtBranch === integ
-    ) {
-      return { path: wtPath };
-    }
-  }
-  return null;
-}
+// #308: fonte única do detach/re-attach da worktree IDE. `gh pr merge` é API
+// do GitHub (NÃO executa `git merge` local), então os hooks git pre-merge-commit
+// / post-merge NUNCA disparam neste fluxo — precisamos chamar explicitamente.
+// Os hooks standalone (hooks/pre-merge-ide.mjs, post-merge-ide.mjs) continuam
+// úteis APENAS para quem faz `git merge` local manual (feature complementar).
+import { preMergeDetach, postMergeReattach } from '../../agent/sync/ide-merge-hooks.mjs';
 
 function getPRStatus(prNumber) {
   const raw = ghCli([
@@ -598,10 +564,18 @@ export default {
     }
 
     let branchNote = '';
-    // #300: worktree IDE — se estiver em master antes do merge, detachamos e
-    // re-atachamos no novo topo depois. Declarada aqui p/ ser acessível no pós-merge.
-    let idePreMerge = null;
     if (action === 'merge') {
+      // #308: detach da worktree IDE ANTES do `gh pr merge`. `gh pr merge` é
+      // API do GitHub (NÃO executa `git merge` local), então hooks git
+      // pre-merge-commit NÃO disparam aqui — precisamos chamar explicitamente.
+      // (Ver src/agent/sync/ide-merge-hooks.mjs — fonte única da lógica.)
+      const ideDetach = preMergeDetach(repoRoot, integ);
+      if (ideDetach.action === 'detached') {
+        log.info(`Worktree IDE detached antes do merge (${ideDetach.message})`);
+      } else if (ideDetach.action === 'skipped' && ideDetach.message) {
+        log.info(`Worktree IDE: ${ideDetach.message}`);
+      }
+
       // Antes do merge: se o working dir está NA branch do PR, sai dela — detached
       // (modelo master-fixo; nunca anexa em `integ`) — para não perder a branch
       // quando --delete-branch a apagar.
@@ -609,27 +583,6 @@ export default {
       if (getCurrentBranch(repoRoot) === status.headRefName && preTreeClean) {
         const co = git(['checkout', '--detach', 'HEAD'], { cwd: repoRoot, allowFail: true });
         if (co.ok) log.info('Working dir detached antes do merge (evita perder a branch do PR ao deletá-la)');
-      }
-
-      // #300: a worktree IDE (worktrees/ide) é a ÚNICA worktree legítima com
-      // `master` checked-out. Se estiver em master antes do merge, detachamos
-      // (libera o ref p/ o `git branch -f` do pós-merge funcionar) e marcamos
-      // p/ re-attachar no novo topo depois. Idempotente: se já detached, no-op.
-      idePreMerge = findIdeOnIntegration(repoRoot, integ);
-      if (idePreMerge) {
-        const ideClean = git(['status', '--porcelain'], { cwd: idePreMerge.path, allowFail: true }).stdout === '';
-        if (ideClean) {
-          const ideDetached = git(['checkout', '--detach', 'HEAD'], { cwd: idePreMerge.path, allowFail: true });
-          if (ideDetached.ok) {
-            log.info('Worktree IDE detached antes do merge (libera master p/ ff do pós-merge)');
-          } else {
-            log.warn(`Falha ao detachar worktree IDE: ${ideDetached.stderr || 'erro git'} — seguindo sem re-attach`);
-            idePreMerge = null; // não re-attachar se o detach falhou
-          }
-        } else {
-          log.warn('Worktree IDE tem mudanças não-commitadas — pulando detach (re-attach também será pulado)');
-          idePreMerge = null; // árvore suja: não mexemos, não re-atachamos
-        }
       }
 
       // Windows: se a branch head continua com checkout em ALGUMA worktree, o
@@ -721,26 +674,17 @@ export default {
       log.info(`Sync local de ${integ} desabilitado (worktree secundaria); pulando detach/branch-force`);
     }
 
-    // #300: re-attach da worktree IDE no novo topo de master. Só se foi detachada
-    // antes do merge (idePreMerge != null) E o ref de integração foi avançado
-    // (syncLocal=true e detachAtRef funcionou, ou mesmo sem syncLocal — o merge
-    // no GitHub já atualizou origin/master, e `git checkout master` na IDE vai
-    // puxar via remote-tracking se o fetch acima passou). Best-effort: falha vira
-    // warn (o usuário pode re-attachar manualmente com `prismanage agent sync ide`).
-    if (idePreMerge) {
-      const reattach = git(['checkout', integ], { cwd: idePreMerge.path, allowFail: true });
-      if (reattach.ok) {
-        log.info(`Worktree IDE re-atachada em ${integ} (novo topo)`);
-        // Atualiza o marker (branch: integ, path inalterado).
-        try {
-          const markerPath = nodePath.join(repoRoot, '.prismanage', 'ide-worktree.json');
-          fs.mkdirSync(nodePath.dirname(markerPath), { recursive: true });
-          fs.writeFileSync(markerPath, JSON.stringify({ path: idePreMerge.path, branch: integ }, null, 2) + '\n', 'utf-8');
-        } catch (err) {
-          log.warn(`Falha ao atualizar marker IDE: ${err.message}`);
-        }
-      } else {
-        log.warn(`Falha ao re-atachar worktree IDE: ${reattach.stderr || 'erro git'} — rode: prismanage agent sync ide`);
+    // #308: re-attach da worktree IDE DEPOIS do detachAtRef (que avançou master
+    // e detachou o dir principal no novo topo). `gh pr merge` é API do GitHub
+    // (NÃO executa `git merge` local), então hooks git post-merge NÃO disparam
+    // aqui — precisamos chamar explicitamente.
+    // (Ver src/agent/sync/ide-merge-hooks.mjs — fonte única da lógica.)
+    if (action === 'merge') {
+      const ideReattach = postMergeReattach(repoRoot, integ);
+      if (ideReattach.action === 'reattached') {
+        log.info(`Worktree IDE re-attachada em ${integ} (${ideReattach.message})`);
+      } else if (ideReattach.action === 'skipped' && ideReattach.message) {
+        log.info(`Worktree IDE: ${ideReattach.message}`);
       }
     }
 

@@ -32,7 +32,11 @@ import { git } from '#lib/git';
 const PKG_ROOT = dirname(dirname(dirname(dirname(fileURLToPath(import.meta.url)))));
 const HOOKS_PATH = join(PKG_ROOT, 'hooks');
 
-export const ACTIVE_HOOKS = ['pre-commit', 'pre-push', 'commit-msg', 'post-commit', 'post-merge'];
+// #308: pre-merge-commit + post-merge (este já chama post-merge-ide.mjs).
+// O par pré/pós-merge IDE garante que a worktree IDE (única com master
+// checked-out) seja detachada antes do merge e re-attachada depois, sem o
+// `sync done` precisar saber dela (DRY — lógica vive nos hooks standalone).
+export const ACTIVE_HOOKS = ['pre-commit', 'pre-push', 'commit-msg', 'post-commit', 'pre-merge-commit', 'post-merge'];
 
 export default {
   name: 'setup-run-hooks',

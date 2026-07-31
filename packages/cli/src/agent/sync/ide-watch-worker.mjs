@@ -12,6 +12,7 @@
  *   - IDE_WATCH_LOG_FILE: path do arquivo de log.
  */
 
+import { pathToFileURL } from 'node:url';
 import {
   defaultGitPort,
   defaultPidPort,
@@ -19,27 +20,33 @@ import {
   startWatcher,
 } from './ide-watch.mjs';
 
-const idePath = process.env.IDE_WATCH_IDE_PATH;
-const intb = process.env.IDE_WATCH_INTB;
-const interval = Number(process.env.IDE_WATCH_INTERVAL) || 5000;
-const pidFile = process.env.IDE_WATCH_PID_FILE;
-const logFile = process.env.IDE_WATCH_LOG_FILE;
+// Só executa quando rodado diretamente (node ide-watch-worker.mjs), não quando
+// importado como módulo (plugin discovery, testes, etc).
+const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 
-if (!idePath || !intb || !pidFile || !logFile) {
-  process.stderr.write(`[ide-watch-worker] Missing env vars\n`);
-  process.exit(1);
+if (isMain) {
+  const idePath = process.env.IDE_WATCH_IDE_PATH;
+  const intb = process.env.IDE_WATCH_INTB;
+  const interval = Number(process.env.IDE_WATCH_INTERVAL) || 5000;
+  const pidFile = process.env.IDE_WATCH_PID_FILE;
+  const logFile = process.env.IDE_WATCH_LOG_FILE;
+
+  if (!idePath || !intb || !pidFile || !logFile) {
+    process.stderr.write(`[ide-watch-worker] Missing env vars\n`);
+    process.exit(1);
+  }
+
+  const deps = {
+    gitPort: defaultGitPort(),
+    pidPort: defaultPidPort(pidFile),
+    logPort: fileLogPort(logFile),
+  };
+
+  startWatcher(deps, {
+    idePath,
+    integrationBranch: intb,
+    interval,
+  });
+
+  // Worker roda até receber SIGTERM/SIGINT (tratado pelo startWatcher)
 }
-
-const deps = {
-  gitPort: defaultGitPort(),
-  pidPort: defaultPidPort(pidFile),
-  logPort: fileLogPort(logFile),
-};
-
-startWatcher(deps, {
-  idePath,
-  integrationBranch: intb,
-  interval,
-});
-
-// Worker roda até receber SIGTERM/SIGINT (tratado pelo startWatcher)
