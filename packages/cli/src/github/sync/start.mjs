@@ -61,6 +61,10 @@ export function checkLeaseConflict({ pipelineState, worktree, force }) {
 }
 
 /**
+ * INVARIANTE: modo 'worktree' SEMPRE exige isMain === true.
+ * Se isMain é false, provision calcularia paths relativos à worktree
+ * atual (não à raiz) — criando worktrees aninhadas (bug #365).
+ *
  * 'worktree' quando cwd é o dir PRINCIPAL e --here não foi passado; senão 'in-place'.
  * @param {{ isMain: boolean, hereFlag: boolean }} args
  * @returns {'worktree'|'in-place'}
@@ -170,6 +174,9 @@ export default {
     const isMain = wts.length > 0 && resolve(wts[0].path) === resolve(repoRoot);
     const hereFlag = args.flags?.here === true;
     const mode = resolveStartMode({ isMain, hereFlag });
+    if (mode === 'worktree' && !isMain) {
+      return { ok: false, message: 'Invariant violation: worktree mode requires isMain=true', fix_hint: 'Use --here para execução in-place ou verifique o contexto de execução' };
+    }
 
     // Gate opt-in: REQUIRE_MILESTONE bloqueia se não houver milestone ativo
     if (REQUIRE_MILESTONE) {
