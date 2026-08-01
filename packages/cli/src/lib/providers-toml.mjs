@@ -17,6 +17,10 @@
  *   - `contextWindow` (number | null; omitido = deixa o CC decidir)
  *   - `models.opus|sonnet|haiku` (string | null; null = passthrough Claude nativo)
  *
+ * Desacoplamento (desacoplamento-pragmatico.md §2.4): todo I/O de disco é via
+ * FsPort (injeção funcional). O adapter default (`nodeFsAdapter`) usa `node:fs`;
+ * testes passam mock via `opts.fs` (zero toque no filesystem real).
+ *
  * Falha suave: erro de leitura/parse/validação → warning no stderr + provider
  * ignorado. Nunca trava o sistema.
  *
@@ -30,6 +34,22 @@ import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
 import * as TOML from 'smol-toml';
+
+/**
+ * Port FsPort — contrato de I/O de disco para discovery de providers.
+ * Segue o dialeto do repo (desacoplamento-pragmatico.md §2.1): typedef + objeto,
+ * sem classe. Adapter default: `nodeFsAdapter` (fs real). Testes injetam mock.
+ * @typedef {object} FsPort
+ * @property {(path: string) => string[]} readdirSync — lista entradas do diretório
+ * @property {(path: string, encoding: string) => string} readFileSync — lê arquivo
+ * @property {(path: string) => boolean} existsSync — verifica existência
+ */
+
+/**
+ * Adapter padrão: fs real do Node.
+ * @type {FsPort}
+ */
+const nodeFsAdapter = { readdirSync, readFileSync, existsSync };
 
 const API_KEY_ENV_RE = /^[A-Z_]+$/;
 
@@ -106,6 +126,7 @@ function normalizeProvider(id, raw) {
  * @param {object} [opts]
  * @param {string} [opts.home] — override p/ testes
  * @param {boolean} [opts.force] — ignora cache (p/ testes)
+ * @param {FsPort} [opts.fs] — adapter de disco (default: nodeFsAdapter)
  * @returns {Record<string, import('./providers.mjs').Provider>}
  */
 let _cached = null;
@@ -115,8 +136,9 @@ export function loadUserProviders(opts = {}) {
   const home = opts.home ?? homedir();
   if (!opts.force && _cached && _cachedHome === home) return _cached;
 
+  const fs = opts.fs ?? nodeFsAdapter;
   const dir = providersTomlDir(home);
-  if (!existsSync(dir)) {
+  if (!fs.existsSync(dir)) {
     const empty = {};
     if (!opts.force) { _cached = empty; _cachedHome = home; }
     return empty;
@@ -124,7 +146,7 @@ export function loadUserProviders(opts = {}) {
 
   let files;
   try {
-    files = readdirSync(dir).filter((f) => f.endsWith('.toml'));
+    files = fs.readdirSync(dir).filter((f) => f.endsWith('.toml'));
   } catch (err) {
     console.error(`[providers-toml] erro lendo diretório ${dir}: ${err.message}`);
     return {};
@@ -135,7 +157,7 @@ export function loadUserProviders(opts = {}) {
     const id = file.slice(0, -5); // strip .toml
     const path = join(dir, file);
     try {
-      const raw = TOML.parse(readFileSync(path, 'utf-8'));
+      const raw = TOML.parse(fs.readFileSync(path, 'utf-8'));
       const errs = validateProvider(id, raw);
       if (errs.length > 0) {
         console.error(`[providers-toml] ${file} inválido — pulando:`);
