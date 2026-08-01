@@ -150,7 +150,7 @@ export function assertShellPort(obj) {
 export function createDefaultGitPort() {
   return {
     exec(args, opts = {}) {
-      const res = git(args, { ...opts, allowFail: true });
+      const res = git(args, { allowFail: true, ...opts });
       return { ok: res.ok, stdout: res.stdout, stderr: res.stderr };
     },
 
