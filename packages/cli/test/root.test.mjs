@@ -305,8 +305,10 @@ test('resolveProjectRoot: worktree ignora PRISMANAGE_ROOT contaminado do repo pr
   execFileSync('git', ['init', '-q'], { cwd: repo });
   emptyCommit(repo);
 
-  // Worktree separada (git worktree add cria novo diretório ligado ao repo)
-  const wt = tmpDir('root-wt-wt-');
+  // Worktree DENTRO do repo (cenário real: worktrees/ide/, worktrees/agent-X/...)
+  // git worktree add cria novo diretório ligado ao repo via .git file.
+  const wt = nodePath.join(repo, 'worktrees', 'wt1');
+  fsSync.mkdirSync(nodePath.dirname(wt), { recursive: true });
   execFileSync('git', ['worktree', 'add', '-q', wt], { cwd: repo });
   const wtChild = nodePath.join(wt, 'deep');
   fsSync.mkdirSync(wtChild, { recursive: true });
@@ -324,7 +326,7 @@ test('resolveProjectRoot: worktree ignora PRISMANAGE_ROOT contaminado do repo pr
         'deve usar git-toplevel da worktree (raiz local)');
     });
   } finally {
-    try { execFileSync('git', ['worktree', 'remove', '--force', wt], { cwd: repo }); } catch {}
+    try { execFileSync('git', ['worktree', 'remove', '--force', wt], { cwd: repo }); } catch { /* cleanup best-effort */ }
     fsSync.rmSync(wt, { recursive: true, force: true });
     fsSync.rmSync(repo, { recursive: true, force: true });
   }

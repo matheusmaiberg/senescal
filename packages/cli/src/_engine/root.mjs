@@ -99,14 +99,22 @@ export function resolveProjectRoot({ cwd = process.cwd(), force = false } = {}) 
   const envRoot = process.env.PRISMANAGE_ROOT;
 
   // 0. (#336) Worktree anti-contaminação: se cwd está em git repo (ou worktree)
-  //    E PRISMANAGE_ROOT aponta pra um path DIFERENTE do git-toplevel atual,
-  //    a env tá contaminada (típico: agente herdou PRISMANAGE_ROOT do repo
-  //    principal mas está rodando numa worktree). git-toplevel já retorna a
-  //    raiz DA worktree quando cwd é worktree — vence sem perguntas.
+  //    E PRISMANAGE_ROOT aponta pra um ANCESTRAL do git-toplevel atual (i.e., o
+  //    repo principal), a env tá contaminada — agente herdou PRISMANAGE_ROOT do
+  //    repo mas está rodando numa worktree. git-toplevel já retorna a raiz DA
+  //    worktree quando cwd é worktree — vence.
+  //
+  //    Critério de "ancestral" (`gitTop.startsWith(envResolved + sep)`) é o que
+  //    distingue contaminação real de isolamento deliberado (tests que setam
+  //    PRISMANAGE_ROOT pra tmpdir). Se envRoot é tmpdir (fora do repo), não é
+  //    ancestral de gitTop → não se aplica, env vence (comportamento antigo).
   const gitTop = gitToplevel(cwd);
-  if (gitTop && isAbsExisting(envRoot) && nodePath.resolve(envRoot) !== gitTop) {
-    _rootCache = gitTop;
-    return _rootCache;
+  if (gitTop && isAbsExisting(envRoot)) {
+    const envResolved = nodePath.resolve(envRoot);
+    if (envResolved !== gitTop && gitTop.startsWith(envResolved + nodePath.sep)) {
+      _rootCache = gitTop;
+      return _rootCache;
+    }
   }
 
   // 1. env explícito (o bin seta isto 1x; demais imports reusam).
