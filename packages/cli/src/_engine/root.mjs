@@ -89,6 +89,16 @@ function gitToplevel(cwd) {
 }
 
 /**
+ * Normaliza case do path (Windows: C:/ vs c:/; macOS case-insensitive).
+ * Fall-back: retorna o input se realpath falhar (path inexistente, symlink
+ * quebrado, etc). #336 — sem isso, startsWith dá false-negative quando
+ * PRISMANAGE_ROOT e git-toplevel divergem só no case.
+ */
+function normalizeCase(p) {
+  try { return fsSync.realpathSync.native(p); } catch { return p; }
+}
+
+/**
  * Resolve a raiz do projeto consumidor (memoizado por processo).
  * @param {{ cwd?: string, force?: boolean }} [opts]
  * @returns {string} caminho absoluto da raiz
@@ -110,8 +120,9 @@ export function resolveProjectRoot({ cwd = process.cwd(), force = false } = {}) 
   //    ancestral de gitTop → não se aplica, env vence (comportamento antigo).
   const gitTop = gitToplevel(cwd);
   if (gitTop && isAbsExisting(envRoot)) {
-    const envResolved = nodePath.resolve(envRoot);
-    if (envResolved !== gitTop && gitTop.startsWith(envResolved + nodePath.sep)) {
+    const envResolved = normalizeCase(nodePath.resolve(envRoot));
+    const gitTopNorm = normalizeCase(gitTop);
+    if (envResolved !== gitTopNorm && gitTopNorm.startsWith(envResolved + nodePath.sep)) {
       _rootCache = gitTop;
       return _rootCache;
     }
