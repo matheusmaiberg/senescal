@@ -8,7 +8,7 @@
  * Dep: lib/sh.mjs (ghCli), lib/transport/graphql.mjs (execRESTAsync). Config injetada pelos wrappers em github.mjs.
  */
 
-import { ghCli, ghCliAsync } from './sh.mjs';
+import { ghCli } from './sh.mjs';
 import { execRESTAsync } from './transport/graphql.mjs';
 
 // ─── Parsing puro (sem rede) ─────────────────────────────────────────────────

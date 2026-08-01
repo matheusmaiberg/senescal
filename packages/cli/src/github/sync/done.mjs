@@ -34,10 +34,8 @@ import {
   parseIssueWorktreeName,
   worktreeStatus,
   listWorktrees as listAgentWorktrees,
-  worktreePath as agentWorktreePath,
   unlinkNodeModulesLinks,
   git as agentGit,
-  agentConfig,
 } from '../../agent/lib/worktree.mjs';
 
 function getPRStatus(prNumber) {

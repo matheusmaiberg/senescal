@@ -225,7 +225,7 @@ export default {
     }
 
     if (flags.watch) {
-      const { defaultGitPort, defaultPidPort, defaultLogPort, fileLogPort, startWatcher, startWatcherDaemon, watcherPidPath } = await import('./ide-watch.mjs');
+      const { defaultGitPort, defaultPidPort, defaultLogPort, startWatcher, startWatcherDaemon, watcherPidPath } = await import('./ide-watch.mjs');
       const existingWt = findIdeWorktree(ctx);
       if (!existingWt) {
         return {
@@ -271,7 +271,7 @@ export default {
 
     // --- Worktree já existe ---
     if (existingWt) {
-      const { branch: currentBranch, detached } = currentBranchAt(existingWt);
+      const { branch: currentBranch, detached: _detached } = currentBranchAt(existingWt);
 
       // Já está em master → refresh idempotente (pull se estiver atrás).
       if (currentBranch === intb) {

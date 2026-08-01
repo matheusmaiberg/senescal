@@ -198,7 +198,7 @@ export function providerIcon(id, customIcons) {
  * @param {ProfileOptions} [opts]
  * @returns {string} Nome no formato `(Provider)`
  */
-export function profileName(id, opts) {
+export function profileName(id, _opts) {
   // Formato curto usado na config real: (Anthropic), (Kimi), (Z.AI)
   return `(${providerLabel(id)})`;
 }
@@ -367,7 +367,7 @@ export function buildKeybindings(providerIds, opts = {}) {
  * @param {MergeOptions} [opts]
  * @returns {object} settings mesclado
  */
-export function mergeVsCodeSettings(current, newProfiles, opts = {}) {
+export function mergeVsCodeSettings(current, newProfiles, _opts = {}) {
   const merged = { ...current };
 
   // Detecta se newProfiles tem a chave de plataforma ou é apenas os perfis
@@ -404,7 +404,7 @@ export function mergeVsCodeSettings(current, newProfiles, opts = {}) {
  * @param {MergeOptions} [opts]
  * @returns {Array<object>} Keybindings mesclados
  */
-export function mergeKeybindings(current, newBindings, opts = {}) {
+export function mergeKeybindings(current, newBindings, _opts = {}) {
   const map = new Map((current || []).map(b => [b.key, b]));
 
   for (const b of newBindings) {
@@ -507,13 +507,13 @@ export function writeVsCodeJson(path, data, withBackup = true) {
   } catch (e) {
     // Rollback em caso de erro
     if (backupPath && existsSync(backupPath)) {
-      try { copyFileSync(backupPath, path); } catch {}
+      try { copyFileSync(backupPath, path); } catch { /* rollback best-effort */ }
     }
     throw new Error(`Falha ao escrever ${path}: ${e.message}`);
   } finally {
     // Limpa tmp se ainda existir
     if (existsSync(tmpPath)) {
-      try { writeFileSync(tmpPath, ''); } catch {}
+      try { writeFileSync(tmpPath, ''); } catch { /* cleanup best-effort */ }
     }
   }
 }

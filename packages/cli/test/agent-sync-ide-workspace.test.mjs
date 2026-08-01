@@ -22,7 +22,7 @@ import nodePath from 'node:path';
 
 import { generateSettings, generateTasks, writeWorkspace } from '../src/agent/sync/ide-workspace.mjs';
 
-const noopLog = { info() {}, warn() {}, error() {}, success() {}, debug() {} };
+const _noopLog = { info() {}, warn() {}, error() {}, success() {}, debug() {} };
 
 function tmpDir(prefix) {
   return fsSync.mkdtempSync(nodePath.join(os.tmpdir(), prefix));

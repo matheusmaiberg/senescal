@@ -30,7 +30,7 @@ import nodePath from 'node:path';
 
 import { checkHealth, autoHeal } from '../src/agent/sync/ide-health.mjs';
 import { defaultGitPort, defaultFsPort } from '../src/agent/sync/ide-ports.mjs';
-import { ideMarkerPath, ideWorktreePath, clearIdeMarker } from '../src/agent/sync/ide.mjs';
+import { ideMarkerPath, ideWorktreePath } from '../src/agent/sync/ide.mjs';
 import { git } from '../src/lib/git.mjs';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────
@@ -87,18 +87,6 @@ function writeValidMarker(ctx, wtPath, branch = 'master') {
   const mPath = ideMarkerPath(ctx);
   fsSync.mkdirSync(nodePath.dirname(mPath), { recursive: true });
   fsSync.writeFileSync(mPath, JSON.stringify({ path: wtPath, branch }, null, 2) + '\n', 'utf8');
-}
-
-/** Mock de FsPort vazio (todos os métodos são no-ops). */
-function emptyFsPort() {
-  return {
-    readFile() { throw new Error('not found'); },
-    writeFile() {},
-    exists() { return false; },
-    unlink() {},
-    mkdir() {},
-    rm() {},
-  };
 }
 
 // ─── checkHealth ──────────────────────────────────────────────────────────
@@ -242,7 +230,7 @@ test('checkHealth: detecta git-dir-valid (.git corrompido)', () => {
 
 test('autoHeal: corrige marker-exists (re-cria marker)', () => {
   const { ctx } = repoDetachedOnMaster('heal-marker-');
-  const wtPath = createRealWorktree(ctx);
+  createRealWorktree(ctx);
   // Marker ausente.
 
   const deps = { gitPort: defaultGitPort(), fsPort: defaultFsPort() };

@@ -24,7 +24,7 @@ import os from 'node:os';
 import nodePath from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import ideCmd, { IDE_NAME, ideMarkerPath, ideWorktreePath, clearIdeMarker } from '../src/agent/sync/ide.mjs';
+import ideCmd, { ideMarkerPath, ideWorktreePath, clearIdeMarker } from '../src/agent/sync/ide.mjs';
 import detachCmd from '../src/agent/sync/detach.mjs';
 import { git } from '../src/lib/git.mjs';
 
