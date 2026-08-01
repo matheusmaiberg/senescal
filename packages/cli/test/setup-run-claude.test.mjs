@@ -6,9 +6,9 @@
  * provisionados, e o `session-guard`/`pretool-guard` do template invocavam um
  * caminho vendorizado que nenhum projeto atual possui). Este teste garante
  * que `setup run claude`:
- *   (a) cria os 6 arquivos de hook em .claude/hooks/
- *   (b) mescla os 6 blocos correspondentes em settings.json (SessionStart x2,
- *       PreToolUse x3, PostToolUse x1)
+ *   (a) cria os 7 arquivos de hook em .claude/hooks/
+ *   (b) mescla os 7 blocos correspondentes em settings.json (SessionStart x2,
+ *       PreToolUse x4, PostToolUse x1)
  *   (c) é idempotente na segunda execução
  *   (d) dry-run não escreve nada
  *
@@ -39,6 +39,7 @@ const EXPECTED_HOOK_FILES = [
   'pretool-guard.mjs',
   'pretool-prismanage-lock.mjs',
   'pretool-package-manager.mjs',
+  'pretool-test-lock-guard.mjs',
   'posttool-clear-hint.mjs',
 ];
 
@@ -110,7 +111,7 @@ test('(a2) instalação copia hooks/lib/ recursivamente (command-verbs.mjs — #
   } finally { fsSync.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('(b) settings.json recebe os 6 blocos de hook nos eventos certos', async () => {
+test('(b) settings.json recebe os 7 blocos de hook nos eventos certos', async () => {
   const dir = tmpDir('src-hooks-settings-');
   try {
     writeCanonical(dir, { repo: { owner: 'a', name: 'b' } });
@@ -118,7 +119,7 @@ test('(b) settings.json recebe os 6 blocos de hook nos eventos certos', async ()
       await claudePlugin.run(ctx(dir));
       const settings = readJson(nodePath.join(dir, '.claude', 'settings.json'));
       assert.equal(settings.hooks.SessionStart.length, 2, 'SessionStart: session-guard + session-rehydrate');
-      assert.equal(settings.hooks.PreToolUse.length, 3, 'PreToolUse: pretool-guard + pretool-prismanage-lock + pretool-package-manager');
+      assert.equal(settings.hooks.PreToolUse.length, 4, 'PreToolUse: pretool-guard + pretool-prismanage-lock + pretool-package-manager + pretool-test-lock-guard');
       assert.equal(settings.hooks.PostToolUse.length, 1, 'PostToolUse: posttool-clear-hint');
 
       const allCommands = [
@@ -146,7 +147,7 @@ test('(c) segunda execução é idempotente (sem duplicar hooks)', async () => {
       assert.equal(r2.ok, true);
       const settings = readJson(nodePath.join(dir, '.claude', 'settings.json'));
       assert.equal(settings.hooks.SessionStart.length, 2);
-      assert.equal(settings.hooks.PreToolUse.length, 3);
+      assert.equal(settings.hooks.PreToolUse.length, 4);
       assert.equal(settings.hooks.PostToolUse.length, 1);
       assert.match(r2.message, /já presentes|0 arquivo\(s\)/);
     });

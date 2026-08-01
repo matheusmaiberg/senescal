@@ -30,6 +30,11 @@ export const REVIEW_SCHEMA = {
       },
     },
     summary: { type: 'string' },
+    // `message` é opcional — o prismanage-task (review com publicação) pede um
+    // recado livre ao orquestrador além do summary estruturado; os demais
+    // workflows ignoram. Promovido a canônico (antes só na cópia do
+    // prismanage-task) para não bifurcar o schema de review.
+    message: { type: 'string' },
   },
 }
 
@@ -105,6 +110,12 @@ export const DISCOVERY_SCHEMA = {
   properties: {
     milestone_number: { type: 'number' },
     milestone_title: { type: 'string' },
+    // `body` NÃO faz parte do schema — é lido no caminho comum (roster 0/1
+    // papel) só pelo github-implementor via `check packet`, nunca por este
+    // script. Buscar/schematizar o body de TODAS as issues do milestone aqui
+    // era desperdício puro (custo escala com o tamanho do milestone). O único
+    // consumidor real (classificação multi-papel) busca o body JUST-IN-TIME,
+    // só da issue sendo classificada.
     issues: {
       type: 'array',
       items: {
@@ -117,4 +128,43 @@ export const DISCOVERY_SCHEMA = {
       },
     },
   },
+}
+
+// ── helpers de composição ────────────────────────────────────────────────────
+//
+// Dois workflows precisam de variações de um schema canônico (ex.: IMPL com
+// `issue_number` obrigatório no implement-milestone, opcional no
+// prismanage-task). Em vez de duplicar o schema inteiro, compõe-se a variação
+// sobre o canônico — a fonte única continua sendo o schema base.
+
+/**
+ * Retorna um schema NOVO (não muta `base`) com `extra` mesclado sobre `base`.
+ * `required` e `properties` são combinados (união); demais chaves de `extra`
+ * sobrescrevem as de `base`. Uso típico:
+ *   extendSchema(IMPL_SCHEMA, { required: ['issue_number'] })
+ */
+export function extendSchema(base, extra = {}) {
+  const { required: extraRequired = [], properties: extraProperties = {}, ...extraRest } = extra
+  return {
+    ...base,
+    ...extraRest,
+    required: [...(base.required ?? []), ...extraRequired],
+    properties: { ...(base.properties ?? {}), ...extraProperties },
+  }
+}
+
+/**
+ * Factory do schema de classificação de papel (CLASSIFY_SCHEMA). O enum é
+ * DINÂMICO — construído em runtime a partir do roster de papéis de implementor
+ * (`agent check roster --role-group implementor`), que varia por configuração.
+ * Por isso é uma factory (não uma constante): cada chamada produz o schema com
+ * o enum dos papéis disponíveis naquele momento. `roles` = itens do roster
+ * (objetos com campo `role`).
+ */
+export function classifySchema(roles) {
+  return {
+    type: 'object',
+    required: ['role'],
+    properties: { role: { type: 'string', enum: roles.map(r => r.role) } },
+  }
 }

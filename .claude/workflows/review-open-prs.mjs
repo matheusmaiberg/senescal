@@ -1,3 +1,9 @@
+// Schema, prompt e bloco de contexto vêm da lib compartilhada (fonte única —
+// milestone #29). Nada de schema/prompt inline neste workflow.
+import { REVIEW_SCHEMA } from './lib/schemas.mjs'
+import { loadInstruction, getInstructionMeta } from './lib/instructions.mjs'
+import { packetBlock } from './lib/packet.mjs'
+
 export const meta = {
   name: 'review-open-prs',
   description: 'Descobre dinamicamente PRs de <tipo>/issue-* abertos (feat/fix/refactor/docs/chore) e revisa cada um',
@@ -11,28 +17,7 @@ export const meta = {
 
 const REPO = args?.repo ?? 'matheusmaiberg/prismanage.ai'
 
-const REVIEW_SCHEMA = {
-  type: 'object',
-  required: ['verdict', 'bugs', 'summary'],
-  properties: {
-    verdict: { type: 'string', enum: ['approve', 'needs_fixes', 'reject'] },
-    bugs: {
-      type: 'array',
-      items: {
-        type: 'object',
-        required: ['file', 'description', 'severity'],
-        properties: {
-          file: { type: 'string' },
-          line: { type: 'number' },
-          description: { type: 'string' },
-          severity: { type: 'string', enum: ['error', 'warn', 'info'] },
-          fix: { type: 'string' },
-        },
-      },
-    },
-    summary: { type: 'string' },
-  },
-}
+// REVIEW_SCHEMA: importado de ./lib/schemas.mjs (fonte única).
 
 // ── Phase 1: Discover ────────────────────────────────────────────────────────
 
@@ -70,43 +55,26 @@ for (const pr of prs) {
   const issueMatch = /issue-(\d+)/.exec(pr.headRefName)
   const issueNumber = issueMatch ? Number(issueMatch[1]) : null
 
-  const packetBlock = issueNumber
-    ? `\n**Contrato da issue #${issueNumber}** (a branch segue <tipo>/issue-<N> — carregue PRIMEIRO, é o playbook original):
-  prismanage github check packet ${issueNumber} --role pr-reviewer
-Fallback se degradar (sem auth/rede): gh issue view ${issueNumber} --repo ${REPO} --json state,body\n`
-    : ''
+  // Bloco de contexto por papel (helper único em lib/packet.mjs). '' quando a
+  // branch não casa <tipo>/issue-<N> → a instruction omite a seção.
+  const prPacket = packetBlock(issueNumber, 'pr-reviewer', { repo: REPO })
 
+  const reviewerMeta = await getInstructionMeta('pr-reviewer')
   const review = await agent(
-    `Você é um revisor de código crítico e bug hunter. Revise o PR abaixo:
-
-**PR:** #${pr.number} — ${pr.title}
-**Branch:** \`${pr.headRefName}\`
-**Repo:** ${REPO}
-${packetBlock}
-## Sua missão
-
-1. Obtenha o diff completo:
-   \`\`\`
-   gh pr diff ${pr.number} --repo ${REPO}
-   \`\`\`
-
-2. Leia os arquivos alterados no contexto do resto do codebase (use grep/read para entender dependências).
-
-3. Procure ativamente por:
-   - Bugs de lógica e casos de borda não tratados
-   - Problemas de segurança (injeção, input não validado nas fronteiras do sistema)
-   - Erros de TypeScript ou falta de tipagem
-   - Falta de tratamento de erro para falhas REAIS (APIs externas, banco)
-   - Regressões em comportamento existente
-
-4. Seja crítico mas justo — só reporte problemas reais, não estilo.
-
-Retorne: verdict=approve se está pronto pra merge, needs_fixes se tem bugs corrigíveis, reject se precisa reescrever.`,
+    await loadInstruction('pr-reviewer', {
+      prNumber: pr.number,
+      prTitle: pr.title,
+      branch: pr.headRefName,
+      repo: REPO,
+      diffCmd: `gh pr diff ${pr.number} --repo ${REPO}`,
+      packetBlock: prPacket,
+      issueNumber: issueNumber ?? '',
+    }),
     // Com issue resolvida da branch, carrega o system prompt real do
     // pr-reviewer (critérios de bloqueio + arquitetura), mesmo padrão já
     // aplicado em agent-task.mjs/prismanage-task.mjs. Sem match, mantém o
     // comportamento ad hoc anterior (branch fora do padrão <tipo>/issue-<N>).
-    { schema: REVIEW_SCHEMA, label: `bug-hunter-pr-${pr.number}`, phase: 'Review', ...(issueNumber ? { agentType: 'pr-reviewer' } : {}) },
+    { schema: REVIEW_SCHEMA, label: `bug-hunter-pr-${pr.number}`, phase: 'Review', ...(issueNumber ? { agentType: reviewerMeta.agents } : {}) },
   )
 
   const errorCount = review?.bugs?.filter(b => b.severity === 'error').length ?? 0

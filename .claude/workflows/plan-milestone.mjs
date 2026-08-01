@@ -1,3 +1,8 @@
+// Schemas e prompts vêm da lib compartilhada (fonte única — milestone #29).
+// Nada de schema/prompt inline neste workflow.
+import { GEN_SCHEMA, PLAN_SCHEMA, VERIFY_SCHEMA } from './lib/schemas.mjs'
+import { loadInstruction, getInstructionMeta } from './lib/instructions.mjs'
+
 export const meta = {
   name: 'plan-milestone',
   description: 'Planeja uma fase completa: milestone da spec (determinístico) → issues-playbook (agente padrão, escalando ao spec-planner se a verificação reprovar) → verificação de cobertura (determinística)',
@@ -35,35 +40,7 @@ const forceSpecPlanner = args?.force_spec_planner === true
 
 if (!feature || fase == null) throw new Error('args.feature e args.fase são obrigatórios')
 
-const GEN_SCHEMA = {
-  type: 'object',
-  required: ['milestone_number', 'title'],
-  properties: {
-    milestone_number: { type: 'number' },
-    title: { type: 'string' },
-  },
-}
-
-const PLAN_SCHEMA = {
-  type: 'object',
-  required: ['umbrella_issue', 'issues'],
-  properties: {
-    umbrella_issue: { type: 'number' },
-    issues: { type: 'array', items: { type: 'number' } },
-    notes: { type: 'string' },
-  },
-}
-
-const VERIFY_SCHEMA = {
-  type: 'object',
-  required: ['ears_ok', 'playbook_ok', 'queue_ready'],
-  properties: {
-    ears_ok: { type: 'boolean' },
-    playbook_ok: { type: 'boolean' },
-    queue_ready: { type: 'boolean' },
-    problems: { type: 'array', items: { type: 'string' } },
-  },
-}
+// GEN_SCHEMA, PLAN_SCHEMA e VERIFY_SCHEMA: importados de ./lib/schemas.mjs (fonte única).
 
 // ── Phase 1: Generate (determinístico) ───────────────────────────────────────
 
@@ -71,12 +48,7 @@ phase('Generate')
 log(`Gerando milestone da spec ${feature}/f${fase}…`)
 
 const gen = await agent(
-  `Você é um executor de comandos — NÃO decida nada. Execute e retorne.
-
-1. prismanage github make milestone-from-spec ${feature} --fase ${fase} --create --json
-   (se o milestone da fase JÁ existir com o título "${feature}/f${fase} — …", use
-    --update <numero> em vez de --create; descubra com: prismanage github check milestones)
-2. Retorne { milestone_number, title } de results[0].`,
+  await loadInstruction('generate-milestone', { feature, fase }),
   { schema: GEN_SCHEMA, label: 'generate', phase: 'Generate' },
 )
 
@@ -89,43 +61,18 @@ log(`Milestone #${gen.milestone_number}: ${gen.title}`)
 phase('Plan')
 log(forceSpecPlanner ? 'spec-planner escrevendo as issues-playbook (escalado por force_spec_planner)…' : 'Escrevendo as issues-playbook (agente padrão)…')
 
-const createPrompt = `Planeje a fase ${fase} da spec "${feature}" no milestone #${gen.milestone_number} ("${gen.title}").
-
-Formato obrigatório de issue-playbook (toda issue que você criar tem EXATAMENTE estas seções):
-
-> **Playbook de implementação** — executor: \`github-implementor\` · revisão: \`pr-reviewer\`. Ambiguidade ⇒ PARE e comente na issue.
-> Depende de: #N · Bloqueia: #M
-> EARS: <IDs cobertos, ex.: PMS-010, PMS-014>
-
-## Objetivo            ← 1-2 frases
-## Estado atual (já parseado)   ← fatos REAIS extraídos por você dos arquivos (paths, assinaturas, trechos)
-## Especificação       ← DDL/interfaces/assinaturas COMPLETAS, com código literal
-## Arquivos            ← Criar / Alterar / NÃO tocar
-## Critérios de aceite ← comandos verificáveis (tsc --noEmit, testes, prisma validate)
-## Perguntas bloqueantes ← "se X, PARE e comente" — mate a improvisação antes dela nascer
-## Gates               ← bloco \`\`\`gates com um comando READ-ONLY por linha
-
-Princípios de arquitetura obrigatórios (mesmo em issue pequena): ports & adapters,
-factory/registry, ISP (capacidades segregadas), DRY absoluto, data layer isolada.
-
-Roteiro:
-1. PARSE REAL: leia docs/especificacoes/${feature}/ (tasks.md da fase ${fase}, ears.md, prd.md)
-   e os arquivos de código que a fase toca (Read/Grep — nunca de memória).
-2. Crie a issue GUARDA-CHUVA da fase (tabela de ordem de execução + playbook de orquestração):
-   prismanage github make issue --title "[${feature}][f${fase}] <título>" --milestone ${gen.milestone_number} --body "..."
-3. Para cada task group da fase, crie a sub-issue playbook (formato acima, linha
-   "Depende de: #N" e "EARS: <IDs>"):
-   prismanage github make issue --title "..." --milestone ${gen.milestone_number} --body "..."
-4. Vincule: prismanage github sync subtasks <guarda-chuva> --link <n> (cada uma)
-5. Materialize dependências: prismanage github sync deps --milestone ${gen.milestone_number}
-6. Marque a primeira como pronta: prismanage github sync state <n> ready
-
-Retorne { umbrella_issue, issues: [números na ordem], notes }.`
+const createPrompt = await loadInstruction('planner', {
+  feature,
+  fase,
+  milestoneNumber: gen.milestone_number,
+  milestoneTitle: gen.title,
+})
+const plannerMeta = await getInstructionMeta('planner')
 
 let plan = await agent(
   createPrompt,
   forceSpecPlanner
-    ? { agentType: 'spec-planner', schema: PLAN_SCHEMA, label: 'plan', phase: 'Plan' }
+    ? { agentType: plannerMeta.agents, schema: PLAN_SCHEMA, label: 'plan', phase: 'Plan' }
     : { schema: PLAN_SCHEMA, label: 'plan', phase: 'Plan' },
 )
 
@@ -139,13 +86,10 @@ async function verifyPlan(p) {
   phase('Verify')
   log('Verificando cobertura e executabilidade…')
   return agent(
-    `Você é um executor de comandos — NÃO decida nada. Execute e reporte fielmente.
-
-1. prismanage github check ears --milestone ${gen.milestone_number}
-2. Para cada issue em [${p.issues.join(', ')}]: prismanage github check playbook <n>
-3. prismanage github check queue --milestone ${gen.milestone_number}
-
-Retorne { ears_ok, playbook_ok (todas passaram), queue_ready (existe issue READY), problems: [mensagens de falha verbatim] }.`,
+    await loadInstruction('verify-plan', {
+      milestoneNumber: gen.milestone_number,
+      issuesList: p.issues.join(', '),
+    }),
     { schema: VERIFY_SCHEMA, label: 'verify', phase: 'Verify' },
   )
 }
@@ -163,23 +107,17 @@ if (!ok && !escalated) {
   phase('Plan')
   log(`Verificação reprovou: ${(verify?.problems ?? []).join(' · ')} — escalando ao spec-planner para corrigir…`)
 
-  const fixPrompt = `A 1ª tentativa (agente padrão) de planejar a fase ${fase} da spec "${feature}" (milestone #${gen.milestone_number}) reprovou na verificação determinística com estes problemas:
-${(verify?.problems ?? []).join('\n')}
+  const fixPrompt = await loadInstruction('issue-replanner', {
+    feature,
+    fase,
+    milestoneNumber: gen.milestone_number,
+    problems: (verify?.problems ?? []).join('\n'),
+    umbrellaIssue: plan.umbrella_issue,
+    issuesList: plan.issues.join(', '),
+  })
 
-Issues já criadas — NÃO crie novas, CORRIJA o body das que falharem (mantendo
-o formato obrigatório de issue-playbook e os princípios de arquitetura do seu
-system prompt):
-  guarda-chuva: #${plan.umbrella_issue}
-  sub-issues: ${plan.issues.join(', ')}
-
-Use \`prismanage github sync update-desc --title "<substring do título>" --body-file <arquivo>\`
-para reescrever o body de cada issue corrigida. Só feche e recrie uma issue
-específica se ela estiver estruturalmente incorrigível — prefira sempre corrigir.
-Depois de corrigir, garanta as dependências: prismanage github sync deps --milestone ${gen.milestone_number}
-
-Retorne { umbrella_issue: ${plan.umbrella_issue}, issues: [${plan.issues.join(', ')}], notes }.`
-
-  const fixed = await agent(fixPrompt, { agentType: 'spec-planner', schema: PLAN_SCHEMA, label: 'plan-escalated', phase: 'Plan' })
+  const replannerMeta = await getInstructionMeta('issue-replanner')
+  const fixed = await agent(fixPrompt, { agentType: replannerMeta.agents, schema: PLAN_SCHEMA, label: 'plan-escalated', phase: 'Plan' })
   if (fixed) {
     plan = fixed
     log(`Corrigido pelo spec-planner: guarda-chuva #${plan.umbrella_issue} + ${plan.issues.length} sub-issue(s)`)
