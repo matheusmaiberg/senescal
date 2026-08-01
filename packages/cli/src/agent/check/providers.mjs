@@ -1,12 +1,15 @@
 /**
  * agent/check/providers.mjs — Lista providers e o mapeamento papel→provider→modelo.
  *
- * Comando: prismanage agent check providers [--json]
+ * Comando: prismanage agent check providers [--json] [--ping]
  *
  * Read-only: não escreve nada. Mostra o registry (default + overrides de
  * `agents.providers`), qual provider é o default da sessão, e para cada papel
  * conhecido (persona ou ator) qual provider/modelo ele resolve em runtime.
  * Indica presença da chave (`env[apiKeyEnv]`) SEM expor o valor.
+ *
+ * Flag --ping: faz probe de conectividade em cada provider (HEAD/GET na baseUrl,
+ * valida auth e extrai rate-limit headers). Timeout 5s por provider.
  */
 
 import { resolveActors, resolvePersonas } from '../../github/lib/github.mjs';
@@ -18,6 +21,7 @@ import {
   resolveRoleModel,
 } from '#lib/models';
 import { formatEnvSource } from '../../lib/env-loader.mjs';
+import { probeProvider } from '#lib/provider-probe';
 
 export default {
   name: 'agent-check-providers',
@@ -41,6 +45,26 @@ export default {
       key_source: formatEnvSource(ctx.envSources?.[p.apiKeyEnv] ?? null),
       models: p.models,
     }));
+
+    // Flag --ping: probe de conectividade em cada provider.
+    const ping = !!ctx.args?.flags?.ping;
+    let probeResults = null;
+    if (ping) {
+      probeResults = await Promise.all(
+        providerRows.map(async (p) => {
+          const result = await probeProvider(providers[p.id], {
+            apiKey: env?.[p.apiKeyEnv] ?? null,
+            timeoutMs: 5000,
+          });
+          return { id: p.id, ...result };
+        }),
+      );
+      // Anexa o probe a cada providerRow para output JSON e detalhes.
+      for (const row of providerRows) {
+        const probe = probeResults.find((r) => r.id === row.id);
+        if (probe) row.probe = probe;
+      }
+    }
 
     const personas = resolvePersonas();
     const actors = resolveActors();
@@ -96,6 +120,21 @@ export default {
           `(${o.providerId}); bypass documentado — verifique se é intencional.`,
       );
 
+    // Helper para formatar probe em linha humana.
+    const formatProbe = (probe) => {
+      if (!probe) return '';
+      const icon = probe.ok ? '✓' : '✗';
+      const status = probe.status != null ? ` ${probe.status}` : '';
+      const latency = ` (${probe.latencyMs}ms)`;
+      let rateInfo = '';
+      if (probe.rateLimit?.requestsLimit != null) {
+        rateInfo = ` | rate: ${probe.rateLimit.requestsLimit} RPM`;
+        if (probe.retryAfterSec != null) rateInfo += `, reset em ${probe.retryAfterSec}s`;
+      }
+      const msg = probe.message && probe.message !== 'ok' ? ` (${probe.message})` : '';
+      return ` ${icon}${status}${latency}${msg}${rateInfo}`;
+    };
+
     const details = [
       `default provider: ${defaultProvider}`,
       '',
@@ -105,7 +144,8 @@ export default {
         `apiKeyEnv=${p.apiKeyEnv} key=${p.key_present ? 'presente' : 'ausente'} (${p.key_source}) ` +
         `ctx=${p.contextWindow ?? '(auto)'} ` +
         `models={opus:${p.models.opus ?? '-'}, ` +
-        `sonnet:${p.models.sonnet ?? '-'}, haiku:${p.models.haiku ?? '-'}, default:${p.models.default ?? '-'}}`,
+        `sonnet:${p.models.sonnet ?? '-'}, haiku:${p.models.haiku ?? '-'}, default:${p.models.default ?? '-'}}` +
+        formatProbe(p.probe),
       ),
       '',
       'papéis → provider/modelo:',
@@ -133,10 +173,18 @@ export default {
 
     const allWarnings = [...warnings, ...modelOverrideWarnings];
 
+    // Resumo do ping: quantos providers responderam ok.
+    let pingSummary = '';
+    if (probeResults) {
+      const pingOk = probeResults.filter((r) => r.ok).length;
+      pingSummary = ` — ping ok para ${pingOk}/${probeResults.length}`;
+    }
+
     return {
       ok: true,
       message: `${providerRows.length} provider(s), default="${defaultProvider}", ${roleRows.length} papel(is)` +
-        (allWarnings.length ? `, ${allWarnings.length} aviso(s)` : ''),
+        (allWarnings.length ? `, ${allWarnings.length} aviso(s)` : '') +
+        pingSummary,
       details,
       providers: providerRows,
       roles: roleRows,

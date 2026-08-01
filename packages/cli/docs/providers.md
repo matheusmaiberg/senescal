@@ -16,7 +16,8 @@ opcional no config) — **zero `if (provider === 'x')`** nos consumers.
 | **0 — Dados** | `src/lib/providers.mjs` | `PROVIDERS` (frozen). Só dados: `protocol`, `baseUrl`, `apiKeyEnv` (NOME da env var), `models`. Sem segredos. |
 | **0 — Dados** | `src/github/lib/actors.mjs` | `ACTORS` papel→alias (`implementor→sonnet`, `pr-reviewer→opus`, …). |
 | **3 — Lógica (pura)** | `src/lib/models.mjs` | `resolveRoleModel(role, {config, env})`, `resolveSessionEnv(providerId, {config, env})`. Recebe `env` por parâmetro (hermético/testável); resolve a chave **em memória** e **nunca persiste**. |
-| **I/O** | `src/agent/check/providers.mjs` | Inspeção read-only do mapeamento papel→provider→modelo. |
+| **2 — I/O controlado** | `src/lib/provider-probe.mjs` | Probe de conectividade por provider. Factory por `protocol` (ports & adapters): adapter default = `'anthropic'` (compat com todos os bundled). Recebe apiKey por parametro (hermetico). NUNCA loga a apiKey. |
+| **I/O** | `src/agent/check/providers.mjs` | Inspeção read-only do mapeamento papel→provider→modelo. Flag `--ping` dispara probe. |
 | **I/O** | `src/setup/run/providers.mjs` | Gera `.claude/providers/active.json` (no-secret) + merge de `env` em `settings.json` (sem token). |
 | **I/O** | `src/setup/run/claude.mjs` | Mescla o `env` do provider ativo quando `defaultProvider !== 'anthropic'`. |
 
@@ -73,6 +74,11 @@ fala com **um** provider; o que varia por subagente é o **modelo**, via
 ```bash
 # 1) inspecionar (read-only): providers + papel→provider→modelo (mostra key presente, sem o valor)
 prismanage agent check providers
+
+# 1b) inspecionar + probe de conectividade (--ping): HEAD/GET na baseUrl de cada provider,
+#     valida auth e extrai rate-limit headers. Timeout 5s por provider.
+#     Nao ecoa a apiKey em mensagens/erros.
+prismanage agent check providers --ping
 
 # 2) gerar settings (modo A) — escreve .claude/providers/active.json e mescla env em settings.json
 prismanage setup run providers --provider zai        # ou --provider kimi-code
