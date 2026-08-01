@@ -126,9 +126,10 @@ export function resolveSessionEnv(providerId, { config = {}, env = process.env }
   }
 
   // Janela de contexto do modelo default: alinha o auto-compact do Claude Code à
-  // janela real do provider. Só emite quando declarada (Anthropic oficial = null
-  // ⇒ deixa o Claude Code decidir, incluindo o auto-upgrade p/ 1M).
-  if (provider.contextWindow) {
+  // janela real do provider. Só omite quando null/undefined (Anthropic oficial = null
+  // ⇒ deixa o Claude Code decidir, incluindo o auto-upgrade p/ 1M). 0 é emitido
+  // como '0' — valor válido, mesmo que semanticamente atípico.
+  if (provider.contextWindow != null) {
     out.CLAUDE_CODE_AUTO_COMPACT_WINDOW = String(provider.contextWindow);
   }
 
