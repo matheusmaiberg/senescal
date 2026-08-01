@@ -10,7 +10,6 @@
  * freshBaseRef) e `node:fs/promises` (ShellPort).
  */
 
-import fsSync from 'node:fs';
 import fsPromises from 'node:fs/promises';
 import { git, listWorktrees as sharedListWorktrees, freshBaseRef as sharedFreshBaseRef } from '../../../lib/git.mjs';
 
