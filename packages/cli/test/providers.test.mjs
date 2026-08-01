@@ -108,7 +108,38 @@ test('mergeProviders: override PARCIAL de provider existente é permitido (compl
 });
 
 test('mergeProviders: providers canônicos passam na validação (sanity)', () => {
-  // merge vazio = retorna base validada; não deve throw
+  // merge vazio = retorna base validada; não deve throw.
+  // Assert dinâmico (>= 3) — não prender a contagem literal, pois providers
+  // podem migrar para user-local TOML (feat/issue-324 remove qwen do bundled).
   const merged = mergeProviders();
-  assert.equal(Object.keys(merged).length, 4); // anthropic, kimi-code, zai, qwen
+  assert.ok(Object.keys(merged).length >= 3, `base deve ter >= 3 providers, tinha ${Object.keys(merged).length}`);
+});
+
+test('mergeProviders: baseUrl de tipo inválido (number) throw', () => {
+  assert.throws(
+    () => mergeProviders({ meu: { protocol: 'anthropic', baseUrl: 123, apiKeyEnv: 'MEU_KEY', models: { default: 'm1' } } }),
+    /Provider "meu" baseUrl deve ser string\|null/
+  );
+});
+
+test('mergeProviders: contextWindow de tipo inválido (string) throw', () => {
+  assert.throws(
+    () => mergeProviders({ meu: { protocol: 'anthropic', baseUrl: 'https://x', apiKeyEnv: 'MEU_KEY', contextWindow: '200k', models: { default: 'm1' } } }),
+    /Provider "meu" contextWindow deve ser number\|null\|undefined/
+  );
+});
+
+test('mergeProviders: override vazio de provider NOVO throw (falta tudo)', () => {
+  assert.throws(
+    () => mergeProviders({ vazio: {} }),
+    /Provider "vazio" missing\/invalid apiKeyEnv/
+  );
+});
+
+test('mergeProviders: override que quebra provider existente (remove apiKeyEnv) throw', () => {
+  // override explícito com apiKeyEnv:undefined substitui o valor da base → inválido
+  assert.throws(
+    () => mergeProviders({ zai: { apiKeyEnv: undefined } }),
+    /Provider "zai" missing\/invalid apiKeyEnv/
+  );
 });
