@@ -341,3 +341,11 @@ _Mantidos como histórico (append-only) — cada um confirmado corrigido por lei
 - Fix: Corrigir o plugin agent/sync/ide-editor para exportar default object com run(), description, action e severity
 - Casa: 321
 - Verificado: não
+
+### [P2] handoff-force-push-342 — Force-push cru via ! após rebase da PR #342
+- Origem: handoff-humano
+- Onde: PR #342 (chore/artefacts-coordination)
+- Sintoma: Após rebase resolver conflito em .prismanage/falhas.md, sync push recusou (non-fast-forward). Hook bloqueia force-push cru e sync push não tem flag --force. Sugerido ! git push --force-with-lease ao humano.
+- Fix: Duas melhorias: (1) sync push detectar rebase e oferecer --force-with-lease; (2) hook permitir force-push quando a branch é do próprio agente (self-branch) e há confirmação explícita
+- Casa: workflows-deterministicos-v2
+- Verificado: sim · episódio PR #342, commit 74de898
