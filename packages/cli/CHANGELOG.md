@@ -4,6 +4,12 @@
 
 ### Features
 
+- **cli**: `github check pre-push` — gate de qualidade local antes do push. Roda em
+  paralelo `pnpm --filter prismanage lint` + `test` + `pnpm --filter vscode exec tsc
+  --noEmit`. Fail-closed: se algum check não roda, push não segue. Bypass:
+  `SKIP_PRE_PUSH=1 git push` ou `git push --no-verify`. Hook `pre-push.cjs` ajusta
+  timeout (20s → 5min) e passa a bloquear quando plugin retornar `ok: false` (antes
+  só avisava — fail-open) (#180)
 - **cli**: `setup run claude` estampa `model:` no frontmatter do agent a partir de
   `agents.personas.<role>.model` (opt-in; sem config = comportamento atual) (#278)
 - **agent-pipeline**: papel `test-author` (TDD) + `github check test-lock` — contrato de

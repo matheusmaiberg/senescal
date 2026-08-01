@@ -196,24 +196,39 @@ async function runPrePushPlugins() {
     if (!plugins.length) return;
 
     for (const { domain, action, subcommand } of plugins) {
+      // Timeout 5min: plugins pre-push podem rodar lint+test+tsc em paralelo.
+      // (#180 — gate de qualidade pré-push)
       const result = spawnSync(
         "node",
         [prismanage, domain, action, subcommand, "--json"],
-        { encoding: "utf-8", timeout: 20000 }
+        { encoding: "utf-8", timeout: 300000 }
       );
-      if (result.status !== 0 || !result.stdout.trim()) continue;
+      if (result.status !== 0 || !result.stdout.trim()) {
+        // Fail-closed: se o plugin não rodou (crash/timeout/env ausente),
+        // trata como falha — push não segue. (#180)
+        log.info("");
+        log.error(`[${domain} ${action} ${subcommand}] plugin não respondeu (status=${result.status}) — fail-closed`);
+        log.info("  ℹ bypass com SKIP_PRE_PUSH=1 git push ou git push --no-verify");
+        process.exit(1);
+      }
 
       let data;
-      try { data = JSON.parse(result.stdout); } catch { continue; }
+      try { data = JSON.parse(result.stdout); } catch {
+        log.info("");
+        log.error(`[${domain} ${action} ${subcommand}] JSON inválido do plugin — fail-closed`);
+        process.exit(1);
+      }
 
       const r = data.results?.[0];
       if (!r || r.ok) continue;
 
+      // Fail-closed: plugin retornou ok=false → bloqueia push. (#180)
       log.info("");
-      log.warn(`[${domain} ${action} ${subcommand}] ${r.message}`);
-      const lines = (r.details || []).filter(Boolean).slice(0, 6);
+      log.error(`[${domain} ${action} ${subcommand}] ${r.message}`);
+      const lines = (r.details || []).filter(Boolean).slice(0, 10);
       for (const line of lines) log.info(`  ${line}`);
       if (r.fix_hint) log.info(`  ℹ ${r.fix_hint}`);
+      process.exit(1);
     }
   } catch {
     // best-effort — nunca bloqueia o push
