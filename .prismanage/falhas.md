@@ -318,21 +318,21 @@ _Mantidos como histórico (append-only) — cada um confirmado corrigido por lei
 - Sintoma: pnpm exec eslint . falha com 3 erros no-unused-vars (ghCliAsync, start, JsonFileSessionRegistry) já presentes em origin/master, fora do escopo do PR #268
 - Fix: remover os imports/vars não usados ou prefixar com _ conforme a regra do projeto
 - Casa: 267
-- Verificado: não
+- Verificado: sim · re-confirmado aberto em 2026-07-31 · auditoria Nina (worktree ide, origin/master 5186845) · NOTA: dos 3 originais, 2 foram resolvidos (start em hooks-command-verbs agora é destructuring usado; JsonFileSessionRegistry idem) — resta só `ghCliAsync` em playbook.mjs:11 como import-fantasma
 
-### [P1] prismanage-root-vaza-entre-worktrees — PRISMANAGE_ROOT herdado faz comando resolver a raiz ERRADA quando rodado de dentro de uma worktree
+### [P0] prismanage-root-vaza-entre-worktrees — PRISMANAGE_ROOT herdado faz comando resolver a raiz ERRADA quando rodado de dentro de uma worktree
 - Onde: packages/cli/src/_engine/root.mjs:96 (envRoot = process.env.PRISMANAGE_ROOT, prioridade 1 na resolucao de paths.root)
 - Sintoma: um subagente pr-reviewer rodando `prismanage tools make flaw` de dentro de worktrees/defesa-master-fixo escreveu a entrada em .prismanage/falhas.md do DIR PRINCIPAL (nao da worktree), deixando o dir principal sujo sem nenhum comando "de escrita" ter sido rodado la — mesma classe de vazamento que a review c1 do PR #265 ja tinha achado (agent sync merge propagando PRISMANAGE_ROOT=MAIN pro processo de git() em _integration). paths.root = join(paths.root, '.prismanage', 'falhas.md') em tools/make/flaw.mjs:178 e correto (usa paths.root, nao mainWorktreePath) — o bug e paths.root em si resolver errado quando PRISMANAGE_ROOT esta setado no ambiente (variavel de usuario/OS, nao por-processo) enquanto cwd esta numa worktree secundaria.
 - Fix: root.mjs deveria preferir a deteccao por cwd (git rev-parse --show-toplevel / git worktree list) sobre PRISMANAGE_ROOT quando cwd claramente esta dentro de uma worktree secundaria registrada — ou todo spawn interno (sh/git/ghCli) deveria dar scrub de PRISMANAGE_ROOT por padrao, nao so o hook post-merge (fix pontual do PR #265). Precisa de investigacao de escopo antes de mexer — root.mjs e fundacional.
 - Casa: #267
-- Verificado: não
+- Verificado: sim · re-confirmado aberto em 2026-07-31 · auditoria Nina (worktree ide, origin/master 5186845) · root.mjs:96-100 AINDA prioriza env sobre cwd; promoção P1→P0 decidida pelo coordenador (risco de colisão entre agentes)
 
 ### [P2] changelog-crlf-lf-mix-diff-noise — CHANGELOG.md mistura CRLF/LF no blob historico — qualquer edicao gera diff de arquivo inteiro
 - Onde: packages/cli/CHANGELOG.md:1-483
 - Sintoma: git diff/git status marca o arquivo inteiro como modificado mesmo restaurando bytes identicos ao HEAD anterior (confirmado via git show HEAD~1:arquivo > arquivo + git status ainda mostra M); causa: blob commitado historicamente com CRLF embutido (434 linhas) misturado com LF (49 linhas), e core.autocrlf=true (gitconfig global do Git for Windows) normaliza so o lado working-tree na comparacao, nunca o blob armazenado
-- Fix: normalizar o arquivo inteiro para um unico EOL (LF, batendo com o autocrlf=true) em um commit dedicado de 'chore(cli): normaliza EOL do CHANGELOG.md', separado de qualquer mudanca de conteudo, para nao poluir PRs futuros
+- Fix: normalizar o arquivo inteiro para um unico EOL (LF, batendo com o autocrlf=true) em um commit dedicado de 'chore(cli): normaliza EOL do CHANGELOG.md', separado de qualquer mudanca de conteudo, para nao poluir PRs futuros — alternativa: .gitattributes com `*.md text eol=lf` força normalização no checkout
 - Casa: 277
-- Verificado: não
+- Verificado: sim · re-confirmado aberto em 2026-07-31 · auditoria Nina (worktree ide, origin/master 5186845) · CHANGELOG.md ainda "with CRLF line terminators", 492 linhas CRLF no blob
 
 ### [P1] plugin-ide-editor-sem-default-export — Plugin agent/sync/ide-editor sem default export objeto
 - Origem: cru-direto
