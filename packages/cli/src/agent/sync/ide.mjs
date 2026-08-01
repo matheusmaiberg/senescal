@@ -25,7 +25,7 @@ import path from 'node:path';
 import { git, isDirty } from '#lib/git';
 import { agentConfig, worktreesRoot, mainWorktreePath } from '../lib/worktree.mjs';
 import { writeWorkspace } from './ide-workspace.mjs';
-import { openEditor, defaultProcessPort } from './ide-editor.mjs';
+import { openEditor, defaultProcessPort } from '../lib/ide-editor.mjs';
 import { detectPlatform, detectBashPath } from '#lib/vscode-profiles';
 
 /** Nome canônico da worktree IDE (reservado, não pode colidir com nome de agente). */
@@ -225,7 +225,7 @@ export default {
     }
 
     if (flags.watch) {
-      const { defaultGitPort, defaultPidPort, defaultLogPort, fileLogPort, startWatcher, startWatcherDaemon, watcherPidPath } = await import('./ide-watch.mjs');
+      const { defaultGitPort, defaultPidPort, defaultLogPort, startWatcher, startWatcherDaemon, watcherPidPath } = await import('./ide-watch.mjs');
       const existingWt = findIdeWorktree(ctx);
       if (!existingWt) {
         return {
@@ -271,7 +271,7 @@ export default {
 
     // --- Worktree já existe ---
     if (existingWt) {
-      const { branch: currentBranch, detached } = currentBranchAt(existingWt);
+      const { branch: currentBranch, detached: _detached } = currentBranchAt(existingWt);
 
       // Já está em master → refresh idempotente (pull se estiver atrás).
       if (currentBranch === intb) {

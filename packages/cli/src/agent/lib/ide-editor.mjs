@@ -34,8 +34,8 @@
 
 // ─── Adapter re-export (fonte única em ide-ports.mjs) ────────────────────
 
-export { defaultProcessPort } from './ide-ports.mjs';
-import { defaultProcessPort } from './ide-ports.mjs';
+export { defaultProcessPort } from '../sync/ide-ports.mjs';
+import { defaultProcessPort } from '../sync/ide-ports.mjs';
 
 // ─── Catálogo (dados puros) ───────────────────────────────────────────────
 

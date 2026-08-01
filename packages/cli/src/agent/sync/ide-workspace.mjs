@@ -39,10 +39,10 @@ import fs from 'node:fs';
  *
  * Pura: não toca no filesystem.
  *
- * @param {WorkspaceContext} ctx
+ * @param {WorkspaceContext} _ctx
  * @returns {object} settings (parseable como JSON)
  */
-export function generateSettings(ctx) {
+export function generateSettings(_ctx) {
   return {
     'files.exclude': {
       'worktrees': true,
@@ -68,10 +68,10 @@ export function generateSettings(ctx) {
  *
  * Pura: não toca no filesystem.
  *
- * @param {WorkspaceContext} ctx
+ * @param {WorkspaceContext} _ctx
  * @returns {object} tasks (parseable como JSON, formato VS Code)
  */
-export function generateTasks(ctx) {
+export function generateTasks(_ctx) {
   return {
     version: '2.0.0',
     tasks: [

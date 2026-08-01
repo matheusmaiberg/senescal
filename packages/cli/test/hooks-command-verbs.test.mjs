@@ -315,7 +315,7 @@ test('heredocSpans: <<-EOF com fechamento indentado por tabs', () => {
 
 test('heredocSpans: sem fechamento -> mascara ate o fim (conservador)', () => {
   const cmd = "cat <<'EOF'\nsem fechamento nunca mais";
-  const [start, end] = heredocSpans(cmd)[0];
+  const [_start, end] = heredocSpans(cmd)[0];
   assert.equal(end, cmd.length);
 });
 

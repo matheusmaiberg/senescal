@@ -20,7 +20,6 @@ import nodePath from 'node:path';
 
 import {
   ConfigPersonaSource,
-  JsonFileSessionRegistry,
   createSessionRegistry,
   sessionsFilePath,
   detectProvider,

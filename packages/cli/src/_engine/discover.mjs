@@ -234,6 +234,10 @@ export async function discoverAll() {
           const mod = await import(url);
           const plugin = mod.default;
 
+          // Só registra como plugin se tem default export objeto — arquivos
+          // sem default export (ex: `ide-ports.mjs`, `ide-workspace.mjs`) são
+          // bibliotecas auxiliares compartilhadas, não plugins invocáveis.
+          // (#337 — limpa o discover de libs que nunca deveriam ter entrado).
           if (plugin && typeof plugin === 'object') {
             if (plugin.description) meta.description = plugin.description;
             if (plugin.severity) meta.severity = plugin.severity;
@@ -244,16 +248,17 @@ export async function discoverAll() {
               meta.supports_dry_run = true;
             }
             // depends: metadata opcional, não consumida pelo runner atualmente
+            results.push(meta);
           }
         } catch (err) {
-          // Plugin com erro de import — inclui com metadados mínimos + a
-          // mensagem do erro, surfaceada em --verbose (antes era engolida).
+          // Erro de import — inclui com metadados mínimos + mensagem do erro,
+          // surfaceada em --verbose (antes era engolida). Pode ser plugin
+          // legítimo com bug, então mantém registrado pra detecção.
           meta.description = '(erro ao carregar plugin)';
           meta.load_error = true;
           meta.load_error_message = err?.message ?? String(err);
+          results.push(meta);
         }
-
-        results.push(meta);
       }
     }
   }

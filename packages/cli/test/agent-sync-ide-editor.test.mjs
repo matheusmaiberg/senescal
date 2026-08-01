@@ -1,5 +1,5 @@
 /**
- * Testes do módulo `agent/sync/ide-editor.mjs` (#305) — detecção e abertura
+ * Testes do módulo `agent/lib/ide-editor.mjs` (#305) — detecção e abertura
  * de editores IDE com desacoplamento ports & adapters.
  *
  * Fluxos cobertos:
@@ -28,7 +28,7 @@ import {
   resolveEditorName,
   openEditor,
   defaultProcessPort,
-} from '../src/agent/sync/ide-editor.mjs';
+} from '../src/agent/lib/ide-editor.mjs';
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -36,7 +36,7 @@ import {
  * Cria um ProcessPort mock com `which` retornando caminhos fixos por binary.
  * `spawnCalls` captura todas as chamadas de spawn para verificação.
  * @param {Record<string, string|null>} whichMap — binary → path (null = não encontrado)
- * @returns {{ port: import('../src/agent/sync/ide-editor.mjs').ProcessPort, spawnCalls: Array }}
+ * @returns {{ port: import('../src/agent/lib/ide-editor.mjs').ProcessPort, spawnCalls: Array }}
  */
 function mockProcessPort(whichMap = {}, spawnResult = { ok: true }) {
   const spawnCalls = [];
