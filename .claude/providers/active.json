@@ -1,0 +1,15 @@
+{
+  "provider": "qwen",
+  "protocol": "anthropic",
+  "baseUrl": "https://token-plan.ap-southeast-1.maas.aliyuncs.com/apps/anthropic",
+  "apiKeyEnv": "QWEN_API_KEY",
+  "contextWindow": 200000,
+  "models": {
+    "opus": "qwen3.8-max-preview",
+    "sonnet": "qwen3.7-plus",
+    "haiku": "qwen3.6-flash",
+    "default": "qwen3.7-plus"
+  },
+  "prismanage_version": "0.9.0",
+  "generated_at": "2026-08-01T09:24:45.308Z"
+}

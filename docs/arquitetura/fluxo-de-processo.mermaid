@@ -1,0 +1,81 @@
+flowchart LR
+    %% ══ Tutorial: camada transversal ══
+    subgraph Tutorial["Tutorial (transversal - explica o porqe + auxilia)"]
+        direction LR
+        Tx["em cada fase: explica o porqe<br/>e auxilia o usuario"]
+    end
+
+    %% ══ Timeline linear de fases ══
+
+    subgraph F0["Fase 0 - Install"]
+        direction TB
+        I1["Node + pnpm<br/>(Corepack)"] --> I2["git + gh"]
+        I2 --> I3["Claude Code +<br/>VS Code"]
+        I3 --> I4["@prismanage/cli"]
+    end
+
+    subgraph F1["Fase 1 - Auth"]
+        direction TB
+        A1["gh auth login"] --> A2["gh auth setup-git<br/>(credential helper)"]
+        A2 --> A3["Claude OAuth"]
+    end
+
+    subgraph F2["Fase 2 - Documentacao<br/>(IA coleta dados do projeto)"]
+        direction TB
+        Q{"greenfield<br/>ou brownfield?"}
+        Q -- greenfield --> GF["IA entrevista<br/>o usuario"]
+        Q -- brownfield --> BF["IA analisa o repo<br/>+ pergunta duvidas"]
+    end
+
+    subgraph F3["Fase 3 - Setup (integracoes)"]
+        direction TB
+        S1["setup run claude<br/>(obrigatorio)"] --> Detect{"configura<br/>integracoes"}
+        Detect --> CF["Cloudflare"]
+        Detect --> Co["Coolify"]
+        Detect --> PB["PocketBase"]
+        Detect --> GH["GitHub"]
+        Detect --> Pr["Prisma"]
+        Detect --> Hk["Git Hooks"]
+        Detect --> Prv["Providers"]
+        Detect --> SS["Sync Secrets"]
+        Detect --> More["..."]
+    end
+
+    subgraph F4["Fase 4 - Ambientes"]
+        direction TB
+        Amb["dev · prod<br/>staging · docker"]
+    end
+
+    subgraph F5["Fase 5 - Roster / Time"]
+        direction TB
+        R["agentes e papeis<br/>(orquestrador, implementor,<br/>reviewer, analista,<br/>personas)"]
+    end
+
+    subgraph F6["Fase 6 - CI/CD"]
+        direction TB
+        CI["GitHub Actions<br/>pre-commit · pre-push<br/>deploy automatico"]
+    end
+
+    subgraph F7["Fase 7 - Validacao<br/>(smoke test)"]
+        direction TB
+        V["roda um ciclo completo<br/>de prova<br/>pra validar o setup"]
+    end
+
+    subgraph F8["Fase 8 - Operacao"]
+        direction TB
+        Op["Issues --> Playbook --><br/>Implementacao --> PR --><br/>Review --> Merge --><br/>Meta-analise"]
+    end
+
+    %% Tutorial alimenta cada fase
+    Tutorial --> F0
+    Tutorial --> F1
+    Tutorial --> F2
+    Tutorial --> F3
+    Tutorial --> F4
+    Tutorial --> F5
+    Tutorial --> F6
+    Tutorial --> F7
+    Tutorial --> F8
+
+    %% Timeline linear
+    F0 --> F1 --> F2 --> F3 --> F4 --> F5 --> F6 --> F7 --> F8
