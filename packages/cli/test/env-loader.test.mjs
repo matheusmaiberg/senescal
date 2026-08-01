@@ -168,6 +168,18 @@ test('readDotEnv: comentário inline com valor entre aspas', () => {
   }
 });
 
+test('readDotEnv: espaços internos em valores aspas são preservados (sem trim)', () => {
+  const dir = tmpDir('env-quoted-pad-');
+  try {
+    writeDotEnv(dir, 'A="  valor  "\nB=\'  valor  \'\n');
+    const env = readDotEnv(dir);
+    assert.equal(env.A, '  valor  ');
+    assert.equal(env.B, '  valor  ');
+  } finally {
+    fsSync.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 // ─── loadEnvHierarchy: prioridade ────────────────────────────────────────────
 
 test('loadEnvHierarchy: shell vence cli-global e projeto', () => {
