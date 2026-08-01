@@ -32,14 +32,14 @@ import { IN_FLIGHT } from '../lib/playbook.mjs';
 
 import { requireOpenIssue } from '../lib/plugin-kit.mjs';
 
-import { inferType, inferBranchPrefix } from '../lib/text.mjs';
+import { inferType } from '../lib/text.mjs';
 
 import { STATUS_OPTIONS, START_DATE_FIELD_ID, REQUIRE_MILESTONE, TYPE_OPTIONS, PROJECT_NUMBER } from '../lib/config.mjs';
 import { ghCli, git } from '../lib/sh.mjs';
 import { findWorktreeForBranch, listWorktrees } from '../../lib/git.mjs';
 import { getActiveMilestone, setIssueMilestone } from '../lib/milestones.mjs';
 import { assertNonEmpty } from '../../lib/validation.mjs';
-import { requireDetachedMain } from '../../agent/lib/worktree.mjs';
+import { requireDetachedMain, buildIssueWorktreeName } from '../../agent/lib/worktree.mjs';
 import { provisionWorktree } from '../../agent/lib/provision.mjs';
 import { detectIssueSwitch, recordActiveIssue } from '../lib/issue-switch.mjs';
 
@@ -70,12 +70,16 @@ export function resolveStartMode({ isMain, hereFlag }) {
 }
 
 /**
- * Nome determinístico da worktree de uma issue: 'issue-<N>'.
+ * Nome determinístico da worktree de uma issue.
+ *
+ * Atalho para `buildIssueWorktreeName(issueNumber)` sem título (fallback `i<N>`).
+ * Mantido como alias para compat — chamadas novas devem usar `buildIssueWorktreeName`
+ * diretamente (que recebe o título e gera o slug `i<N>-<slug>`).
  * @param {number} issueNumber
  * @returns {string}
  */
 export function issueWorktreeName(issueNumber) {
-  return `issue-${issueNumber}`;
+  return buildIssueWorktreeName(issueNumber);
 }
 
 /**
@@ -97,7 +101,7 @@ export async function establishBranch(ctx, { mode, branch, issueNumber, issueTit
   }
   if (mode === 'worktree') {
     const provisionResult = await provisionWorktree(ctx, {
-      name: issueWorktreeName(issueNumber),
+      name: buildIssueWorktreeName(issueNumber, issueTitle),
       branch,
       task: issueTitle,
       noEnv: false,
@@ -223,8 +227,10 @@ export default {
         };
       }
 
-      const prefix = inferBranchPrefix(issue.title);
-      const branch = `${prefix}/issue-${issue.number}`;
+      // #327: branch usa a nomenclatura nova `i<N>-<slug>` (mesmo nome da worktree).
+      // O prefixo `feat/`/`refactor/` foi abandonado — o slug do título já identifica
+      // o tipo de trabalho e encurta a branch (ex.: `i305-multi-editor`).
+      const branch = buildIssueWorktreeName(issue.number, issue.title);
 
       // Lease-aware: recusa iniciar issue que já está em andamento em outra worktree.
       const current = meta.pipelineState;
@@ -235,8 +241,9 @@ export default {
       }
 
       if (dryRun) {
+        const wtName = buildIssueWorktreeName(issue.number, issue.title);
         const modeDetail = mode === 'worktree'
-          ? `Worktree: worktrees/issue-${issue.number} (criar worktree isolada)`
+          ? `Worktree: worktrees/${wtName} (criar worktree isolada)`
           : `Branch: ${branch} (criar ou checkout no dir principal)`;
 
         return {
@@ -341,8 +348,8 @@ export default {
           `Adicionar ao projeto #${PROJECT_NUMBER}`,
           `Mover para "In Progress", setar Type e Start Date (${today})`,
           mode === 'worktree'
-            ? `Worktree isolada: worktrees/issue-<N> (apos criar issue) — implemente LÁ`
-            : `Criar branch: <type>/issue-<N> (apos criar issue)`,
+            ? `Worktree isolada: worktrees/i<N>-<slug> (apos criar issue) — implemente LÁ`
+            : `Criar branch: i<N>-<slug> (apos criar issue)`,
         ],
       };
     }
@@ -375,8 +382,8 @@ export default {
     if (switchWarning) log.warn(switchWarning);
     recordActiveIssue(ctx, Number(issueNumber));
 
-    const branchPrefix = inferBranchPrefix(draft.title);
-    const branchName = `${branchPrefix}/issue-${issueNumber}`;
+    // #327: branch usa a nomenclatura nova `i<N>-<slug>` (mesmo nome da worktree).
+    const branchName = buildIssueWorktreeName(Number(issueNumber), draft.title);
 
     // 2b. Atribuir milestone ativo se existir
     const activeMilestone = getActiveMilestone();

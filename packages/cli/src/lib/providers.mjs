@@ -112,6 +112,38 @@ export function resolveModel(provider, alias) {
 }
 
 /**
+ * Valida a forma de um provider. Throw com mensagem clara apontando o id
+ * e o campo faltante. Chamada no RESULTADO de mergeProviders — override
+ * parcial é permitido (provider existente na base é complementado), mas
+ * o mapa final precisa ter todos os campos obrigatórios.
+ *
+ * @param {string} id
+ * @param {object} p
+ * @throws {Error} se faltar campo obrigatório
+ */
+function validateProvider(id, p) {
+  if (!p || typeof p !== 'object') {
+    throw new Error(`Provider "${id}" é inválido: esperava objeto, veio ${typeof p}`);
+  }
+  if (typeof p.apiKeyEnv !== 'string' || !/^[A-Z_]+$/.test(p.apiKeyEnv)) {
+    throw new Error(`Provider "${id}" missing/invalid apiKeyEnv (string /[A-Z_]+/). Override parcial em provider inexistente na base?`);
+  }
+  if (typeof p.protocol !== 'string') {
+    throw new Error(`Provider "${id}" missing protocol (string). Override parcial em provider inexistente na base?`);
+  }
+  if (!p.models || typeof p.models !== 'object' || !('default' in p.models)) {
+    throw new Error(`Provider "${id}" missing models.default. Override parcial em provider inexistente na base?`);
+  }
+  // baseUrl/contextWindow: optional, tipos validados se presentes
+  if (p.baseUrl !== null && typeof p.baseUrl !== 'string') {
+    throw new Error(`Provider "${id}" baseUrl deve ser string|null`);
+  }
+  if (p.contextWindow !== undefined && p.contextWindow !== null && typeof p.contextWindow !== 'number') {
+    throw new Error(`Provider "${id}" contextWindow deve ser number|null|undefined`);
+  }
+}
+
+/**
  * Mescla overrides de config (`agents.providers`) sobre o registry default.
  * Override é raso por provider: campos top-level substituem; `models` faz
  * merge raso (permite trocar um tier sem redeclarar todos).
@@ -129,6 +161,12 @@ export function mergeProviders(overrides = {}, base = PROVIDERS) {
       ...ov,
       models: { ...(cur.models || {}), ...((ov && ov.models) || {}) },
     };
+  }
+  // Valida o resultado final — não o override em si. Override parcial é legítimo
+  // quando o provider já existe na base; o merge complementa. Mas o mapa final
+  // precisa satisfazer o contrato de Provider.
+  for (const [id, p] of Object.entries(merged)) {
+    validateProvider(id, p);
   }
   return merged;
 }
