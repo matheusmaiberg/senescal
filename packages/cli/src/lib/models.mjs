@@ -23,7 +23,7 @@
  */
 
 import { ACTORS } from '../github/lib/actors.mjs';
-import { resolveProviders, resolveModel, resolveProvider, PROVIDERS } from './providers.mjs';
+import { resolveProviders, resolveModel, resolveProvider } from './providers.mjs';
 
 const ALIASES = ['opus', 'sonnet', 'haiku'];
 

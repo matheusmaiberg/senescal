@@ -67,6 +67,21 @@ export const PROVIDERS = Object.freeze({
       default: 'glm-5.2',
     },
   },
+  qwen: {
+    protocol: 'anthropic',
+    // Alibaba Cloud token-plan — endpoint Anthropic-compatible regional (AP-SE1).
+    baseUrl: 'https://token-plan.ap-southeast-1.maas.aliyuncs.com/apps/anthropic',
+    apiKeyEnv: 'QWEN_API_KEY',
+    // Qwen 3.x: 200K tokens de contexto (mesmo tier que Z.AI).
+    contextWindow: 200000,
+    // Tier por capacidade: opus=preview max, sonnet=plus (default), haiku=flash.
+    models: {
+      opus: 'qwen3.8-max-preview',
+      sonnet: 'qwen3.7-plus',
+      haiku: 'qwen3.6-flash',
+      default: 'qwen3.7-plus',
+    },
+  },
 });
 
 /**

@@ -209,4 +209,5 @@ test('resolveProviders integra user-local + config + bundled', () => {
   assert.ok(result.anthropic, 'anthropic presente');
   assert.ok(result['kimi-code'], 'kimi-code presente');
   assert.ok(result.zai, 'zai presente');
+  assert.ok(result.qwen, 'qwen presente');
 });

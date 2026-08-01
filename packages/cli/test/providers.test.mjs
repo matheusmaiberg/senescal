@@ -16,18 +16,21 @@ import {
   resolveProviders,
 } from '../src/lib/providers.mjs';
 
-test('registry expõe no mínimo 3 providers canônicos com baseUrl/apiKeyEnv', () => {
-  // Assert dinâmico: bundled tem pelo menos anthropic, kimi-code, zai — mas
-  // pode crescer via user-local TOML (providers-toml.mjs).
+test('registry expõe no mínimo 4 providers canônicos com baseUrl/apiKeyEnv', () => {
+  // Assert dinâmico: bundled tem pelo menos anthropic, kimi-code, zai, qwen —
+  // mas pode crescer via user-local TOML (providers-toml.mjs).
   const ids = Object.keys(PROVIDERS);
-  assert.ok(ids.length >= 3, `bundled deve ter >= 3 providers, tinha ${ids.length}`);
+  assert.ok(ids.length >= 4, `bundled deve ter >= 4 providers, tinha ${ids.length}`);
   assert.ok(PROVIDERS.anthropic, 'anthropic presente');
   assert.ok(PROVIDERS['kimi-code'], 'kimi-code presente');
   assert.ok(PROVIDERS.zai, 'zai presente');
+  assert.ok(PROVIDERS.qwen, 'qwen presente');
   assert.equal(PROVIDERS.anthropic.baseUrl, null); // oficial = endpoint default
   assert.equal(PROVIDERS['kimi-code'].baseUrl, 'https://api.kimi.com/coding');
   assert.equal(PROVIDERS.zai.baseUrl, 'https://api.z.ai/api/anthropic');
   assert.equal(PROVIDERS.zai.apiKeyEnv, 'ZAI_API_KEY');
+  assert.equal(PROVIDERS.qwen.baseUrl, 'https://token-plan.ap-southeast-1.maas.aliyuncs.com/apps/anthropic');
+  assert.equal(PROVIDERS.qwen.apiKeyEnv, 'QWEN_API_KEY');
 });
 
 test('registry declara contextWindow por provider (null = auto no oficial)', () => {
@@ -36,6 +39,7 @@ test('registry declara contextWindow por provider (null = auto no oficial)', () 
   assert.equal(PROVIDERS.anthropic.contextWindow, null); // deixa o CC decidir (1M)
   assert.equal(PROVIDERS['kimi-code'].contextWindow, 256000);
   assert.equal(PROVIDERS.zai.contextWindow, 200000);
+  assert.equal(PROVIDERS.qwen.contextWindow, 200000);
 });
 
 test('registry NUNCA contém segredo — só o nome da env var', () => {
@@ -67,6 +71,15 @@ test('resolveModel mapeia alias→model e cai em default', () => {
   assert.equal(resolveModel(PROVIDERS.anthropic, 'sonnet'), null);
 });
 
+test('resolveModel mapeia aliases do Qwen (opus=preview, sonnet=plus, haiku=flash)', () => {
+  const qwen = PROVIDERS.qwen;
+  assert.equal(resolveModel(qwen, 'opus'), 'qwen3.8-max-preview');
+  assert.equal(resolveModel(qwen, 'sonnet'), 'qwen3.7-plus');
+  assert.equal(resolveModel(qwen, 'haiku'), 'qwen3.6-flash');
+  assert.equal(resolveModel(qwen, 'default'), 'qwen3.7-plus');
+  assert.equal(resolveModel(qwen, undefined), 'qwen3.7-plus');
+});
+
 test('mergeProviders adiciona provider novo e sobrescreve tier sem redeclarar todos', () => {
   const merged = mergeProviders({
     zai: { models: { haiku: 'glm-4.5-air' } }, // só troca haiku
@@ -88,6 +101,7 @@ test('resolveProviders monta cadeia completa: bundled → config → user-local'
   assert.ok(base.anthropic, 'anthropic presente');
   assert.ok(base['kimi-code'], 'kimi-code presente');
   assert.ok(base.zai, 'zai presente');
+  assert.ok(base.qwen, 'qwen presente');
 
   // Com config override: config sobrescreve bundled.
   const withConfig = resolveProviders({
