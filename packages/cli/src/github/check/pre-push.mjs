@@ -63,7 +63,7 @@ export function runCheck(name, command, args, cwd, timeoutMs = TIMEOUT_MS) {
     child.stderr.on('data', (d) => { stderr += d.toString(); });
 
     const timer = setTimeout(() => {
-      try { child.kill('SIGTERM'); } catch {}
+      try { child.kill('SIGTERM'); } catch { /* kill best-effort: ignora se já morreu */ }
       settle({
         name, ok: false,
         elapsed: ((Date.now() - start) / 1000).toFixed(1),

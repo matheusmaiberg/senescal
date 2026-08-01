@@ -6,6 +6,10 @@
  * derivar a raiz por conta própria.
  *
  * PRECEDÊNCIA de resolveProjectRoot():
+ *   0. (#336) Se cwd está em git repo/worktree E PRISMANAGE_ROOT diverge do
+ *      git-toplevel atual → usar git-toplevel. Evita que a env (herdada do
+ *      repo principal ou de outra worktree) contamine a resolução. git-toplevel
+ *      já respeita worktree automaticamente (retorna a raiz DA worktree).
  *   1. env PRISMANAGE_ROOT (se absoluto e existente)     — set pelo bin, 1x
  *   2. walk-up de process.cwd() → 1º dir com manage.config.json (closest-wins)
  *   3. git rev-parse --show-toplevel
@@ -85,6 +89,16 @@ function gitToplevel(cwd) {
 }
 
 /**
+ * Normaliza case do path (Windows: C:/ vs c:/; macOS case-insensitive).
+ * Fall-back: retorna o input se realpath falhar (path inexistente, symlink
+ * quebrado, etc). #336 — sem isso, startsWith dá false-negative quando
+ * PRISMANAGE_ROOT e git-toplevel divergem só no case.
+ */
+function normalizeCase(p) {
+  try { return fsSync.realpathSync.native(p); } catch { return p; }
+}
+
+/**
  * Resolve a raiz do projeto consumidor (memoizado por processo).
  * @param {{ cwd?: string, force?: boolean }} [opts]
  * @returns {string} caminho absoluto da raiz
@@ -92,8 +106,29 @@ function gitToplevel(cwd) {
 export function resolveProjectRoot({ cwd = process.cwd(), force = false } = {}) {
   if (_rootCache && !force) return _rootCache;
 
-  // 1. env explícito (o bin seta isto 1x; demais imports reusam).
   const envRoot = process.env.PRISMANAGE_ROOT;
+
+  // 0. (#336) Worktree anti-contaminação: se cwd está em git repo (ou worktree)
+  //    E PRISMANAGE_ROOT aponta pra um ANCESTRAL do git-toplevel atual (i.e., o
+  //    repo principal), a env tá contaminada — agente herdou PRISMANAGE_ROOT do
+  //    repo mas está rodando numa worktree. git-toplevel já retorna a raiz DA
+  //    worktree quando cwd é worktree — vence.
+  //
+  //    Critério de "ancestral" (`gitTop.startsWith(envResolved + sep)`) é o que
+  //    distingue contaminação real de isolamento deliberado (tests que setam
+  //    PRISMANAGE_ROOT pra tmpdir). Se envRoot é tmpdir (fora do repo), não é
+  //    ancestral de gitTop → não se aplica, env vence (comportamento antigo).
+  const gitTop = gitToplevel(cwd);
+  if (gitTop && isAbsExisting(envRoot)) {
+    const envResolved = normalizeCase(nodePath.resolve(envRoot));
+    const gitTopNorm = normalizeCase(gitTop);
+    if (envResolved !== gitTopNorm && gitTopNorm.startsWith(envResolved + nodePath.sep)) {
+      _rootCache = gitTop;
+      return _rootCache;
+    }
+  }
+
+  // 1. env explícito (o bin seta isto 1x; demais imports reusam).
   if (isAbsExisting(envRoot)) {
     _rootCache = nodePath.resolve(envRoot);
     return _rootCache;
