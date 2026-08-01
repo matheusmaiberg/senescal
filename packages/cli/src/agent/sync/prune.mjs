@@ -42,7 +42,7 @@ import {
   listWorktrees,
   unlinkNodeModulesLinks,
 } from '../lib/worktree.mjs';
-import { reconcileWorktrees, KIND } from '../lib/worktrees.mjs';
+import { reconcileWorktrees, KIND, findNestedWorktrees } from '../lib/worktrees.mjs';
 import { ghCli } from '../../github/lib/sh.mjs';
 
 /**
@@ -170,6 +170,20 @@ export default {
     // resíduo nem aviso de limpeza.
     const untouched = items.filter((i) => i.kind === KIND.ACTIVE || i.kind === KIND.CLAUDE_SESSION);
 
+    // #375: worktrees aninhadas (bug #365) — classificadas como orphan-nested-worktree.
+    // Comportamento: se árvore limpa, removível automaticamente; se suja, apenas avisa.
+    const nestedWorktreeItems = items.filter((i) => i.kind === KIND.ORPHAN_NESTED_WORKTREE);
+    const dirtyNestedWts = [];
+    const cleanNestedWts = [];
+    for (const item of nestedWorktreeItems) {
+      const status = worktreeStatus(ctx, item.path);
+      if (status.clean) {
+        cleanNestedWts.push(item);
+      } else {
+        dirtyNestedWts.push(item);
+      }
+    }
+
     // Worktrees de issues com árvore suja (só removíveis com --force)
     const dirtyIssueWts = staleIssueWorktrees.filter((w) => !w.clean);
     const cleanIssueWts = staleIssueWorktrees.filter((w) => w.clean);
@@ -182,6 +196,8 @@ export default {
         ...ghostRegistry.map((i) => `[LIMPARIA registro] ${i.name} (${i.reason})`),
         ...cleanIssueWts.map((w) => `[REMOVERIA] issue-worktree — #${w.issueNumber} ${w.path} (mergeada + CLOSED)`),
         ...dirtyIssueWts.map((w) => `[AVISO — árvore suja, precisa --force] issue-worktree — #${w.issueNumber} ${w.path}`),
+        ...cleanNestedWts.map((i) => `[REMOVERIA] ${i.kind} — ${i.path} (aninhada, árvore limpa)`),
+        ...dirtyNestedWts.map((i) => `[AVISO — árvore suja] ${i.kind} — ${i.path} (aninhada, use --force para remover)`),
         ...warnOnly.map((i) => `[AVISO — não remove] ${i.kind} ${i.name}${i.path ? ` — ${i.path}` : ''}: ${i.reason}`),
         '"git worktree prune" seria executado.',
       ];
@@ -286,6 +302,61 @@ export default {
           name: wt.name,
           path: wt.path,
           reason: `issue #${wt.issueNumber} mergeada + CLOSED, mas árvore suja — use --force para remover`,
+        });
+      }
+    }
+
+    // #375: worktrees aninhadas com árvore limpa — removíveis automaticamente
+    for (const item of cleanNestedWts) {
+      if (!isInsideWorktreeRoots(item.path, ctx)) {
+        failed.push(`${item.path}: recusado — fora de worktrees/ e .claude/worktrees/`);
+        continue;
+      }
+      try {
+        unlinkNodeModulesLinks(item.path);
+        const rmRes = git(['worktree', 'remove', item.path], { cwd: ctx.paths.root, allowFail: true });
+        if (!rmRes.ok) {
+          failed.push(`${item.path}: git worktree remove falhou: ${rmRes.stderr}`);
+          continue;
+        }
+        removed.push(`nested-worktree: worktree aninhada removida (${item.path})`);
+        if (item.branch) {
+          const branchBase = item.branch.split('/').pop();
+          git(['branch', '-d', branchBase], { cwd: ctx.paths.root, allowFail: true });
+        }
+      } catch (err) {
+        failed.push(`${item.path}: ${err.message}`);
+      }
+    }
+
+    // #375: worktrees aninhadas com árvore suja — só com --force
+    for (const item of dirtyNestedWts) {
+      if (force) {
+        try {
+          if (!isInsideWorktreeRoots(item.path, ctx)) {
+            failed.push(`${item.path}: recusado — fora de worktrees/ e .claude/worktrees/`);
+            continue;
+          }
+          unlinkNodeModulesLinks(item.path);
+          const rmRes = git(['worktree', 'remove', '--force', item.path], { cwd: ctx.paths.root, allowFail: true });
+          if (!rmRes.ok) {
+            failed.push(`${item.path}: git worktree remove --force falhou: ${rmRes.stderr}`);
+            continue;
+          }
+          removed.push(`nested-worktree: worktree aninhada removida com --force (${item.path})`);
+          if (item.branch) {
+            const branchBase = item.branch.split('/').pop();
+            git(['branch', '-D', branchBase], { cwd: ctx.paths.root, allowFail: true });
+          }
+        } catch (err) {
+          failed.push(`${item.path}: ${err.message}`);
+        }
+      } else {
+        warnOnly.push({
+          kind: KIND.ORPHAN_NESTED_WORKTREE,
+          name: item.name,
+          path: item.path,
+          reason: `worktree aninhada com árvore suja — use --force para remover`,
         });
       }
     }

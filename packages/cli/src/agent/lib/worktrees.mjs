@@ -50,6 +50,12 @@
  *                                 automaticamente, só avisado (perda de dados).
  *   - orphan-registry           — entrada fantasma no registro: nenhuma
  *                                 worktree git corresponde a ela.
+ *   - orphan-nested-worktree    — worktree git aninhada dentro de outra worktree
+ *                                 (ex.: `worktrees/ide/worktrees/<nome>`). Criada
+ *                                 pelo bug #365 quando um agente criou worktree
+ *                                 dentro de worktree. Detectada pelo scan recursivo
+ *                                 `findNestedWorktrees`. Removível (avisa se houver
+ *                                 trabalho não-commitado).
  */
 
 import path from 'node:path';
@@ -64,6 +70,7 @@ export const KIND = Object.freeze({
   ORPHAN_DANGLING: 'orphan-dangling',
   ORPHAN_DANGLING_GITLINK: 'orphan-dangling-gitlink',
   ORPHAN_REGISTRY: 'orphan-registry',
+  ORPHAN_NESTED_WORKTREE: 'orphan-nested-worktree',
 });
 
 /**
@@ -147,10 +154,34 @@ export function reconcileWorktrees(input = {}) {
   const claimedPathKeys = new Set(); // paths de worktrees git reais já classificadas (evita duplicar com o scan de dirs)
   const claimedNames = new Set(); // nomes de agente "reivindicados" por uma worktree git real
 
+  // 0) Detectar worktrees aninhadas (bug #365) ANTES da classificação normal.
+  // Worktrees aninhadas são aquelas dentro de outra worktree (ex.: worktrees/ide/worktrees/<nome>).
+  // Elas devem ser classificadas como orphan-nested-worktree, não como orphan-untracked-worktree.
+  const nestedWorktrees = findNestedWorktrees(worktrees, mainPath);
+  const nestedPathKeys = new Set(nestedWorktrees.map((n) => K(n.path)));
+
+  // Adiciona itens para worktrees aninhadas
+  for (const nested of nestedWorktrees) {
+    const wt = worktrees.find((w) => w && K(w.path) === K(nested.path));
+    const name = path.basename(nested.path);
+    const branch = wt?.branch ?? null;
+    items.push({
+      kind: KIND.ORPHAN_NESTED_WORKTREE,
+      name,
+      path: nested.path,
+      branch,
+      registered: false,
+      root: rootLabelOf(nested.path),
+      reason: `worktree aninhada dentro de "${nested.parentPath}" (profundidade ${nested.depth}) — criada pelo bug #365 (worktree dentro de worktree); removível via "git worktree remove"`,
+    });
+    claimedPathKeys.add(K(nested.path));
+  }
+
   // 1) Worktrees git reais (`git worktree list`), exceto a principal e as `bare`.
   for (const wt of worktrees) {
     if (!wt || !wt.path || wt.bare) continue;
     if (mainKey && K(wt.path) === mainKey) continue; // worktree principal — fora do escopo do GC
+    if (nestedPathKeys.has(K(wt.path))) continue; // já classificada como nested acima
 
     if (path.basename(wt.path) === integrationWorktreeName) {
       items.push({
@@ -318,4 +349,77 @@ export function reconcileWorktrees(input = {}) {
 /** True se `item.kind` é um dos kinds que `agent sync prune` pode apagar sozinho (resíduo de fs puro). */
 export function isPrunable(item) {
   return PRUNABLE_KINDS.includes(item?.kind);
+}
+
+/**
+ * Detecta worktrees aninhadas dentro de outras worktrees (bug #365).
+ * Uma worktree é "aninhada" quando seu path está dentro de outra worktree
+ * (ex.: `worktrees/ide/worktrees/<nome>` está dentro de `worktrees/ide/`).
+ *
+ * PURA: recebe a lista de worktrees git já coletadas e identifica quais são
+ * aninhadas. O scan recursivo do filesystem (até maxDepth níveis) é feito
+ * externamente pelo caller impuro (ver `gatherGcInput` em `worktree.mjs`).
+ *
+ * @param {GitWorktree[]} worktrees - lista de worktrees git (de `git worktree list`)
+ * @param {string} mainPath - path da worktree principal (excluída da análise)
+ * @param {Object} [options]
+ * @param {number} [options.maxDepth=3] - profundidade máxima de aninhamento
+ * @returns {Array<{ kind: 'orphan-nested-worktree', path: string, depth: number, parentPath: string|null }>}
+ */
+export function findNestedWorktrees(worktrees = [], mainPath = null, options = {}) {
+  const { maxDepth = 3 } = options;
+  const results = [];
+  const mainKey = path.resolve(mainPath || '');
+
+  // Filtra worktrees válidas (exclui a principal)
+  const validWorktrees = worktrees.filter((wt) => {
+    if (!wt || !wt.path || wt.bare) return false;
+    const wtPath = path.resolve(wt.path);
+    if (mainKey && wtPath === mainKey) return false;
+    return true;
+  });
+
+  // Para cada worktree, verifica se está aninhada dentro de OUTRA worktree
+  // (não dentro da worktree principal)
+  for (const wt of validWorktrees) {
+    const wtPath = path.resolve(wt.path);
+
+    // Busca o "pai" mais próximo: outra worktree que contenha esta
+    let depth = 0;
+    let parentPath = null;
+
+    for (const other of validWorktrees) {
+      if (other === wt) continue;
+
+      const otherPath = path.resolve(other.path);
+
+      // Pula a worktree principal como potencial pai
+      if (mainKey && otherPath === mainKey) continue;
+
+      // Verifica se wt está dentro de other
+      if (wtPath.startsWith(otherPath + path.sep)) {
+        // Calcula profundidade: quantos segmentos após o ancestral
+        const relative = wtPath.slice(otherPath.length + 1);
+        const segments = relative.split(path.sep).length;
+
+        // Só conta se a profundidade está dentro do limite
+        if (segments <= maxDepth && (depth === 0 || segments < depth)) {
+          depth = segments;
+          parentPath = other.path;
+        }
+      }
+    }
+
+    // Se encontrou um ancestral (que não é a worktree principal), é aninhada
+    if (depth > 0) {
+      results.push({
+        kind: KIND.ORPHAN_NESTED_WORKTREE,
+        path: wt.path,
+        depth,
+        parentPath,
+      });
+    }
+  }
+
+  return results;
 }
