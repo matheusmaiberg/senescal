@@ -81,8 +81,10 @@ export function resolveRoleModel(role, { config = {}, env = process.env } = {}) 
  * um provider por sessão, modelos distintos por subagente via DEFAULT_*_MODEL).
  *
  * - Anthropic oficial: NÃO emite ANTHROPIC_BASE_URL (endpoint default).
- * - Chave: emite ANTHROPIC_AUTH_TOKEN e ANTHROPIC_API_KEY somente se presente
- *   em `env` (nunca persista este objeto em arquivo versionado).
+ * - Chave: emite ANTHROPIC_AUTH_TOKEN (canônico — é o que o Claude Code lê) e
+ *   ANTHROPIC_API_KEY (compatibilidade com versões antigas do Claude Code)
+ *   somente se presente em `env`. Ambos têm o mesmo valor; nunca persista este
+ *   objeto em arquivo versionado (é segredo).
  * - CLAUDE_CODE_SUBAGENT_MODEL='inherit' para NÃO sobrescrever o `model:` dos
  *   subagentes (cada um resolve pelo próprio frontmatter via DEFAULT_*_MODEL).
  * - CLAUDE_CODE_AUTO_COMPACT_WINDOW: janela real do provider (provider.contextWindow),
@@ -99,6 +101,11 @@ export function resolveSessionEnv(providerId, { config = {}, env = process.env }
 
   if (provider.baseUrl) out.ANTHROPIC_BASE_URL = provider.baseUrl;
 
+  // Chave: emite ambos os nomes por compatibilidade. O Claude Code lê
+  // ANTHROPIC_AUTH_TOKEN (canônico desde 2024); versões antigas liam
+  // ANTHROPIC_API_KEY. Manter os dois até que a base de usuários esteja
+  // homogênea — remover API_KEY exige audit de versões em produção.
+  // (Mesma convenção em setup/run/providers.mjs:122-123.)
   const apiKey = env?.[provider.apiKeyEnv];
   if (apiKey) {
     out.ANTHROPIC_AUTH_TOKEN = apiKey;
