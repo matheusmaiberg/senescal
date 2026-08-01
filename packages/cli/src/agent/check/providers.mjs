@@ -12,6 +12,7 @@
 import { resolveActors, resolvePersonas } from '../../github/lib/github.mjs';
 import { loadManageConfig } from '#lib/manage-config';
 import {
+  listProviderModelIds,
   listProviders,
   resolveDefaultProvider,
   resolveRoleModel,
@@ -69,6 +70,32 @@ export default {
           `(a sessão usa "${defaultProvider}"); efeito só na Fase 2 (router).`,
       );
 
+    // Personas com model override: diagnóstico de consistência persona.model ×
+    // provider.models. Bypass documentado em resolveRoleModel — falha-loud aqui.
+    const personaOverrides = allRoles
+      .filter((role) => personas[role]?.model != null)
+      .map((role) => {
+        const r = resolveRoleModel(role, { config, env });
+        const provider = providers[r.providerId];
+        const effectiveIds = provider ? listProviderModelIds(provider) : new Set();
+        const inProvider = effectiveIds.has(r.model);
+        return {
+          role,
+          model: r.model,
+          providerId: r.providerId,
+          requestedProvider: r.requestedProvider,
+          in_provider: inProvider,
+        };
+      });
+
+    const modelOverrideWarnings = personaOverrides
+      .filter((o) => !o.in_provider)
+      .map(
+        (o) =>
+          `personas.${o.role}.model="${o.model}" NÃO está em provider.models ` +
+          `(${o.providerId}); bypass documentado — verifique se é intencional.`,
+      );
+
     const details = [
       `default provider: ${defaultProvider}`,
       '',
@@ -90,17 +117,31 @@ export default {
           `[alias=${r.alias_label}] key=${r.key_present ? 'ok' : '—'} (${r.key_source})${flag}`
         );
       }),
+      '',
+      'personas com model override:',
+      ...(personaOverrides.length
+        ? personaOverrides.map((o) => {
+            const status = o.in_provider ? '✓' : '⚠ model NÃO está em provider.models';
+            return `  ${o.role}: model='${o.model}' provider=${o.providerId} ${status}`;
+          })
+        : ['  (nenhuma)']),
       ...(warnings.length ? ['', '⚠ avisos:', ...warnings.map((w) => `  - ${w}`)] : []),
+      ...(modelOverrideWarnings.length
+        ? ['', '⚠ avisos de model override:', ...modelOverrideWarnings.map((w) => `  - ${w}`)]
+        : []),
     ];
+
+    const allWarnings = [...warnings, ...modelOverrideWarnings];
 
     return {
       ok: true,
       message: `${providerRows.length} provider(s), default="${defaultProvider}", ${roleRows.length} papel(is)` +
-        (warnings.length ? `, ${warnings.length} aviso(s)` : ''),
+        (allWarnings.length ? `, ${allWarnings.length} aviso(s)` : ''),
       details,
       providers: providerRows,
       roles: roleRows,
-      warnings,
+      persona_overrides: personaOverrides,
+      warnings: allWarnings,
     };
   },
 };

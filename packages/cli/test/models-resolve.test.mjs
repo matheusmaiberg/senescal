@@ -17,6 +17,7 @@ import { resetProjectRootCache } from '../src/_engine/root.mjs';
 import { invalidateManageConfig, loadManageConfig } from '../src/lib/manage-config.mjs';
 import {
   getRoleAlias,
+  listProviderModelIds,
   listProviders,
   resolveDefaultProvider,
   resolveRoleModel,
@@ -128,6 +129,32 @@ test('resolveSessionEnv: contextWindow é overridável via agents.providers', ()
 
 test('resolveSessionEnv: provider desconhecido falha-loud', () => {
   assert.throws(() => resolveSessionEnv('nao-existe', { config: {}, env: {} }), /Provider desconhecido/);
+});
+
+test('resolveRoleModel: persona.model bypassa validação do provider (documentado, #320)', () => {
+  // Cenário da issue #320: persona quer qwen mas provider é anthropic.
+  // Resolver NÃO throw — bypass documentado. Diagnóstico (agent check) avisa.
+  const cfg = {
+    agents: {
+      defaultProvider: 'anthropic',
+      personas: { orquestrador: { model: 'qwen3.7-plus' } },
+    },
+  };
+  const r = resolveRoleModel('orquestrador', { config: cfg, env: {} });
+  assert.equal(r.model, 'qwen3.7-plus'); // bypass — passa direto, sem validação
+  assert.equal(r.providerId, 'anthropic');
+  assert.equal(r.alias, null); // model explícito ⇒ alias=null
+});
+
+test('listProviderModelIds: enumera valores não-null de provider.models', () => {
+  const ids = listProviderModelIds({ models: { opus: 'a', sonnet: 'b', default: null } });
+  assert.deepEqual([...ids].sort(), ['a', 'b']);
+  // Caso edge: provider sem models ⇒ Set vazio (não throw)
+  const empty = listProviderModelIds({ models: {} });
+  assert.equal(empty.size, 0);
+  // Caso edge: provider nulo/indefinido ⇒ Set vazio (tolerante)
+  const tolerant = listProviderModelIds(null);
+  assert.equal(tolerant.size, 0);
 });
 
 // ── (b) Integração com loader (hermética) ────────────────────────────────────

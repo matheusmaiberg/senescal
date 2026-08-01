@@ -40,6 +40,13 @@ export function getRoleAlias(role, actors = ACTORS) {
 /**
  * Resolve provider+modelo de um papel.
  *
+ * **Bypass de validação**: `persona.model` é o model ID real, passado direto
+ * ao `model` do retorno — NÃO é validado contra `provider.models`. Razão:
+ * providers aceitam models além dos aliases canônicos (ex.: Anthropic oficial
+ * com modelos experimentais como `claude-opus-4-8`), e o resolver é PURO
+ * (sem side effects, sem log). Validação de consistência pertence ao
+ * DIAGNÓSTICO (`prismanage agent check providers`), não ao runtime.
+ *
  * @param {string} role
  * @param {{ config?: object, env?: NodeJS.ProcessEnv }} [opts]
  * @returns {{ role:string, alias:string|null, providerId:string,
@@ -137,4 +144,22 @@ export function resolveSessionEnv(providerId, { config = {}, env = process.env }
  */
 export function listProviders(config = {}) {
   return mergeProviders(config?.agents?.providers);
+}
+
+/**
+ * Lista os model IDs efetivos declarados em um provider (valores não-null de
+ * `provider.models`). Útil para diagnóstico — não para validação runtime.
+ *
+ * Ex.: para kimi-code retorna `Set { 'kimi-for-coding' }`; para anthropic
+ * (todos os alias null) retorna `Set {}` vazio.
+ *
+ * @param {import('./providers.mjs').Provider} provider
+ * @returns {Set<string>}
+ */
+export function listProviderModelIds(provider) {
+  const ids = new Set();
+  for (const v of Object.values(provider?.models ?? {})) {
+    if (v != null) ids.add(v);
+  }
+  return ids;
 }
