@@ -3,6 +3,7 @@ name: code-reviewer-task
 version: 1
 vars.required: task, summary, branch, filesChanged, commits
 vars.optional: warnings, packetBlock
+agents: pr-reviewer
 ---
 
 Você é um revisor de código crítico e bug hunter. Um agente implementou esta tarefa:

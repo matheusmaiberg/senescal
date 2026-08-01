@@ -1,3 +1,17 @@
+// Schemas, prompts e helpers vêm da lib compartilhada (fonte única — milestone
+// #29). Nada de schema/prompt inline neste workflow.
+import { DISCOVERY_SCHEMA, REVIEW_SCHEMA, IMPL_SCHEMA, extendSchema, classifySchema } from './lib/schemas.mjs'
+import { loadInstruction, getInstructionMeta } from './lib/instructions.mjs'
+import { runPrismanage } from './lib/cli.mjs'
+import { firstResult } from './lib/parsers.mjs'
+import { packetBlock } from './lib/packet.mjs'
+
+// Variação do IMPL_SCHEMA com `issue_number` obrigatório — este workflow usa o
+// número ecoado pelo implementor como checagem de sanidade contra cross-talk
+// entre issues da série (ver uso abaixo). O prismanage-task usa o canônico
+// (issue_number opcional). extendSchema compõe sobre o canônico sem duplicar.
+const IMPL_SCHEMA_STRICT = extendSchema(IMPL_SCHEMA, { required: ['issue_number'] })
+
 export const meta = {
   name: 'implement-milestone-issues',
   description: 'Descobre issues abertas do milestone ativo, isola o pipeline INTEIRO numa worktree dedicada (agent sync start milestone-<N>) e implementa cada uma em série: github-implementor implementa, pr-reviewer revisa, com loop de fix',
@@ -31,92 +45,11 @@ const MAX_FIX_CYCLES = 2
 const worktreePorcelain = String(await sh('git', ['worktree', 'list', '--porcelain'])).trim()
 let WORKDIR = (worktreePorcelain.split('\n').find(line => line.startsWith('worktree ')) ?? '').replace(/^worktree\s+/, '')
 
-// ── prismanage helper (mesmo padrão de prismanage-task.mjs) ─────────────────────
-
-let PRISMANAGE_ENTRY = null // resolvido lazy, uma vez
-
-function safeJsonParse(raw) {
-  if (!raw) return null
-  try { return JSON.parse(raw) } catch { return null }
-}
-
-function firstResult(payload) {
-  return payload?.results?.[0] || payload
-}
-
-async function runPrismanage(args) {
-  if (!PRISMANAGE_ENTRY) {
-    const globalRoot = String(await sh('npm', ['root', '-g'])).trim()
-    PRISMANAGE_ENTRY = `${globalRoot}/@prismanage/cli/bin/prismanage.mjs`
-  }
-  const out = await sh('node', [PRISMANAGE_ENTRY, ...args, '--json'])
-  const parsed = safeJsonParse(out)
-  if (!parsed) throw new Error(`prismanage retornou output não-JSON: ${String(out).slice(0, 200)}`)
-  return parsed
-}
-
-const DISCOVERY_SCHEMA = {
-  type: 'object',
-  required: ['milestone_number', 'milestone_title', 'issues'],
-  properties: {
-    milestone_number: { type: 'number' },
-    milestone_title: { type: 'string' },
-    // `body` NÃO faz parte do schema — é lido no caminho comum (roster 0/1
-    // papel) só pelo github-implementor via `check packet`, nunca por este
-    // script. Buscar/schematizar o body de TODAS as issues do milestone aqui
-    // era desperdício puro (custo escala com o tamanho do milestone). O único
-    // consumidor real (classificação multi-papel) busca o body JUST-IN-TIME,
-    // só da issue sendo classificada — ver branch `implementorRoles.length > 1`.
-    issues: {
-      type: 'array',
-      items: {
-        type: 'object',
-        required: ['number', 'title'],
-        properties: {
-          number: { type: 'number' },
-          title: { type: 'string' },
-        },
-      },
-    },
-  },
-}
-
-const IMPL_SCHEMA = {
-  type: 'object',
-  required: ['issue_number', 'ok'],
-  properties: {
-    issue_number: { type: 'number' },
-    ok: { type: 'boolean' },
-    branch: { type: 'string' },
-    commits: { type: 'array', items: { type: 'string' } },
-    files_changed: { type: 'array', items: { type: 'string' } },
-    summary: { type: 'string' },
-    message: { type: 'string' },
-  },
-}
-
-const REVIEW_SCHEMA = {
-  type: 'object',
-  required: ['verdict', 'bugs', 'summary'],
-  properties: {
-    verdict: { type: 'string', enum: ['approve', 'needs_fixes', 'reject'] },
-    bugs: {
-      type: 'array',
-      items: {
-        type: 'object',
-        required: ['file', 'description', 'severity'],
-        properties: {
-          file: { type: 'string' },
-          line: { type: 'number' },
-          description: { type: 'string' },
-          severity: { type: 'string', enum: ['error', 'warn', 'info'] },
-          fix: { type: 'string' },
-        },
-      },
-    },
-    summary: { type: 'string' },
-  },
-}
+// ── helpers ──────────────────────────────────────────────────────────────────
+// runPrismanage → ./lib/cli.mjs (adapter único do CLI; aqui sem dry-run).
+// firstResult → ./lib/parsers.mjs.
+// DISCOVERY_SCHEMA / REVIEW_SCHEMA → ./lib/schemas.mjs (fonte única).
+// IMPL_SCHEMA_STRICT (acima) = extendSchema(IMPL_SCHEMA, issue_number required).
 
 // ── Phase 1: Discover ────────────────────────────────────────────────────────
 
@@ -125,22 +58,10 @@ log('Buscando milestone ativo e issues abertas…')
 
 // A ORDEM vem do CLI (determinística) — o agente só executa comandos e junta os dados.
 const discovery = await agent(
-  `Você é um executor de comandos — NÃO tome nenhuma decisão. Execute e retorne.
-
-1. Fila determinística (a ordem já vem resolvida pelo CLI — topological sort por dependências):
-   \`\`\`
-   prismanage github check queue ${args?.milestone_number ? `--milestone ${args.milestone_number} ` : ''}--json
-   \`\`\`
-   De \`results[0]\`: extraia \`milestone_number\`, \`milestone_title\` e \`queue\` (array já ordenado; ignore issues com \`playbook_ok: false\` — reporte-as em vez de implementá-las).
-
-2. Títulos (a fila não os inclui; NÃO peça body aqui — ninguém no caminho comum
-   o lê, e o corpo de todas as issues do milestone escala mal):
-   \`\`\`
-   gh issue list --repo ${REPO} --milestone "<milestone_title>" --state open --json number,title --limit 100
-   \`\`\`
-   Faça o join por \`number\`, preservando EXATAMENTE a ordem da fila do passo 1.
-
-3. Retorne milestone_number, milestone_title e o array de issues { number, title } na ordem da fila.`,
+  await loadInstruction('discover-milestone', {
+    repo: REPO,
+    milestoneNumber: args?.milestone_number,
+  }),
   { schema: DISCOVERY_SCHEMA, label: 'discovery', phase: 'Discover' },
 )
 
@@ -224,20 +145,14 @@ for (const issue of discovery.issues) {
     implementorRole = implementorRoles[0].role
     claudeAgentType = implementorRoles[0].claude_agent
   } else if (implementorRoles.length > 1) {
-    const CLASSIFY_SCHEMA = {
-      type: 'object',
-      required: ['role'],
-      properties: { role: { type: 'string', enum: implementorRoles.map(r => r.role) } },
-    }
     const classification = await agent(
-      `Classifique a issue abaixo em UM destes papéis: ${implementorRoles.map(r => r.role).join(', ')}.
-
-Título: ${issue.title}
-Busque o corpo SÓ desta issue (não a lista inteira do milestone) antes de decidir:
-  gh issue view ${issue.number} --repo ${REPO} --json body --jq .body
-
-Responda só com o "role" mais adequado ao TIPO de trabalho que a issue pede.`,
-      { schema: CLASSIFY_SCHEMA, label: `classifier-${issue.number}`, phase: 'Classify' },
+      await loadInstruction('classifier', {
+        rolesList: implementorRoles.map(r => r.role).join(', '),
+        issueTitle: issue.title,
+        issueNumber: issue.number,
+        repo: REPO,
+      }),
+      { schema: classifySchema(implementorRoles), label: `classifier-${issue.number}`, phase: 'Classify' },
     )
     implementorRole = classification?.role ?? implementorRoles[0].role
     claudeAgentType = implementorRoles.find(r => r.role === implementorRole)?.claude_agent ?? 'github-implementor'
@@ -265,37 +180,15 @@ Responda só com o "role" mais adequado ao TIPO de trabalho que a issue pede.`,
     : `Papel desta invocação: "${implementorRole}" (sem persona configurada — identidade padrão).`
 
   let impl = await agent(
-    `${personaNote}
-
-Implemente a issue abaixo no repositório ${REPO}. Seu contexto é o recorte por
-papel (check packet, abaixo) — é o contrato; siga a especificação à risca; se for
-ambígua, retorne ok:false com a dúvida exata (NÃO improvise).
-
-CONTEXTO (carregue PRIMEIRO — montado FORA da janela do orquestrador):
-  prismanage github check packet ${issue.number} --role implementor
-Esse recorte por papel = body-playbook + spec + reviews + journal.
-Fallback se o comando degradar (sem auth/rede, seções marcadas [missing]):
-  gh issue view ${issue.number} --repo ${REPO} --json state,body
-
-VERIFICAÇÃO OBRIGATÓRIA (você não escolhe os comandos — eles estão declarados na issue):
-após implementar e ANTES de commitar, rode:
-  prismanage github check gates ${issue.number}
-Só finalize com ok:true se TODOS os gates passarem; se falhar, corrija e rode de novo.
-
-WORKTREE ISOLADA (leia antes do seu Passo 1 — o orquestrador JÁ isolou o
-pipeline inteiro deste milestone, o padrão "raiz principal" do seu Passo 1
-NÃO se aplica aqui): trabalhe SEMPRE dentro de ${WORKDIR}. Se a branch da
-issue #${issue.number} ainda não existir em lugar nenhum, crie-a ali mesmo
-(não na raiz principal do repo):
-  git -C "${WORKDIR}" fetch origin
-  git -C "${WORKDIR}" checkout -b <tipo>/issue-${issue.number} origin/master
-  cd "${WORKDIR}"
-
-issue_number: ${issue.number}
-title: ${issue.title}
-milestone_title: ${discovery.milestone_title}
-workdir: ${WORKDIR}`,
-    { agentType: claudeAgentType, schema: IMPL_SCHEMA, label: `${implementorRole}-${issue.number}`, phase: 'Implement' },
+    await loadInstruction('pipeline-implementor', {
+      issueNumber: issue.number,
+      issueTitle: issue.title,
+      workdir: WORKDIR,
+      repo: REPO,
+      personaNote,
+      milestoneTitle: discovery.milestone_title,
+    }),
+    { agentType: claudeAgentType, schema: IMPL_SCHEMA_STRICT, label: `${implementorRole}-${issue.number}`, phase: 'Implement' },
   )
 
   if (!impl?.ok) {
@@ -327,20 +220,17 @@ workdir: ${WORKDIR}`,
 
   // Review com loop de fix (máx. MAX_FIX_CYCLES)
   let verdict = null
+  const reviewerMeta = await getInstructionMeta('branch-reviewer')
   for (let cycle = 0; cycle <= MAX_FIX_CYCLES; cycle++) {
     const review = await agent(
-      `Revise o diff da branch abaixo contra a issue-playbook. Bloqueie bugs E violações
-de arquitetura (DRY, ports & adapters, factory/registry, ISP, camadas).
-
-pr_number: (ainda sem PR — revise a branch)
-branch: ${impl.branch}
-issue_number: ${issue.number}
-workdir: ${WORKDIR}
-
-O contrato (carregue PRIMEIRO — recorte por papel, FORA da janela do orquestrador):
-  prismanage github check packet ${issue.number} --role pr-reviewer
-Fallback se degradar (sem auth/rede): gh issue view ${issue.number} --repo ${REPO} --json state,body`,
-      { agentType: 'pr-reviewer', schema: REVIEW_SCHEMA, label: `review-${issue.number}-c${cycle}`, phase: 'Review' },
+      await loadInstruction('branch-reviewer', {
+        branch: impl.branch,
+        issueNumber: issue.number,
+        workdir: WORKDIR,
+        repo: REPO,
+        packetBlock: packetBlock(issue.number, 'pr-reviewer', { repo: REPO }),
+      }),
+      { agentType: reviewerMeta.agents, schema: REVIEW_SCHEMA, label: `review-${issue.number}-c${cycle}`, phase: 'Review' },
     )
 
     verdict = review?.verdict ?? 'reject'
@@ -361,22 +251,15 @@ Fallback se degradar (sem auth/rede): gh issue view ${issue.number} --repo ${REP
     const errorsForPrompt = errors.map(({ file, line, description, fix }) => ({ file, line, description, fix }))
 
     impl = await agent(
-      `${personaNote}
-
-Corrija os problemas apontados pela revisão na branch ${impl.branch} (issue #${issue.number}).
-NÃO reimplemente do zero; corrija exatamente os itens listados e commite.
-
-branch: ${impl.branch}
-issue_number: ${issue.number}
-workdir: ${WORKDIR}
-
-Bugs a corrigir (todos severity=error):
-${JSON.stringify(errorsForPrompt, null, 2)}
-
-Contrato (carregue PRIMEIRO — recorte por papel, FORA da janela do orquestrador):
-  prismanage github check packet ${issue.number} --role implementor
-Fallback se degradar (sem auth/rede): gh issue view ${issue.number} --repo ${REPO} --json state,body`,
-      { agentType: claudeAgentType, schema: IMPL_SCHEMA, label: `fix-${implementorRole}-${issue.number}-c${cycle}`, phase: 'Implement' },
+      await loadInstruction('issue-fixer', {
+        issueNumber: issue.number,
+        branch: impl.branch,
+        repo: REPO,
+        bugsJson: JSON.stringify(errorsForPrompt, null, 2),
+        personaNote,
+        workdir: WORKDIR,
+      }),
+      { agentType: claudeAgentType, schema: IMPL_SCHEMA_STRICT, label: `fix-${implementorRole}-${issue.number}-c${cycle}`, phase: 'Implement' },
     )
     if (!impl?.ok) { verdict = 'reject'; break }
   }
