@@ -29,6 +29,23 @@ dentro dos workflows como strings inline. A infra de loader (`lib/instructions.m
 os lê, parseia frontmatter e renderiza placeholders — é só trocar a string inline
 por `loadInstruction('<nome>', vars)`.
 
+| Instruction | Frontmatter chave | Espelha prompt hardcoded de | Ação |
+|---|---|---|---|
+| branch-reviewer.md | vars.required: branch, issueNumber | órfão | manter |
+| classifier.md | vars.required: rolesList, issueTitle | prismanage-task.mjs L210-214 | migrar |
+| code-reviewer-task.md | vars.required: task, summary, branch | agent-task.mjs L142-177 | migrar |
+| discover-milestone.md | vars.required: repo | implement-milestone-issues.mjs ~L140-170 | migrar |
+| executor.md | vars.required: task; isolation: worktree | agent-task.mjs L84-112 | migrar (prioridade alta) |
+| generate-milestone.md | vars.required: feature, fase | plan-milestone.mjs L74-79 | migrar |
+| issue-fixer.md | vars.required: issueNumber, branch, bugsJson | implement-milestone-issues.mjs (fix cycle) | migrar |
+| issue-implementor.md | vars.required: task, issueNumber, branch | prismanage-task.mjs L247-278 | migrar (prioridade alta) |
+| issue-replanner.md | vars.required: feature, fase, problems | plan-milestone.mjs L166-182 | migrar |
+| pipeline-implementor.md | vars.required: issueNumber, issueTitle | implement-milestone-issues.mjs (Phase 4) | migrar |
+| planner.md | vars.required: feature, fase, milestoneNumber | plan-milestone.mjs L92-146 | migrar |
+| pr-reviewer.md | vars.required: prNumber, diffCmd | review-open-prs.mjs L80-104 | migrar |
+| pr-reviewer-publish.md | vars.required: prNumber, branch | prismanage-task.mjs L339-355 | migrar (prioridade alta) |
+| verify-plan.md | vars.required: milestoneNumber, issuesList | plan-milestone.mjs L147-165 | migrar |
+
 ### branch-reviewer.md
 
 - **Path:** `.claude/instructions/branch-reviewer.md`
@@ -295,6 +312,17 @@ exportados). A infraestrutura de loader existe e os schemas são testados em
 `.claude/workflows/__tests__/schemas.test.mjs`. Porém, **nenhum workflow
 importa esses schemas** — cada um re-declara sua cópia inline.
 
+| Schema | Canônico | Cópias | Drift | Unificação |
+|---|---|---|---|---|
+| REVIEW_SCHEMA | lib/schemas.mjs L13-34 | 4x (agent-task, prismanage-task, review-open-prs, implement-milestone) | sem comentário | import canônico |
+| EXECUTION_SCHEMA | lib/schemas.mjs L37-48 | 1x (agent-task) | risco de drift | import canônico |
+| IMPL_SCHEMA | lib/schemas.mjs L54-66 | 2x (prismanage-task, implement-milestone) | comentário canônico ausente nas cópias | import canônico |
+| GEN_SCHEMA | lib/schemas.mjs L69-76 | 1x (plan-milestone) | 1:1 | import canônico |
+| PLAN_SCHEMA | lib/schemas.mjs L79-87 | 1x (plan-milestone) | 1:1 | import canônico |
+| VERIFY_SCHEMA | lib/schemas.mjs L90-99 | 1x (plan-milestone) | 1:1 | import canônico |
+| DISCOVERY_SCHEMA | lib/schemas.mjs L102-120 | 1x (implement-milestone) | comentário `body` só na cópia | import + mover comentário |
+| CLASSIFY_SCHEMA | — (dinâmico) | 2x (prismanage-task L205-209, implement-milestone L227-231) | enum do roster | documentar em schemas.mjs |
+
 ### REVIEW_SCHEMA
 
 - **Linhas canônicas:** `lib/schemas.mjs` 13-34
@@ -383,7 +411,7 @@ importa esses schemas** — cada um re-declara sua cópia inline.
 
 - **Linhas inline:** `prismanage-task.mjs` 205-209
 - **Campos required:** `role` (enum: dinâmico, vem do roster)
-- **Usado por:** só `prismanage-task.mjs`
+- **Usado por:** `prismanage-task.mjs` L205-209, `implement-milestone-issues.mjs` L227-231
 - **Ação:** **avaliar** — schema dinâmico (enum construído em runtime a partir
   do roster). Não faz sentido centralizar em `schemas.mjs` porque o enum muda
   a cada chamada. **Manter inline** é aceitável; documentar em `schemas.mjs`
@@ -396,6 +424,21 @@ importa esses schemas** — cada um re-declara sua cópia inline.
 
 5 arquivos em `.claude/workflows/` (não só 2 — o playbook original subestimou;
 o inventário real revela a superfície completa de migração).
+
+| Workflow · Fase | Prompt | Instruction | Persona | Schema |
+|---|---|---|---|---|
+| agent-task · Execute | L84-112 | executor.md | — | EXECUTION_SCHEMA |
+| agent-task · Review | L142-177 | code-reviewer-task.md | — | REVIEW_SCHEMA |
+| implement-milestone · Discover | ~L140-170 | discover-milestone.md | — | DISCOVERY_SCHEMA |
+| implement-milestone · Implement | Phase 4 | pipeline-implementor.md | personaNote | IMPL_SCHEMA |
+| implement-milestone · Fix | Phase 5 | issue-fixer.md | personaNote | REVIEW_SCHEMA |
+| plan-milestone · Generate | L74-79 | generate-milestone.md | — | GEN_SCHEMA |
+| plan-milestone · Plan | L92-146 | planner.md | — | PLAN_SCHEMA |
+| plan-milestone · Verify | L147-165 | verify-plan.md | — | VERIFY_SCHEMA |
+| prismanage-task · Classify | L210-214 | classifier.md | — | CLASSIFY_SCHEMA |
+| prismanage-task · Implement | L247-278 | issue-implementor.md | personaPreamble | IMPL_SCHEMA |
+| prismanage-task · Review | L339-355 | pr-reviewer-publish.md | — | REVIEW_SCHEMA |
+| review-open-prs · Review | L80-104 | pr-reviewer.md | — | REVIEW_SCHEMA |
 
 ### agent-task.mjs
 
@@ -476,7 +519,7 @@ o inventário real revela a superfície completa de migração).
 - **Instructions que poderia usar:** `classifier`, `issue-implementor`,
   `pr-reviewer-publish`
 - **Ação:** **refatorar** — substituir os 3 prompts inline por `loadInstruction`.
- 特别注意: a Phase 1.5 (Classify) é condicional (só roda com roster > 1 papel);
+ Atenção: a Phase 1.5 (Classify) é condicional (só roda com roster > 1 papel);
   o `loadInstruction('classifier')` deve ser chamado só nesse ramo.
 - **Justificativa:** é o workflow principal do ciclo de issue. As cópias
   literais (Implement, Review) são as mais fáceis de migrar (substituição 1:1).
@@ -512,6 +555,15 @@ resolve o `.md` correspondente).
 > Arquivo `.claude/agents.md` é AUTO-GENERATED (`<!-- AUTO-GENERATED by
 > prismanage setup run claude; DO NOT EDIT MANUALLY -->`) — não é inventariado
 > aqui porque é artefato de build, não fonte.
+
+| Agent | Papel | Persona | Ação |
+|---|---|---|---|
+| analista.md | meta-melhoria pós-merge | analista genérico | manter |
+| github-implementor.md | implementação de issue | Bruno Teixeira | manter |
+| prismanage-orchestrator.md | orquestração de ciclo | Otto Rios | manter |
+| pr-reviewer.md | revisão de PR | Rita Salles | manter |
+| spec-planner.md | planejamento/arquitetura | Ada Prado | manter |
+| test-author.md | TDD (condicional) | test-author genérico | manter |
 
 ### analista.md
 
@@ -648,6 +700,9 @@ precedência técnica (o que precisa estar pronto antes).
 | Prompt inline `implement-milestone-issues.mjs` (Implement) | hardcoded | `loadInstruction('pipeline-implementor', { issueNumber, issueTitle, workdir, repo, personaNote, milestoneTitle })` | F1 | F4 |
 | Prompt inline `implement-milestone-issues.mjs` (fix cycle) | hardcoded | `loadInstruction('issue-fixer', { issueNumber, branch, repo, bugsJson, personaNote, workdir })` | F1 | F4 |
 | Helpers `safeJsonParse`/`firstResult` em `implement-milestone-issues.mjs` | duplicado local | `import { safeJsonParse, firstResult } from './lib/parsers.mjs'` | — | F4 |
+| `packetBlock` ×2 (`agent-task.mjs` L65, `review-open-prs.mjs` L73) | inline | `lib/packet.mjs` (helper único: monta bloco de contexto por papel) | F1 | F2 |
+| `personaPreamble`/`personaNote` ×2 (`prismanage-task.mjs` L230-240, `implement-milestone-issues.mjs`) | inline | `lib/persona.mjs` (helper único: resolve persona do roster e formata preâmbulo) | F1 | F2 |
+| `CLASSIFY_SCHEMA` inline em `implement-milestone-issues.mjs` (227-231) | duplicado | alinhar com `prismanage-task.mjs` L205-209 (mesmo enum dinâmico do roster) | — | F4 |
 | Documentar `CLASSIFY_SCHEMA` em `lib/schemas.mjs` | inline (dinâmico) | comentário canônico: "enum dinâmico, não centralizar" | — | F5 |
 
 > **Legenda de prioridade:** F1 = schemas; F2 = workflows principais
