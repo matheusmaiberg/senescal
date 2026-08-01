@@ -277,3 +277,95 @@ test('resolveProjectRoot: SEM DEBUG o guard não emite ruído em stderr', () => 
     fsSync.rmSync(repo, { recursive: true, force: true });
   }
 });
+
+// ─── (f) #336: worktree ignora PRISMANAGE_ROOT contaminado ────────────────────
+
+/** Helper: git disponível? (cache simples) */
+function hasGit() {
+  try {
+    execFileSync('git', ['--version'], { stdio: ['ignore', 'ignore', 'ignore'] });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Helper: commit vazio rápido num repo já inicializado. */
+function emptyCommit(repo) {
+  execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t',
+    'commit', '-q', '--allow-empty', '-m', 'init'], { cwd: repo });
+}
+
+test('resolveProjectRoot: worktree ignora PRISMANAGE_ROOT contaminado do repo principal (#336)', () => {
+  if (!hasGit()) return; // skip sem git
+
+  // Repo principal com config (é o "projeto")
+  const repo = tmpDir('root-wt-repo-');
+  writeConfig(repo, {});
+  execFileSync('git', ['init', '-q'], { cwd: repo });
+  emptyCommit(repo);
+
+  // Worktree separada (git worktree add cria novo diretório ligado ao repo)
+  const wt = tmpDir('root-wt-wt-');
+  execFileSync('git', ['worktree', 'add', '-q', wt], { cwd: repo });
+  const wtChild = nodePath.join(wt, 'deep');
+  fsSync.mkdirSync(wtChild, { recursive: true });
+
+  try {
+    withCleanEnv(() => {
+      // PRISMANAGE_ROOT aponta pro repo principal — é isso que acontece quando
+      // um agente herda a env do repo e roda numa worktree.
+      process.env.PRISMANAGE_ROOT = repo;
+      const resolved = resolveProjectRoot({ cwd: wtChild, force: true });
+      // Espera: resolve pra worktree (git-toplevel da worktree), NÃO pro repo.
+      assert.notEqual(resolved, repo,
+        'PRISMANAGE_ROOT contaminado NÃO deve ser respeitado dentro de worktree');
+      assert.equal(resolved, wt,
+        'deve usar git-toplevel da worktree (raiz local)');
+    });
+  } finally {
+    try { execFileSync('git', ['worktree', 'remove', '--force', wt], { cwd: repo }); } catch {}
+    fsSync.rmSync(wt, { recursive: true, force: true });
+    fsSync.rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test('resolveProjectRoot: repo principal com PRISMANAGE_ROOT apontando pra ele mesmo mantém precedência da env', () => {
+  if (!hasGit()) return;
+
+  const repo = tmpDir('root-env-same-');
+  writeConfig(repo, {});
+  execFileSync('git', ['init', '-q'], { cwd: repo });
+  emptyCommit(repo);
+  const child = nodePath.join(repo, 'src', 'deep');
+  fsSync.mkdirSync(child, { recursive: true });
+
+  try {
+    withCleanEnv(() => {
+      // PRISMANAGE_ROOT = git-toplevel (mesmo path) → sem discrepância.
+      // A env vence (precedência 1).
+      process.env.PRISMANAGE_ROOT = repo;
+      const resolved = resolveProjectRoot({ cwd: child, force: true });
+      assert.equal(resolved, repo,
+        'env alinhada com git-toplevel deve ser respeitada normalmente');
+    });
+  } finally {
+    fsSync.rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test('resolveProjectRoot: fora de git, PRISMANAGE_ROOT continua vencendo (sem regressão)', () => {
+  // Garante que o fix #336 não quebra o comportamento legacy fora de git:
+  // sem git repo, não há "git-toplevel" pra comparar, então env vence.
+  const root = tmpDir('root-no-git-env-');
+  const child = nodePath.join(root, 'sub');
+  fsSync.mkdirSync(child, { recursive: true });
+  writeConfig(root, {}); // teria walk-up, mas env deve vencer
+
+  withCleanEnv(() => {
+    process.env.PRISMANAGE_ROOT = root;
+    assert.equal(resolveProjectRoot({ cwd: child, force: true }), root);
+  });
+
+  fsSync.rmSync(root, { recursive: true, force: true });
+});

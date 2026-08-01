@@ -6,6 +6,10 @@
  * derivar a raiz por conta própria.
  *
  * PRECEDÊNCIA de resolveProjectRoot():
+ *   0. (#336) Se cwd está em git repo/worktree E PRISMANAGE_ROOT diverge do
+ *      git-toplevel atual → usar git-toplevel. Evita que a env (herdada do
+ *      repo principal ou de outra worktree) contamine a resolução. git-toplevel
+ *      já respeita worktree automaticamente (retorna a raiz DA worktree).
  *   1. env PRISMANAGE_ROOT (se absoluto e existente)     — set pelo bin, 1x
  *   2. walk-up de process.cwd() → 1º dir com manage.config.json (closest-wins)
  *   3. git rev-parse --show-toplevel
@@ -92,8 +96,20 @@ function gitToplevel(cwd) {
 export function resolveProjectRoot({ cwd = process.cwd(), force = false } = {}) {
   if (_rootCache && !force) return _rootCache;
 
-  // 1. env explícito (o bin seta isto 1x; demais imports reusam).
   const envRoot = process.env.PRISMANAGE_ROOT;
+
+  // 0. (#336) Worktree anti-contaminação: se cwd está em git repo (ou worktree)
+  //    E PRISMANAGE_ROOT aponta pra um path DIFERENTE do git-toplevel atual,
+  //    a env tá contaminada (típico: agente herdou PRISMANAGE_ROOT do repo
+  //    principal mas está rodando numa worktree). git-toplevel já retorna a
+  //    raiz DA worktree quando cwd é worktree — vence sem perguntas.
+  const gitTop = gitToplevel(cwd);
+  if (gitTop && isAbsExisting(envRoot) && nodePath.resolve(envRoot) !== gitTop) {
+    _rootCache = gitTop;
+    return _rootCache;
+  }
+
+  // 1. env explícito (o bin seta isto 1x; demais imports reusam).
   if (isAbsExisting(envRoot)) {
     _rootCache = nodePath.resolve(envRoot);
     return _rootCache;
