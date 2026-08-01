@@ -50,6 +50,16 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/pretool-test-lock-guard.mjs\"",
+            "timeout": 15
+          }
+        ]
       }
     ],
     "PostToolUse": [

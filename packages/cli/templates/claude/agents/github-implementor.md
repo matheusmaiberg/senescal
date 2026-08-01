@@ -214,6 +214,7 @@ Não use `--no-verify`.
 - NUNCA `--no-verify`.
 - NUNCA opere fora da worktree resolvida no Passo 1 — nem para "ajudar" com um bug relacionado achado de passagem.
 - NUNCA continue trabalhando depois de devolver `ok: true`/`ok: false`. Se for retomado com uma pergunta respondida, resolva SÓ essa pergunta e pare de novo — não vá além do que foi pedido.
+- **NUNCA edite arquivos de teste (`*.test.*`, `__tests__/`) se a issue teve fase TDD (test-author).** Se o teste parece errado, PARE e registre no diário (`prismanage github sync journal <N> --stage implementing --text "teste X parece incorreto" --actor implementor`) — não corrija você mesmo. O orquestrador rodará `check test-lock <N>` após seu commit; se você tocou em arquivo de teste travado, o gate falha e você perde o ciclo.
 
 # Output
 
