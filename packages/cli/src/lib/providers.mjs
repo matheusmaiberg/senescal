@@ -6,6 +6,14 @@
  * vivem SÓ dados (sem segredos): `apiKeyEnv` é o NOME da env var que contém a
  * chave — nunca o valor. O valor é resolvido em memória em lib/models.mjs.
  *
+ * Campos do `Provider`:
+ *   - `protocol`: string. Identificador do protocolo de API (hoje sempre
+ *     `'anthropic'` — todos os providers são Anthropic Messages-compatible).
+ *     É propagado para `.claude/providers/active.json` pelo `setup run providers`
+ *     para consumo externo/futuro; o prismanage não toma decisões internas
+ *     baseadas neste campo. Reservado para suportar protocolos alternativos
+ *     (OpenAI, Gemini) sem quebrar o artifact.
+ *
  * `contextWindow` (opcional, em tokens): janela do modelo `default` da sessão.
  * Quando presente, lib/models.mjs emite `CLAUDE_CODE_AUTO_COMPACT_WINDOW` para o
  * auto-compact do Claude Code respeitar a janela real. `null` = deixa o Claude

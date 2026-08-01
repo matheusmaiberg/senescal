@@ -88,7 +88,7 @@ quando `defaultProvider !== 'anthropic'` (one-shot com o resto do `.claude/`).
 
 ### O que é escrito (nenhum segredo versionado)
 
-- `.claude/providers/active.json` — `{ provider, baseUrl, apiKeyEnv, models, prismanage_version, generated_at }`.
+- `.claude/providers/active.json` — `{ provider, protocol, baseUrl, apiKeyEnv, contextWindow, models, prismanage_version, generated_at }`.
 - `.claude/settings.json` → `env`: `ANTHROPIC_BASE_URL`, `ANTHROPIC_MODEL`,
   `ANTHROPIC_DEFAULT_*_MODEL`, `CLAUDE_CODE_AUTO_COMPACT_WINDOW` (quando o provider
   declara `contextWindow`), `CLAUDE_CODE_SUBAGENT_MODEL=inherit`.
