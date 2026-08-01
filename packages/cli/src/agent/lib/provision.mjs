@@ -5,17 +5,21 @@
  * `agent sync start` E `github sync start` (worktree-first).
  *
  * NÃO contém lógica de naming: branch e name vêm resolvidos do caller.
- * ZERO mudança de comportamento em relação à implementação original.
+ *
+ * Fix #365: ancora worktrees SEMPRE na raiz principal (mainWorktreePath),
+ * independente do cwd. Antes, rodar a partir de worktree vinculada criava
+ * worktrees aninhadas (efeito colateral do PR #338, que mudou paths.root
+ * de "repo raiz" para "worktree atual").
  */
 
 import { existsSync, writeFileSync, readFileSync, mkdirSync, copyFileSync } from 'node:fs';
-import { join, dirname, isAbsolute } from 'node:path';
+import { join, dirname, isAbsolute, resolve } from 'node:path';
 import { spawn } from 'node:child_process';
 
 import { git, freshBaseRef } from '../../lib/git.mjs';
 import { generateNonce, claimSession } from './session.mjs';
 import { provisionNodeModules } from './node-modules-link.mjs';
-import { agentConfig } from './worktree.mjs';
+import { agentConfig, mainWorktreePath, worktreePath } from './worktree.mjs';
 
 // ─── helpers de install ───────────────────────────────────────────────────────
 
@@ -144,8 +148,24 @@ export async function provisionWorktree(ctx, opts) {
   } = opts;
 
   const cfg = agentConfig(ctx);
-  const wtPath = name ? join(paths.root, cfg.worktreesDir, name) : join(paths.root, cfg.worktreesDir, branch);
-  const repoRoot = paths.root;
+
+  // D-02: worktrees de agente SEMPRE ancoram na raiz principal, independente do cwd.
+  // Sem isto, rodar `agent sync start` a partir de worktree vinculada (ex.: worktrees/ide)
+  // cria worktrees aninhadas (efeito colateral do PR #338: paths.root passou a significar
+  // "worktree atual", não "repo raiz"). As funções canônicas mainWorktreePath/worktreePath
+  // já implementam essa âncora estável via `git worktree list --porcelain`.
+  const mainRoot = mainWorktreePath(ctx);
+  const wtPath = worktreePath(ctx, name || branch);
+  const repoRoot = mainRoot;
+
+  // Defesa em profundidade: avisar quando CWD ≠ main (usuário não é punido, apenas notificado).
+  // Fora de repo git, mainWorktreePath cai em paths.root (fallback) e o warn não dispara.
+  if (resolve(paths.root) !== resolve(mainRoot)) {
+    log?.warn?.(
+      `provision: re-ancorando na raiz do repo ` +
+      `(CWD=${paths.root} → main=${mainRoot}); sem isto, worktree nasceria aninhada`
+    );
+  }
 
   // Base da worktree: --base explicito vence; senao, com autoSync, faz git fetch
   // e nasce de origin/<branch de integracao> (worktree fresca). --no-sync desliga.
