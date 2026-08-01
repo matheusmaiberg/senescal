@@ -15,9 +15,16 @@
  * Overrides/adições via config `agents.providers` são mesclados em camada 3
  * (lib/models.mjs) — mesma convenção de actors.mjs/personas.mjs.
  *
+ * Override chain (maior precedência primeiro):
+ *   1. User-local:  ~/.prismanage/providers/*.toml  (auto-discovery, camada 1)
+ *   2. Config:      agents.providers (config.json)  (camada 2)
+ *   3. Bundled:     PROVIDERS hardcoded              (fallback garantido)
+ *
  * Princípio: novo provider = entrada nova aqui (+ opcional override em config),
  * zero `if (provider === 'x')` espalhado por consumers.
  */
+
+import { loadUserProviders } from './providers-toml.mjs';
 
 /** @type {Readonly<Record<string, Provider>>} */
 export const PROVIDERS = Object.freeze({
@@ -162,4 +169,20 @@ export function mergeProviders(overrides = {}, base = PROVIDERS) {
     validateProvider(id, p);
   }
   return merged;
+}
+
+/**
+ * Monta a cadeia completa de providers: bundled → config → user-local TOML.
+ * Override chain (maior precedência primeiro):
+ *   1. User-local:  ~/.prismanage/providers/*.toml
+ *   2. Config:      agents.providers (config.json)
+ *   3. Bundled:     PROVIDERS hardcoded
+ *
+ * @param {object} [config] — config do prismanage (opcional)
+ * @returns {Record<string, Provider>}
+ */
+export function resolveProviders(config = {}) {
+  const withConfig = mergeProviders(config?.agents?.providers, PROVIDERS);
+  const userLocal = loadUserProviders();
+  return mergeProviders(userLocal, withConfig);
 }
