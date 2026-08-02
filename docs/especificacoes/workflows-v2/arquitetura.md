@@ -6,9 +6,9 @@
 >
 > **Milestone:** #29 — workflows-deterministicos-v2
 > **Umbrella:** #348
-> **Issue original:** #352 (F1-doc) · **F2-doc:** #354 · **F3-doc:** #356 · **F4-doc:** #358
+> **Issue original:** #352 (F1-doc) · **F2-doc:** #354 · **F3-doc:** #356 · **F4-doc:** #358 · **F5-doc:** #360
 > **Autor:** Bruno Teixeira (implementor)
-> **Atualizado em:** 2026-08-02 (F4 — contrato de recipes e atômicos)
+> **Atualizado em:** 2026-08-02 (F5 — cleanup final e migration guide)
 
 ## Seção 1: Visão geral
 
@@ -32,10 +32,11 @@ migração F1-F5).
 - **F2** (#353) ✅ — Reorganização de instructions em subpastas por ação
 - **F2-doc** (#354) ✅ — Documentação da reorganização
 - **F3** (#355) ⏳ — Personas com extends (código; contrato documentado abaixo)
-- **F3-doc** (#356) 🔄 — Documentação do contrato de personas (PR #390)
+- **F3-doc** (#356) ✅ — Documentação do contrato de personas (PR #390 merged)
 - **F4** (#357) ⏳ — Recipes (código; contrato documentado abaixo)
-- **F4-doc** (#358) 🔄 — Documentação do contrato de recipes (esta seção)
-- **F5** — Pendente, executada por último
+- **F4-doc** (#358) ✅ — Documentação do contrato de recipes (PR #391 merged)
+- **F5** (#359) ⏳ — Cleanup final (contrato documentado abaixo)
+- **F5-doc** (#360) 🔄 — Documentação do cleanup e migration guide
 
 ## Seção 2: Arquitetura implementada (pós-F1)
 
@@ -527,15 +528,103 @@ workflows/*.mjs ──→ lib/instructions.mjs (loader recursivo)
 └── ...
 ```
 
-### Pilares pendentes
+### Cleanup final — validação cross-repo (F5 — contrato)
 
-- **Cleanup** (F5, #359): remoção de duplicados residuais e validação cross-repo
-  (nada de prompt/schema/persona órfão ou duplicado após a migração)
+> **Nota:** a F5 (#359) ainda não foi implementada. Esta seção documenta o
+> **contrato** da validação final — o que o script de cleanup deve entregar.
 
-A F2 entregou a **organização física** (subpastas por ação). A F3 adicionou
-a **organização lógica** (identidade nomeada + herança). A F4 separou
-orquestração (recipes) de execução (atômicos). A F5 garante que nada ficou
-duplicado/órfão.
+A F5 é a fase de **higienização final**: após todas as migrações (F1-F4),
+garante que nada ficou órfão, duplicado ou inconsistente. É a última rede de
+segurança antes de considerar o milestone completo.
+
+#### Validação cross-repo
+
+O script de validação (a ser criado em `.claude/workflows/scripts/validate-consistency.mjs`
+ou similar) detecta:
+
+| Checar | Detecção | Ação |
+|---|---|---|
+| Schemas órfãos | Schemas declarados inline em workflows (não importados de `lib/`) | Apontar workflow + linha |
+| Prompts órfãos | Strings de prompt hardcoded em workflows (não via `loadInstruction`) | Apontar workflow + linha |
+| Personas órfãs | Arquivos em `.claude/personas/` sem `name` no frontmatter | Apontar arquivo |
+| Personas duplicadas | Duas personas com o mesmo `name` em paths diferentes | Apontar ambos os paths |
+| Instructions duplicadas | Duas instructions com o mesmo `name` em subpastas diferentes | Apontar ambos os paths |
+| `.claude/agents/` redundante | Agents que duplicam capability já coberta por persona + agent canônico | Apontar agente |
+| Templates desalinhados | `.claude/agents/*.md` (source) vs agents instalados em outros repos | Sugerir `prismanage setup run claude --overwrite` |
+
+**Saída:** JSON com lista de violações (`{ type, file, line?, detail }`). Zero
+violações = migração completa.
+
+#### Remoção de `.claude/agents/` redundantes
+
+A F3 criou `.claude/personas/` como fonte de **identidade**. `.claude/agents/`
+continua sendo fonte de **capabilities** (tools, model defaults). A F5
+identifica agents em `.claude/agents/` que se tornaram redundantes — por
+exemplo, se uma persona já declara `role: implementor` e o agent
+`github-implementor` já provê as tools necessárias, um agent duplicado
+`implementor-matheus.md` pode ser removido (a persona `matheus.md` já cobre a
+identidade).
+
+**Regra:** só remove após confirmação manual — o script lista candidatos, não
+remove automaticamente.
+
+#### Validação de consistência templates vs instalados
+
+O prismanage instala agents em outros repos via `prismanage setup run claude`.
+A F5 adiciona um check que compara o **template** (`.claude/agents/*.md` no
+repo fonte) com os agents **instalados** (em repos consumidores). Se o template
+mudou e o consumer não rodou `setup run`, aponta drift.
+
+**Comando associado:**
+```bash
+prismanage setup check drift   # compara template vs instalado
+```
+
+#### Diagrama atualizado (pós-F5-alvo)
+
+```
+.claude/instructions/              (source of truth dos prompts)
+├── classify/  ──→ classifier
+├── implement/ ──→ executor, issue-implementor, issue-fixer, pipeline-implementor
+├── plan/      ──→ planner, issue-replanner, discover-milestone, generate-milestone, verify-plan
+└── review/    ──→ pr-reviewer, pr-reviewer-publish, branch-reviewer, code-reviewer-task
+
+.claude/personas/                  (source of truth da identidade)
+├── _base/default.md    (persona canônica)
+├── implementor/*.md    (personas concretas)
+├── reviewer/*.md
+└── planner/*.md
+
+.claude/agents/                    (source of truth das capabilities)
+└── *.md              (agent canônico — tools, model, isolation)
+
+.claude/workflows/
+├── lib/                (schemas, instructions, cli, parsers, template, personas, recipe)
+├── atomic/             (workflows de fase única)
+├── recipes/            (orquestradores compostos)
+└── scripts/
+    └── validate-consistency.mjs   (F5 — validação cross-repo)
+
+workflows/*.mjs         (5 workflows canônicos — consomem lib + recipes)
+```
+
+#### Nota final — arquitetura estável
+
+Com F5 completa, a arquitetura do milestone #29 está **estável**:
+
+- ✅ **Zero inline** — todos os schemas, prompts e helpers vivem em `lib/`
+- ✅ **Source of truth separadas** — instructions (prompts), personas (identidade),
+  agents (capabilities), schemas (validação)
+- ✅ **Composição declarativa** — recipes orquestram atômicos, não lógica inline
+- ✅ **Validação cross-repo** — script detecta drifts antes de virar bug em produção
+- ✅ **Migration guide** — outros repos podem adotar a arquitetura (ver
+  [`migration-guide.md`](migration-guide.md))
+
+Mudanças futuras seguem o princípio: **nova capability → agent; nova identidade
+→ persona; novo prompt → instruction; novo schema → `lib/schemas.mjs`; nova
+orquestração → recipe.** Cada tipo de mudança tem um único lugar.
+
+## Seção 3: Ordem de execução
 
 ## Seção 3: Ordem de execução
 
@@ -547,11 +636,11 @@ duplicado/órfão.
 | #353 | F2 | Reorganizar instructions em subpastas | #351 | ✅ |
 | #354 | F2-doc | Documentar reorganização | #353 | ✅ |
 | #355 | F3 | Personas com extends (código) | #353 | ⏳ |
-| #356 | F3-doc | Documentar personas (contrato) | #353 | 🔄 |
+| #356 | F3-doc | Documentar personas (contrato) | #353 | ✅ |
 | #357 | F4 | Recipes (workflows compostos) | #355 | ⏳ |
-| #358 | F4-doc | Documentar recipes (contrato) | #357 | 🔄 |
-| #359 | F5 | Cleanup final | #357 | — |
-| #360 | F5-doc | Documentar cleanup | #359 | — |
+| #358 | F4-doc | Documentar recipes (contrato) | #357 | ✅ |
+| #359 | F5 | Cleanup final | #357 | ⏳ |
+| #360 | F5-doc | Documentar cleanup + migration guide | #359 | 🔄 |
 
 Cada fase de implementação (ímpar) é seguida da sua fase de documentação (par).
 Dependências são sequenciais dentro do trilho doc, e a cadeia principal corre

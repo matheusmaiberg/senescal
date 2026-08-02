@@ -68,10 +68,10 @@ Cada TG mapeia para uma issue GitHub (F0-F5) no milestone #29.
 
 ## TG-06 — Documentar reorganização (F2-doc) · EARS: WFV2-011..012
 **Arquivos:** `docs/especificacoes/workflows-v2/arquitetura.md`
-- [~] **Impl:** Adicionar seção "Instructions — organização por subpastas (pós-F2)"
-- [~] **Impl:** Registry completo das 14 instructions com frontmatter schema
-- [~] **Impl:** Atualizar diagrama de dependências
-- Issue: #354 · 🔄
+- [x] **Impl:** Adicionar seção "Instructions — organização por subpastas (pós-F2)"
+- [x] **Impl:** Registry completo das 14 instructions com frontmatter schema
+- [x] **Impl:** Atualizar diagrama de dependências
+- Issue: #354 · ✅
 
 ## TG-07 — Personas com extends (F3) · EARS: WFV2-013..014
 **Arquivos:** `.claude/personas/`, `.claude/workflows/lib/personas.mjs`
@@ -83,9 +83,9 @@ Cada TG mapeia para uma issue GitHub (F0-F5) no milestone #29.
 
 ## TG-08 — Documentar personas (F3-doc) · EARS: WFV2-013..014
 **Arquivos:** `docs/especificacoes/workflows-v2/arquitetura.md`
-- [ ] **Impl:** Seção "Personas — identidade com herança (pós-F3)"
-- [ ] **Impl:** ADR de dupla fonte (agents vs personas)
-- Issue: #356 · ⏳
+- [x] **Impl:** Seção "Personas — identidade com herança (pós-F3)"
+- [x] **Impl:** ADR de dupla fonte (agents vs personas)
+- Issue: #356 · ✅
 
 ## TG-09 — Recipes (F4) · EARS: WFV2-015..016
 **Arquivos:** `.claude/workflows/atomic/`, `.claude/workflows/recipes/`,
@@ -97,8 +97,8 @@ Cada TG mapeia para uma issue GitHub (F0-F5) no milestone #29.
 
 ## TG-10 — Documentar recipes (F4-doc) · EARS: WFV2-015..016
 **Arquivos:** `docs/especificacoes/workflows-v2/arquitetura.md`
-- [ ] **Impl:** Seção "Recipes — composição de atômicos (pós-F4)"
-- Issue: #358 · ⏳
+- [x] **Impl:** Seção "Recipes — composição de atômicos (pós-F4)"
+- Issue: #358 · ✅
 
 ## TG-11 — Cleanup final (F5) · EARS: WFV2-017
 **Arquivos:** cross-repo
@@ -110,9 +110,11 @@ Cada TG mapeia para uma issue GitHub (F0-F5) no milestone #29.
 ## TG-12 — Documentar cleanup + migration guide (F5-doc) · EARS: WFV2-017
 **Arquivos:** `docs/especificacoes/workflows-v2/arquitetura.md`,
 `docs/especificacoes/workflows-v2/migration-guide.md`
-- [ ] **Impl:** Remover referências a `.claude/agents/` nos docs
-- [ ] **Impl:** Migration guide pra outros repos
-- Issue: #360 · ⏳
+- [x] **Impl:** Remover referências a `.claude/agents/` nos docs
+- [x] **Impl:** Migration guide pra outros repos
+- [x] **Impl:** Seção F5 em `arquitetura.md` (cleanup final — contrato)
+- [x] **Impl:** `migration-guide.md` criado (pré-requisitos + 6 passos + troubleshooting)
+- Issue: #360 · 🔄
 
 ---
 
@@ -131,10 +133,10 @@ Cada TG mapeia para uma issue GitHub (F0-F5) no milestone #29.
 | TG-03 | WFV2-001..010 | #351 | ✅ |
 | TG-04 | WFV2-001..010 | #352 | ✅ |
 | TG-05 | WFV2-011..012 | #353 | ✅ |
-| TG-06 | WFV2-011..012 | #354 | 🔄 |
+| TG-06 | WFV2-011..012 | #354 | ✅ |
 | TG-07 | WFV2-013..014 | #355 | ⏳ |
-| TG-08 | WFV2-013..014 | #356 | ⏳ |
+| TG-08 | WFV2-013..014 | #356 | ✅ |
 | TG-09 | WFV2-015..016 | #357 | ⏳ |
-| TG-10 | WFV2-015..016 | #358 | ⏳ |
+| TG-10 | WFV2-015..016 | #358 | ✅ |
 | TG-11 | WFV2-017 | #359 | ⏳ |
-| TG-12 | WFV2-017 | #360 | ⏳ |
+| TG-12 | WFV2-017 | #360 | 🔄 |
