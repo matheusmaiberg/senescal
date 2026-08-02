@@ -82,7 +82,9 @@ export function createAgentStep(instructionName, schema, extraOpts) {
       ...extraResolved,
     }
     const result = await agent(prompt, opts)
-    if (!result) return { ok: false, outputs: { reason: `${instructionName}_failed` } }
+    if (!result || result.ok === false) {
+      return { ok: false, outputs: { reason: result?.reason || `${instructionName}_failed` } }
+    }
     return { ok: true, outputs: result }
   }
 }
@@ -169,7 +171,7 @@ export function compose(name, steps) {
           }
           const result = await step.run(resolvedVars)
           history.push({ step: step.name, iteration: i, ok: result.ok, outputs: result.outputs })
-          Object.assign(state, result.outputs)
+          state[step.name] = result.outputs
           if (step.loop.until && step.loop.until(state)) { loopOk = true; break }
           if (result.ok && step.loop.breakOn === 'success') { loopOk = true; break }
           if (!result.ok && step.loop.breakOn === 'failure') break
@@ -183,7 +185,7 @@ export function compose(name, steps) {
         const result = await step.run(resolvedVars)
         history.push({ step: step.name, ok: result.ok, outputs: result.outputs })
         if (!result.ok) return { ok: false, history, finalState: state }
-        Object.assign(state, result.outputs)
+        state[step.name] = result.outputs
       }
     }
 
