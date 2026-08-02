@@ -72,6 +72,63 @@ Retorna em uma chamada: branch atual, PR aberto, task In Progress, reviews pende
 
 Cada papel tem uma **persona nomeada** (`agents.personas` no config) — refira-se por **Nome Sobrenome (Função)**, resolvendo em runtime com `prismanage agent check persona <role>`. Os agents carregam `prismanage_version`/`agent_revision` no frontmatter (invisível à IA); `prismanage setup run claude` compara instalado × template e **avisa quais agents estão desatualizados** (rode com `--overwrite` para atualizar). Roster completo, modos (leve × contas reais) e checklist de provisão: doc `personas-e-versionamento.md` do prismanage.
 
+## Modelo de providers
+
+O prismanage opera atualmente em **Modo A** (1 provider por sessão). Toda a sessão usa o `defaultProvider` configurado em `.prismanage/config.json`, independentemente do que cada `persona.provider` declare.
+
+### O que `persona.provider` faz hoje
+
+**Nada — é ignorado.** Se você configurar `agents.personas.implementor.provider = "anthropic"` mas o `defaultProvider` for `"zai"`, a sessão do implementador usará `zai` mesmo assim. O comando `prismanage agent check providers` emite um warning quando detecta essa divergência:
+
+```
+personas.implementor.provider="anthropic" é ignorado no Modo A
+(a sessão usa "zai"); efeito só na Fase 2 (router).
+```
+
+### Por que existe `persona.provider` no schema?
+
+É um campo de **preparação para a Fase 2** — um router/proxy multi-provider que roteia chamadas por modelo, permitindo que cada papel use um provider diferente na mesma sessão. Enquanto a Fase 2 não é implementada, o campo permanece no schema como placeholder documentado.
+
+### Roadmap: Fase 2 (router/proxy multi-provider)
+
+A Fase 2 introduzirá uma camada de routing entre o runtime e os providers, permitindo:
+
+- **Roteamento por modelo**: `implementor` usa Anthropic, `pr-reviewer` usa Z.AI, `orquestrador` usa o default — tudo na mesma sessão
+- **Fallback automático**: se um provider falhar, o router tenta o próximo da lista
+- **Balanceamento de custo/capacidade**: modelos mais baratos para tarefas simples, mais capazes para revisão crítica
+
+Não há timeline definida para a Fase 2. Quando implementada, `persona.provider` deixará de ser ignorado e passará a controlar o roteamento.
+
+### Configuração atual (Modo A)
+
+```json
+// .prismanage/config.json
+{
+  "providers": {
+    "default": "zai",
+    "zai": { "apiKeyEnv": "ZAI_API_KEY" },
+    "anthropic": { "apiKeyEnv": "ANTHROPIC_API_KEY" }
+  },
+  "agents": {
+    "personas": {
+      "implementor": { "provider": "anthropic" }  // ← IGNORADO no Modo A
+    }
+  }
+}
+```
+
+A sessão inteira usará `zai` (o `defaultProvider`). O `persona.provider: "anthropic"` só terá efeito quando a Fase 2 for implementada.
+
+### Migrando para Fase 2 (quando disponível)
+
+Quando o router/proxy for implementado:
+
+1. `persona.provider` passará a ser respeitado automaticamente
+2. O warning do `agent check providers` desaparecerá para providers válidos
+3. Nenhum comando de migração será necessário — a configuração atual já está preparada
+
+Até lá, ignore `persona.provider` nas personas. Configure apenas `providers.default` para escolher o provider da sessão.
+
 ## Comandos mais usados
 
 ### Contexto e descoberta

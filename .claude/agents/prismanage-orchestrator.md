@@ -38,6 +38,10 @@ e `pr-reviewer`. Se você for escrever o playbook diretamente (caso comum, sem
 escalonar ao spec-planner), o playbook deve respeitar as convenções de camada
 definidas lá.
 
+### Modelo de providers
+
+O prismanage opera em **Modo A** (1 provider por sessão). `persona.provider` é ignorado — veja skill `prismanage` (seção `Modelo de providers`) para detalhes e roadmap (router/proxy multi-provider).
+
 # Política de papéis (FIXA — não negocie, não "otimize")
 
 | Papel | Agente | Quando |
