@@ -6,9 +6,9 @@
 >
 > **Milestone:** #29 — workflows-deterministicos-v2
 > **Umbrella:** #348
-> **Issue original:** #352 (F1-doc) · **F2-doc:** #354
+> **Issue original:** #352 (F1-doc) · **F2-doc:** #354 · **F3-doc:** #356
 > **Autor:** Bruno Teixeira (implementor)
-> **Atualizado em:** 2026-08-02 (F2 — reorganização por subpastas)
+> **Atualizado em:** 2026-08-02 (F3 — contrato de personas com extends)
 
 ## Seção 1: Visão geral
 
@@ -30,8 +30,10 @@ migração F1-F5).
 - **F1** (#351) ✅ — Migração dos workflows pra lib (zero inline)
 - **F1-doc** (#352) ✅ — Documentação da migração
 - **F2** (#353) ✅ — Reorganização de instructions em subpastas por ação
-- **F2-doc** (#354) 🔄 — Documentação da reorganização (esta seção)
-- **F3-F5** — Pendentes, executadas na ordem da Seção 3
+- **F2-doc** (#354) ✅ — Documentação da reorganização
+- **F3** (#355) ⏳ — Personas com extends (código; contrato documentado abaixo)
+- **F3-doc** (#356) 🔄 — Documentação do contrato de personas (esta seção)
+- **F4-F5** — Pendentes, executadas na ordem da Seção 3
 
 ## Seção 2: Arquitetura implementada (pós-F1)
 
@@ -258,7 +260,117 @@ produção sem supervisão. As outras ou rodam em worktree já garantida pelo
 workflow (ex.: `issue-implementor` via `agent-task`) ou são read-only
 (planner, classifier, reviewer que só posta comentário).
 
-#### Diagrama atualizado (pós-F2)
+### Personas — identidade com herança (F3 — contrato)
+
+> **Nota:** a F3 (#355) ainda não foi implementada. Esta seção documenta o
+> **contrato** da arquitetura de personas — o que a implementação deve entregar.
+> Se houver ajustes menores na implementação real, o revisor aponta no PR da
+> F3-doc e esta seção é atualizada.
+
+A F3 separa **identidade** (persona: nome, tom, preâmbulo) de **capabilities**
+(agent: tools, model defaults, isolation). Antes da F3, `.claude/agents/*.md`
+fazia os dois papéis — o que impedia reuso (dois implementadores com o mesmo
+conjunto de tools mas tom diferente) e tornava difícil mudar só o tom.
+
+#### Estrutura de diretórios (alvo)
+
+```
+.claude/personas/
+├── _base/
+│   └── default.md         # persona canônica (todos herdam)
+├── implementor/
+│   └── <nome>.md          # persona concreta do implementor
+├── reviewer/
+│   └── <nome>.md          # persona concreta do reviewer
+└── planner/
+    └── <nome>.md          # persona concreta do planner
+```
+
+#### Formato do .md de persona
+
+```markdown
+---
+name: <nome-da-persona>
+version: 1
+extends: _base/default     # opcional; default é _base/default
+role: <papel>              # implementor | reviewer | planner
+tone: <estilo>             # ex.: "crítico e direto", "didático"
+preamble: |
+  <texto que vai no início do prompt renderizado>
+---
+```
+
+**Frontmatter:**
+- `name` — identificador da persona (basename do `.md`)
+- `version` — versão do contrato (bump quando mudar campos)
+- `extends` — path relativo da persona base (default: `_base/default`). Ausente
+  = herda de `_base/default`.
+- `role` — papel canônico (`implementor`, `reviewer`, `planner`)
+- `tone` — estilo de comunicação (informativo, usado pelo agent pra calibrar)
+- `preamble` — texto multilinha que o workflow injeta no início do prompt
+
+#### Semântica de `extends`
+
+Herança **rasa** de campos: a persona concreta sobrepõe os campos que declara;
+campos não declarados vêm da base. Arrays **não** são mergeados — a concreta
+substitui inteiramente.
+
+```
+base (default.md):       { tone: "profissional", preamble: "Você é..." }
+concreta (matheus.md):   { tone: "direto" }
+→ resolvida:             { tone: "direto", preamble: "Você é..." }
+```
+
+**Conflito de tipo:** se a base define `tone` como string e a concreta tenta
+sobrescrever com array, `resolvePersona()` deve throw (mesma lógica do
+`parseInstruction` pra dotted keys).
+
+#### Resolução em runtime
+
+```javascript
+import { resolvePersona } from './lib/personas.mjs'
+
+const persona = await resolvePersona('matheus')
+// persona = { name: 'matheus', role: 'implementor', tone: 'direto',
+//             preamble: 'Você é Matheus, implementador focado em...' }
+```
+
+- Cache em memória (Map), igual `instructions.mjs` — re-leitura só após
+  `_clearCache()` (exposto pra testes).
+- Busca recursiva em `.claude/personas/` pelo nome (sem path).
+- `resolvePersona()` lê a concreta → lê a base → merge (concreta sobrepõe) →
+  retorna `{name, role, tone, preamble}`.
+
+#### Integração com instructions
+
+Instructions de implementor/reviewer já têm `{{#if personaPreamble}}` no
+template (ex.: `issue-implementor.md`). O workflow:
+
+1. Resolve a persona do agent via `resolvePersona(agentPersonaName)`
+2. Passa `personaPreamble: persona.preamble` pro `loadInstruction()`
+3. O template injeta o preamble no início do prompt renderizado
+
+Assim a mesma instruction pode ser consumida por personas diferentes — o tom
+vem da persona, não da instruction.
+
+#### ADR: dupla fonte de verdade (agents vs personas)
+
+| Camada | Arquivo | Declara |
+|---|---|---|
+| **Capabilities** | `.claude/agents/*.md` | tools, model defaults, isolation, agentType |
+| **Identidade** | `.claude/personas/**/*.md` | nome, tom, preâmbulo, role |
+
+O Agent SDK compõe os dois em runtime: o agent template carrega as
+capabilities; o workflow injeta a persona (preamble + role) no prompt. Agents
+continuam existindo como definição de capability — personas adicionam a
+camada de identidade por cima.
+
+**Motivo da separação:** reuso. Dois implementadores podem compartilhar o
+mesmo agent (`github-implementor` — mesmas tools) mas ter personas diferentes
+(`matheus` = direto, `cleverson` = didático). Mudar o tom = mudar a persona,
+não o agent.
+
+#### Diagrama atualizado (pós-F2 + F3-alvo)
 
 ```
 .claude/instructions/              (source of truth dos prompts)
@@ -278,25 +390,30 @@ workflow (ex.: `issue-implementor` via `agent-task`) ou são read-only
                  code-reviewer-task  (review de tarefa agent-task)
 
 workflows/*.mjs ──→ lib/instructions.mjs (loader recursivo)
+                  lib/personas.mjs     (resolvePersona — merge base+concreta)
                   lib/schemas.mjs        (schemas centralizados)
                   lib/cli.mjs            (adapter prismanage)
                   lib/packet.mjs         (bloco de auto-carga)
                   lib/parsers.mjs        (parsers puros)
                   lib/template.mjs       (render {{var}}, {{#if}}, {{#each}})
+
+.claude/personas/  (source of truth da identidade)
+├── _base/default.md    (persona canônica — todos herdam)
+├── implementor/*.md    (personas concretas do implementor)
+├── reviewer/*.md       (personas concretas do reviewer)
+└── planner/*.md        (personas concretas do planner)
 ```
 
 ### Pilares pendentes
 
-- **Personas** (F3, #355): `.claude/personas/` com herança via `extends` (`_base` +
-  personas concretas por papel); identidade de agente resolvida em runtime
 - **Recipes** (F4, #357): workflows atômicos por ação + recipes compostos que
   orquestram atômicos sem re-declarar lógica
 - **Cleanup** (F5, #359): remoção de duplicados residuais e validação cross-repo
   (nada de prompt/schema/persona órfão ou duplicado após a migração)
 
-A F2 já entregou a **organização física** (subpastas por ação). A F3 vai
-adicionar a **organização lógica** (identidade nomeada + herança). A F4
-compõe atômicos em recipes. A F5 garante que nada ficou duplicado/órfão.
+A F2 entregou a **organização física** (subpastas por ação). A F3 adicionou
+a **organização lógica** (identidade nomeada + herança). A F4 compõe atômicos
+em recipes. A F5 garante que nada ficou duplicado/órfão.
 
 ## Seção 3: Ordem de execução
 
@@ -306,9 +423,9 @@ compõe atômicos em recipes. A F5 garante que nada ficou duplicado/órfão.
 | #351 | F1 | Migrar workflows pra lib | #350 | ✅ |
 | #352 | F1-doc | Documentar migração | #351 | ✅ |
 | #353 | F2 | Reorganizar instructions em subpastas | #351 | ✅ |
-| #354 | F2-doc | Documentar reorganização | #353 | 🔄 |
-| #355 | F3 | Personas com extends | #353 | — |
-| #356 | F3-doc | Documentar personas | #355 | — |
+| #354 | F2-doc | Documentar reorganização | #353 | ✅ |
+| #355 | F3 | Personas com extends (código) | #353 | ⏳ |
+| #356 | F3-doc | Documentar personas (contrato) | #353 | 🔄 |
 | #357 | F4 | Recipes (workflows compostos) | #355 | — |
 | #358 | F4-doc | Documentar recipes | #357 | — |
 | #359 | F5 | Cleanup final | #357 | — |
