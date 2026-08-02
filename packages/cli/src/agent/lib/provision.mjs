@@ -137,7 +137,7 @@ async function runInstall({ wtPath, repoRoot: _repoRoot, log, shellPort }) {
  * NÃO contém lógica de naming: branch e name vêm resolvidos do caller.
  *
  * @param {object} ctx — contexto (paths, log)
- * @param {object} opts — opções (name, branch, base, task, noSync, noEnv, noNodeModules, install)
+ * @param {object} opts — opções (name, branch, wtPath, base, task, noSync, noEnv, noNodeModules, install)
  * @param {{ gitPort?: import('./contracts/worktree-ports.mjs').GitPort, shellPort?: import('./contracts/worktree-ports.mjs').ShellPort }} deps
  *   Ports injetados (default: factories canônicas de worktree-ports.mjs).
  * @returns {Promise<{ ok: true, path, branch, base, details: string[] } | { ok: false, message, fix_hint? }>}
@@ -150,6 +150,7 @@ export async function provisionWorktree(ctx, opts, deps = {}) {
   const {
     name,
     branch,
+    wtPath: optsWtPath,
     base: explicitBase,
     task,
     noSync,
@@ -166,7 +167,10 @@ export async function provisionWorktree(ctx, opts, deps = {}) {
   // "worktree atual", não "repo raiz"). As funções canônicas mainWorktreePath/worktreePath
   // já implementam essa âncora estável via `git worktree list --porcelain`.
   const mainRoot = mainWorktreePath(ctx);
-  const wtPath = worktreePath(ctx, name || branch);
+  // DRY: caller (ex.: agent/sync/start.mjs) já calculou wtPath — aceita-o como
+  // parâmetro e só recalcula como fallback (backward compat com github/sync/start.mjs
+  // e outros callers que não passam wtPath). Fix #373.
+  const wtPath = optsWtPath ?? worktreePath(ctx, name || branch);
   const repoRoot = mainRoot;
 
   // Hard-fail de âncora (substitui warn do PR #366): CWD DIFERENTE da raiz principal
