@@ -24,7 +24,7 @@
 //   - .md sem frontmatter válido → throw (arquivo mal-formado)
 //   - placeholders no corpo que não correspondem a vars → NÃO são erro
 //     (viram vazio; o teste de snapshot pega mudanças acidentais)
-import { readFile } from 'node:fs/promises'
+import { readFile, readdir } from 'node:fs/promises'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { renderTemplate } from './template.mjs'
@@ -33,14 +33,17 @@ const __dirname = dirname(fileURLToPath(import.meta.url))
 export const INSTRUCTIONS_DIR = join(__dirname, '..', '..', 'instructions')
 
 const instrCache = new Map()
+let instructionIndex = null // cache do índice (nome → path absoluto)
 
 /**
  * Lê e renderiza a instruction `name` com `vars`. Cache em memória.
+ * Busca recursiva em subpastas de INSTRUCTIONS_DIR.
  * Throw se o .md não existir ou se faltar vars.required.
  */
 export async function loadInstruction(name, vars = {}) {
   if (!instrCache.has(name)) {
-    const raw = await readFile(join(INSTRUCTIONS_DIR, `${name}.md`), 'utf8')
+    const path = await resolveInstructionPath(name)
+    const raw = await readFile(path, 'utf8')
     instrCache.set(name, parseInstruction(raw, name))
   }
   const { meta, body } = instrCache.get(name)
@@ -66,20 +69,64 @@ export async function loadInstruction(name, vars = {}) {
  */
 export async function getInstructionMeta(name) {
   if (!instrCache.has(name)) {
-    const raw = await readFile(join(INSTRUCTIONS_DIR, `${name}.md`), 'utf8')
+    const path = await resolveInstructionPath(name)
+    const raw = await readFile(path, 'utf8')
     instrCache.set(name, parseInstruction(raw, name))
   }
   return instrCache.get(name).meta
 }
 
 /**
- * Lista todas as instructions disponíveis (nomes sem .md). Útil p/
- * auto-descoberta em scripts.
+ * Lista todas as instructions disponíveis (nomes sem .md). Busca recursiva
+ * em subpastas. Útil p/ auto-descoberta em scripts.
  */
 export async function listInstructions() {
-  const { readdir } = await import('node:fs/promises')
-  const files = await readdir(INSTRUCTIONS_DIR)
-  return files.filter(f => f.endsWith('.md')).map(f => f.replace(/\.md$/, ''))
+  const index = await buildInstructionIndex()
+  return Array.from(index.keys())
+}
+
+/**
+ * Resolve o path absoluto de uma instruction pelo nome. Busca recursiva
+ * em subpastas de INSTRUCTIONS_DIR. Cacheia o índice pra não varrer o
+ * disco a cada chamada.
+ */
+async function resolveInstructionPath(name) {
+  const index = await buildInstructionIndex()
+  const path = index.get(name)
+  if (!path) {
+    throw new Error(`instruction "${name}" não encontrada em ${INSTRUCTIONS_DIR} (busca recursiva)`)
+  }
+  return path
+}
+
+/**
+ * Constrói o índice nome → path absoluto varrendo INSTRUCTIONS_DIR
+ * recursivamente. Cacheia o resultado (rebuild só se _clearCache for chamado).
+ */
+async function buildInstructionIndex() {
+  if (instructionIndex) return instructionIndex
+
+  const index = new Map()
+  await walkDir(INSTRUCTIONS_DIR, index)
+  instructionIndex = index
+  return index
+}
+
+/**
+ * Caminha recursivamente um diretório, adicionando cada .md encontrado
+ * ao índice (chave = basename sem .md, valor = path absoluto).
+ */
+async function walkDir(dir, index) {
+  const entries = await readdir(dir, { withFileTypes: true })
+  for (const entry of entries) {
+    const fullPath = join(dir, entry.name)
+    if (entry.isDirectory()) {
+      await walkDir(fullPath, index)
+    } else if (entry.isFile() && entry.name.endsWith('.md')) {
+      const name = entry.name.replace(/\.md$/, '')
+      index.set(name, fullPath)
+    }
+  }
 }
 
 /**
@@ -87,6 +134,7 @@ export async function listInstructions() {
  */
 export function _clearCache() {
   instrCache.clear()
+  instructionIndex = null
 }
 
 /**
