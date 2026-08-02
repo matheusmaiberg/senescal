@@ -78,12 +78,12 @@ test('compose: executa steps em sequência, acumulando state', async () => {
   const steps = [
     { name: 'a', run: async () => ({ ok: true, outputs: { x: 1 } }), vars: {} },
     // Usa função para preservar tipo numérico (interpolação produz string)
-    { name: 'b', run: async (v) => ({ ok: true, outputs: { y: v.x + 1 } }), vars: { x: (s) => s.x } },
+    { name: 'b', run: async (v) => ({ ok: true, outputs: { y: v.x + 1 } }), vars: { x: (s) => s.a.x } },
   ]
   const result = await compose('test', steps)({})
   assert.equal(result.ok, true)
-  assert.equal(result.finalState.x, 1)
-  assert.equal(result.finalState.y, 2)
+  assert.equal(result.finalState.a.x, 1)
+  assert.equal(result.finalState.b.y, 2)
   assert.equal(result.history.length, 2)
 })
 
@@ -101,7 +101,7 @@ test('compose: when — step só executa se condição verdadeira', async () => 
   let bCalled = false
   const steps = [
     { name: 'a', run: async () => ({ ok: true, outputs: { skip: false } }), vars: {} },
-    { name: 'b', run: async () => { bCalled = true; return { ok: true, outputs: {} } }, vars: {}, when: (s) => s.skip },
+    { name: 'b', run: async () => { bCalled = true; return { ok: true, outputs: {} } }, vars: {}, when: (s) => s.a.skip },
   ]
   await compose('test', steps)({})
   assert.equal(bCalled, false)
@@ -111,7 +111,7 @@ test('compose: when true — step executa', async () => {
   let bCalled = false
   const steps = [
     { name: 'a', run: async () => ({ ok: true, outputs: { proceed: true } }), vars: {} },
-    { name: 'b', run: async () => { bCalled = true; return { ok: true, outputs: {} } }, vars: {}, when: (s) => s.proceed },
+    { name: 'b', run: async () => { bCalled = true; return { ok: true, outputs: {} } }, vars: {}, when: (s) => s.a.proceed },
   ]
   await compose('test', steps)({})
   assert.equal(bCalled, true)
@@ -121,7 +121,7 @@ test('compose: skip — step é pulado se condição verdadeira', async () => {
   let bCalled = false
   const steps = [
     { name: 'a', run: async () => ({ ok: true, outputs: { skip: true } }), vars: {} },
-    { name: 'b', run: async () => { bCalled = true; return { ok: true, outputs: {} } }, vars: {}, skip: (s) => s.skip },
+    { name: 'b', run: async () => { bCalled = true; return { ok: true, outputs: {} } }, vars: {}, skip: (s) => s.a.skip },
   ]
   await compose('test', steps)({})
   assert.equal(bCalled, false)
@@ -165,12 +165,12 @@ test('compose: loop com until function', async () => {
       name: 'counter',
       run: async () => { count++; return { ok: true, outputs: { count } } },
       vars: {},
-      loop: { max: 10, until: (s) => s.count >= 3 },
+      loop: { max: 10, until: (s) => s.counter.count >= 3 },
     },
   ]
   const result = await compose('test', steps)({})
   assert.equal(result.ok, true)
-  assert.equal(result.finalState.count, 3)
+  assert.equal(result.finalState.counter.count, 3)
 })
 
 test('compose: loop sem breakOn/until — roda todas iterações', async () => {
@@ -185,7 +185,7 @@ test('compose: loop sem breakOn/until — roda todas iterações', async () => {
   ]
   const result = await compose('test', steps)({})
   assert.equal(result.ok, true)
-  assert.equal(count, 3)
+  assert.equal(result.finalState.counter.count, 3)
 })
 
 test('compose: interpola vars de step com state acumulado', async () => {
@@ -194,11 +194,14 @@ test('compose: interpola vars de step com state acumulado', async () => {
     {
       name: 'b',
       run: async (v) => ({ ok: true, outputs: { received: v.branchName } }),
-      vars: { branchName: '{{branch}}' },
+      // outputs de step anterior são namespaced (state.a.branch);
+      // templates {{}} só resolvem \w+ (flat), então pra acessar campos
+      // aninhados usa-se função (padrão real nos recipes).
+      vars: { branchName: (s) => s.a?.branch || '' },
     },
   ]
   const result = await compose('test', steps)({})
-  assert.equal(result.finalState.received, 'feat/x')
+  assert.equal(result.finalState.b.received, 'feat/x')
 })
 
 test('compose: @index disponível dentro de loop', async () => {
@@ -236,7 +239,7 @@ test('bakeSteps: run baked funciona com compose', async () => {
 
   const result = await compose('test', steps)({ val: 'hello' })
   assert.equal(result.ok, true)
-  assert.equal(result.finalState.out, 'test-hello')
+  assert.equal(result.finalState.step1.out, 'test-hello')
 })
 
 // ── createAgentStep ──────────────────────────────────────────────────────────
@@ -265,6 +268,19 @@ test('createAgentStep: agent retorna null → ok false', async () => {
   const result = await run({ task: 'do stuff' })
   assert.equal(result.ok, false)
   assert.equal(result.outputs.reason, 'executor_failed')
+})
+
+test('createAgentStep: agent retorna {ok:false} → wrapper falha', async () => {
+  const factory = createAgentStep('executor', { type: 'object' })
+  const mockCtx = {
+    agent: async () => ({ ok: false, reason: 'schema_violation' }),
+    loadInstruction: async () => 'prompt',
+    getInstructionMeta: async () => ({}),
+  }
+  const run = factory(mockCtx)
+  const result = await run({ task: 'do stuff' })
+  assert.equal(result.ok, false)
+  assert.equal(result.outputs.reason, 'schema_violation')
 })
 
 test('createAgentStep: extraOpts como função recebe vars e meta', async () => {
