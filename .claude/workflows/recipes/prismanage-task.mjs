@@ -1,9 +1,19 @@
-// Schemas, prompts e helpers vêm da lib compartilhada (fonte única — milestone
-// #29). Nada de schema/prompt inline neste workflow.
-import { IMPL_SCHEMA, REVIEW_SCHEMA, classifySchema } from './lib/schemas.mjs'
-import { loadInstruction, getInstructionMeta } from './lib/instructions.mjs'
-import { runPrismanage } from './lib/cli.mjs'
-import { firstResult, readIssueNumber, readBranch, readPrNumber } from './lib/parsers.mjs'
+// Recipe: prismanage-task
+//
+// Orquestra o ciclo completo de uma issue usando prismanage: start → implement
+// → push → pr → review → done. NÃO usa compose — tem muita lógica condicional
+// + sync ops entre agents. Os atômicos são chamados diretamente (factory(ctx)(vars)).
+//
+// MODELO DE ISOLAMENTO: este workflow usa a via GitHub (github sync start faz
+// checkout da branch no working dir PRINCIPAL) — pensada para UMA sessão por dir.
+// Para trabalho PARALELO/multi-agente, prefira o workflow `agent-task` (executor
+// em worktree isolada) ou rode `prismanage agent sync start <issue>` antes.
+
+import classifyFactory from '../atomic/classify.mjs'
+import implementFactory from '../atomic/implement.mjs'
+import reviewPublishFactory from '../atomic/review-publish.mjs'
+import { runPrismanage } from '../lib/cli.mjs'
+import { firstResult, readIssueNumber, readBranch, readPrNumber } from '../lib/parsers.mjs'
 
 export const meta = {
   name: 'prismanage-task',
@@ -20,18 +30,6 @@ export const meta = {
 }
 
 // args = { task: string, context?: string, draft_title?: string, issue_number?: number, dry_run?: boolean }
-//
-// MODELO DE ISOLAMENTO: este workflow usa a via GitHub (github sync start faz
-// checkout da branch no working dir PRINCIPAL) — pensada para UMA sessão por dir.
-// Para trabalho PARALELO/multi-agente, prefira o workflow `agent-task` (executor
-// em worktree isolada) ou rode `prismanage agent sync start <issue>` antes. A
-// fase Implement abaixo faz um preflight (`agent guard here`) e ABORTA se detectar
-// risco de colisão, em vez de atropelar outra sessão no mesmo HEAD.
-
-// IMPL_SCHEMA e REVIEW_SCHEMA: importados de ./lib/schemas.mjs (fonte única).
-// runPrismanage: importado de ./lib/cli.mjs (adapter único do CLI; recebe
-// { dryRun } por chamada — ver blocos de sync abaixo).
-
 const task = args?.task || ''
 const context = args?.context || ''
 const draftTitle = args?.draft_title || ''
@@ -41,11 +39,7 @@ if (!task && !draftTitle) {
   throw new Error('args.task ou args.draft_title é obrigatório')
 }
 
-// ── helpers ──────────────────────────────────────────────────────────────────
-// safeJsonParse/firstResult/readIssueNumber/readBranch/readPrNumber →
-// ./lib/parsers.mjs (importados no topo). runPrismanage → ./lib/cli.mjs; como
-// este workflow tem um `dryRun` de fluxo inteiro, cada chamada passa
-// `{ dryRun }` explicitamente (o adapter default é false).
+const ctx = { agent, loadInstruction, getInstructionMeta, runPrismanage, firstResult }
 
 // ── Phase 1: Start ───────────────────────────────────────────────────────────
 
@@ -101,13 +95,12 @@ if (dryRun) {
 // Descobre DINAMICAMENTE quais papéis de implementor existem via
 // `agent check roster --role-group implementor` — sem hardcodar quantidade
 // nem nomes aqui. Sem agents.personas configurado (ou com só 1 papel), roster
-// retorna 0/1 item: cai no papel legado único, ZERO chamada extra de agent()
-// — comportamento idêntico ao anterior a esta fase existir.
+// retorna 0/1 item: cai no papel legado único, ZERO chamada extra de agent().
 
 phase('Classify')
 
 let implementorRole = 'implementor' // fallback legado
-let personaPreamble = 'Você é o github-implementor.' // literal de sempre, sem persona
+let personaPreamble = 'Você é o github-implementor.'
 
 const rosterResult = await runPrismanage(['agent', 'check', 'roster', '--role-group', 'implementor'], { dryRun })
 const implementorRoles = firstResult(rosterResult)?.roster ?? []
@@ -116,31 +109,24 @@ if (implementorRoles.length === 1) {
   implementorRole = implementorRoles[0].role
 } else if (implementorRoles.length > 1) {
   log(`Classificando issue entre ${implementorRoles.length} papéis de implementor...`)
-  const classification = await agent(
-    await loadInstruction('classifier', {
-      rolesList: implementorRoles.map(r => r.role).join(', '),
-      issueTitle,
-      context,
-    }),
-    { schema: classifySchema(implementorRoles), label: 'classifier', phase: 'Classify' },
-  )
-  implementorRole = classification?.role ?? implementorRoles[0].role
+  const classifyStep = classifyFactory(ctx)
+  const classResult = await classifyStep({
+    rolesList: implementorRoles.map(r => r.role).join(', '),
+    rolesJson: JSON.stringify(implementorRoles),
+    issueTitle,
+    context,
+  })
+  implementorRole = classResult.outputs?.role ?? implementorRoles[0].role
 }
 
 log(`Papel de implementor: ${implementorRole}`)
 
 const personaResult = await runPrismanage(['agent', 'check', 'persona', implementorRole], { dryRun })
 const personaData = firstResult(personaResult)
-
-// Qual subagente `.md` carregar na fase Implement — campo de topo do check
-// persona (claudeAgent do papel/roster), não `persona.claude_agent`. Fallback
-// para o papel legado único quando não resolvido.
 const claudeAgentType = personaData?.claude_agent || 'github-implementor'
 
 if (personaData?.has_persona) {
   const persona = personaData.persona
-  // Guarda: persona sem email (config futura incompleta) não pode gerar
-  // `user.email="null"` no commit — omite o `-c user.email` quando falsy.
   const identity = persona.email
     ? `git -c user.name="${persona.name}" -c user.email="${persona.email}"`
     : `git -c user.name="${persona.name}"`
@@ -154,27 +140,26 @@ Ao commitar, identifique-se como esta persona (sem tocar a config global do git)
 phase('Implement')
 log(`Delegando implementação para ${implementorRole}...`)
 
-const impl = await agent(
-  await loadInstruction('issue-implementor', {
-    task,
-    context,
-    issueNumber,
-    branch,
-    personaPreamble,
-  }),
-  { agentType: claudeAgentType, schema: IMPL_SCHEMA, label: implementorRole, phase: 'Implement' },
-)
+const implStep = implementFactory(ctx)
+const implResult = await implStep({
+  task,
+  context,
+  issueNumber: String(issueNumber),
+  branch,
+  personaPreamble,
+  agentType: claudeAgentType,
+})
 
-if (!impl || !impl.ok) {
-  return { status: 'failed', reason: 'implement_failed', issue_number: issueNumber, branch, details: impl }
+if (!implResult.ok) {
+  return { status: 'failed', reason: 'implement_failed', issue_number: issueNumber, branch, details: implResult.outputs }
 }
+
+const impl = implResult.outputs
 
 log(`Implementação concluída — ${impl.commits.length} commit(s)`)
 log(`Arquivos: ${impl.files_changed.join(', ')}`)
 
-// Estado do pipeline anda junto com o trabalho (CLAUDE.md: "ao terminar:
-// sync state N review --actor implementor"). Best-effort — uma falha aqui
-// (ex.: rede) não deve derrubar o resto do ciclo, só fica registrada no log.
+// Estado do pipeline anda junto com o trabalho
 const stateResult = await runPrismanage([
   'github', 'sync', 'state', String(issueNumber), 'review',
   '--note', `implementação concluída — ${impl.commits.length} commit(s)`,
@@ -222,22 +207,18 @@ log(`PR #${prNumber} aberto`)
 phase('Review')
 log('Delegando revisão para pr-reviewer...')
 
-// O conteúdo casa com `pr-reviewer-publish.md` (review COM publicação de
-// comentário + atualização de estado) — NÃO confundir com `pr-reviewer.md`
-// (revisão de diff cru, usado pelo review-open-prs).
-const review = await agent(
-  await loadInstruction('pr-reviewer-publish', {
-    prNumber,
-    branch,
-    issueNumber,
-  }),
-  { agentType: (await getInstructionMeta('pr-reviewer-publish')).agents, schema: REVIEW_SCHEMA, label: 'reviewer', phase: 'Review' },
-)
+const reviewStep = reviewPublishFactory(ctx)
+const reviewResult = await reviewStep({
+  prNumber: String(prNumber),
+  branch,
+  issueNumber: String(issueNumber),
+})
 
-if (!review) {
+if (!reviewResult.ok) {
   return { status: 'failed', reason: 'review_failed', issue_number: issueNumber, branch, pr_number: prNumber }
 }
 
+const review = reviewResult.outputs
 const errorCount = review.bugs?.filter(b => b.severity === 'error').length ?? 0
 log(`Revisão: ${review.verdict} — ${errorCount} erro(s)`)
 
