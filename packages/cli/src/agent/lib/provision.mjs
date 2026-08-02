@@ -10,16 +10,19 @@
  * independente do cwd. Antes, rodar a partir de worktree vinculada criava
  * worktrees aninhadas (efeito colateral do PR #338, que mudou paths.root
  * de "repo raiz" para "worktree atual").
+ *
+ * Refator #372: ports & adapters — I/O injetado via GitPort/ShellPort
+ * (3º parâmetro opcional `deps`). Zero import direto de `node:fs` ou
+ * `lib/git.mjs` neste arquivo. Callers inalterados (default factories).
  */
 
-import { existsSync, writeFileSync, readFileSync, mkdirSync, copyFileSync } from 'node:fs';
 import { join, dirname, isAbsolute, resolve } from 'node:path';
 import { spawn } from 'node:child_process';
 
-import { git, freshBaseRef } from '../../lib/git.mjs';
 import { generateNonce, claimSession } from './session.mjs';
 import { provisionNodeModules } from './node-modules-link.mjs';
 import { agentConfig, mainWorktreePath, worktreePath } from './worktree.mjs';
+import { createDefaultGitPort, createDefaultShellPort } from './contracts/worktree-ports.mjs';
 
 // ─── helpers de install ───────────────────────────────────────────────────────
 
@@ -87,10 +90,10 @@ function runStreaming(program, args, { cwd, log }) {
  * Executa pnpm install + prisma generate na worktree, com streaming.
  * Falha = warn não-mudo; worktree continua criada.
  *
- * @param {{ wtPath: string, repoRoot: string, log: object }} opts
+ * @param {{ wtPath: string, repoRoot: string, log: object, shellPort: import('./contracts/worktree-ports.mjs').ShellPort }} opts
  * @returns {Promise<string[]>} linhas de detalhe para o resultado
  */
-async function runInstall({ wtPath, repoRoot: _repoRoot, log }) {
+async function runInstall({ wtPath, repoRoot: _repoRoot, log, shellPort }) {
   const details = [];
 
   // pnpm install --prefer-offline
@@ -108,7 +111,7 @@ async function runInstall({ wtPath, repoRoot: _repoRoot, log }) {
 
   // prisma generate — apenas se schema existir
   const schemaPath = join(wtPath, 'prisma', 'schema.prisma');
-  if (existsSync(schemaPath)) {
+  if (await shellPort.exists(schemaPath)) {
     log.info('--install: rodando pnpm exec prisma generate...');
     const prismaResult = await runStreaming(PNPM_BIN, ['exec', 'prisma', 'generate'], { cwd: wtPath, log });
     if (prismaResult.ok) {
@@ -132,9 +135,17 @@ async function runInstall({ wtPath, repoRoot: _repoRoot, log }) {
  * install opcional. Extraído de agent/sync/start.mjs (D-06) — consumido por
  * `agent sync start` E `github sync start` (worktree-first).
  * NÃO contém lógica de naming: branch e name vêm resolvidos do caller.
+ *
+ * @param {object} ctx — contexto (paths, log)
+ * @param {object} opts — opções (name, branch, base, task, noSync, noEnv, noNodeModules, install)
+ * @param {{ gitPort?: import('./contracts/worktree-ports.mjs').GitPort, shellPort?: import('./contracts/worktree-ports.mjs').ShellPort }} deps
+ *   Ports injetados (default: factories canônicas de worktree-ports.mjs).
  * @returns {Promise<{ ok: true, path, branch, base, details: string[] } | { ok: false, message, fix_hint? }>}
  */
-export async function provisionWorktree(ctx, opts) {
+export async function provisionWorktree(ctx, opts, deps = {}) {
+  const gitPort = deps.gitPort ?? createDefaultGitPort();
+  const shellPort = deps.shellPort ?? createDefaultShellPort();
+
   const { paths, log } = ctx;
   const {
     name,
@@ -158,21 +169,23 @@ export async function provisionWorktree(ctx, opts) {
   const wtPath = worktreePath(ctx, name || branch);
   const repoRoot = mainRoot;
 
-  // Defesa em profundidade: avisar quando CWD ≠ main (usuário não é punido, apenas notificado).
-  // Fora de repo git, mainWorktreePath cai em paths.root (fallback) e o warn não dispara.
+  // Hard-fail de âncora (substitui warn do PR #366): CWD DIFERENTE da raiz principal
+  // é erro de programação do caller — retornar ok:false evita worktree aninhada silenciosa.
+  // Fora de repo git, mainWorktreePath cai em paths.root (fallback) e o check passa.
   if (resolve(paths.root) !== resolve(mainRoot)) {
-    log?.warn?.(
-      `provision: re-ancorando na raiz do repo ` +
-      `(CWD=${paths.root} → main=${mainRoot}); sem isto, worktree nasceria aninhada`
-    );
+    return {
+      ok: false,
+      message: `provision: CWD nao e raiz principal (CWD=${paths.root} → main=${mainRoot}); worktree nasceria aninhada`,
+      fix_hint: `Rode 'agent sync start' a partir da raiz principal do repo (worktree master).`,
+    };
   }
 
   // Base da worktree: --base explicito vence; senao, com autoSync, faz git fetch
   // e nasce de origin/<branch de integracao> (worktree fresca). --no-sync desliga.
-  const base = explicitBase ?? (noSync ? cfg.integrationBranch : freshBaseRef(ctx, cfg.integrationBranch, { cwd: repoRoot, log }));
+  const base = explicitBase ?? (noSync ? cfg.integrationBranch : gitPort.freshBaseRef(ctx, cfg.integrationBranch, { cwd: repoRoot, log }));
 
   // git worktree add -b <branch> <path> <base>
-  const res = git(['worktree', 'add', '-b', branch, wtPath, base], { cwd: repoRoot, allowFail: true });
+  const res = gitPort.exec(['worktree', 'add', '-b', branch, wtPath, base], { cwd: repoRoot, allowFail: true });
   if (!res.ok) {
     return {
       ok: false,
@@ -196,7 +209,7 @@ export async function provisionWorktree(ctx, opts) {
   const nonce = generateNonce();
   try {
     const ownerFile = join(wtPath, '.agent-owner');
-    writeFileSync(ownerFile, JSON.stringify({ name: name || branch, task, branch, nonce, createdAt: new Date().toISOString() }, null, 2), 'utf-8');
+    await shellPort.writeFile(ownerFile, JSON.stringify({ name: name || branch, task, branch, nonce, createdAt: new Date().toISOString() }, null, 2), 'utf-8');
 
     // Exclui do tracking via o exclude local da worktree.
     // git rev-parse --git-path info/exclude na própria worktree retorna o
@@ -205,7 +218,7 @@ export async function provisionWorktree(ctx, opts) {
     // --git-path pode retornar caminho ABSOLUTO (comum no Windows/worktrees);
     // join(wtPath, absoluto) gerava caminho inválido e o erro morria mudo
     // (bug pego em verificação de campo pós-v0.4.0, issue #3).
-    const rawGitPath = git(['rev-parse', '--git-path', 'info/exclude'], { cwd: wtPath, allowFail: true });
+    const rawGitPath = gitPort.exec(['rev-parse', '--git-path', 'info/exclude'], { cwd: wtPath, allowFail: true });
     const trimmed = rawGitPath.ok ? rawGitPath.stdout.trim() : '';
     const excludeFile = trimmed
       ? (isAbsolute(trimmed) ? trimmed : join(wtPath, trimmed))
@@ -214,9 +227,9 @@ export async function provisionWorktree(ctx, opts) {
     let excludeNote;
     try {
       const excludeDir = dirname(excludeFile);
-      if (!existsSync(excludeDir)) mkdirSync(excludeDir, { recursive: true });
-      const existing = existsSync(excludeFile) ? readFileSync(excludeFile, 'utf-8') : '';
-      if (!existing.includes('.agent-owner')) writeFileSync(excludeFile, existing + excludeEntry, 'utf-8');
+      if (!(await shellPort.exists(excludeDir))) await shellPort.mkdir(excludeDir, { recursive: true });
+      const existing = (await shellPort.exists(excludeFile)) ? await shellPort.readFile(excludeFile, 'utf-8') : '';
+      if (!existing.includes('.agent-owner')) await shellPort.writeFile(excludeFile, existing + excludeEntry, 'utf-8');
     } catch (err) {
       // best-effort, mas NUNCA mudo: falha aparece no resultado do comando.
       excludeNote = `aviso: exclude do .agent-owner falhou (${err.message})`;
@@ -231,9 +244,9 @@ export async function provisionWorktree(ctx, opts) {
   if (!noEnv) {
     const rootEnv = join(repoRoot, '.env');
     const wtEnv = join(wtPath, '.env');
-    if (existsSync(rootEnv) && !existsSync(wtEnv)) {
+    if ((await shellPort.exists(rootEnv)) && !(await shellPort.exists(wtEnv))) {
       try {
-        copyFileSync(rootEnv, wtEnv);
+        await shellPort.copyFile(rootEnv, wtEnv);
         details.push('.env copiado da raiz para a worktree');
       } catch (err) {
         log.warn(`aviso: falha ao copiar .env (${err.message})`);
@@ -260,7 +273,7 @@ export async function provisionWorktree(ctx, opts) {
 
   // ── --install: pnpm install + prisma generate ─────────────────────────────
   if (doInstall) {
-    const installDetails = await runInstall({ wtPath, repoRoot, log });
+    const installDetails = await runInstall({ wtPath, repoRoot, log, shellPort });
     details.push(...installDetails);
   }
 
