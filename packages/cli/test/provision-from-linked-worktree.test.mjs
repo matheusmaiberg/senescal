@@ -1,15 +1,17 @@
 /**
- * provision-from-linked-worktree.test.mjs — Regressão do fix #365
+ * provision-from-linked-worktree.test.mjs — Regressão do fix #365 + #372
  *
- * BUG: `agent sync start` rodado de dentro de uma worktree vinculada
- * (ex.: worktrees/ide — comum no VS Code) criava worktrees ANINHADAS
+ * BUG original (#365): `agent sync start` rodado de dentro de uma worktree
+ * vinculada (ex.: worktrees/ide — comum no VS Code) criava worktrees ANINHADAS
  * (worktrees/ide/worktrees/<nome>) porque provision.mjs usava paths.root
  * (que desde PR #338 significa "worktree atual", não "repo raiz").
  *
- * FIX: provision.mjs agora ancora em mainWorktreePath(ctx) + worktreePath(ctx, name),
- * funções canônicas de D-02 que resolvem a raiz principal independente do cwd.
+ * FIX inicial (#366): warn + re-âncora silenciosa.
+ * FIX atual (#372): hard-fail (ok:false) — CWD ≠ raiz principal é erro de
+ * programação do caller; provision recusa executar em vez de re-ancorar mudo.
  *
- * Este teste garante que o comportamento não regreda.
+ * Funções canônicas de D-02 (mainWorktreePath/worktreePath) continuam
+ * resolvendo a raiz principal independente do cwd.
  */
 
 import { describe, it, before, after } from 'node:test';
@@ -80,7 +82,7 @@ describe('provisionWorktree — regressão #365 (re-âncora na raiz)', () => {
     }
   });
 
-  it('provision a partir de worktree vinculada cria na raiz (não aninhada)', async () => {
+  it('provision a partir de worktree vinculada faz hard-fail (fix #372)', async () => {
     // 1) Cria worktree "IDE" vinculada à main (simula worktrees/ide do VS Code)
     const idePath = join(tempRepoRoot, 'worktrees', 'ide');
     mkdirSync(idePath, { recursive: true });
@@ -91,8 +93,8 @@ describe('provisionWorktree — regressão #365 (re-âncora na raiz)', () => {
     assert.ok(addRes.ok, `git worktree add da IDE deve passar: ${addRes.stderr || addRes.stdout}`);
 
     // 2) Provisiona a partir da worktree IDE (paths.root = idePath ≠ main).
-    // Antes do fix, a nova worktree nascia em worktrees/ide/worktrees/<nome> (aninhada).
-    // Depois do fix, nasce em worktrees/<nome> (raiz principal).
+    // PR #366 fazia warn + re-âncora; PR #372 virou hard-fail (ok:false) —
+    // CWD ≠ raiz principal é erro do caller, não deve ser silenciado.
     const ideCtx = makeCtx(idePath);
     const nestedName = `nested-${Date.now()}`;
     const nestedBranch = `agent/${nestedName}`;
@@ -108,20 +110,11 @@ describe('provisionWorktree — regressão #365 (re-âncora na raiz)', () => {
       install: false,
     });
 
-    assert.equal(result.ok, true, `provision deve ter sucesso: ${result.message || ''}`);
+    assert.equal(result.ok, false, 'provision a partir de worktree vinculada deve fazer hard-fail (#372)');
+    assert.ok(result.message.includes('CWD nao e raiz principal'), `mensagem deve citar âncora: ${result.message}`);
+    assert.ok(result.fix_hint, 'hard-fail deve incluir fix_hint');
 
-    const expected = resolve(join(tempRepoRoot, 'worktrees', nestedName));
-    const actual = resolve(result.path);
-    assert.equal(
-      actual,
-      expected,
-      `worktree deve estar na raiz (esperado=${expected}; recebido=${actual}). ` +
-      `Se está em worktrees/ide/worktrees/<nome>, o bug #365 regrediu.`
-    );
-
-    // 3) Cleanup: remove a worktree criada + a IDE
-    git(['worktree', 'remove', '--force', actual], { cwd: tempRepoRoot, allowFail: true });
-    git(['branch', '-D', nestedBranch], { cwd: tempRepoRoot, allowFail: true });
+    // 3) Cleanup: remove a worktree IDE
     git(['worktree', 'remove', '--force', idePath], { cwd: tempRepoRoot, allowFail: true });
     git(['branch', '-D', 'agent/ide-stale'], { cwd: tempRepoRoot, allowFail: true });
   });
