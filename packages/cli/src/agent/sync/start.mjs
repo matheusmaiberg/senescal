@@ -196,6 +196,7 @@ export default {
     const provisionResult = await provisionWorktree(ctx, {
       name,
       branch,
+      wtPath,
       base: explicitBase,
       task,
       noSync,
