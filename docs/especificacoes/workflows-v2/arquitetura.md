@@ -6,9 +6,9 @@
 >
 > **Milestone:** #29 — workflows-deterministicos-v2
 > **Umbrella:** #348
-> **Issue original:** #352 (F1-doc) · **F2-doc:** #354 · **F3-doc:** #356
+> **Issue original:** #352 (F1-doc) · **F2-doc:** #354 · **F3-doc:** #356 · **F4-doc:** #358
 > **Autor:** Bruno Teixeira (implementor)
-> **Atualizado em:** 2026-08-02 (F3 — contrato de personas com extends)
+> **Atualizado em:** 2026-08-02 (F4 — contrato de recipes e atômicos)
 
 ## Seção 1: Visão geral
 
@@ -32,8 +32,10 @@ migração F1-F5).
 - **F2** (#353) ✅ — Reorganização de instructions em subpastas por ação
 - **F2-doc** (#354) ✅ — Documentação da reorganização
 - **F3** (#355) ⏳ — Personas com extends (código; contrato documentado abaixo)
-- **F3-doc** (#356) 🔄 — Documentação do contrato de personas (esta seção)
-- **F4-F5** — Pendentes, executadas na ordem da Seção 3
+- **F3-doc** (#356) 🔄 — Documentação do contrato de personas (PR #390)
+- **F4** (#357) ⏳ — Recipes (código; contrato documentado abaixo)
+- **F4-doc** (#358) 🔄 — Documentação do contrato de recipes (esta seção)
+- **F5** — Pendente, executada por último
 
 ## Seção 2: Arquitetura implementada (pós-F1)
 
@@ -404,16 +406,136 @@ workflows/*.mjs ──→ lib/instructions.mjs (loader recursivo)
 └── planner/*.md        (personas concretas do planner)
 ```
 
+### Recipes — composição de atômicos (F4 — contrato)
+
+> **Nota:** a F4 (#357) ainda não foi implementada. Esta seção documenta o
+> **contrato** da arquitetura de recipes — o que a implementação deve entregar.
+
+Os 5 workflows atuais (`agent-task`, `prismanage-task`,
+`implement-milestone-issues`, `plan-milestone`, `review-open-prs`) misturam
+lógica de orquestração com lógica de fase única. A F4 decompõe em:
+
+- **Atômicos** (`.claude/workflows/atomic/`) — 1 workflow por fase (execute,
+  review, plan, classify). Cada atômico exporta `run(vars) → { ok, outputs }`.
+- **Recipes** (`.claude/workflows/recipes/`) — orquestradores que compõem
+  atômicos numa sequência declarativa. Não declaram lógica de fase — só
+  encadeiam.
+
+#### Estrutura de diretórios (alvo)
+
+```
+.claude/workflows/
+├── atomic/                  (workflows de uma fase)
+│   ├── execute.mjs          (agente executa tarefa)
+│   ├── review.mjs           (agente revisa diff/PR)
+│   ├── plan.mjs             (agente planeja/specifica)
+│   └── classify.mjs         (agente classifica papel)
+├── recipes/                 (orquestradores compostos)
+│   ├── agent-task.mjs       (execute + review)
+│   ├── prismanage-task.mjs  (classify + plan + execute + review + fix)
+│   └── implement-milestone.mjs (discover + plan + execute + review lote)
+└── lib/recipe.mjs           (compose, gate runner)
+```
+
+#### API atômica
+
+Cada atômico exporta `run(vars)`:
+
+```javascript
+// atomic/execute.mjs
+export async function run(vars) {
+  const prompt = await loadInstruction('executor', { task: vars.task, ... })
+  const result = await agent({ prompt, schema: EXECUTION_SCHEMA, ... })
+  return { ok: true, outputs: { branch: result.branch, commits: result.commits } }
+}
+```
+
+**Contrato:** `{ ok: boolean, outputs: Record<string, any> }`. `outputs` é o
+que o recipe usa pra passar pras próximas steps. Falha = `ok: false` +
+`outputs` com contexto do erro (o recipe aborta).
+
+#### API `compose()`
+
+```javascript
+// lib/recipe.mjs
+export function compose(name, steps) {
+  return async (vars) => {
+    const history = []
+    let state = { ...vars }
+    for (const step of steps) {
+      const resolvedVars = renderTemplate(step.vars, state) // interpola {{stepName.field}}
+      const result = await step.run(resolvedVars)
+      history.push({ step: step.name, ...result })
+      if (!result.ok) return { ok: false, history, finalState: state }
+      Object.assign(state, result.outputs) // outputs viram state pra próxima step
+    }
+    return { ok: true, history, finalState: state }
+  }
+}
+```
+
+**Comportamento:**
+- Executa steps em sequência
+- Interpola vars entre steps via `{{stepName.field}}` (usa `renderTemplate`)
+- Aborta em `ok: false` — retorna `history` com o que aconteceu até o erro
+- `outputs` de cada step mergeiam no state global (próxima step vê tudo)
+
+#### Exemplo: recipe `agent-task`
+
+```javascript
+// recipes/agent-task.mjs
+import { compose } from '../lib/recipe.mjs'
+import { run as runExecute } from '../atomic/execute.mjs'
+import { run as runReview } from '../atomic/review.mjs'
+
+export default compose('agent-task', [
+  { name: 'execute', run: runExecute, vars: { task: '{{task}}', context: '{{context}}' } },
+  { name: 'review',  run: runReview,  vars: { branch: '{{execute.branch}}', commits: '{{execute.commits}}' } },
+])
+```
+
+O recipe não sabe como executar nem como revisar — só declara a sequência.
+Mudar a lógica de review = mudar `atomic/review.mjs`, não o recipe.
+
+#### Vantagem
+
+| Antes (monolítico) | Depois (recipes + atômicos) |
+|---|---|
+| Mudar review = editar 3 workflows | Mudar review = editar 1 atômico |
+| Novo recipe = copiar+colar lógica | Novo recipe = compor atômicos existentes |
+| Schema duplicado entre workflows | Schema importado de `lib/schemas.mjs` |
+| Prompt inline | Prompt via `loadInstruction()` |
+
+#### Diagrama atualizado (pós-F4-alvo)
+
+```
+recipes/*.mjs ──→ atomic/*.mjs ──→ lib/instructions.mjs (prompts)
+               (compose)        ──→ lib/schemas.mjs        (schemas)
+                                  ──→ lib/personas.mjs     (identidade)
+
+recipes/*.mjs ──→ lib/recipe.mjs (compose, gate runner, interpolação)
+
+workflows/*.mjs ──→ lib/instructions.mjs (loader recursivo)
+                  lib/personas.mjs     (resolvePersona)
+                  lib/schemas.mjs        (schemas centralizados)
+                  lib/cli.mjs            (adapter prismanage)
+                  lib/packet.mjs         (bloco de auto-carga)
+                  lib/parsers.mjs        (parsers puros)
+                  lib/template.mjs       (render {{var}}, {{#if}}, {{#each}})
+
+.claude/personas/  (source of truth da identidade)
+└── ...
+```
+
 ### Pilares pendentes
 
-- **Recipes** (F4, #357): workflows atômicos por ação + recipes compostos que
-  orquestram atômicos sem re-declarar lógica
 - **Cleanup** (F5, #359): remoção de duplicados residuais e validação cross-repo
   (nada de prompt/schema/persona órfão ou duplicado após a migração)
 
 A F2 entregou a **organização física** (subpastas por ação). A F3 adicionou
-a **organização lógica** (identidade nomeada + herança). A F4 compõe atômicos
-em recipes. A F5 garante que nada ficou duplicado/órfão.
+a **organização lógica** (identidade nomeada + herança). A F4 separou
+orquestração (recipes) de execução (atômicos). A F5 garante que nada ficou
+duplicado/órfão.
 
 ## Seção 3: Ordem de execução
 
@@ -426,8 +548,8 @@ em recipes. A F5 garante que nada ficou duplicado/órfão.
 | #354 | F2-doc | Documentar reorganização | #353 | ✅ |
 | #355 | F3 | Personas com extends (código) | #353 | ⏳ |
 | #356 | F3-doc | Documentar personas (contrato) | #353 | 🔄 |
-| #357 | F4 | Recipes (workflows compostos) | #355 | — |
-| #358 | F4-doc | Documentar recipes | #357 | — |
+| #357 | F4 | Recipes (workflows compostos) | #355 | ⏳ |
+| #358 | F4-doc | Documentar recipes (contrato) | #357 | 🔄 |
 | #359 | F5 | Cleanup final | #357 | — |
 | #360 | F5-doc | Documentar cleanup | #359 | — |
 
