@@ -6,7 +6,7 @@ status: in-progress
 owner: "matheusmaiberg"
 updated: "2026-08-02"
 created: "2026-08-01"
-branch: "i354-f2-doc-documentar-reorganizao-instr"
+branch: "i356-f3-doc-documentar-personas-extends"
 prefix: "WFV2"
 issue: "348"
 milestone: "workflows-deterministicos-v2"
@@ -22,9 +22,10 @@ tags: [spec, status]
 ## TL;DR
 
 Migração dos workflows do prismanage pra arquitetura determinística (lib
-compartilhada + instructions em .md + personas + recipes). **F0-F2 completas**
-(8/12 fases). **F2-doc em review** (PR #389). **F3-F5 pendentes**: personas
-com extends, recipes compostos, cleanup final.
+compartilhada + instructions em .md + personas + recipes). **F0-F2 e F2-doc
+completas** (9/12 fases). **F3-doc em andamento** — contrato de personas
+documentado em `arquitetura.md`. **F3 (código)** pendente (depende de #64).
+**F4-F5** pendentes.
 
 ## Feito ✅
 - [x] **F0** (#349) — Mapeamento de migração (14 instructions, 8 schemas, 5 workflows)
@@ -32,9 +33,10 @@ com extends, recipes compostos, cleanup final.
 - [x] **F1** (#351) — Migração dos workflows pra `lib/` (zero inline)
 - [x] **F1-doc** (#352) — Documentação da migração
 - [x] **F2** (#353) — Reorganização de instructions em subpastas por ação
+- [x] **F2-doc** (#354) — Documentação da reorganização + núcleo da spec (PR #389 merged)
 
 ## Em progresso 🔄
-- [~] **F2-doc** (#354) — Documentação da reorganização · PR #389 aberto · aguardando merge
+- [~] **F3-doc** (#356) — Contrato de personas documentado em `arquitetura.md` · aguardando PR
 
 ## Falta ⏳
 - [ ] **F3** (#355) — Personas com extends (`.claude/personas/_base/` + concretas)
@@ -55,7 +57,7 @@ Nenhum bloqueio ativo.
 
 ## Como retomar (próximo passo concreto)
 
-1. Merge do PR #389 (F2-doc)
+1. Merge do PR da F3-doc (#356)
 2. Completar playbook da #355 (F3 — personas) — depende de #64 (OPEN)
 3. Iniciar F3 na worktree
 
