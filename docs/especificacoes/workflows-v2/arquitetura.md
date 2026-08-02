@@ -6,9 +6,9 @@
 >
 > **Milestone:** #29 — workflows-deterministicos-v2
 > **Umbrella:** #348
-> **Issue:** #352 (F1-doc)
+> **Issue original:** #352 (F1-doc) · **F2-doc:** #354
 > **Autor:** Bruno Teixeira (implementor)
-> **Data:** 2026-08-01
+> **Atualizado em:** 2026-08-02 (F2 — reorganização por subpastas)
 
 ## Seção 1: Visão geral
 
@@ -27,9 +27,11 @@ migração F1-F5).
 **Estado atual:**
 - **F0** (#349) ✅ — Mapeamento de migração (14 instructions, 8 schemas, 5 workflows)
 - **F0-doc** (#350) ✅ — Documentação do mapeamento (este arquivo)
-- **F1 concluída** (#351) ✅ — Migração dos workflows pra lib (zero inline)
-- **F1-doc** (#352) 🔄 — Documentação da migração (esta issue)
-- **F2-F5** — Pendentes, executadas na ordem da Seção 3
+- **F1** (#351) ✅ — Migração dos workflows pra lib (zero inline)
+- **F1-doc** (#352) ✅ — Documentação da migração
+- **F2** (#353) ✅ — Reorganização de instructions em subpastas por ação
+- **F2-doc** (#354) 🔄 — Documentação da reorganização (esta seção)
+- **F3-F5** — Pendentes, executadas na ordem da Seção 3
 
 ## Seção 2: Arquitetura implementada (pós-F1)
 
@@ -174,6 +176,115 @@ workflows/*.mjs
 **Resultado:** zero schemas/prompts/helpers inline. Mudança de contrato vira um
 único edit em `lib/schemas.mjs` ou `lib/instructions.mjs`, não 5 edits em 5 workflows.
 
+### Instructions — organização por subpastas (pós-F2)
+
+A F2 (#353) reorganizou `.claude/instructions/` de diretório plano
+(14 arquivos `.md` soltos) em **4 subpastas por categoria de ação**. Cada
+subpasta agrupa instructions que servem a mesma fase do ciclo de vida de uma
+issue, e o nome da subpasta é o tipo de ação que o agente vai executar.
+
+```
+.claude/instructions/
+├── classify/           (1 instruction — roteamento de papel)
+│   └── classifier.md
+├── implement/          (4 instructions — execução de código)
+│   ├── executor.md
+│   ├── issue-fixer.md
+│   ├── issue-implementor.md
+│   └── pipeline-implementor.md
+├── plan/               (5 instructions — planejamento e descoberta)
+│   ├── discover-milestone.md
+│   ├── generate-milestone.md
+│   ├── issue-replanner.md
+│   ├── planner.md
+│   └── verify-plan.md
+└── review/             (4 instructions — revisão de diff/PR)
+    ├── branch-reviewer.md
+    ├── code-reviewer-task.md
+    ├── pr-reviewer.md
+    └── pr-reviewer-publish.md
+```
+
+**Princípio da categorização:** o nome da subpasta = verbo da ação
+(`classify`, `implement`, `plan`, `review`). Ao bater o olho no path, sabe-se
+em que fase do ciclo a instruction atua — sem precisar ler o conteúdo. Isso
+também prepara o terreno pra F3 (personas por subpasta) e F4 (recipes que
+orquestram atômicos de cada categoria).
+
+**Compatibilidade com o loader:** a API pública de `lib/instructions.mjs`
+**não mudou**. `loadInstruction('executor')`, `getInstructionMeta()` e
+`listInstructions()` continuam funcionando com o nome do arquivo (sem path)
+— o loader já fazia busca recursiva desde a F0 (`walkDir` em
+`buildInstructionIndex()`). A F2 só mudou a organização no disco; o contrato
+de consumo permanece `name → prompt`.
+
+#### Frontmatter por categoria (schema de cada instruction)
+
+Cada instruction declara no frontmatter as vars que precisa e o agent que a
+consome. A F2 não mudou o formato do frontmatter — só consolidou a convenção
+de quais campos cada categoria usa:
+
+| Campo | Significado | Obrigatório em |
+|---|---|---|
+| `name` | identificador da instruction (basename do `.md`) | todas |
+| `version` | versão do contrato (bump quando mudar `vars.required`) | todas |
+| `vars.required` | vars que o caller PRECISA passar (throw se ausente) | todas |
+| `vars.optional` | vars que o caller PODE passar (viram vazio se omitidas) | todas |
+| `agents` | agentType canônico pro Agent SDK (`github-implementor`, `pr-reviewer`, `spec-planner`) | classify, implement, review |
+| `isolation` | modo de isolamento (`worktree` quando a instruction edita arquivos) | implement |
+
+**Registry completo (14 instructions, pós-F2):**
+
+| Subpasta | Instruction | `agents` | `isolation` | `vars.required` |
+|---|---|---|---|---|
+| **classify/** | `classifier` | — | — | `rolesList`, `issueTitle` |
+| **implement/** | `executor` | `github-implementor` | `worktree` | `task` |
+| | `issue-fixer` | `github-implementor` | — | `issueNumber`, `branch`, `repo`, `bugsJson` |
+| | `issue-implementor` | `github-implementor` | — | `task`, `issueNumber`, `branch` |
+| | `pipeline-implementor` | `github-implementor` | — | `issueNumber`, `issueTitle`, `workdir`, `repo` |
+| **plan/** | `discover-milestone` | — | — | `repo` |
+| | `generate-milestone` | — | — | `feature`, `fase` |
+| | `issue-replanner` | `spec-planner` | — | `feature`, `fase`, `milestoneNumber`, `problems`, `umbrellaIssue`, `issuesList` |
+| | `planner` | `spec-planner` | — | `feature`, `fase`, `milestoneNumber`, `milestoneTitle` |
+| | `verify-plan` | — | — | `milestoneNumber`, `issuesList` |
+| **review/** | `branch-reviewer` | `pr-reviewer` | — | `branch`, `issueNumber`, `workdir`, `repo` |
+| | `code-reviewer-task` | `pr-reviewer` | — | `task`, `summary`, `branch`, `filesChanged`, `commits` |
+| | `pr-reviewer` | `pr-reviewer` | — | `prNumber`, `prTitle`, `branch`, `repo`, `diffCmd` |
+| | `pr-reviewer-publish` | `pr-reviewer` | — | `prNumber`, `branch`, `issueNumber` |
+
+**Convenção de isolation:** só `executor` (agent-task) declara `isolation:
+worktree` — é a única instruction que roda agente que edita arquivos de
+produção sem supervisão. As outras ou rodam em worktree já garantida pelo
+workflow (ex.: `issue-implementor` via `agent-task`) ou são read-only
+(planner, classifier, reviewer que só posta comentário).
+
+#### Diagrama atualizado (pós-F2)
+
+```
+.claude/instructions/              (source of truth dos prompts)
+├── classify/  ──→ classifier        (decide agentType por issue)
+├── implement/ ──→ executor          (agent-task: task única)
+│                issue-implementor   (prismanage-task: issue específica)
+│                issue-fixer         (prismanage-task: fix pós-review)
+│                pipeline-implementor (implement-milestone-issues: lote)
+├── plan/      ──→ planner           (spec-planner: issue-playbook)
+│                issue-replanner     (re-especificação após reprovação)
+│                discover-milestone  (descobre fila + milestone)
+│                generate-milestone  (gera milestone da spec)
+│                verify-plan         (valida ears + playbook + queue)
+└── review/    ──→ pr-reviewer       (review de PR aberto)
+                 pr-reviewer-publish (review + posta comentário)
+                 branch-reviewer     (review de branch sem PR)
+                 code-reviewer-task  (review de tarefa agent-task)
+
+workflows/*.mjs ──→ lib/instructions.mjs (loader recursivo)
+                  lib/schemas.mjs        (schemas centralizados)
+                  lib/cli.mjs            (adapter prismanage)
+                  lib/packet.mjs         (bloco de auto-carga)
+                  lib/parsers.mjs        (parsers puros)
+                  lib/template.mjs       (render {{var}}, {{#if}}, {{#each}})
+```
+
 ### Pilares pendentes
 
 - **Personas** (F3, #355): `.claude/personas/` com herança via `extends` (`_base` +
@@ -183,21 +294,25 @@ workflows/*.mjs
 - **Cleanup** (F5, #359): remoção de duplicados residuais e validação cross-repo
   (nada de prompt/schema/persona órfão ou duplicado após a migração)
 
+A F2 já entregou a **organização física** (subpastas por ação). A F3 vai
+adicionar a **organização lógica** (identidade nomeada + herança). A F4
+compõe atômicos em recipes. A F5 garante que nada ficou duplicado/órfão.
+
 ## Seção 3: Ordem de execução
 
-| Issue | Fase | Título | Depende de |
-|---|---|---|---|
-| #350 | F0-doc | Documentar mapeamento | — |
-| #351 | F1 | Migrar workflows pra lib | #350 |
-| #352 | F1-doc | Documentar migração | #351 |
-| #353 | F2 | Reorganizar instructions | #351 |
-| #354 | F2-doc | Documentar reorganização | #353 |
-| #355 | F3 | Personas com extends | #353 |
-| #356 | F3-doc | Documentar personas | #355 |
-| #357 | F4 | Recipes (workflows compostos) | #355 |
-| #358 | F4-doc | Documentar recipes | #357 |
-| #359 | F5 | Cleanup final | #357 |
-| #360 | F5-doc | Documentar cleanup | #359 |
+| Issue | Fase | Título | Depende de | Status |
+|---|---|---|---|---|
+| #350 | F0-doc | Documentar mapeamento | — | ✅ |
+| #351 | F1 | Migrar workflows pra lib | #350 | ✅ |
+| #352 | F1-doc | Documentar migração | #351 | ✅ |
+| #353 | F2 | Reorganizar instructions em subpastas | #351 | ✅ |
+| #354 | F2-doc | Documentar reorganização | #353 | 🔄 |
+| #355 | F3 | Personas com extends | #353 | — |
+| #356 | F3-doc | Documentar personas | #355 | — |
+| #357 | F4 | Recipes (workflows compostos) | #355 | — |
+| #358 | F4-doc | Documentar recipes | #357 | — |
+| #359 | F5 | Cleanup final | #357 | — |
+| #360 | F5-doc | Documentar cleanup | #359 | — |
 
 Cada fase de implementação (ímpar) é seguida da sua fase de documentação (par).
 Dependências são sequenciais dentro do trilho doc, e a cadeia principal corre
