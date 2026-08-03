@@ -183,6 +183,12 @@ export default {
         dirtyNestedWts.push(item);
       }
     }
+    // #375: ordena por depth decrescente (filhos mais profundos primeiro) —
+    // evita que `git worktree remove` do filho falhe quando o pai já foi
+    // apagado (cadeia A ⊃ B ⊃ C).
+    const byDepthDesc = (a, b) => (b.depth ?? 0) - (a.depth ?? 0);
+    cleanNestedWts.sort(byDepthDesc);
+    dirtyNestedWts.sort(byDepthDesc);
 
     // Worktrees de issues com árvore suja (só removíveis com --force)
     const dirtyIssueWts = staleIssueWorktrees.filter((w) => !w.clean);
