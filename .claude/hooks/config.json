@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "defaults": {
+    "failOpen": true,
+    "timeout": 15000
+  },
+  "rules": {
+    "prismanage-lock": {
+      "enabled": true,
+      "priority": 100,
+      "message": "Fluxo travado no prismanage: comando cru de publicacao detectado. Use: {use}. (Mantem board + review assinado + diario sincronizados. Se precisar mesmo do comando cru, edite .claude/hooks/config.json → prismanage-lock.enabled=false.)"
+    },
+    "package-manager": {
+      "enabled": true,
+      "priority": 90,
+      "allowed": ["pnpm"],
+      "exceptions": ["-g", "--global", "publish", "only-allow"],
+      "readOnlyPrefixes": ["view", "info", "ping", "whoami", "owner", "dist-tag", "search", "ls", "list", "outdated"]
+    },
+    "dirty-tree": {
+      "enabled": true,
+      "priority": 80
+    },
+    "protected-branch": {
+      "enabled": true,
+      "priority": 70,
+      "branches": ["master", "main"]
+    },
+    "persona-guard": {
+      "enabled": true,
+      "priority": 200
+    },
+    "clear-hint": {
+      "enabled": true,
+      "priority": 50,
+      "checkPendingWork": true
+    },
+    "gh-scopes": {
+      "enabled": true,
+      "priority": 10,
+      "required": ["project"]
+    },
+    "session-identity": {
+      "enabled": true,
+      "priority": 20
+    },
+    "session-rehydrate": {
+      "enabled": true,
+      "priority": 30
+    },
+    "session-cleanup": {
+      "enabled": true,
+      "priority": 10
+    }
+  }
+}

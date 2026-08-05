@@ -5,16 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/session-guard.mjs\"",
-            "timeout": 20
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/session-rehydrate.mjs\"",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/entry-points/run.mjs\" SessionStart",
             "timeout": 25
           }
         ]
@@ -26,28 +17,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/pretool-guard.mjs\"",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/entry-points/run.mjs\" PreToolUse",
             "timeout": 15
-          }
-        ]
-      },
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/pretool-prismanage-lock.mjs\"",
-            "timeout": 10
-          }
-        ]
-      },
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/pretool-package-manager.mjs\"",
-            "timeout": 10
           }
         ]
       },
@@ -68,7 +39,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/posttool-clear-hint.mjs\"",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/entry-points/run.mjs\" PostToolUse",
             "timeout": 10
           }
         ]
@@ -79,11 +50,14 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/stop-guard.mjs\"",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/entry-points/run.mjs\" SessionEnd",
             "timeout": 10
           }
         ]
       }
     ]
+  },
+  "env": {
+    "CLAUDE_CODE_SUBAGENT_MODEL": "inherit"
   }
 }
