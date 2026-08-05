@@ -6,9 +6,9 @@ status: draft
 owner: "Matheus (orquestrador)"
 updated: "2026-08-05"
 created: "2026-08-05"
-branch: "master"
+branch: "i409-claude-router-proxy-inteligente"
 prefix: "CR"
-issue: ""
+issue: "409"
 milestone: "providers/f1"
 depends_on: []
 required_by: []
