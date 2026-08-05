@@ -95,19 +95,17 @@ async function loadRules(events, config) {
 /**
  * Executa o pipeline completo para um evento.
  * @param {string[]} events — ex.: ['PreToolUse'] ou ['SessionStart']
+ * @param {object} input — payload do Claude Code (lido pelo entry-point)
  * @returns {Promise<void>} — escreve output JSON no stdout se alguma regra casar
  */
-export async function run(events) {
+export async function run(events, input = {}) {
   const config = loadConfig();
   const rules = await loadRules(events, config);
 
-  // Lê stdin (payload do Claude Code)
-  let input;
-  try {
-    const raw = fs.readFileSync(0, 'utf8');
-    input = raw ? JSON.parse(raw) : {};
-  } catch {
-    input = {};
+  // Limpa entries expiradas do cache (evita leak em runtime longo)
+  const now = Date.now();
+  for (const [k, v] of _rulesCache) {
+    if (now - v.ts > CACHE_TTL) _rulesCache.delete(k);
   }
 
   // Combina outputs se qualquer rule do evento declara outputMode 'combine'
@@ -115,11 +113,14 @@ export async function run(events) {
   // podem produzir hints); PreToolUse/PostToolUse param na primeira (deny prioritário).
   const combine = rules.some(r => r.meta.outputMode === 'combine');
 
+  // Contexto compartilhado: config + cwd (do payload ou process.cwd())
+  const ctx = { ...config, cwd: input.cwd || process.cwd() };
+
   const outputs = [];
   for (const rule of rules) {
     try {
-      if (!rule.matches(input, { ...config, rule: rule.config })) continue;
-      const output = await rule.execute(input, { ...config, rule: rule.config });
+      if (!rule.matches(input, { ...ctx, rule: rule.config })) continue;
+      const output = await rule.execute(input, { ...ctx, rule: rule.config });
       if (!output) continue;
       if (combine) {
         outputs.push(output);

@@ -13,9 +13,12 @@
  * FAIL-OPEN: se gh falhar (network, auth, issue inexistente), permite.
  * CACHE: TTL 30s (in-memory, por processo) para evitar spawn duplicado.
  *
- * NÃO detecta (fail-open):
- * - `sync pr <substring>` — substring de título, não número direto (lookup complexo)
- * - `sync done` — não tem número, e o comando já falha naturalmente se a issue não existe
+ * LIMITAÇÃO CONHECIDA (review c1, W1):
+ * - `sync pr <substring>` NÃO é coberto — substring de título exige lookup por
+ *   substring antes do check de state (complexidade alta). O caso de uso mais comum
+ *   (roteção no PR) fica sem proteção. Futuro: implementar lookup via
+ *   `prismanage github check pr-issues` ou `gh issue list --search`.
+ * - `sync done` — não tem número, e o comando já falha naturalmente se a issue não existe.
  */
 
 import { spawnSync } from 'node:child_process';

@@ -6,13 +6,7 @@
           {
             "type": "command",
             "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/entry-points/run.mjs\"",
-            "timeout": 20,
-            "environment": {
-              "PRISMANAGE_CONFIG_PATH": "${CLAUDE_PROJECT_DIR}/.claude/hooks/config.json",
-              "PRISMANAGE_HOOKS_RULES_DIR": "${CLAUDE_PROJECT_DIR}/.claude/hooks/rules",
-              "PRISMANAGE_HOOKS_ACTIONS_DIR": "${CLAUDE_PROJECT_DIR}/.claude/hooks/actions",
-              "PRISMANAGE_HOOKS_CONDITIONS_DIR": "${CLAUDE_PROJECT_DIR}/.claude/hooks/conditions"
-            }
+            "timeout": 20
           }
         ]
       }
@@ -24,13 +18,7 @@
           {
             "type": "command",
             "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/entry-points/run.mjs\"",
-            "timeout": 15,
-            "environment": {
-              "PRISMANAGE_CONFIG_PATH": "${CLAUDE_PROJECT_DIR}/.claude/hooks/config.json",
-              "PRISMANAGE_HOOKS_RULES_DIR": "${CLAUDE_PROJECT_DIR}/.claude/hooks/rules",
-              "PRISMANAGE_HOOKS_ACTIONS_DIR": "${CLAUDE_PROJECT_DIR}/.claude/hooks/actions",
-              "PRISMANAGE_HOOKS_CONDITIONS_DIR": "${CLAUDE_PROJECT_DIR}/.claude/hooks/conditions"
-            }
+            "timeout": 15
           }
         ]
       },
@@ -52,13 +40,7 @@
           {
             "type": "command",
             "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/entry-points/run.mjs\"",
-            "timeout": 10,
-            "environment": {
-              "PRISMANAGE_CONFIG_PATH": "${CLAUDE_PROJECT_DIR}/.claude/hooks/config.json",
-              "PRISMANAGE_HOOKS_RULES_DIR": "${CLAUDE_PROJECT_DIR}/.claude/hooks/rules",
-              "PRISMANAGE_HOOKS_ACTIONS_DIR": "${CLAUDE_PROJECT_DIR}/.claude/hooks/actions",
-              "PRISMANAGE_HOOKS_CONDITIONS_DIR": "${CLAUDE_PROJECT_DIR}/.claude/hooks/conditions"
-            }
+            "timeout": 10
           }
         ]
       }
@@ -69,13 +51,7 @@
           {
             "type": "command",
             "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/entry-points/run.mjs\"",
-            "timeout": 10,
-            "environment": {
-              "PRISMANAGE_CONFIG_PATH": "${CLAUDE_PROJECT_DIR}/.claude/hooks/config.json",
-              "PRISMANAGE_HOOKS_RULES_DIR": "${CLAUDE_PROJECT_DIR}/.claude/hooks/rules",
-              "PRISMANAGE_HOOKS_ACTIONS_DIR": "${CLAUDE_PROJECT_DIR}/.claude/hooks/actions",
-              "PRISMANAGE_HOOKS_CONDITIONS_DIR": "${CLAUDE_PROJECT_DIR}/.claude/hooks/conditions"
-            }
+            "timeout": 10
           }
         ]
       }
