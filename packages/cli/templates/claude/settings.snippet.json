@@ -5,17 +5,14 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/session-guard.mjs\"",
-            "timeout": 20
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/session-rehydrate.mjs\"",
-            "timeout": 25
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/entry-points/run.mjs\"",
+            "timeout": 20,
+            "environment": {
+              "PRISMANAGE_CONFIG_PATH": "${CLAUDE_PROJECT_DIR}/.claude/hooks/config.json",
+              "PRISMANAGE_HOOKS_RULES_DIR": "${CLAUDE_PROJECT_DIR}/.claude/hooks/rules",
+              "PRISMANAGE_HOOKS_ACTIONS_DIR": "${CLAUDE_PROJECT_DIR}/.claude/hooks/actions",
+              "PRISMANAGE_HOOKS_CONDITIONS_DIR": "${CLAUDE_PROJECT_DIR}/.claude/hooks/conditions"
+            }
           }
         ]
       }
@@ -26,28 +23,14 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/pretool-guard.mjs\"",
-            "timeout": 15
-          }
-        ]
-      },
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/pretool-prismanage-lock.mjs\"",
-            "timeout": 10
-          }
-        ]
-      },
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/pretool-package-manager.mjs\"",
-            "timeout": 10
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/entry-points/run.mjs\"",
+            "timeout": 15,
+            "environment": {
+              "PRISMANAGE_CONFIG_PATH": "${CLAUDE_PROJECT_DIR}/.claude/hooks/config.json",
+              "PRISMANAGE_HOOKS_RULES_DIR": "${CLAUDE_PROJECT_DIR}/.claude/hooks/rules",
+              "PRISMANAGE_HOOKS_ACTIONS_DIR": "${CLAUDE_PROJECT_DIR}/.claude/hooks/actions",
+              "PRISMANAGE_HOOKS_CONDITIONS_DIR": "${CLAUDE_PROJECT_DIR}/.claude/hooks/conditions"
+            }
           }
         ]
       },
@@ -68,8 +51,14 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/posttool-clear-hint.mjs\"",
-            "timeout": 10
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/entry-points/run.mjs\"",
+            "timeout": 10,
+            "environment": {
+              "PRISMANAGE_CONFIG_PATH": "${CLAUDE_PROJECT_DIR}/.claude/hooks/config.json",
+              "PRISMANAGE_HOOKS_RULES_DIR": "${CLAUDE_PROJECT_DIR}/.claude/hooks/rules",
+              "PRISMANAGE_HOOKS_ACTIONS_DIR": "${CLAUDE_PROJECT_DIR}/.claude/hooks/actions",
+              "PRISMANAGE_HOOKS_CONDITIONS_DIR": "${CLAUDE_PROJECT_DIR}/.claude/hooks/conditions"
+            }
           }
         ]
       }
@@ -79,8 +68,14 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/stop-guard.mjs\"",
-            "timeout": 10
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/entry-points/run.mjs\"",
+            "timeout": 10,
+            "environment": {
+              "PRISMANAGE_CONFIG_PATH": "${CLAUDE_PROJECT_DIR}/.claude/hooks/config.json",
+              "PRISMANAGE_HOOKS_RULES_DIR": "${CLAUDE_PROJECT_DIR}/.claude/hooks/rules",
+              "PRISMANAGE_HOOKS_ACTIONS_DIR": "${CLAUDE_PROJECT_DIR}/.claude/hooks/actions",
+              "PRISMANAGE_HOOKS_CONDITIONS_DIR": "${CLAUDE_PROJECT_DIR}/.claude/hooks/conditions"
+            }
           }
         ]
       }
