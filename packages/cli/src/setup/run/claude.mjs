@@ -48,6 +48,8 @@ import {
 } from '#lib/models';
 import { provisionVsCodeProfiles } from '../../lib/vscode-profiles.mjs';
 import { provisionTimezone } from '#lib/timezone';
+import { renderPersonas } from '../lib/personas-renderer.mjs';
+import { _clearCache as _clearPersonasCache } from '#lib/personas-loader';
 
 const TEMPLATES_DIR = nodePath.join(PACKAGE_ROOT, 'templates', 'claude');
 const SETTINGS_SNIPPET = 'settings.snippet.json';
@@ -237,12 +239,34 @@ export default {
       }
     }
 
-    const files = listFiles(TEMPLATES_DIR).filter(f => f !== SETTINGS_SNIPPET);
-    const created = [];
-    const skipped = [];
+    // Personas: fonte da verdade em templates/claude/personas/ (F3).
+    // O renderer resolve extends, aplica tokens/cor/model e grava em .claude/agents/.
+    const personasDir = nodePath.join(TEMPLATES_DIR, 'personas');
+    const agentsOutDir = nodePath.join(paths.root, '.claude', 'agents');
+    const personasResult = await renderPersonas({
+      personasDir,
+      outputDir: agentsOutDir,
+      subs,
+      cfg,
+      dryRun,
+      overwrite,
+    });
+    _clearPersonasCache();
+
+    // agents/ (congelado na F3, removido na F5): NÃO copiar mais.
+    // personas/: delegado ao renderPersonas() acima.
+    const files = listFiles(TEMPLATES_DIR).filter(f =>
+      f !== SETTINGS_SNIPPET &&
+      !f.startsWith('agents/') &&
+      !f.startsWith('personas/'),
+    );
+    const created = [...personasResult.created];
+    const skipped = [...personasResult.skipped];
     const stale = []; // recursos versionados (agents) instalados fora de data vs o template
     const colorDrift = []; // agents instalados com color ≠ roster (AP-008)
     const driftModel = []; // agents instalados com model ≠ agents.personas.<role>.model (MP-002)
+    colorDrift.push(...(personasResult.colorDrift || []));
+    driftModel.push(...(personasResult.driftModel || []));
 
     for (const rel of files) {
       const dst = nodePath.join(paths.root, '.claude', rel);
@@ -374,6 +398,31 @@ export default {
       tzMsg = `fuso: falha ao provisionar (${e.message})`;
     }
 
+    // Falhas de persona (ex.: {{AGENT_COLOR}} sem roster) bloqueiam o provisionamento
+    if (personasResult.errors.length > 0) {
+      const first = personasResult.errors[0];
+      return {
+        ok: false,
+        message: `persona ${first.persona}: ${first.message}`,
+        fix_hint: 'adicione o agent ao ROSTER (lib/roster.mjs) com a cor esperada, ou remova o token do template',
+        details: personasResult.errors.map(e => `persona ${e.persona}: ${e.message}`),
+        steps: [],
+        open_questions: [],
+      };
+    }
+
+    // Falhas de persona (ex.: {{AGENT_COLOR}} sem roster) bloqueiam o provisionamento
+    if (personasResult.errors.length > 0) {
+      const first = personasResult.errors[0];
+      return {
+        ok: false,
+        message: `persona ${first.persona}: ${first.message}`,
+        fix_hint: 'adicione o agent ao ROSTER (lib/roster.mjs) com a cor esperada, ou remova o token do template',
+        details: personasResult.errors.map(e => `persona ${e.persona}: ${e.message}`),
+        steps: [],
+        open_questions: [],
+      };
+    }
     const prefix = dryRun ? '[dry-run] ' : '';
     if (!dryRun) log.info(`Recursos Claude provisionados em ${nodePath.join(paths.root, '.claude')}`);
 
