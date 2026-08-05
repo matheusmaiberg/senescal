@@ -9,6 +9,11 @@
 > invariante **fail-open**: um hook com bug nunca pode bloquear trabalho
 > legítimo — só nega quando há sinais explícitos de violação.
 >
+> **Arquitetura modular (pós-PR #400):** a engine é **config-driven** — um
+> `config.json` declara as rules habilitadas, cada rule é um arquivo isolado em
+> `rules/` que compõe `conditions/` (predicados) e `actions/` (decisões).
+> Adicionar uma regra nova não exige tocar na engine nem no entry-point.
+>
 > **Replicação:** as seções `[MOLDE]` são reutilizáveis por outros repos que
 > adotarem a convenção. As `[ESPECÍFICO]` descrevem o prismanage — outros
 > repos as reescrevem com os próprios hooks/caminhos.
@@ -86,26 +91,28 @@ exceder, o harness mata o processo e segue (fail-open por timeout).
 de bloqueio exige **sinais explícitos** de violação; qualquer erro no caminho
 de decisão degrada para "permite" silencioso.
 
-### Como garantir
+### Como garantir (3 camadas)
 
-Todo hook segue este protocolo:
+**Camada 1 — Entry-point (`entry-points/run.mjs`):**
 
 ```javascript
-function main() {
-  try {
-    const input = JSON.parse(fs.readFileSync(0, 'utf8'));
-    // ... decisão ...
-    if (violacao) deny(reason);
-  } catch {
-    // fail-open: bug no guard nunca bloqueia trabalho legítimo.
-  }
-  process.exit(0);
+try {
+  await run([event]);
+} catch {
+  // fail-open: engine quebrou → permite
 }
+process.exit(0);
 ```
 
-Regras:
+**Camada 2 — Engine (`engine/runner.mjs`):** cada rule roda dentro de
+`try/catch` próprio; regra quebrada é pulada, não propaga.
 
-1. **`try/catch` externo** engole qualquer erro — `exit(0)` sempre.
+**Camada 3 — Rule:** cada `matches`/`execute` deve ser puro e defensivo.
+Condições externas (spawns, leituras de arquivo) usam fail-open interno.
+
+### Regras
+
+1. **`try/catch` em 3 níveis** engole qualquer erro — `exit(0)` sempre.
 2. **`deny()` só com sinais explícitos** — árvore suja + comando risky,
    persona errada + comando sensível, manager proibido. Nunca heurística.
 3. **Timeout do harness** — se o hook trava, o Claude Code segue (fail-open
@@ -113,133 +120,191 @@ Regras:
 4. **Degrade gracioso de spawns** — `prismanage agent check session --json`
    falhou? `null` → permite. Sem fetch, sem bloqueio.
 
-Exceção: `session-guard` avisa 1x na sessão quando o próprio `prismanage` não
-está no PATH (senão vira "hook fantasma" — carregado, nunca falha, nunca
-avisa). Mesmo assim, não bloqueia.
-
 ---
 
-## 5. Hooks canônicos `[ESPECÍFICO — prismanage]`
+## 5. Arquitetura modular `[ESPECÍFICO — prismanage]`
 
-Tabela de todos os hooks provisionados:
+> Introduzida no PR #400 (`refactor/issue-hooks-modular`), substituindo os
+> hooks monolíticos (`pretool-guard.mjs`, `session-guard.mjs`, etc.) por um
+> engine config-driven com rules compostas.
 
-| Hook | Evento | Matcher | Responsabilidade |
-|---|---|---|---|
-| `session-guard.mjs` | SessionStart | — | Anti-colisão multi-sessão + identidade (persona) + inbox do mailbox + scopes do `gh` |
-| `session-rehydrate.mjs` | SessionStart | — | Re-injeta estado após `/clear`/`/compact` (branch, roster, fila global) + anuncia recursos novos em `.claude/` |
-| `pretool-guard.mjs` | PreToolUse | Bash | 3 gates: persona em comandos sensíveis, árvore suja + sync, iniciar trabalho em branch protegida |
-| `pretool-prismanage-lock.mjs` | PreToolUse | Bash | Trava 5 verbos cru (`pr create`, `pr merge`, `issue create`, `push`, `worktree add`) + log determinístico em `.prismanage/git-gh-cru.log` |
-| `pretool-package-manager.mjs` | PreToolUse | Bash | Bloqueia npm/yarn/bun/npx (repo usa pnpm); exceções: `-g`, `publish`, `npm view` |
-| `posttool-clear-hint.mjs` | PostToolUse | Bash | Após `sync done` bem-sucedido, sugere `/clear` (fronteira de contexto) |
-| `stop-guard.mjs` | SessionEnd | — | Remove sessão do registry de personas (libera para round-robin) |
+### 5.1 Diretórios
 
-**Lib interna** (compartilhada entre hooks):
-
-| Arquivo | Responsabilidade |
-|---|---|
-| `hooks/lib/command-verbs.mjs` | Tokenizador ciente de aspas/heredoc; `parseCommand()`, `maskQuotes()`, `commandSegments()`, `invokesPrismanage()`, `observesRawGitGh()` |
-| `hooks/lib/sensitive-commands.mjs` | Tabela comando-sensível × persona-exigida; `decideSensitiveCommand()` |
-
----
-
-## 6. Detalhes dos principais `[ESPECÍFICO — prismanage]`
-
-### 6.1 `session-guard.mjs` (SessionStart)
-
-Roda **uma vez por sessão**. Responsabilidades:
-
-1. **Identidade** — registra a sessão no registry de personas
-   (`.prismanage/sessions.json`, round-robin sobre `agents.personas` do
-   config), injeta a persona no contexto e seta o título da tab via escape
-   OSC 0.
-2. **Inbox** — lê o mailbox do spoke (`.prismanage/agent-comms/<role>-inbox.md`)
-   e injeta mensagens pendentes (últimas 5) no contexto.
-3. **Anti-colisão** — chama `prismanage agent check session --json` **com
-   fetch** (a verificação cara cabe aqui, fora do hot-path por-comando) e
-   avisa se o dir principal está em risco.
-4. **Scopes do gh** — detecta escopos faltando no token e avisa.
-
-```javascript
-// Exemplo: registro de identidade (trecho real)
-const identity = registerIdentity(String(input.session_id || ''), String(input.cwd || ''));
-if (identity && identity.persona) {
-  const p = identity.persona;
-  setTerminalTitle(p.name + ' (' + provider + ')');
-  process.stdout.write(
-    '🪪 [prismanage] Identidade desta sessão: ' + p.name +
-    ' (role ' + p.role + ', provider ' + provider + ').\n'
-  );
-  injectMailbox(p.role);
-}
+```
+.claude/hooks/
+├── entry-points/
+│   └── run.mjs                 # Entry universal (evento via argv)
+├── engine/
+│   ├── runner.mjs              # Dispatch: stdin → rules → JSON output
+│   └── config-loader.mjs       # Carrega config + overrides
+├── config.json                 # Declaração de rules (enabled, priority, params)
+├── rules/                      # Cada rule é um arquivo isolado
+│   ├── persona-guard.mjs
+│   ├── prismanage-lock.mjs
+│   ├── package-manager.mjs
+│   ├── dirty-tree.mjs
+│   ├── protected-branch.mjs
+│   ├── clear-hint.mjs
+│   ├── gh-scopes.mjs
+│   ├── session-identity.mjs
+│   ├── session-rehydrate.mjs
+│   └── session-cleanup.mjs
+├── conditions/                 # Predicados puros reutilizáveis
+│   ├── command-matches.mjs
+│   ├── git-state.mjs
+│   ├── session-identity.mjs
+│   ├── session-state.mjs
+│   └── work-pending.mjs
+├── actions/                    # Ações puras (decisões)
+│   ├── deny.mjs
+│   ├── hint.mjs
+│   ├── log.mjs
+│   └── terminal-title.mjs
+└── lib/                        # Helpers compartilhados
+    ├── command-verbs.mjs
+    └── sensitive-commands.mjs
 ```
 
-**Contraparte de saída**: `stop-guard.mjs` (SessionEnd) remove a sessão e
-libera a persona.
+### 5.2 Engine (`engine/runner.mjs`)
 
-### 6.2 `pretool-guard.mjs` (PreToolUse)
+Responsabilidade ÚNICA:
 
-Três gates independentes, em ordem:
+1. Lê stdin (payload do Claude Code)
+2. Carrega config + regras habilitadas para o evento
+3. Executa regras em ordem de prioridade (maior primeiro)
+4. Devolve o output JSON da primeira regra que produzir resultado (first-match)
+5. Se nenhuma regra casar → silencioso (exit 0, sem output)
 
-**Gate 0 — Persona em comandos sensíveis** (TG-05, AC-023..026):
-bloqueia `prismanage github sync done`, `agent sync finish/merge`, `gh pr merge`
-quando a persona da sessão ≠ `orquestrador`. Resolve via registry local (sem
-rede). Fail-open: persona desconhecida → permite.
+**Output modes:**
 
-```javascript
-const hit = decideSensitiveCommand(cmd);
-if (hit) {
-  const persona = resolveSessionPersona(String(input.session_id || ''));
-  if (persona && persona !== hit.requiredPersona) {
-    deny(`prismanage: ação '${hit.command}' só para persona '${hit.requiredPersona}'. ...`);
+- **`first-match`** (default para PreToolUse/PostToolUse): primeira rule que
+  produce output NON-NULL ganha. Deny prioritário por construção (prioridades
+  altas).
+- **`combine`** (SessionStart/SessionEnd): múltiplas rules podem produzir
+  hints; o engine concatena os `additionalContext` numa única mensagem.
+
+**Cache:** `loadRules` é cacheado por 30s (TTL module-level) — evita re-importar
+e re-parsear os arquivos a cada PreToolUse.
+
+### 5.3 Config (`config.json`)
+
+Declaração central das rules. Cada rule tem:
+
+- `enabled` — liga/desliga (kill-switch)
+- `priority` — ordem de execução (maior roda primeiro)
+- Parâmetros específicos (ex.: `allowed`, `exceptions`, `branches`)
+
+```json
+{
+  "version": 1,
+  "defaults": { "failOpen": true, "timeout": 15000 },
+  "rules": {
+    "prismanage-lock": {
+      "enabled": true,
+      "priority": 100,
+      "message": "Fluxo travado no prismanage: ..."
+    },
+    "package-manager": {
+      "enabled": true,
+      "priority": 90,
+      "allowed": ["pnpm"],
+      "exceptions": ["-g", "--global", "publish"],
+      "readOnlyPrefixes": ["view", "info", "ping"]
+    }
   }
 }
 ```
 
-**Gate 1 — Árvore suja + sync/reescrita**: bloqueia `git stash/pull/merge/rebase/
-checkout/switch/reset --hard` quando o dir principal está SUJO. Sinais:
-`res.signals.dirty === true` e `res.signals.isMain === true`.
+**Overrides por máquina:** `.prismanage/hooks-overrides.json` (fora do git) é
+mergeado por cima do config canônico — útil para ajustes locais sem tocar no
+arquivo commitado. Fonte: `engine/config-loader.mjs` → `mergeConfigs()`.
 
-**Gate 2 — Iniciar trabalho isolado**: bloqueia `git checkout -b`, `switch -c`,
-`git commit` no dir principal quando ele está em branch protegida, atrás da
-integração, ou não detached no topo. Redireciona para `prismanage agent sync
-start`.
+### 5.4 Contrato de uma rule
 
-**Precisão (#163):** usa o tokenizador compartilhado (`parseCommand()`).
-Literais em mensagem de commit nunca viram verbo (aspas mascaradas). Regra
-do alvo `-C`: `git -C <path>` cujo alvo resolve FORA do cwd é ignorado
-(operação age noutra árvore, cujo dono é outro agente).
-
-### 6.3 `pretool-prismanage-lock.mjs` (PreToolUse)
-
-Trava 5 verbos crus de publicação e redireciona para o prismanage:
-
-| Verbo cru | Redirecionamento |
-|---|---|
-| `gh pr create` | `prismanage github sync pr <substring>` |
-| `gh pr merge` | `prismanage github sync done` |
-| `gh issue create` | `prismanage github make issue …` |
-| `git push` | `prismanage github sync push` |
-| `git worktree add` | `prismanage agent sync start <issue>` |
-
-Cobre também `gh api` (REST e GraphQL) que atinge os mesmos endpoints
-(mutations `createPullRequest`, `mergePullRequest`, `createIssue`).
-
-**Log determinístico (#189):** todo git/gh cru observado (bloqueado ou
-permitido) é appendado em `.prismanage/git-gh-cru.log` — formato
-`<ts> | <blocked|allowed> | <comando>`. Isolado do deny/allow (erro no log
-nunca vira decisão).
+Toda rule em `rules/<name>.mjs` deve exportar:
 
 ```javascript
-// Trecho real: log best-effort isolado da decisão
-logCruObservation(cmd, !!hit);  // ← nunca lança, nunca altera o hit
-if (!hit) process.exit(0);
+export const meta = {
+  name: '<nome>',                   // bate com a chave em config.json
+  events: ['PreToolUse'],           // eventos que a rule suporta
+  priority: 100,                    // maior = roda primeiro
+  outputMode: 'first-match',        // opcional; default 'first-match'
+};
+
+export function matches(input, ctx) { /* ... */ return true/false; }
+export function execute(input, ctx) { /* ... */ return object/null; }
 ```
+
+**`ctx`** é `{ ...config, rule: ruleConfig, cwd }` — a rule recebe o config
+global + seu próprio bloco de config + o cwd do payload.
+
+**Pure functions:** `matches` e `execute` devem ser o mais puros possível —
+facilita testes e reasoning. Side-effects (log, spawn) ficam no `execute` e
+são best-effort (fail-open interno).
+
+### 5.5 Conditions (predicados reutilizáveis)
+
+| Arquivo | Responsabilidade |
+|---|---|
+| `command-matches.mjs` | Tokenização, detecção de comandos (`isPrismanageInvocation`, `parseCommand`, `isGitSubcommand`, `isGhSubcommand`, `shortFlagChars`, `isGitTargetingOtherTree`) |
+| `git-state.mjs` | Estado git local (`currentBranch`, `mainWorktreePath`, etc.) |
+| `session-state.mjs` | Estado da sessão via `prismanage agent check session` (`checkSessionFast`, `checkSessionFull`, `isMainWorktree`, `isDirty`, `isOnProtected`, `isBehind`) |
+| `session-identity.mjs` | Identidade da sessão (`resolveSessionPersona`) |
+| `work-pending.mjs` | Trabalho pendente (`hasPendingWork` — PRs abertos + branches ahead) |
+
+**Cache de `checkSessionFast`:** TTL 5s module-level — evita spawn duplicado
+quando dirty-tree e protected-branch disparam no mesmo PreToolUse.
+
+### 5.6 Actions (decisões puras)
+
+| Arquivo | Output |
+|---|---|
+| `deny.mjs` | `{ permissionDecision: 'deny', permissionDecisionReason }` (PreToolUse) |
+| `hint.mjs` | `{ additionalContext }` (SessionStart/PostToolUse) |
+| `log.mjs` | Append best-effort em arquivo (ex.: `.prismanage/git-gh-cru.log`) |
+| `terminal-title.mjs` | Escape OSC 0 (título da tab) |
+
+Actions são puras e isoladas — `log.mjs` em particular engole qualquer erro
+para não transformar um deny em allow acidental.
+
+---
+
+## 6. Rules canônicas `[ESPECÍFICO — prismanage]`
+
+Tabela das rules atuais, ordenadas por prioridade:
+
+| Rule | Evento | Priority | Responsabilidade |
+|---|---|---|---|
+| `persona-guard` | PreToolUse | 200 | Bloqueia comandos sensíveis (sync done, agent finish/merge, gh pr merge) quando persona ≠ orquestrador |
+| `prismanage-lock` | PreToolUse | 100 | Trava 5 verbos cru (`pr create`, `pr merge`, `issue create`, `push`, `worktree add`) + log determinístico |
+| `package-manager` | PreToolUse | 90 | Bloqueia npm/yarn/bun/npx (repo usa pnpm); exceções: `-g`, `publish`, `npm view` |
+| `dirty-tree` | PreToolUse | 80 | Bloqueia sync/reescrita (stash/pull/merge/rebase/checkout/switch) em árvore suja no dir principal |
+| `protected-branch` | PreToolUse | 70 | Bloqueia início de trabalho (commit, checkout -b, switch -c) em branch protegida / behind / não detached |
+| `clear-hint` | PostToolUse | 50 | Após `sync done` bem-sucedido, sugere `/clear` (fronteira de contexto) |
+| `session-rehydrate` | SessionStart | 30 | Re-injeta estado após `/clear`/`/compact` (branch, roster, fila global) + anuncia recursos novos |
+| `session-identity` | SessionStart | 20 | Registra identidade da sessão no registry de personas |
+| `session-cleanup` | SessionEnd | 10 | Remove sessão do registry (libera persona) |
+| `gh-scopes` | SessionStart | 10 | Avisa scopes faltando no `gh auth` |
+
+### Prioridades — convenção
+
+- **200+** — gates de autoridade (persona, identidade)
+- **100–199** — denies de fluxo (lock, invariantes repo)
+- **70–99** — denies de estado (árvore, branch)
+- **30–69** — hints de contexto (rehydrate, nudges)
+- **1–29** — setup/cleanup (identity, scopes, stats)
+
+### Regra do alvo `-C`
+
+`git -C <path>` cujo alvo resolve FORA do cwd é ignorado pelas rules de
+estado (dirty-tree, protected-branch) — a operação age em outra árvore, cujo
+dono é outro agente. Implementado em `isGitTargetingOtherTree()` (condition).
 
 ---
 
 ## 7. Lib interna `[ESPECÍFICO — prismanage]`
 
-### 7.1 `hooks/lib/command-verbs.mjs`
+### 7.1 `lib/command-verbs.mjs`
 
 Tokenizador compartilhado entre todos os hooks. Resolve o problema de falsos
 positivos: literal entre aspas (`git commit -m "gh pr merge"`) nunca dispara
@@ -255,16 +320,17 @@ porque aspas são mascaradas ANTES de segmentar.
 | `invokesPrismanage(cmd)` | string cru | `boolean` — detecta `prismanage`, `node …/prismanage.mjs`, `pnpm exec/dlx prismanage` |
 | `observesRawGitGh(cmd)` | string cru | `boolean` — detecta `git` ou `gh` real (fora de aspas) |
 | `isPrismanageInvocation(cmd, req, opts)` | string + args | `boolean` — detecta `prismanage <args>` real (sem `--help`/`--dry-run`) |
+| `nextWordAfterSub(seg)` | segmento | token após o subcomando (ex.: `add` em `git worktree add`) |
 
 **Heredocs:** `heredocSpans(cmd)` detecta `<<EOF`, `<<-EOF`, `<<'EOF'`,
 `<<"EOF"`, `<<\EOF` e mascara o corpo (heredocs empilhados suportados).
 Sem fechamento → mascara até o fim (conservador).
 
 **Regra do alvo `-C`:** `segmentVerb()` captura `gitDirTarget` de `-C <path>`
-e `--git-dir=<path>`. O `pretool-guard` usa isso para ignorar gates quando o
-alvo resolve fora do cwd (operação em outra árvore).
+e `--git-dir=<path>`. Rules de estado usam isso para ignorar gates quando o
+alvo resolve fora do cwd.
 
-### 7.2 `hooks/lib/sensitive-commands.mjs`
+### 7.2 `lib/sensitive-commands.mjs`
 
 Tabela canônica de comandos sensíveis × persona-exigida:
 
@@ -275,6 +341,8 @@ export const RULES_PERSONA = {
   agentSyncMerge:  { command: 'prismanage agent sync merge',  requiredPersona: 'orquestrador' },
   ghPrMerge:       { command: 'gh pr merge',                  requiredPersona: 'orquestrador' },
 };
+
+export const NON_EXEC_FLAGS = ['--help', '-h', '--dry-run'];
 ```
 
 `decideSensitiveCommand(cmd)` devolve a regra casada ou `null`. Usa o
@@ -298,13 +366,13 @@ Hooks e plugins `when:` são coisas diferentes, embora ambos sejam gatilhos:
 |---|---|---|
 | **Quem dispara** | Harness do Claude Code (eventos de sessão) | CLI `prismanage` (comandos manuais ou automáticos) |
 | **Onde vivem** | `.claude/hooks/` (provisionados) | `src/<domain>/<action>/<subcommand>.mjs` |
-| **Formato** | Script `.mjs` isolado (zero deps) | Plugin com `export default { run(ctx) }` |
+| **Formato** | Rules modulares (engine config-driven) | Plugin com `export default { run(ctx) }` |
 | **Gatilhos** | `SessionStart`, `PreToolUse`, `PostToolUse`, `SessionEnd` | `['manual']`, `['pre-commit']`, `['pre-push']`, `['post-build']` |
 | **Efeito** | Bloqueio/injeção de contexto no harness | Check/validation no pipeline do CLI |
 
-**Integração:** hooks podem **invocar** plugins `when:` via `prismanage`.
-Exemplo: `session-guard.mjs` chama `prismanage agent check session --json`,
-que por sua vez roda plugins internos. O plugin é read-only; o hook decide
+**Integração:** rules podem **invocar** plugins `when:` via `prismanage`.
+Exemplo: `session-rehydrate` chama `prismanage github check context --json`,
+que por sua vez roda plugins internos. O plugin é read-only; a rule decide
 bloquear ou não.
 
 **Gatilhos automáticos:** plugins com `when: ['pre-commit']`, `when: ['pre-push']`
@@ -314,103 +382,99 @@ Claude Code → hooks `.claude/hooks/`.
 
 ---
 
-## 9. Como adicionar um hook novo `[MOLDE]`
+## 9. Como adicionar uma rule nova `[MOLDE]`
 
-Passo a passo para adicionar um hook ao sistema:
+Passo a passo para adicionar uma rule ao sistema modular:
 
-### 9.1 Crie o template
+### 9.1 Crie o arquivo da rule
 
-Crie o arquivo em `packages/cli/templates/claude/hooks/<nome>.mjs`:
+Crie `packages/cli/templates/claude/hooks/rules/<nome>.mjs`:
 
 ```javascript
-#!/usr/bin/env node
 /**
- * <nome>.mjs — Hook <Evento> (matcher: <Matcher>).
+ * rules/<nome>.mjs — <Evento> (priority: <N>).
  *
  * Responsabilidade: ...
- * Fail-open: qualquer erro -> exit 0 silencioso.
  */
 
-import fs from 'node:fs';
-import { pathToFileURL } from 'node:url';
+import { deny } from '../actions/deny.mjs';
+// ou: import { hint } from '../actions/hint.mjs';
+// import { isPrismanageInvocation } from '../conditions/command-matches.mjs';
 
-function main() {
-  try {
-    const raw = fs.readFileSync(0, 'utf8');
-    const input = raw ? JSON.parse(raw) : {};
-    if (input.tool_name !== 'Bash') process.exit(0);
+export const meta = {
+  name: '<nome>',
+  events: ['PreToolUse'],  // ou SessionStart/PostToolUse/SessionEnd
+  priority: 100,           // maior = roda primeiro
+};
 
-    const cmd = String(input.tool_input?.command || '');
-    // ... decisão pura ...
-    if (violacao) {
-      process.stdout.write(JSON.stringify({
-        hookSpecificOutput: {
-          hookEventName: 'PreToolUse',  // ou SessionStart/PostToolUse/SessionEnd
-          permissionDecision: 'deny',
-          permissionDecisionReason: 'motivo',
-        },
-      }));
-    }
-  } catch {
-    // fail-open
-  }
-  process.exit(0);
+export function matches(input, { rule }) {
+  if (input.tool_name !== 'Bash') return false;
+  const cmd = String(input.tool_input?.command || '');
+  // ... predicado puro ...
+  return true;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main();
+export function execute(input, { rule }) {
+  const cmd = String(input.tool_input?.command || '');
+  // ... decisão pura ...
+  return deny('mensagem específica');
 }
 ```
 
-**Regras do template:**
+**Regras da rule:**
 
-1. **Zero deps externas** — hooks rodam sem `node_modules`. Use só Node
-   built-ins (`fs`, `path`, `child_process`, `url`).
-2. **Lib compartilhada** — se precisa tokenizar, importe de `./lib/command-verbs.mjs`.
-3. **Faça funções puras exportáveis** — facilita testes unitários. O bloco
-   `if (isMain)` garante que o import não rode side-effects.
-4. **Fail-open** — `try/catch` externo + `exit(0)` sempre.
+1. **`meta` obrigatório** — `name` bate com a chave em `config.json`, `events`
+   é array de eventos suportados.
+2. **Pure functions** — `matches` e `execute` devem ser o mais puros possível.
+3. **Reutilize conditions** — se precisa tokenizar, importe de
+   `conditions/command-matches.mjs`. Não reimplemente.
+4. **Reutilize actions** — `deny()`, `hint()`, `log()` são as decisões canônicas.
+5. **Fail-open interno** — qualquer spawn/leitura deve degradar pra `null`/`false`.
 
-### 9.2 Registre no snippet
+### 9.2 Registre no config
 
-Edite `packages/cli/templates/claude/settings.snippet.json`:
+Edite `packages/cli/templates/claude/hooks/config.json`:
 
 ```json
 {
-  "hooks": {
-    "PreToolUse": [
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/<nome>.mjs\"",
-            "timeout": 10
-          }
-        ]
-      }
-    ]
+  "rules": {
+    "<nome>": {
+      "enabled": true,
+      "priority": 100,
+      "message": "mensagem customizada (opcional)"
+    }
   }
 }
 ```
 
+**O entry-point NÃO precisa de mudança** — o engine descobre rules
+automaticamente por file-system routing (todo `.mjs` em `rules/` com `meta`
+válido é candidate).
+
 ### 9.3 Re-provisione
 
-Rode `prismanage setup run claude --overwrite` para copiar o hook novo e
-mergeiar o snippet no `settings.json` dos projetos que usam o prismanage.
+Rode `prismanage setup run claude --overwrite` para copiar a rule nova e o
+config atualizado para os projetos que usam o prismanage.
 
 ### 9.4 Teste
 
-Crie `packages/cli/test/<nome>.test.mjs` importando as funções puras:
+Crie `packages/cli/test/hooks-<nome>.test.mjs` importando as funções puras:
 
 ```javascript
-import { decide } from '../templates/claude/hooks/<nome>.mjs';
+import { decide } from '../templates/claude/hooks/rules/<nome>.mjs';
+import assert from 'node:assert';
+import { test } from 'node:test';
 
-assert.deepStrictEqual(decide('comando-permitido'), null);
-assert.deepStrictEqual(decide('comando-bloqueado'), { use: '...' });
+test('permite comando legítimo', () => {
+  assert.strictEqual(decide('comando-permitido'), null);
+});
+
+test('bloqueia comando arriscado', () => {
+  assert.deepStrictEqual(decide('comando-bloqueado'), { use: '...' });
+});
 ```
 
-Rode com `node --test packages/cli/test/<nome>.test.mjs`.
+Rode com `cd packages/cli && node --test test/hooks-<nome>.test.mjs`.
 
 ---
 
@@ -418,23 +482,25 @@ Rode com `node --test packages/cli/test/<nome>.test.mjs`.
 
 Para adaptar o sistema de hooks a outro repositório:
 
-1. **Crie `templates/claude/hooks/`** com os hooks específicos do seu repo.
-   Siga o protocolo: stdin JSON, decisão pura, `exit(0)` sempre.
-2. **Crie `templates/claude/settings.snippet.json`** registrando os hooks
-   nos eventos apropriados.
-3. **Implemente o plugin de provisionamento** (equivalente a
-   `setup/run/claude.mjs`) — copia templates, mergeia snippet, substitui
-   tokens.
-4. **Mantenha fail-open** como invariante — hooks nunca bloqueiam por bug
+1. **Crie a estrutura modular:** `entry-points/`, `engine/`, `rules/`,
+   `conditions/`, `actions/`, `lib/`.
+2. **Implemente o engine** (runner + config-loader) — é agnóstico ao domínio.
+3. **Escreva as rules** específicas do seu repo em `rules/`, cada uma
+   seguindo o contrato (`meta`, `matches`, `execute`).
+4. **Declare no config** (`config.json`) — enable/disable/priority/params.
+5. **Mantenha fail-open** como invariante — rules nunca bloqueiam por bug
    próprio.
-5. **Use lib compartilhada** se precisar tokenizar comandos shell (aspas,
-   heredocs, separadores). Não reimplemente regex sobre o comando cru.
+6. **Use conditions/actions reutilizáveis** — não reimplemente tokenização
+   ou decisões em cada rule.
 
 **Fonte canônica do prismanage:**
+
 - Templates: `packages/cli/templates/claude/hooks/`
+- Engine: `packages/cli/templates/claude/hooks/engine/`
+- Config: `packages/cli/templates/claude/hooks/config.json`
+- Entry-point: `packages/cli/templates/claude/hooks/entry-points/run.mjs`
 - Snippet: `packages/cli/templates/claude/settings.snippet.json`
 - Provisionamento: `packages/cli/src/setup/run/claude.mjs`
-- Lib interna: `packages/cli/templates/claude/hooks/lib/`
 
 ---
 
@@ -442,11 +508,12 @@ Para adaptar o sistema de hooks a outro repositório:
 
 Para adaptar este documento a outro repositório:
 
-1. **Substitua os hooks específicos** na seção 5 (tabela) e seção 6 (detalhes)
-   pelos hooks do seu repo.
+1. **Substitua as rules específicas** na seção 6 (tabela) pelas rules do seu repo.
 2. **Mantenha a estrutura** das seções `[MOLDE]` — elas descrevem o padrão
-   reutilizável (registry, eventos, fail-open, como adicionar).
-3. **A seção 7 (lib interna) é específica** — se você reimplementar o
-   tokenizador, documente as funções aqui.
-4. **A seção 8 (relação com plugins `when:`)** vale para qualquer repo que
+   reutilizável (arquitetura modular, fail-open, como adicionar).
+3. **A seção 5 (arquitetura modular)** é quase toda reaproveitável — o engine
+   é agnóstico ao domínio; só as rules são específicas.
+4. **A seção 7 (lib interna)** é específica se você reimplementar o
+   tokenizador; caso contrário, copie os paths e contratos.
+5. **A seção 8 (relação com plugins `when:`)** vale para qualquer repo que
    tenha ambos os mecanismos (hooks do harness + plugins do CLI).
