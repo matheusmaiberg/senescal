@@ -17,18 +17,8 @@
 
 import { existsSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { listRegisteredRepos, getStaleRepos, registerRepo } from '../lib/repos-registry.mjs';
-import { PACKAGE_ROOT } from '../../_engine/root.mjs';
-import { readFileSync } from 'node:fs';
-import nodePath from 'node:path';
+import { listRegisteredRepos, getStaleRepos, registerRepo, getCurrentVersion } from '../lib/repos-registry.mjs';
 
-function getCurrentVersion() {
-  try {
-    return JSON.parse(readFileSync(nodePath.join(PACKAGE_ROOT, 'package.json'), 'utf8')).version;
-  } catch {
-    return null;
-  }
-}
 
 function runSetupClaude(repoPath, dryRun) {
   const args = ['setup', 'run', 'claude', '--overwrite'];

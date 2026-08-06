@@ -17,6 +17,7 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync, renameSync } from 'node:fs';
 import nodePath from 'node:path';
 import { homedir } from 'node:os';
+import { PACKAGE_ROOT } from '../../_engine/root.mjs';
 
 /**
  * Resolve o diretório do registry.
@@ -118,4 +119,16 @@ export function getStaleRepos(currentVersion) {
  */
 export function reposRegistryPath() {
   return resolveRegistryFile();
+}
+
+/**
+ * Retorna a versão atual do prismanage (lê package.json do PACKAGE_ROOT).
+ * @returns {string|null}
+ */
+export function getCurrentVersion() {
+  try {
+    return JSON.parse(readFileSync(nodePath.join(PACKAGE_ROOT, 'package.json'), 'utf8')).version;
+  } catch {
+    return null;
+  }
 }

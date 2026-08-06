@@ -14,15 +14,8 @@ import { existsSync } from 'node:fs';
 import nodePath from 'node:path';
 import { readFileSync } from 'node:fs';
 import { PACKAGE_ROOT } from '../../_engine/root.mjs';
-import { listRegisteredRepos, reposRegistryPath } from '../lib/repos-registry.mjs';
+import { listRegisteredRepos, reposRegistryPath, getCurrentVersion } from '../lib/repos-registry.mjs';
 
-function getCurrentVersion() {
-  try {
-    return JSON.parse(readFileSync(nodePath.join(PACKAGE_ROOT, 'package.json'), 'utf8')).version;
-  } catch {
-    return null;
-  }
-}
 
 export default {
   name: 'setup-check-repos',
@@ -82,9 +75,7 @@ export default {
       if (isStale) {
         staleCount++;
         const line = `${repo.name.padEnd(50)} ${repo.prismanage_version.padEnd(12)} ⚠ desatualizado → ${currentVersion}`;
-        if (staleOnly || !staleOnly) {
-          details.push(line);
-        }
+        details.push(line);
       } else if (!staleOnly) {
         details.push(`${repo.name.padEnd(50)} ${repo.prismanage_version.padEnd(12)} ✓ atual`);
       }
