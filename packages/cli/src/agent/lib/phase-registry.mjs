@@ -158,11 +158,11 @@ export function suggestNextCommand(phase) {
     validate: 'prismanage github check playbook <N>',
     start: 'prismanage github sync start <N>',
     implement: 'implementador codifica (subagente)',
-    gates: 'tsc --noEmit && pnpm test && prisma validate',
-    commit: 'git add <arquivos> && git commit -m "..."',
-    push: 'prismanage github sync push',
-    pr: 'prismanage github sync pr "<substring>"',
-    review: 'pr-reviewer revisa diff',
+    gates: 'git add <arquivos> && git commit -m "..."', // após gates passar, próximo passo é commit
+    commit: 'prismanage github sync push',
+    push: 'prismanage github sync pr "<substring>"',
+    pr: 'pr-reviewer revisa diff',
+    review: 'prismanage github sync done "<substring>"',
   };
   return suggestions[phase] || 'N/A';
 }
@@ -196,4 +196,58 @@ export function getPrevPhase(currentPhase) {
  */
 export function isValidPhase(phase) {
   return PHASES.includes(phase);
+}
+
+// ── Worktrees ──────────────────────────────────────────────────────────────
+
+/**
+ * @typedef {Object} Worktree
+ * @property {string} id
+ * @property {string} path
+ * @property {string} branch
+ * @property {'active'|'merged'|'removed'} status
+ * @property {string|null} sessionId
+ * @property {string} baseBranch
+ * @property {string} createdAt
+ * @property {string|null} mergedAt
+ */
+
+/**
+ * @typedef {Object} WorktreesData
+ * @property {number} version
+ * @property {Object.<string, Worktree>} worktrees
+ */
+
+/**
+ * Lê worktrees.json do registry.
+ * @returns {WorktreesData}
+ */
+export function readWorktrees() {
+  const path = nodePath.join(REGISTRY_DIR, 'worktrees.json');
+  if (!existsSync(path)) {
+    return { version: 1, worktrees: {} };
+  }
+  const raw = readFileSync(path, 'utf8');
+  return JSON.parse(raw);
+}
+
+/**
+ * Escreve worktrees.json no registry (write atômico: tmp+rename).
+ * @param {WorktreesData} data
+ */
+export function writeWorktrees(data) {
+  mkdirSync(REGISTRY_DIR, { recursive: true });
+  const path = nodePath.join(REGISTRY_DIR, 'worktrees.json');
+  const tmp = `${path}.tmp`;
+  writeFileSync(tmp, JSON.stringify(data, null, 2) + '\n', 'utf8');
+  renameSync(tmp, path);
+}
+
+/**
+ * Lista todas as worktrees ativas.
+ * @returns {Worktree[]}
+ */
+export function listActiveWorktrees() {
+  const data = readWorktrees();
+  return Object.values(data.worktrees).filter(wt => wt.status === 'active');
 }
