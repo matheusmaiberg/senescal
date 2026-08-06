@@ -7,4 +7,4 @@
  * create). Zero deps: importável de qualquer camada sem custo.
  */
 
-export const VALID_ACTIONS = new Set(['check', 'make', 'sync', 'run', 'list', 'create', 'guard']);
+export const VALID_ACTIONS = new Set(['check', 'make', 'sync', 'run', 'list', 'create', 'guard', 'phase']);
