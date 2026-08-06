@@ -37,16 +37,7 @@ import { spawnSync } from 'node:child_process';
 import { PACKAGE_ROOT } from '../../_engine/root.mjs';
 import { generateClaudeIndices } from '../lib/claude-index.mjs';
 import { loadManageConfig } from '#lib/manage-config';
-import { mergeManagedEnv, toSettingsEnv } from '#lib/provider-env';
-import { resolveProvider } from '#lib/providers';
 import { getRosterEntry, findRoleByClaudeAgent } from '#lib/roster';
-import {
-  listProviders,
-  resolveDefaultProvider,
-  resolveRoleModel,
-  resolveSessionEnv,
-} from '#lib/models';
-import { provisionVsCodeProfiles } from '../../lib/vscode-profiles.mjs';
 import { provisionTimezone } from '#lib/timezone';
 import { renderPersonas } from '../lib/personas-renderer.mjs';
 import { _clearCache as _clearPersonasCache } from '#lib/personas-loader';
@@ -108,34 +99,6 @@ export function colorDriftOf(rel, installedContent) {
   return installed === expected ? null : `${rel} (${installed ?? 'sem cor'} → ${expected})`;
 }
 
-/** Model configurado (agents.personas.<role>.model) para o agent; null = sem pin.
- *  `resolveRoleModel` chama `resolveProvider` incondicionalmente (mesmo sem
- *  nenhum model explícito) — um `agents.defaultProvider` mal configurado não
- *  pode derrubar o loop de provisionamento inteiro por causa desta função
- *  opt-in; a validação fail-loud de provider já existe em outro caminho
- *  (`run()`, quando `defaultProvider !== 'anthropic'`). */
-export function modelPinFor(rel, cfg) {
-  const role = roleForAgentFile(rel);
-  if (!role) return null;
-  try { return resolveRoleModel(role, { config: cfg }).model; }
-  catch { return null; }
-}
-
-/** Insere `model: <modelId>` logo após a linha `color:`, preservando o
- *  terminador de linha original (CRLF nos templates reais); null/ausente =
- *  não mexe (sem pin). */
-export function applyModelLine(content, modelId) {
-  if (!modelId) return content;
-  return content.replace(/^(color:.*?)(\r?\n)/m, (_, line, eol) => `${line}${eol}model: ${modelId}${eol}`);
-}
-
-/** Divergência de model instalado × config esperada: "agents/x.md (atual → esperada)" ou null. */
-export function modelDriftOf(rel, installedContent, cfg) {
-  const expected = modelPinFor(rel, cfg);
-  const installed = installedContent.match(/^model:\s*(.+)$/m)?.[1]?.trim() ?? null;
-  return installed === expected ? null : `${rel} (${installed ?? 'sem pin'} → ${expected ?? 'sem pin'})`;
-}
-
 /** Todos os `command` de hook dentro de um bloco de evento (p/ dedupe). */
 function commandsOf(entry) {
   return (entry?.hooks || []).map(h => h.command).filter(Boolean);
@@ -182,7 +145,6 @@ export default {
     const { log, paths, args } = ctx;
     const dryRun = !!args.dryRun;
     const overwrite = args.flags?.overwrite === true;
-    const vscodeSetup = args.flags?.vscode === true;
 
     if (!fsSync.existsSync(TEMPLATES_DIR)) {
       return {
@@ -217,28 +179,6 @@ export default {
       );
     }
 
-    // -------------------------------------------------------------------------
-    // VS Code: perfis de terminal multi-provider (opt-in via --vscode)
-    // -------------------------------------------------------------------------
-    let vscodeMsg = null;
-    let vscodeProfilesAdded = [];
-    let vscodeBindingsAdded = [];
-    if (vscodeSetup) {
-      const providers = listProviders(cfg);
-      const providerIds = Object.keys(providers);
-      try {
-        const vscodeResult = provisionVsCodeProfiles(providerIds, { dryRun });
-        vscodeProfilesAdded = vscodeResult.profilesAdded;
-        vscodeBindingsAdded = vscodeResult.bindingsAdded;
-        vscodeMsg = dryRun
-          ? `VS Code: adicionaria ${vscodeProfilesAdded.length} perfis e ${vscodeBindingsAdded.length} atalhos`
-          : `VS Code: ${vscodeProfilesAdded.length} perfis e ${vscodeBindingsAdded.length} atalhos provisionados`;
-      } catch (e) {
-        warnings.push(`VS Code: não foi possível provisionar perfis — ${e.message}`);
-        vscodeMsg = `VS Code: falha ao provisionar (${e.message})`;
-      }
-    }
-
     // Personas: fonte da verdade em templates/claude/personas/ (F3).
     // O renderer resolve extends, aplica tokens/cor/model e grava em .claude/agents/.
     const personasDir = nodePath.join(TEMPLATES_DIR, 'personas');
@@ -264,9 +204,7 @@ export default {
     const skipped = [...personasResult.skipped];
     const stale = []; // recursos versionados (agents) instalados fora de data vs o template
     const colorDrift = []; // agents instalados com color ≠ roster (AP-008)
-    const driftModel = []; // agents instalados com model ≠ agents.personas.<role>.model (MP-002)
     colorDrift.push(...(personasResult.colorDrift || []));
-    driftModel.push(...(personasResult.driftModel || []));
 
     for (const rel of files) {
       const dst = nodePath.join(paths.root, '.claude', rel);
@@ -284,8 +222,6 @@ export default {
         }
         const drift = colorDriftOf(rel, installedContent);
         if (drift) colorDrift.push(drift);
-        const modelDrift = modelDriftOf(rel, installedContent, cfg);
-        if (modelDrift) driftModel.push(modelDrift);
         continue;
       }
       if (dryRun) { created.push(rel + (exists ? ' (sobrescreveria)' : '')); continue; }
@@ -300,7 +236,6 @@ export default {
           details: [], steps: [], open_questions: [],
         };
       }
-      content = applyModelLine(content, modelPinFor(rel, cfg));
       fsSync.mkdirSync(nodePath.dirname(dst), { recursive: true });
       fsSync.writeFileSync(dst, content, 'utf8');
       created.push(rel);
@@ -317,48 +252,14 @@ export default {
     }
     let { merged, added } = mergeSettings(target, snippet);
 
-    // Provider ativo (modo A): só mescla `env` quando o projeto optou por um
-    // provider não-oficial. Segredos nunca entram (toSettingsEnv). Provider
-    // inválido bloqueia (fail-loud, mesma postura de `setup run providers`).
-    const defaultProvider = resolveDefaultProvider(cfg);
-    let envAdded = [];
-    let envRemoved = [];
-    if (defaultProvider !== 'anthropic') {
-      let providers;
-      try {
-        providers = listProviders(cfg);
-        resolveProvider(defaultProvider, providers); // throw se desconhecido
-      } catch (e) {
-        return {
-          ok: false,
-          message: `defaultProvider "${defaultProvider}" inválido: ${e.message}`,
-          fix_hint: 'ajuste agents.defaultProvider/agents.providers ou rode "prismanage agent check providers"',
-          details: [], steps: [], open_questions: [],
-        };
-      }
-      const snippetEnv = toSettingsEnv(resolveSessionEnv(defaultProvider, { config: cfg }));
-      const r = mergeManagedEnv(merged, snippetEnv, { overwrite });
-      merged = r.merged;
-      envAdded = r.set;
-      envRemoved = r.removed;
-    }
-
-    if (added.length === 0 && envAdded.length === 0 && envRemoved.length === 0) {
+    if (added.length === 0) {
       settingsMsg = 'settings.json: hooks do prismanage já presentes (nada a mesclar)';
     } else if (dryRun) {
-      const parts = [];
-      if (added.length) parts.push(`${added.length} hook(s) — ${added.map(a => a.event).join(', ')}`);
-      if (envAdded.length) parts.push(`env: ${envAdded.join(', ')}`);
-      if (envRemoved.length) parts.push(`env (remove stale): ${envRemoved.join(', ')}`);
-      settingsMsg = `settings.json: adicionaria ${parts.join(' + ')}`;
+      settingsMsg = `settings.json: adicionaria ${added.length} hook(s) — ${added.map(a => a.event).join(', ')}`;
     } else {
       fsSync.mkdirSync(nodePath.dirname(settingsPath), { recursive: true });
       fsSync.writeFileSync(settingsPath, JSON.stringify(merged, null, 2) + '\n', 'utf8');
-      const parts = [];
-      if (added.length) parts.push(`+${added.length} hook(s) do prismanage (${added.map(a => a.event).join(', ')})`);
-      if (envAdded.length) parts.push(`env provider "${defaultProvider}": ${envAdded.join(', ')}`);
-      if (envRemoved.length) parts.push(`env (remove stale): ${envRemoved.join(', ')}`);
-      settingsMsg = `settings.json: ${parts.join(' + ') || 'sem mudanças'}`;
+      settingsMsg = `settings.json: +${added.length} hook(s) do prismanage (${added.map(a => a.event).join(', ')})`;
     }
 
     // -------------------------------------------------------------------------
@@ -410,19 +311,6 @@ export default {
         open_questions: [],
       };
     }
-
-    // Falhas de persona (ex.: {{AGENT_COLOR}} sem roster) bloqueiam o provisionamento
-    if (personasResult.errors.length > 0) {
-      const first = personasResult.errors[0];
-      return {
-        ok: false,
-        message: `persona ${first.persona}: ${first.message}`,
-        fix_hint: 'adicione o agent ao ROSTER (lib/roster.mjs) com a cor esperada, ou remova o token do template',
-        details: personasResult.errors.map(e => `persona ${e.persona}: ${e.message}`),
-        steps: [],
-        open_questions: [],
-      };
-    }
     const prefix = dryRun ? '[dry-run] ' : '';
     if (!dryRun) log.info(`Recursos Claude provisionados em ${nodePath.join(paths.root, '.claude')}`);
 
@@ -434,18 +322,14 @@ export default {
         ? `${stale.length} agent(s) desatualizado(s) vs a versão ${subs.PRISMANAGE_VERSION} do CLI — rode com --overwrite para atualizar`
         : (colorDrift.length
           ? `${colorDrift.length} agent(s) com cor divergente do roster — rode com --overwrite para atualizar`
-          : (driftModel.length
-            ? `${driftModel.length} agent(s) com model divergente da config — rode com --overwrite para atualizar`
-            : (skipped.length && !overwrite ? 'use --overwrite para sobrescrever os pulados' : (warnings[0] || null)))),
+          : (skipped.length && !overwrite ? 'use --overwrite para sobrescrever os pulados' : (warnings[0] || null))),
       details: [
         ...(created.length ? [`criados: ${created.join(', ')}`] : []),
         ...(skipped.length ? [`pulados (já existem): ${skipped.join(', ')}`] : []),
         ...(stale.length ? [`⚠️ desatualizados (instalado ≠ template): ${stale.join(', ')}`] : []),
         ...(colorDrift.length ? [`⚠️ cor divergente do roster: ${colorDrift.join(', ')}`] : []),
-        ...(driftModel.length ? [`⚠️ model divergente da config: ${driftModel.join(', ')}`] : []),
         settingsMsg,
         indexMsg,
-        ...(vscodeMsg ? [vscodeMsg] : []),
         ...(tzMsg ? [tzMsg] : []),
         `substituições: REPO=${subs.REPO || '(vazio)'}`,
         'lembrete: os hooks invocam o comando `prismanage` via PATH — garanta o CLI instalado globalmente (pnpm add -g prismanage ou pnpm link --global)',
