@@ -54,5 +54,10 @@ worktrees/
 # Puro state local (path/branch da worktree que o VS Code abre); nunca versionado.
 .prismanage/ide-worktree.json
 
+# Registry consolidado (#436): sessões, worktrees, agents, milestones em runtime.
+# Estado local por máquina, sincronizado via comandos prismanage (não via git).
+# Schema versionado (version: 1) — módulos registry-*.mjs leem/escrevem.
+.prismanage/registry/
+
 # Secrets locais (nunca commitar)
 .env
