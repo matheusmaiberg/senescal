@@ -6,7 +6,7 @@ status: draft
 owner: "Matheus (orquestrador)"
 updated: "2026-08-05"
 created: "2026-08-05"
-branch: "i409-claude-router-proxy-inteligente"
+branch: "i429-decises-d-01d-04-aprovadas"
 prefix: "CR"
 issue: "409"
 milestone: "providers/f1"
@@ -21,7 +21,7 @@ tags: [spec, status]
 
 ## TL;DR
 
-Spec completa (8 arquivos) preenchida e pronta para revisão. PRD, EARS (57 requisitos), tasks (14 TGs), tests, decisions, context, runbook — tudo documentado. Aguardando aprovação para criar issues e iniciar implementação. Maior bloqueador: decisões D-01..D-04 (porta, framework, persistência, auto-start).
+Spec completa (8 arquivos) preenchida, aprovada e merged na master (PR #410). Decisões D-01..D-04 aprovadas (D-00 também). 15 sub-issues criadas (#411..#425) no milestone 28 (providers/f1), prontas pra implementação. Maior bloqueador atual: none — implementação pode começar no TG-00.
 
 ## Feito ✅
 
@@ -33,15 +33,16 @@ Spec completa (8 arquivos) preenchida e pronta para revisão. PRD, EARS (57 requ
 - [x] Decisions preenchido (4 decisões pendentes D-01..D-04)
 - [x] Context preenchido (arquivos-chave, padrão a espelhar, glossário, invariantes)
 - [x] Runbook preenchido (env vars, deploy, rollback, monitoramento, migração)
+- [x] Decisões D-01..D-04 aprovadas (porta 9191/9192, http nativo, JSON file, wrapper + docs)
+- [x] PR #410 merged na master (commit 946d720)
+- [x] Issue umbrella #409 criada (milestone 28 — providers/f1)
+- [x] 15 sub-issues (#411..#425) criadas via `github sync subtasks 409 --create`
 
 ## Em progresso 🔄
 
-- [~] Revisão da spec — Matheus (orquestrador) · aguardando leitura e aprovação
-- [~] Decisões D-01..D-04 — pendentes de discussão · bloqueiam início da implementação
+- [~] Implementação do TG-00 — Fundação (tipos, config, testes scaffold)
 
 ## Falta ⏳
-
-- [ ] Criar issues GitHub (1 umbrella + 14 sub-issues, uma por TG) — depende aprovação da spec
 - [ ] TG-00 — Fundação (tipos, config, testes scaffold) — additivo
 - [ ] TG-01 — Proxy HTTP básico — additivo
 - [ ] TG-02 — Streaming SSE nativo — additivo
@@ -60,7 +61,6 @@ Spec completa (8 arquivos) preenchida e pronta para revisão. PRD, EARS (57 requ
 
 ## Bloqueado 🚫
 
-- 🚫 Início da implementação — bloqueado por decisões D-01..D-04 (porta, framework, persistência, auto-start)
 - 🚫 TG-11..TG-13 (migração) — bloqueado por TG-10 (feature flag)
 
 ## Dependências
