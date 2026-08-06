@@ -42,7 +42,7 @@ import { isPrismanageInvocation, parseCommand } from './command-verbs.mjs';
 // executar (parseArgs os trata sempre como boolean — nunca viram valor de outra
 // flag); `--dry-run` não publica. Match EXATO por token — `--dry-run-predict-only`
 // (que contém a substring) corretamente NÃO exclui.
-const NON_EXEC_FLAGS = ['--help', '-h', '--dry-run'];
+export const NON_EXEC_FLAGS = ['--help', '-h', '--dry-run'];
 
 /**
  * Tabela canônica de comandos sensíveis × persona exigida.

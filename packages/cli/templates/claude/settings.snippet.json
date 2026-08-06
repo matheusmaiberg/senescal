@@ -5,17 +5,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/session-guard.mjs\"",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/entry-points/run.mjs\"",
             "timeout": 20
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/session-rehydrate.mjs\"",
-            "timeout": 25
           }
         ]
       }
@@ -26,28 +17,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/pretool-guard.mjs\"",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/entry-points/run.mjs\"",
             "timeout": 15
-          }
-        ]
-      },
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/pretool-prismanage-lock.mjs\"",
-            "timeout": 10
-          }
-        ]
-      },
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/pretool-package-manager.mjs\"",
-            "timeout": 10
           }
         ]
       },
@@ -68,7 +39,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/posttool-clear-hint.mjs\"",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/entry-points/run.mjs\"",
             "timeout": 10
           }
         ]
@@ -79,7 +50,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/stop-guard.mjs\"",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/entry-points/run.mjs\"",
             "timeout": 10
           }
         ]

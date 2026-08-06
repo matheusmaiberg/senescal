@@ -476,6 +476,156 @@ test('bloqueia comando arriscado', () => {
 
 Rode com `cd packages/cli && node --test test/hooks-<nome>.test.mjs`.
 
+### 9.5 Customização para multi-projetos `[MOLDE]`
+
+O sistema de hooks suporta customização por projeto consumidor sem fork do
+template. Dois mecanismos:
+
+**1. Overrides via `.prismanage/hooks-overrides.json` (gitignored)**
+
+O `config-loader.mjs` carrega overrides de `.prismanage/hooks-overrides.json`
+(não commitado) se existir. Este arquivo tem prioridade sobre `config.json`
+provisionado. Use para:
+
+- Desabilitar rules que não fazem sentido (ex.: `issue-state-check` em projeto
+  sem GitHub)
+- Mudar prioridades (ex.: dar prioridade maior a uma rule específica do projeto)
+- Ajustar parâmetros (ex.: lista de branches protegidas)
+
+Exemplo:
+
+```json
+// .prismanage/hooks-overrides.json (não commitado)
+{
+  "rules": {
+    "issue-state-check": { "enabled": false },
+    "protected-branch": { "branches": ["main", "production"] },
+    "prismanage-lock": { "priority": 150 }
+  }
+}
+```
+
+**2. Rules customizadas via `.claude/hooks/rules-custom/`**
+
+O runner carrega rules de múltiplos diretórios, em ordem:
+
+1. `.claude/hooks/rules-custom/` (prioridade alta, customizações do projeto)
+2. `.claude/hooks/rules/` (padrão, provisionado)
+
+Se uma rule com o mesmo `meta.name` existe em ambos, a de `rules-custom/`
+sobrescreve a de `rules/`. Se `rules-custom/` não existe, ignora silenciosamente
+(fail-open).
+
+Use `rules-custom/` para rules específicas do projeto que não devem ser
+sobrescritas no próximo `prismanage setup run claude --overwrite`. Exemplos:
+
+- Validar padrões de branch específicos do projeto
+- Bloquear comandos específicos do domínio (ex.: `rm -rf /data`)
+- Injetar contexto adicional (ex.: variáveis de ambiente do projeto)
+
+**Importante**: `rules-custom/` não é provisionado pelo `prismanage setup run claude`
+— é responsabilidade do projeto consumidor criar e manter.
+
+### 9.6 Como criar uma rule customizada `[MOLDE]`
+
+Uma rule é um arquivo `.mjs` que exporta `meta`, `matches()` e `execute()`.
+Contrato completo:
+
+```javascript
+// .claude/hooks/rules-custom/minha-rule.mjs
+
+/**
+ * meta: metadados da rule
+ * - name: nome único (usado no config.json para habilitar/desabilitar/mudar prioridade)
+ * - events: lista de eventos que a rule escuta (PreToolUse, PostToolUse, SessionStart, SessionEnd)
+ * - priority: prioridade (maior = roda primeiro). Convenção:
+ *   - 200+: autoridade (bloqueios críticos)
+ *   - 100-199: fluxo (redirecionamentos)
+ *   - 70-99: estado (contexto de sessão)
+ *   - 30-69: hints (sugestões)
+ *   - 1-29: setup (inicialização)
+ * - outputMode: 'first-match' (default, PreToolUse/PostToolUse) ou 'combine' (SessionStart/SessionEnd)
+ */
+export const meta = {
+  name: 'minha-rule',
+  events: ['PreToolUse'],
+  priority: 100,
+  outputMode: 'first-match',
+};
+
+/**
+ * matches: decide se a rule deve rodar para este input.
+ * @param {object} input — payload do Claude Code (tool_name, tool_input, etc.)
+ * @param {object} ctx — contexto (config, cwd, rule)
+ * @returns {boolean} — true se a rule deve rodar
+ */
+export function matches(input, ctx) {
+  if (input.tool_name !== 'Bash') return false;
+  const cmd = String(input.tool_input?.command || '');
+  return cmd.includes('meu-comando');
+}
+
+/**
+ * execute: produz o output JSON (deny, hint, additionalContext, etc.)
+ * @param {object} input — payload do Claude Code
+ * @param {object} ctx — contexto (config, cwd, rule)
+ * @returns {object|null} — output JSON para stdout, ou null para permitir
+ */
+export function execute(input, ctx) {
+  const cmd = String(input.tool_input?.command || '');
+
+  // Lógica de decisão
+  if (cmd.includes('--force')) {
+    return deny('meu-hook: --force não é permitido neste projeto');
+  }
+
+  return null; // permite
+}
+```
+
+**Exemplo completo**: rule que bloqueia `git push --force` em branches específicas:
+
+```javascript
+// .claude/hooks/rules-custom/no-force-push.mjs
+import { parseCommand } from '../conditions/command-matches.mjs';
+import { deny } from '../actions/deny.mjs';
+
+export const meta = {
+  name: 'no-force-push',
+  events: ['PreToolUse'],
+  priority: 170, // alta — segurança
+};
+
+export function matches(input) {
+  if (input.tool_name !== 'Bash') return false;
+  const cmd = String(input.tool_input?.command || '');
+  return cmd.includes('git push') && cmd.includes('--force');
+}
+
+export function execute(input, { cwd }) {
+  // Verifica branch atual (exemplo simplificado)
+  const branch = /* ... lógica para obter branch ... */;
+  const protectedBranches = ['main', 'production', 'release/*'];
+
+  if (protectedBranches.some(b => branch === b || branch.startsWith(b.replace('*', '')))) {
+    return deny(`no-force-push: --force não é permitido em ${branch}`);
+  }
+
+  return null; // permite em outras branches
+}
+```
+
+**Fail-open**: qualquer erro em `matches()` ou `execute()` é engolido pelo runner
+(try/catch). Se a rule quebrar, o hook permite (não bloqueia). Isso é intencional:
+melhor permitir do que travar o projeto inteiro.
+
+**Output modes**:
+
+- `first-match` (default): primeira rule que produz output NON-NULL ganha.
+  PreToolUse/PostToolUse usam esse modo (deny prioritário).
+- `combine`: todas as rules que produzem output são combinadas.
+  SessionStart/SessionEnd usam esse modo (múltiplas rules podem produzir hints).
+
 ---
 
 ## 10. Como isso se replica `[MOLDE]`
