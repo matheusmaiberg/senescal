@@ -211,3 +211,45 @@ test('resolveProviders integra user-local + config + bundled', () => {
   assert.ok(result.zai, 'zai presente');
   assert.ok(result.qwen, 'qwen presente');
 });
+
+test('loadUserProviders via FsPort mock (zero toque em disco) — desacoplamento §2.4', () => {
+  clearProviderCache();
+  // Adapter mock: fs em memória, sem tocar no filesystem real.
+  // Prova que loadUserProviders depende do contrato FsPort, não de node:fs direto.
+  // Normaliza paths (backslash no Windows, slash no POSIX) para comparação.
+  const normalize = (p) => p.replace(/\\/g, '/');
+  const fakeFiles = {
+    '/fake/.prismanage/providers/mock.toml': [
+      'protocol = "anthropic"',
+      'baseUrl = "https://mock.example.com"',
+      'apiKeyEnv = "MOCK_KEY"',
+      'contextWindow = 100000',
+      '[models]',
+      'opus = "mock-opus"',
+      'sonnet = "mock-sonnet"',
+      'haiku = "mock-haiku"',
+      'default = "mock-default"',
+    ].join('\n'),
+  };
+  /** @type {import('../src/lib/providers-toml.mjs').FsPort} */
+  const mockFs = {
+    existsSync: (p) => {
+      const n = normalize(p);
+      return n === '/fake/.prismanage/providers' || n === '/fake/.prismanage';
+    },
+    readdirSync: (p) => (normalize(p) === '/fake/.prismanage/providers' ? ['mock.toml'] : []),
+    readFileSync: (p) => {
+      const key = normalize(p);
+      if (key in fakeFiles) return fakeFiles[key];
+      throw new Error(`ENOENT: ${p}`);
+    },
+  };
+
+  const result = loadUserProviders({ home: '/fake', force: true, fs: mockFs });
+  assert.ok(result.mock, 'provider mock carregado via FsPort');
+  assert.equal(result.mock.apiKeyEnv, 'MOCK_KEY');
+  assert.equal(result.mock.baseUrl, 'https://mock.example.com');
+  assert.equal(result.mock.contextWindow, 100000);
+  assert.equal(result.mock.models.default, 'mock-default');
+  assert.equal(result.mock.protocol, 'anthropic');
+});
