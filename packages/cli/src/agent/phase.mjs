@@ -27,38 +27,9 @@ import {
   getNextPhase,
   isValidPhase,
   PHASES,
+  getCurrentSessionId,
+  suggestNextCommand,
 } from './lib/phase-registry.mjs';
-
-/**
- * Resolve o sessionId atual (path do working dir).
- * @returns {string}
- */
-function getCurrentSessionId() {
-  return process.cwd().replace(/\\/g, '\\').toLowerCase();
-}
-
-/**
- * Mapeia fase para próximo comando sugerido.
- * @param {string} phase
- * @returns {string}
- */
-function suggestNextCommand(phase) {
-  const suggestions = {
-    discover: 'prismanage github check context',
-    context: 'prismanage github check queue',
-    create: 'prismanage github make issue --title "..." --body-file ...',
-    validate: 'prismanage github check playbook <N>',
-    start: 'prismanage github sync start <N>',
-    implement: 'implementador codifica (subagente)',
-    gates: 'tsc --noEmit && pnpm test && prisma validate',
-    commit: 'git add <arquivos> && git commit -m "..."',
-    push: 'prismanage github sync push',
-    pr: 'prismanage github sync pr "<substring>"',
-    review: 'pr-reviewer revisa diff',
-    done: 'prismanage github sync done "<substring>"',
-  };
-  return suggestions[phase] || 'N/A';
-}
 
 /**
  * Meta-comando: mostra fase atual da sessão.

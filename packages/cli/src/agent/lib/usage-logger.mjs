@@ -11,7 +11,7 @@
  *   logLegacyUsage('agent sync start', args);
  */
 
-import { appendFileSync, mkdirSync, existsSync } from 'node:fs';
+import { appendFileSync, mkdirSync, existsSync, readFileSync } from 'node:fs';
 import nodePath from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -52,7 +52,6 @@ export function analyzeUsage() {
     return {};
   }
 
-  const { readFileSync } = require('node:fs');
   const content = readFileSync(USAGE_LOG, 'utf8');
   const lines = content.trim().split('\n').filter(Boolean);
 
@@ -63,7 +62,7 @@ export function analyzeUsage() {
     if (!command) continue;
 
     if (!stats[command]) {
-      stats[command] = { count: 0, lastUsed: null };
+      stats[command] = { count: 0, lastUsed: null, firstUsed: timestamp };
     }
 
     stats[command].count++;
@@ -83,18 +82,10 @@ export function isCandidateForDeprecation(command) {
   const stats = analyzeUsage();
   const cmdStats = stats[command];
 
-  if (!cmdStats) return false;
+  if (!cmdStats || !cmdStats.firstUsed) return false;
 
   // Verifica se passou 60 dias desde o primeiro uso
-  const { readFileSync } = require('node:fs');
-  const content = readFileSync(USAGE_LOG, 'utf8');
-  const lines = content.trim().split('\n').filter(Boolean);
-
-  const firstUsage = lines.find(l => l.includes(command));
-  if (!firstUsage) return false;
-
-  const firstTimestamp = firstUsage.split(' | ')[0].trim();
-  const firstDate = new Date(firstTimestamp);
+  const firstDate = new Date(cmdStats.firstUsed);
   const now = new Date();
   const daysSinceFirst = (now - firstDate) / (1000 * 60 * 60 * 24);
 

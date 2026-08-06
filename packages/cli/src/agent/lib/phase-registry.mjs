@@ -119,6 +119,7 @@ export function listSessions() {
 
 /**
  * Enum de fases válidas (ordem importa).
+ * Nota: "done" NÃO é fase — é estado final (quando review = approve + sync done).
  */
 export const PHASES = [
   'discover',
@@ -132,8 +133,39 @@ export const PHASES = [
   'push',
   'pr',
   'review',
-  'done',
 ];
+
+/**
+ * Resolve o sessionId atual (path do working dir normalizado).
+ * Função compartilhada para evitar duplicação entre phase.mjs e registry-helper.mjs.
+ * @returns {string}
+ */
+export function getCurrentSessionId() {
+  return process.cwd().replace(/\\/g, '/').toLowerCase();
+}
+
+/**
+ * Mapeia fase para próximo comando sugerido.
+ * Função compartilhada para evitar duplicação entre phase.mjs e registry-helper.mjs.
+ * @param {string} phase
+ * @returns {string}
+ */
+export function suggestNextCommand(phase) {
+  const suggestions = {
+    discover: 'prismanage github check context',
+    context: 'prismanage github check queue',
+    create: 'prismanage github make issue --title "..." --body-file ...',
+    validate: 'prismanage github check playbook <N>',
+    start: 'prismanage github sync start <N>',
+    implement: 'implementador codifica (subagente)',
+    gates: 'tsc --noEmit && pnpm test && prisma validate',
+    commit: 'git add <arquivos> && git commit -m "..."',
+    push: 'prismanage github sync push',
+    pr: 'prismanage github sync pr "<substring>"',
+    review: 'pr-reviewer revisa diff',
+  };
+  return suggestions[phase] || 'N/A';
+}
 
 /**
  * Retorna a próxima fase dado a fase atual.

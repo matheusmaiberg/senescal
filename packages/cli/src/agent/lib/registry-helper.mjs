@@ -14,39 +14,30 @@
 import { readFileSync, existsSync } from 'node:fs';
 import nodePath from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { getCurrentSessionId, suggestNextCommand } from './phase-registry.mjs';
 
 const __dirname = nodePath.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = nodePath.resolve(__dirname, '../../../../..');
 const REGISTRY_DIR = nodePath.join(REPO_ROOT, '.prismanage', 'registry');
 
+// Re-exporta para conveniência dos hooks
+export { suggestNextCommand };
+
 /**
- * Lê sessions.json do registry (lazy, com cache).
+ * Lê sessions.json do registry (sem cache — cada hook invocation é processo separado).
  * @returns {Object} sessions data
  */
-let cachedSessions = null;
-function readSessionsCached() {
-  if (cachedSessions) return cachedSessions;
-
+function readSessions() {
   const path = nodePath.join(REGISTRY_DIR, 'sessions.json');
   if (!existsSync(path)) {
-    cachedSessions = { version: 1, sessions: {} };
-    return cachedSessions;
+    return { version: 1, sessions: {} };
   }
 
   try {
-    cachedSessions = JSON.parse(readFileSync(path, 'utf8'));
+    return JSON.parse(readFileSync(path, 'utf8'));
   } catch {
-    cachedSessions = { version: 1, sessions: {} };
+    return { version: 1, sessions: {} };
   }
-  return cachedSessions;
-}
-
-/**
- * Resolve o sessionId atual (path do working dir).
- * @returns {string}
- */
-function getCurrentSessionId() {
-  return process.cwd().replace(/\\/g, '/').toLowerCase();
 }
 
 /**
@@ -54,7 +45,7 @@ function getCurrentSessionId() {
  * @returns {string|null}
  */
 export function getCurrentPhase() {
-  const data = readSessionsCached();
+  const data = readSessions();
   const sessionId = getCurrentSessionId();
   const session = data.sessions[sessionId];
   return session ? session.phase : null;
@@ -65,33 +56,10 @@ export function getCurrentPhase() {
  * @returns {string|null}
  */
 export function getCurrentSessionType() {
-  const data = readSessionsCached();
+  const data = readSessions();
   const sessionId = getCurrentSessionId();
   const session = data.sessions[sessionId];
   return session ? session.type : null;
-}
-
-/**
- * Mapeia fase para próximo comando sugerido.
- * @param {string} phase
- * @returns {string}
- */
-export function suggestNextCommand(phase) {
-  const suggestions = {
-    discover: 'prismanage github check context',
-    context: 'prismanage github check queue',
-    create: 'prismanage github make issue --title "..." --body-file ...',
-    validate: 'prismanage github check playbook <N>',
-    start: 'prismanage github sync start <N>',
-    implement: 'implementador codifica (subagente)',
-    gates: 'tsc --noEmit && pnpm test && prisma validate',
-    commit: 'git add <arquivos> && git commit -m "..."',
-    push: 'prismanage github sync push',
-    pr: 'prismanage github sync pr "<substring>"',
-    review: 'pr-reviewer revisa diff',
-    done: 'prismanage github sync done "<substring>"',
-  };
-  return suggestions[phase] || 'N/A';
 }
 
 /**
@@ -104,11 +72,4 @@ export function getContextualMessage() {
 
   const next = suggestNextCommand(phase);
   return `Você está na fase "${phase}". Próximo comando sugerido: ${next}`;
-}
-
-/**
- * Limpa o cache (útil para testes).
- */
-export function clearCache() {
-  cachedSessions = null;
 }
