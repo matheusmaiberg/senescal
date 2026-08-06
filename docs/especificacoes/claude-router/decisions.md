@@ -14,8 +14,8 @@ tags: [spec, decisions]
 ## D-01 — Porta default do router
 - **Data:** 2026-08-05
 - **Tipo:** técnica
-- **Status:** pendente 💬
-- **Decisão:** <a definir>
+- **Status:** aceita ✅
+- **Decisão:** Porta **9191** para o router (proxy) e **9192** para o dashboard de métricas.
 - **Contexto / porquê:** O router precisa escutar em uma porta local. Qual porta usar? Opções: 9191 (sugestão inicial), 8080 (comum), 3000 (comum em dev).
 - **Alternativas rejeitadas:**
   - 8080 — muito comum, pode conflitar com outros serviços
@@ -28,8 +28,8 @@ tags: [spec, decisions]
 ## D-02 — Framework HTTP
 - **Data:** 2026-08-05
 - **Tipo:** técnica
-- **Status:** pendente 💬
-- **Decisão:** <a definir>
+- **Status:** aceita ✅
+- **Decisão:** **http nativo** do Node.js (zero dependências) para a Fase 1.
 - **Contexto / porquê:** Qual framework HTTP usar para o router? Opções: http nativo (Node.js), Express, Fastify, Koa.
 - **Alternativas:**
   - **http nativo** — zero dependências, máximo controle, mais verboso. Bom para proxy simples.
@@ -43,8 +43,8 @@ tags: [spec, decisions]
 ## D-03 — Persistência de métricas
 - **Data:** 2026-08-05
 - **Tipo:** técnica
-- **Status:** pendente 💬
-- **Decisão:** <a definir>
+- **Status:** aceita ✅
+- **Decisão:** **JSON file** em `~/.claude/router/metrics.json`, persistindo a cada 60s (best-effort).
 - **Contexto / porquê:** Como persistir métricas entre restarts do router? Opções: JSON file, SQLite, in-memory (sem persistência).
 - **Alternativas:**
   - **JSON file** — simples, legível, zero deps. Bom para Fase 1.
@@ -57,8 +57,8 @@ tags: [spec, decisions]
 ## D-04 — Auto-start do router
 - **Data:** 2026-08-05
 - **Tipo:** técnica
-- **Status:** pendente 💬
-- **Decisão:** <a define>
+- **Status:** aceita ✅
+- **Decisão:** **Wrapper `claude`** (shell script que checa se o router está rodando e inicia se necessário) + documentação opcional de systemd/launchd para usuários avançados.
 - **Contexto / porquê:** Como garantir que o router está rodando quando Claude Code precisa? Opções: manual (usuário inicia), systemd (Linux), launchd (Mac), PM2 (cross-platform), auto-start no `claude` wrapper.
 - **Alternativas:**
   - **Manual** — usuário roda `claude-router start`. Simples, mas fácil de esquecer.
