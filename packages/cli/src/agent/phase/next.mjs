@@ -4,7 +4,7 @@
  * Comando: prismanage agent phase next
  */
 
-import { getSessionPhase, getNextPhase, setSessionPhase, suggestNextCommand, getCurrentSessionId } from '../lib/phase-registry.mjs';
+import { getSessionPhase, getNextPhase, setSessionPhase, isValidPhase, PHASES, suggestNextCommand, getCurrentSessionId } from '../lib/phase-registry.mjs';
 
 export default {
   name: 'agent-phase-next',
@@ -16,18 +16,35 @@ export default {
     const phase = getSessionPhase(sessionId);
 
     if (!phase) {
-      console.log('Nenhuma fase ativa. Use `prismanage agent phase discover` para iniciar.');
-      return;
+      return {
+        ok: true,
+        message: 'Nenhuma fase ativa',
+        details: ['Use `prismanage agent phase discover` para iniciar'],
+      };
     }
 
     const nextPhase = getNextPhase(phase);
     if (!nextPhase) {
-      console.log(`Já está na última fase (${phase}). Sessão completa.`);
-      return;
+      if (!isValidPhase(phase)) {
+        return {
+          ok: false,
+          message: `Fase inválida: ${phase}`,
+          details: [`Fases válidas: ${PHASES.join(', ')}`],
+          fix_hint: 'Use `prismanage agent phase <fase>` para definir uma fase válida',
+        };
+      }
+      return {
+        ok: true,
+        message: `Já está na última fase (${phase})`,
+        details: ['Sessão completa. Merge e finalize com `prismanage github sync done`.'],
+      };
     }
 
     setSessionPhase(sessionId, nextPhase);
-    console.log(`Fase avançada: ${phase} → ${nextPhase}`);
-    console.log(`Próximo comando sugerido: ${suggestNextCommand(nextPhase)}`);
+    return {
+      ok: true,
+      message: `Fase avançada: ${phase} → ${nextPhase}`,
+      details: [`Próximo comando sugerido: ${suggestNextCommand(nextPhase)}`],
+    };
   },
 };

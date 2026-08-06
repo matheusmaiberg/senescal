@@ -4,7 +4,7 @@
  * Comando: prismanage agent phase current
  */
 
-import { getSessionPhase, PHASES, suggestNextCommand, getCurrentSessionId } from '../lib/phase-registry.mjs';
+import { getSessionPhase, PHASES, isValidPhase, suggestNextCommand, getCurrentSessionId } from '../lib/phase-registry.mjs';
 
 export default {
   name: 'agent-phase-current',
@@ -16,14 +16,29 @@ export default {
     const phase = getSessionPhase(sessionId);
 
     if (!phase) {
-      console.log('Nenhuma fase ativa. Use `prismanage agent phase discover` para iniciar.');
-      return;
+      return {
+        ok: true,
+        message: 'Nenhuma fase ativa',
+        details: ['Use `prismanage agent phase discover` para iniciar'],
+      };
     }
 
     const idx = PHASES.indexOf(phase);
+    if (idx === -1) {
+      return {
+        ok: false,
+        message: `Fase inválida no registry: ${phase}`,
+        details: [`Fases válidas: ${PHASES.join(', ')}`],
+        fix_hint: 'Use `prismanage agent phase <fase>` para definir uma fase válida',
+      };
+    }
+
     const total = PHASES.length;
 
-    console.log(`Fase atual: ${phase} (${idx + 1}/${total})`);
-    console.log(`Próximo comando sugerido: ${suggestNextCommand(phase)}`);
+    return {
+      ok: true,
+      message: `Fase atual: ${phase} (${idx + 1}/${total})`,
+      details: [`Próximo comando sugerido: ${suggestNextCommand(phase)}`],
+    };
   },
 };
