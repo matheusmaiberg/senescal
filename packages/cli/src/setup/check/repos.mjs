@@ -11,9 +11,6 @@
  */
 
 import { existsSync } from 'node:fs';
-import nodePath from 'node:path';
-import { readFileSync } from 'node:fs';
-import { PACKAGE_ROOT } from '../../_engine/root.mjs';
 import { listRegisteredRepos, reposRegistryPath, getCurrentVersion } from '../lib/repos-registry.mjs';
 
 
