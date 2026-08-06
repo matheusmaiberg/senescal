@@ -29,7 +29,15 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { loadConfig } from './config-loader.mjs';
 
 const HOOKS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const RULES_DIR = path.join(HOOKS_DIR, 'rules');
+
+// Suporta múltiplos diretórios de rules: rules-custom/ (prioridade alta, customizações
+// do projeto) → rules/ (padrão, provisionado). Se rules-custom/ não existe, ignora
+// silenciosamente (fail-open). Se uma rule com o mesmo name existe em ambos, a de
+// rules-custom sobrescreve a de rules/.
+const RULES_DIRS = [
+  path.join(HOOKS_DIR, 'rules-custom'), // customizações do projeto (não commitado)
+  path.join(HOOKS_DIR, 'rules'),        // padrão (provisionado)
+];
 
 // Cache module-level de loadRules (TTL 30s). Rules são estáticas em runtime;
 // o cache evita re-importar e re-parsear os arquivos a cada PreToolUse.
@@ -37,7 +45,7 @@ let _rulesCache = new Map(); // key → { rules, ts }
 const CACHE_TTL = 30_000;
 
 /**
- * Descobre e carrega todas as regras do diretório rules/. Cada arquivo .mjs
+ * Descobre e carrega todas as regras dos diretórios RULES_DIRS. Cada arquivo .mjs
  * que exporta `meta` com `events` é considerado uma regra. Fail-open por regra:
  * arquivo quebrado é pulado sem afetar as outras.
  *
@@ -56,31 +64,40 @@ async function loadRules(events, config) {
   }
 
   const rules = [];
-  let files;
-  try {
-    files = fs.readdirSync(RULES_DIR).filter(f => f.endsWith('.mjs'));
-  } catch {
-    return rules; // diretório ausente → nenhuma regra
-  }
+  const seenNames = new Set(); // dedup por name: rules-custom sobrescreve rules
 
-  for (const file of files) {
+  for (const dir of RULES_DIRS) {
+    let files;
     try {
-      const mod = await import(pathToFileURL(path.join(RULES_DIR, file)).href);
-      if (!mod.meta?.name || !Array.isArray(mod.meta.events)) continue;
-      // Interseção: a regra declara eventos? Este evento está na lista?
-      if (!mod.meta.events.some(e => events.includes(e))) continue;
-      // Config habilita?
-      const ruleConfig = config.rules?.[mod.meta.name];
-      if (ruleConfig?.enabled === false) continue;
-      if (typeof mod.matches !== 'function' || typeof mod.execute !== 'function') continue;
-      rules.push({
-        meta: mod.meta,
-        matches: mod.matches,
-        execute: mod.execute,
-        config: ruleConfig || {},
-      });
+      files = fs.readdirSync(dir).filter(f => f.endsWith('.mjs'));
     } catch {
-      // fail-open: regra quebrada não bloqueia as outras
+      continue; // diretório ausente → ignora (fail-open)
+    }
+
+    for (const file of files) {
+      try {
+        const mod = await import(pathToFileURL(path.join(dir, file)).href);
+        if (!mod.meta?.name || !Array.isArray(mod.meta.events)) continue;
+        // Interseção: a regra declara eventos? Este evento está na lista?
+        if (!mod.meta.events.some(e => events.includes(e))) continue;
+        // Config habilita?
+        const ruleConfig = config.rules?.[mod.meta.name];
+        if (ruleConfig?.enabled === false) continue;
+        if (typeof mod.matches !== 'function' || typeof mod.execute !== 'function') continue;
+
+        // Dedup por name: se já vimos uma rule com esse name (de rules-custom), pula
+        if (seenNames.has(mod.meta.name)) continue;
+        seenNames.add(mod.meta.name);
+
+        rules.push({
+          meta: mod.meta,
+          matches: mod.matches,
+          execute: mod.execute,
+          config: ruleConfig || {},
+        });
+      } catch {
+        // fail-open: regra quebrada não bloqueia as outras
+      }
     }
   }
 
