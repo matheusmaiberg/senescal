@@ -1,10 +1,10 @@
 /**
- * agent/phase/review.mjs — Fase 11: revisão do PR.
+ * agent/phase/review.mjs — Fase 11: sinaliza que o PR está pronto para revisão.
  *
  * Comando: prismanage agent phase review
  *
- * Delega a revisão para o pr-reviewer (subagente) que analisa o diff.
- * Avança a fase de pr → review.
+ * Avança a fase de pr → review. A revisão real é delegada ao pr-reviewer (subagente)
+ * que deve ser invocado separadamente pelo orquestrador.
  */
 
 import { execSync } from 'node:child_process';
@@ -12,7 +12,7 @@ import { setSessionPhase, getSessionPhase, suggestNextCommand, getCurrentSession
 
 export default {
   name: 'agent-phase-review',
-  description: 'Fase 11 — revisão do PR (pr-reviewer analisa diff) e avança de pr → review',
+  description: 'Fase 11 — sinaliza PR pronto para revisão e avança de pr → review',
   when: ['manual'],
 
   async run() {
@@ -54,28 +54,17 @@ export default {
       };
     }
 
-    // Verifica se há reviews pendentes
-    let reviews;
-    try {
-      reviews = execSync(`gh pr view ${prNumber} --json reviews --jq '.reviews[] | select(.state=="PENDING")' 2>/dev/null || echo ""`, {
-        encoding: 'utf-8',
-        stdio: ['pipe', 'pipe', 'pipe'],
-      }).trim();
-    } catch (err) {
-      reviews = '';
-    }
-
     // Avança para a fase review
     setSessionPhase(sessionId, 'review');
 
     return {
       ok: true,
-      message: `Review solicitado para PR #${prNumber}`,
+      message: `Fase review iniciada para PR #${prNumber}`,
       details: [
         `PR: #${prNumber}`,
         '',
         'Próximos passos:',
-        '1. Aguarde o pr-reviewer analisar o diff',
+        '1. Orquestrador deve invocar pr-reviewer (subagente) para analisar o diff',
         '2. Se needs_fixes → aplique correções e volte para gates',
         '3. Se approve → prossiga para merge',
         '',

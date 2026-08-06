@@ -12,7 +12,7 @@ import { setSessionPhase, getSessionPhase, suggestNextCommand, getCurrentSession
 
 export default {
   name: 'agent-phase-commit',
-  description: 'Fase 8 — commit das mudanças (git add + git commit) e avança de gates → commit',
+  description: 'Fase 8 — valida mudanças e avança de gates → commit (agent executa git add/commit)',
   when: ['manual'],
 
   async run() {
@@ -59,14 +59,17 @@ export default {
       };
     }
 
+    // Avança para a fase commit
+    setSessionPhase(sessionId, 'commit');
+
     return {
       ok: true,
-      message: 'Pronto para commit',
+      message: 'Fase commit iniciada — mudanças detectadas',
       details: [
         'Mudanças detectadas:',
         status.trim(),
         '',
-        'Próximos passos:',
+        'Próximos passos (execute no shell):',
         '1. git add <arquivos> (stage específico, nunca git add -A)',
         '2. git commit -m "tipo(escopo): descrição"',
         '',

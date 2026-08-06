@@ -72,7 +72,7 @@ export default {
 
     let prOutput;
     try {
-      prOutput = execSync('prismanage github sync pr', {
+      prOutput = execSync(`prismanage github sync pr "${branch}"`, {
         encoding: 'utf-8',
         stdio: ['pipe', 'pipe', 'pipe'],
       });

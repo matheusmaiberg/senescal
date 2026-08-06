@@ -34,19 +34,15 @@ export default {
     // Verifica se há commits locais para push
     let ahead;
     try {
-      const output = execSync('git status -b --porcelain', {
+      // Tenta contar commits ahead do upstream
+      const logOutput = execSync('git log --oneline @{upstream}..HEAD 2>/dev/null || echo ""', {
         encoding: 'utf-8',
         stdio: ['pipe', 'pipe', 'pipe'],
-      });
-      const match = output.match(/## .+ \[(\d+) ahead/);
-      ahead = match ? parseInt(match[1], 10) : 0;
+      }).trim();
+      ahead = logOutput ? logOutput.split('\n').length : 0;
     } catch (err) {
-      return {
-        ok: false,
-        message: 'Erro ao verificar status do git',
-        details: [err.message],
-        fix_hint: 'Verifique se o repositório está acessível',
-      };
+      // Se falhar (branch sem upstream), assume que há commits para push
+      ahead = 1;
     }
 
     if (ahead === 0) {
