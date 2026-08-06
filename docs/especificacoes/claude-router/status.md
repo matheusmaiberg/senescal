@@ -6,7 +6,7 @@ status: draft
 owner: "Matheus (orquestrador)"
 updated: "2026-08-05"
 created: "2026-08-05"
-branch: "i429-decises-d-01d-04-aprovadas"
+branch: "master"
 prefix: "CR"
 issue: "409"
 milestone: "providers/f1"
