@@ -13,44 +13,53 @@
     "package-manager": {
       "enabled": true,
       "priority": 90,
+      "message": "Repo usa pnpm (não npm/yarn). npm/yarn estão bloqueados por hook + preinstall para evitar conflitos de lockfile e cache. Use: pnpm install, pnpm --filter <package> <cmd>, ou pnpm exec <tool>. Se precisar instalar global, use npm i -g (exceção permitida). Para mais info: docs/arquitetura/visao-geral.md §3.",
       "allowed": ["pnpm"],
       "exceptions": ["-g", "--global", "publish", "only-allow"],
       "readOnlyPrefixes": ["view", "info", "ping", "whoami", "owner", "dist-tag", "search", "ls", "list", "outdated"]
     },
     "dirty-tree": {
       "enabled": true,
-      "priority": 80
+      "priority": 80,
+      "message": "Árvore suja (arquivos não commitados) no working dir principal. Isso gera risco de colisão com outras sessões/agentes que podem estar escrevendo no mesmo HEAD. Resolução: (1) commite o trabalho atual, (2) mova para worktree isolada com 'prismanage agent sync start <nome>', ou (3) faça stash se for temporário. Nunca force push/pull/checkout com árvore suja — use worktree. Ver: docs/arquitetura/operacoes/ciclo-de-vida.md."
     },
     "protected-branch": {
       "enabled": true,
       "priority": 70,
+      "message": "Branch protegida (master/main) — não commite diretamente aqui. O dir principal deve estar detached no topo de master (modelo master-fixo). Para trabalhar, crie uma worktree isolada com 'prismanage agent sync start <nome>' ou use 'prismanage agent sync detach' para colocar o dir principal em detached HEAD. Branch de trabalho segue padrão: <tipo>/issue-<N> (feat/, fix/, refactor/, docs/, chore/). Ver: docs/arquitetura/visao-geral.md §5 e §7.",
       "branches": ["master", "main"]
     },
     "persona-guard": {
       "enabled": true,
-      "priority": 200
+      "priority": 200,
+      "message": "Persona desconhecida ou não registrada no registry (.prismanage/sessions.json). Comandos sensíveis (sync done, agent sync finish/merge, gh pr merge) seguem permitidos por fail-open, mas a sessão não tem autoridade verificável. Se você é o humano coordenador, ignore. Se é um agente, registre-se com 'prismanage agent check persona <role>' ou verifique se o config.json tem agents.personas configurado. Ver: docs/arquitetura/sistemas/agents.md §3."
     },
     "clear-hint": {
       "enabled": true,
       "priority": 50,
+      "message": "Pending work detectado (arquivos modificados não commitados). Antes de limpar a sessão ou trocar de contexto, commite ou faça stash do trabalho atual para não perder progresso. Se estiver numa worktree isolada, pode commite livremente. Se estiver no dir principal, use worktree ou stash. Ver: docs/arquitetura/operacoes/ciclo-de-vida.md §2.",
       "checkPendingWork": true
     },
     "gh-scopes": {
       "enabled": true,
       "priority": 10,
+      "message": "Escopo do token GitHub insuficiente. Requer: 'project' (read:project) para comandos que envolvem GitHub Project Board (sync start, sync done, board). Obtenha o escopo com: 'gh auth refresh -s project' ou recrie o token em GitHub Settings > Developer settings > Personal access tokens. Sem o escopo, comandos degradam com mensagem clara. Ver: docs/arquitetura/sistemas/github-integration.md.",
       "required": ["project"]
     },
     "session-identity": {
       "enabled": true,
-      "priority": 20
+      "priority": 20,
+      "message": "Sessão não identificada ou sem persona registrada. Para agentes, registre-se no início da sessão com 'prismanage agent check persona <role>'. Para humanos, configure agents.personas no .prismanage/config.json se quiser assinar commits com nome específico. A identificação ajuda no rastreamento de autoria e no radar de colisão. Ver: docs/arquitetura/sistemas/agents.md §3."
     },
     "session-rehydrate": {
       "enabled": true,
-      "priority": 30
+      "priority": 30,
+      "message": "Reidratação de sessão detectada (sessão anterior recuperada). Verifique se o contexto anterior ainda é válido (branch, issue, worktree). Se a sessão foi recuperada após crash ou reinício, rode 'prismanage github check context' para confirmar o estado atual. Se houver pending work, commite ou faça stash antes de prosseguir. Ver: docs/arquitetura/operacoes/ciclo-de-vida.md."
     },
     "session-cleanup": {
       "enabled": true,
-      "priority": 10
+      "priority": 10,
+      "message": "Limpeza de sessão em andamento. Se houver worktrees órfãs ou branches abandonadas, remova com 'prismanage agent sync remove <nome> --force' ou 'prismanage agent sync prune'. Se houver pending work não commitado, commite antes de encerrar. Verifique agentes ativos com 'prismanage agent check list'. Ver: docs/arquitetura/operacoes/ciclo-de-vida.md §4."
     }
   }
 }
