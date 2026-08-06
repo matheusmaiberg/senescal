@@ -8,8 +8,7 @@
  *   3. Serializa pra markdown (frontmatter + body)
  *   4. Aplica tokens ({{REPO}}, {{AGENT_COLOR}}, {{PRISMANAGE_VERSION}})
  *   5. Aplica cor do roster (substitui {{AGENT_COLOR}} pelo valor do papel)
- *   6. Aplica model pin (insere `model: <id>` após `color:` se configurado)
- *   7. Grava em `<outputDir>/<name>.md`
+ *   6. Grava em `<outputDir>/<name>.md`
  *
  * Bases (`_base/*`) NÃO são gravadas — são só templates de herança.
  */
@@ -24,10 +23,7 @@ import {
 import { resolvePersona } from '#lib/personas-resolver';
 import {
   rosterColorFor,
-  modelPinFor,
-  applyModelLine,
   colorDriftOf,
-  modelDriftOf,
 } from '../run/claude.mjs';
 
 /**
@@ -118,7 +114,6 @@ export async function renderPersonas({ personasDir, outputDir, subs, cfg, dryRun
   const skipped = [];
   const errors = [];
   const colorDrift = [];
-  const driftModel = [];
 
   if (!fsSync.existsSync(personasDir)) {
     return { created, skipped, errors };
@@ -150,20 +145,15 @@ export async function renderPersonas({ personasDir, outputDir, subs, cfg, dryRun
         continue;
       }
 
-      // Aplica model pin (agents.personas.<role>.model)
-      content = applyModelLine(content, modelPinFor(agentRel, cfg));
-
       const dst = nodePath.join(outputDir, `${name}.md`);
       const exists = fsSync.existsSync(dst);
       if (exists && !overwrite) {
         skipped.push(name);
-        // Drift detection: compara instalado × esperado (cor e model)
+        // Drift detection: compara instalado × esperado (só cor)
         const installedContent = fsSync.readFileSync(dst, 'utf8');
         const agentRel = `agents/${name}.md`;
         const cDrift = colorDriftOf(agentRel, installedContent);
         if (cDrift) colorDrift.push(cDrift);
-        const mDrift = modelDriftOf(agentRel, installedContent, cfg);
-        if (mDrift) driftModel.push(mDrift);
         continue;
       }
       if (dryRun) {
@@ -179,5 +169,5 @@ export async function renderPersonas({ personasDir, outputDir, subs, cfg, dryRun
     }
   }
 
-  return { created, skipped, errors, colorDrift, driftModel };
+  return { created, skipped, errors, colorDrift };
 }

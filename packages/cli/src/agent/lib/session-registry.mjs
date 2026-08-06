@@ -25,28 +25,25 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { PROVIDERS } from '#lib/providers';
 import { withFileLock } from '#lib/file-lock';
 
 // ─── Detecção de provider (best-effort, via env) ─────────────────────────────
 
 /**
  * Detecta o provider da sessão atual pelo ambiente. Best-effort e determinístico:
- *   1. `ANTHROPIC_BASE_URL` casando com o baseUrl de um provider do registry
- *      (#lib/providers) → o id desse provider (ex.: 'zai', 'kimi-code');
- *   2. qualquer env `ANTHROPIC_*` presente → 'anthropic';
- *   3. senão → 'unknown'.
+ *   1. `ANTHROPIC_BASE_URL` contém `3456` ou `ccr` → 'ccr' (Claude Code Router);
+ *   2. `ANTHROPIC_BASE_URL` presente (outro host) → 'custom';
+ *   3. qualquer outra env `ANTHROPIC_*` presente → 'anthropic';
+ *   4. senão → 'unknown'.
  *
  * @param {NodeJS.ProcessEnv} [env]
- * @param {Readonly<Record<string, object>>} [providers]
  * @returns {string}
  */
-export function detectProvider(env = process.env, providers = PROVIDERS) {
+export function detectProvider(env = process.env) {
   const baseUrl = env.ANTHROPIC_BASE_URL;
   if (baseUrl) {
-    for (const [id, p] of Object.entries(providers)) {
-      if (p.baseUrl && baseUrl.startsWith(p.baseUrl)) return id;
-    }
+    if (/3456|ccr/i.test(baseUrl)) return 'ccr';
+    return 'custom';
   }
   if (Object.keys(env).some((k) => k.startsWith('ANTHROPIC_') && env[k])) return 'anthropic';
   return 'unknown';
