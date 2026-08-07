@@ -60,6 +60,12 @@
       "enabled": true,
       "priority": 10,
       "message": "Limpeza de sessão em andamento. Se houver worktrees órfãs ou branches abandonadas, remova com 'prismanage agent sync remove <nome> --force' ou 'prismanage agent sync prune'. Se houver pending work não commitado, commite antes de encerrar. Verifique agentes ativos com 'prismanage agent check list'. Ver: docs/arquitetura/operacoes/ciclo-de-vida.md §4."
+    },
+    "master-write-guard": {
+      "enabled": true,
+      "priority": 85,
+      "branches": ["master", "main"],
+      "exemptPrefixes": [".prismanage/"]
     }
   }
 }
