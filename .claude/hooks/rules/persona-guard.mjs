@@ -10,6 +10,37 @@
  *
  * Roda ANTES dos gates dirty-tree/protected-branch — é verificação de
  * AUTORIDADE (independente do estado da árvore).
+ *
+ * ═══════════════════════════════════════════════════════════════════════════
+ * PARA AGENTES — COMO SE PORTAR:
+ * ═══════════════════════════════════════════════════════════════════════════
+ *
+ * ⚠️ Este hook bloqueia APENAS 3 comandos `prismanage` sensíveis (se persona ≠ orquestrador):
+ *    - prismanage github sync done
+ *    - prismanage agent sync finish
+ *    - prismanage agent sync merge
+ *
+ * ✅ Todos os OUTROS comandos `prismanage` passam livremente por este hook:
+ *    - prismanage github sync push
+ *    - prismanage github sync pr
+ *    - prismanage github sync start
+ *    - prismanage github sync state
+ *    - prismanage github check context / queue / playbook / etc.
+ *    - prismanage github make issue
+ *    - prismanage agent sync start
+ *    - prismanage list
+ *    - E todos os outros comandos prismanage não listados acima
+ *
+ * 💡 Se você recebeu deny deste hook:
+ *    - Registre-se como orquestrador: `prismanage agent check persona orquestrador`
+ *    - Ou peça ao orquestrador (humano ou agente principal) para executar o comando
+ *    - Se você é um subagente (implementor, pr-reviewer): NÃO execute sync done —
+ *      devolva o resultado ao orquestrador e deixe ele fazer o merge
+ *
+ * ✅ Fail-open: persona desconhecida/null → permite (session-guard já avisou no início)
+ *
+ * Ver cheatsheet completo: .claude/hooks/HOOKS-CHEATSHEET.md
+ * ═══════════════════════════════════════════════════════════════════════════
  */
 
 import { decideSensitiveCommand } from '../lib/sensitive-commands.mjs';

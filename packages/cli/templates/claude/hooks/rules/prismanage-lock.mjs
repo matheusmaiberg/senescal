@@ -15,6 +15,27 @@
  * Comandos que JÁ invocam o prismanage são sempre permitidos (ele é dono
  * desses verbos). Log determinístico de git/gh cru: toda observação é
  * appendada em .prismanage/git-gh-cru.log (mesmo se permitida).
+ *
+ * ═══════════════════════════════════════════════════════════════════════════
+ * PARA AGENTES — COMO SE PORTAR:
+ * ═══════════════════════════════════════════════════════════════════════════
+ *
+ * ✅ Comandos `prismanage` NÃO são bloqueados por este hook — passam livremente.
+ *    A linha `if (invokesPrismanage(cmd)) return null;` garante bypass total.
+ *
+ * ❌ Este hook bloqueia APENAS git/gh CRU de publicação:
+ *    - git push
+ *    - gh pr create
+ *    - gh pr merge
+ *    - gh issue create
+ *    - git worktree add
+ *
+ * ✅ Exemplos PERMITIDOS: prismanage github sync push/pr/done, prismanage list,
+ *    git status, git log, git add <arquivo>
+ *
+ * 💡 Se recebeu deny: use o comando prismanage sugerido na mensagem.
+ * Ver cheatsheet completo: .claude/hooks/HOOKS-CHEATSHEET.md
+ * ═══════════════════════════════════════════════════════════════════════════
  */
 
 import { parseCommand, invokesPrismanage, observesRawGitGh, nextWordAfterSub } from '../conditions/command-matches.mjs';

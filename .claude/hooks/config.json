@@ -8,12 +8,12 @@
     "prismanage-lock": {
       "enabled": true,
       "priority": 100,
-      "message": "Fluxo travado no prismanage: comando cru de publicacao detectado. Use: {use}. (Mantem board + review assinado + diario sincronizados. Se precisar mesmo do comando cru, edite .claude/hooks/config.json → prismanage-lock.enabled=false.)"
+      "message": "⛔ BLOQUEADO: comando cru git/gh detectado.\n\n✅ REGRA DE OURO: comandos `prismanage` SÃO SEMPRE PERMITIDOS (exceto sync done/agent sync finish sem persona orquestrador). Use `prismanage` para publicar — nunca git/gh cru.\n\n→ Use: {use}\n\n## Como se portar:\n- NUNCA use git/gh cru para publicar (push, pr create, pr merge, issue create, worktree add)\n- SEMPRE use `prismanage` — ele faz push + PR + board + review assinado automaticamente\n- `prismanage` é permitido em 99% dos casos (só sync done/agent sync finish/merge exigem persona orquestrador)\n- Na dúvida: `prismanage list` mostra todos os comandos disponíveis\n\n(Mantém board + review assinado + diário sincronizados. Se precisar mesmo do comando cru, edite .claude/hooks/config.json → prismanage-lock.enabled=false.)"
     },
     "package-manager": {
       "enabled": true,
       "priority": 90,
-      "message": "Repo usa pnpm (não npm/yarn). npm/yarn estão bloqueados por hook + preinstall para evitar conflitos de lockfile e cache. Use: pnpm install, pnpm --filter <package> <cmd>, ou pnpm exec <tool>. Se precisar instalar global, use npm i -g (exceção permitida). Para mais info: docs/arquitetura/visao-geral.md §3.",
+      "message": "⛔ BLOQUEADO: npm/yarn/bun detectado.\n\n✅ REGRA: este repo usa **pnpm**. npm/yarn estão bloqueados para evitar conflitos de lockfile.\n\n✅ IMPORTANTE: comandos `prismanage` NÃO são afetados por este hook — use-os livremente.\n\n→ Use: pnpm install, pnpm --filter <package> <cmd>, ou pnpm exec <tool>\n\n## Como se portar:\n- Use `pnpm` para tudo (install, run, exec, filter)\n- Exceção: `npm i -g` (instalação global) é permitida\n- Comandos `prismanage ...` são SEMPRE permitidos (não são package managers)\n- Na dúvida: `prismanage list` mostra todos os comandos disponíveis\n\nPara mais info: docs/arquitetura/visao-geral.md §3.",
       "allowed": ["pnpm"],
       "exceptions": ["-g", "--global", "publish", "only-allow"],
       "readOnlyPrefixes": ["view", "info", "ping", "whoami", "owner", "dist-tag", "search", "ls", "list", "outdated"]
@@ -21,18 +21,18 @@
     "dirty-tree": {
       "enabled": true,
       "priority": 80,
-      "message": "Árvore suja (arquivos não commitados) no working dir principal. Isso gera risco de colisão com outras sessões/agentes que podem estar escrevendo no mesmo HEAD. Resolução: (1) commite o trabalho atual, (2) mova para worktree isolada com 'prismanage agent sync start <nome>', ou (3) faça stash se for temporário. Nunca force push/pull/checkout com árvore suja — use worktree. Ver: docs/arquitetura/operacoes/ciclo-de-vida.md."
+      "message": "⛔ BLOQUEADO: árvore suja no working dir principal.\n\n✅ IMPORTANTE: comandos `prismanage` NÃO são bloqueados por este hook — apenas git cru de sync/reescrita (stash/pull/merge/rebase/checkout/switch).\n\n→ Resolução:\n  (1) Commite o trabalho atual: `git add <arquivo>` + `git commit`\n  (2) Use worktree isolada: `prismanage agent sync start <nome>`\n  (3) Se for read-only (status/log/diff), o comando NÃO seria bloqueado por este hook — verifique se não há outro hook bloqueando\n\n## Como se portar:\n- Este hook SÓ bloqueia git cru de sync/reescrita em árvore suja\n- Comandos `prismanage ...` passam livremente (sync push, sync pr, check, list, etc.)\n- Comandos git read-only (status, log, diff) passam livremente\n- `git add <arquivo>` e `git commit` são bloqueados AQUI apenas no dir principal — use worktree\n- Nunca force push/pull/checkout com árvore suja\n\nVer: docs/arquitetura/operacoes/ciclo-de-vida.md."
     },
     "protected-branch": {
       "enabled": true,
       "priority": 70,
-      "message": "Branch protegida (master/main) — não commite diretamente aqui. O dir principal deve estar detached no topo de master (modelo master-fixo). Para trabalhar, crie uma worktree isolada com 'prismanage agent sync start <nome>' ou use 'prismanage agent sync detach' para colocar o dir principal em detached HEAD. Branch de trabalho segue padrão: <tipo>/issue-<N> (feat/, fix/, refactor/, docs/, chore/). Ver: docs/arquitetura/visao-geral.md §5 e §7.",
+      "message": "⛔ BLOQUEADO: branch protegida (master/main) — não inicie trabalho aqui.\n\n✅ IMPORTANTE: comandos `prismanage` NÃO são bloqueados por este hook — apenas git cru de commit/checkout -b/switch -c em master.\n\n→ Resolução:\n  Use worktree isolada: `prismanage agent sync start <issue>`\n  Ou detacha: `prismanage agent sync detach`\n\n## Como se portar:\n- Este hook SÓ bloqueia `git commit`/`git checkout -b`/`git switch -c` em master no dir principal\n- Comandos `prismanage ...` passam livremente (sync push, sync pr, check, list, etc.)\n- Comandos git read-only (status, log, diff, show) passam livremente\n- `git add <arquivo>` em master no dir principal é bloqueado — use worktree\n- Branch de trabalho: <tipo>/issue-<N> (feat/, fix/, refactor/, docs/, chore/)\n\nO dir principal deve estar detached no topo de master (modelo master-fixo).\nVer: docs/arquitetura/visao-geral.md §5 e §7.",
       "branches": ["master", "main"]
     },
     "persona-guard": {
       "enabled": true,
       "priority": 200,
-      "message": "Persona desconhecida ou não registrada no registry (.prismanage/sessions.json). Comandos sensíveis (sync done, agent sync finish/merge, gh pr merge) seguem permitidos por fail-open, mas a sessão não tem autoridade verificável. Se você é o humano coordenador, ignore. Se é um agente, registre-se com 'prismanage agent check persona <role>' ou verifique se o config.json tem agents.personas configurado. Ver: docs/arquitetura/sistemas/agents.md §3."
+      "message": "⛔ BLOQUEADO: comando sensível do prismanage exige persona 'orquestrador'.\n\n✅ Este hook bloqueia APENAS 3 comandos `prismanage` sensíveis:\n  - `prismanage github sync done` (merge de PR)\n  - `prismanage agent sync finish` (encerrar agente)\n  - `prismanage agent sync merge` (integrar agente)\n\n✅ Todos os OUTROS comandos `prismanage` SÃO PERMITIDOS:\n  - sync push, sync pr, check, list, make issue, sync start, sync state, etc.\n\n→ Resolução:\n  Registre-se como orquestrador: `prismanage agent check persona orquestrador`\n  Ou peça ao orquestrador para executar o comando.\n\n## Como se portar:\n- Se você é o humano coordenador: registre-se com `prismanage agent check persona orquestrador`\n- Se você é um agente subagente: NÃO execute sync done/agent sync finish — peça ao orquestrador\n- Comandos prismanage LEVES (push, pr, check, list, make issue, start, state) passam livremente\n- Fail-open: persona desconhecida permite (session-guard já avisou no início)\n\nVer: docs/arquitetura/sistemas/agents.md §3."
     },
     "clear-hint": {
       "enabled": true,

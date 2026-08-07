@@ -13,6 +13,16 @@
  *
  * Checkout/switch COM flag de criação (-b/-B/-c/-C/--create) entram no
  * protected-branch rule (starting), não aqui.
+ *
+ * ═══════════════════════════════════════════════════════════════════════════
+ * PARA AGENTES — COMO SE PORTAR:
+ * ═══════════════════════════════════════════════════════════════════════════
+ *
+ * ✅ Comandos `prismanage` NÃO são bloqueados por este hook — passam livremente.
+ * ❌ Bloqueia APENAS git cru de sync/reescrita em árvore suja no dir principal.
+ * 💡 Se recebeu deny: commite antes OU use worktree isolada.
+ * Ver cheatsheet completo: .claude/hooks/HOOKS-CHEATSHEET.md
+ * ═══════════════════════════════════════════════════════════════════════════
  */
 
 import path from 'node:path';

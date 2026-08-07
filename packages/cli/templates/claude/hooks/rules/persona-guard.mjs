@@ -10,6 +10,20 @@
  *
  * Roda ANTES dos gates dirty-tree/protected-branch — é verificação de
  * AUTORIDADE (independente do estado da árvore).
+ *
+ * ═══════════════════════════════════════════════════════════════════════════
+ * PARA AGENTES — COMO SE PORTAR:
+ * ═══════════════════════════════════════════════════════════════════════════
+ *
+ * ⚠️ Este hook bloqueia APENAS 3 comandos `prismanage` sensíveis (se persona ≠ orquestrador):
+ *    - prismanage github sync done
+ *    - prismanage agent sync finish
+ *    - prismanage agent sync merge
+ *
+ * ✅ Todos os OUTROS comandos `prismanage` passam livremente.
+ * 💡 Se recebeu deny: registre-se como orquestrador ou peça ao orquestrador.
+ * Ver cheatsheet completo: .claude/hooks/HOOKS-CHEATSHEET.md
+ * ═══════════════════════════════════════════════════════════════════════════
  */
 
 import { decideSensitiveCommand } from '../lib/sensitive-commands.mjs';

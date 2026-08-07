@@ -45,3 +45,42 @@ Os hooks nativos do Claude Code continuam ativos em `.claude/hooks/`:
 - `session-guard.mjs` — injeta aviso de colisao no inicio da sessao.
 
 Este skill e o comando `agent guard here` sao a contraparte manual/deterministica para o Kimi Code, mas tambem podem ser usados no Claude quando necessario.
+
+## 📋 Hooks — Cheatsheet para Agentes
+
+**Leia `.claude/hooks/HOOKS-CHEATSHEET.md`** para entender como os hooks funcionam e como se portar.
+
+### Regra de ouro
+
+Comandos `prismanage` **SÃO SEMPRE PERMITIDOS** (exceto `sync done`/`agent sync finish` sem persona orquestrador).
+
+Os hooks bloqueiam apenas:
+- **git/gh cru de publicação** (`git push`, `gh pr create`, `gh pr merge`, `gh issue create`, `git worktree add`)
+- **npm/yarn/bun** (use `pnpm`)
+- **git de sync/reescrita** em árvore suja no dir principal (`stash/pull/merge/rebase/checkout/switch`)
+- **git commit** em master no dir principal (use worktree isolada)
+
+### Se você recebeu deny
+
+**Leia a mensagem de deny inteira** — ela explica:
+1. O que foi bloqueado e por quê
+2. Qual comando `prismanage` usar no lugar
+3. Como se portar no futuro
+
+### Exemplos
+
+```bash
+# ❌ ERRADO (bloqueado):
+git push origin master              # → use: prismanage github sync push
+gh pr create --title "..."          # → use: prismanage github sync pr "..."
+gh pr merge 42                      # → use: prismanage github sync done "..."
+npm install                         # → use: pnpm install
+
+# ✅ CERTO (permitido):
+prismanage github sync push         # permitido
+prismanage github sync pr "fix"     # permitido
+prismanage github check context     # permitido
+prismanage list                     # permitido
+git status / git log / git diff     # permitido (read-only)
+git add packages/cli/src/foo.mjs    # permitido (arquivo específico)
+```

@@ -13,6 +13,42 @@
  *
  * Checkout/switch COM flag de criação (-b/-B/-c/-C/--create) entram no
  * protected-branch rule (starting), não aqui.
+ *
+ * ═══════════════════════════════════════════════════════════════════════════
+ * PARA AGENTES — COMO SE PORTAR:
+ * ═══════════════════════════════════════════════════════════════════════════
+ *
+ * ✅ Comandos `prismanage` NÃO são bloqueados por este hook — passam livremente.
+ *
+ * ❌ Este hook bloqueia APENAS git cru de sync/reescrita em árvore suja no dir principal:
+ *    - git stash / git stash pop
+ *    - git pull
+ *    - git merge
+ *    - git rebase
+ *    - git checkout (sem -b/-B)
+ *    - git switch (sem -c/-C/--create)
+ *    - git reset --hard
+ *
+ * ✅ Exemplos PERMITIDOS (passam por este hook sem bloqueio):
+ *    - prismanage github sync push / sync pr / sync done
+ *    - prismanage github check context / queue / etc.
+ *    - prismanage list
+ *    - git status / git log / git diff / git show (read-only)
+ *    - git add <arquivo> (stage específico)
+ *    - git commit (em worktree isolada)
+ *    - git checkout -b <branch> (cai no protected-branch, não aqui)
+ *
+ * 💡 Se você recebeu deny deste hook:
+ *    - Opção 1: commite o trabalho atual antes de fazer sync
+ *    - Opção 2: use worktree isolada (`prismanage agent sync start <issue>`)
+ *    - Opção 3: se for read-only (status/log/diff), o comando NÃO seria bloqueado —
+ *      verifique se não há outro hook bloqueando
+ *
+ * ⚠️ Este hook SÓ dispara no dir principal (isMainWorktree) com árvore suja.
+ *    Em worktree isolada, o agente é dono da árvore e este hook não dispara.
+ *
+ * Ver cheatsheet completo: .claude/hooks/HOOKS-CHEATSHEET.md
+ * ═══════════════════════════════════════════════════════════════════════════
  */
 
 import path from 'node:path';
