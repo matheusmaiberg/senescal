@@ -357,3 +357,27 @@ _Mantidos como histórico (append-only) — cada um confirmado corrigido por lei
 - Fix: Direcao futura: heartbeat/lockfile da sessao na propria worktree (registro ativo) ou scan de processos-filho; o scan de argv atual so cobre a direcao falso-positivo com confiabilidade
 - Casa: #398
 - Verificado: não
+
+### [P1] migracao-hooks-modulares-perde-cobertura-heredoc-ghapi — Migracao modular de hooks (9731fff/PR #408) nao portou heredocSpans + apiEquivalent + helpers puros do session-rehydrate
+- Origem: resultado-errado
+- Onde: packages/cli/templates/claude/hooks/rules/prismanage-lock.mjs:65
+- Sintoma: O decide() da rule prismanage-lock bloqueia APENAS os 5 verbos diretos (gh pr create/merge, gh issue create, git push, git worktree add): gh api equivalente a publicar (POST /pulls, PUT /pulls/N/merge, POST /issues, graphql mutation) passa livre, e o tokenizador (lib/command-verbs.mjs) perdeu heredocSpans/mascaramento de corpo de heredoc — um heredoc com a palavra prismanage no corpo mascara a decisao. Adicionalmente rules/session-rehydrate.mjs tornou privados os helpers puros (extractName/scanResources) e o announce perdeu o description dos recursos (#121). Descoberto ao realinhar a suite de testes na #451.
+- Fix: Decidir (planner): portar apiEquivalent + heredocSpans para a arquitetura modular (rules/prismanage-lock.mjs + lib/command-verbs.mjs) restaurando o hardening dos commits 3ad41e1/77553ad/3a0d3e2, OU aceitar a reducao e documenta-la no HOOKS-CHEATSHEET; para session-rehydrate, re-exportar os helpers puros (ou remover a pretensao de teste unitario deles)
+- Casa: 451
+- Verificado: não
+
+### [P2] setup-check-cli-marker-session-guard-obsoleto — setup check cli usa session-guard.mjs como marker de provisionamento — arquivo nao e mais criado pela arquitetura modular
+- Origem: resultado-errado
+- Onde: packages/cli/src/setup/check/cli.mjs:38
+- Sintoma: Apos a migracao modular dos hooks (9731fff/PR #408), setup run claude provisiona entry-points/run.mjs + rules/ e NUNCA MAIS cria session-guard.mjs; o check usa esse arquivo como marker entao em projetos recem-provisionados ele retorna ok:true com 'nao provisionou os hooks (nada a checar)' mesmo com hooks instalados — e o diagnostico de prismanage fora do PATH silencia. Drift relacionado: textos citando os hooks antigos em src/setup/run/claude.mjs:175-177 e src/setup/check/cli.mjs:58.
+- Fix: Trocar o marker para um arquivo que o provisionamento atual cria (ex.: .claude/hooks/entry-points/run.mjs ou .claude/hooks/config.json) e atualizar os textos que citam os monolitos removidos
+- Casa: 451
+- Verificado: não
+
+### [P1] migracao-hooks-regride-checksession-cwd — Migracao modular de hooks regride o fix checksession-cwd-ignorado: session-state.mjs nao passa cwd ao spawn do check session
+- Origem: resultado-errado
+- Onde: packages/cli/templates/claude/hooks/conditions/session-state.mjs:24
+- Sintoma: O pretool-guard antigo (removido em 9731fff) passava o cwd do payload ao spawnSync de prismanage agent check session (fix da flaw checksession-cwd-ignorado, RESOLVIDA); a condicao modular session-state.mjs nao recebe/usa cwd e o runner instalado nem passa ctx.cwd as rules. Resultado: sessao iniciada no dir principal que trabalha numa worktree isolada via cd recebe deny de protected-branch/dirty-tree em TODO git commit — o check session avalia o dir principal (master nao-detached) em vez da worktree. Workaround atual: git -C <worktree> (regra do alvo), que os gates pulam por ser outra arvore.
+- Fix: checkSession(fast, cwd) recebendo o cwd do payload (input.cwd || process.cwd(), ja montado no ctx do runner novo) e passando na opcao cwd do spawnSync; atualizar installed hooks via setup run claude
+- Casa: 451
+- Verificado: não
