@@ -55,6 +55,12 @@
     "issue-state-check": {
       "enabled": true,
       "priority": 160
+    },
+    "master-write-guard": {
+      "enabled": true,
+      "priority": 85,
+      "branches": ["master", "main"],
+      "exemptPrefixes": [".prismanage/"]
     }
   }
 }

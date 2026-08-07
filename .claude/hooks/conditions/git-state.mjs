@@ -88,3 +88,30 @@ export function commitsAheadOfMaster() {
     return 0;
   }
 }
+
+/**
+ * Lista todas as worktrees via `git worktree list --porcelain`.
+ * Primeira entrada = worktree PRINCIPAL. Fail-open: erro/fora de repo → [].
+ * @returns {Array<{ path: string, branch: string|null, isMain: boolean }>}
+ *   branch = nome curto sem 'refs/heads/' (ex.: 'master'); null se detached.
+ */
+export function listWorktrees() {
+  try {
+    const r = spawnSync('git worktree list --porcelain', { shell: true, encoding: 'utf8', timeout: 5000 });
+    if (r.status !== 0 || !r.stdout) return [];
+    const entries = [];
+    let cur = null;
+    for (const line of r.stdout.split('\n')) {
+      if (line.startsWith('worktree ')) {
+        cur = { path: line.slice('worktree '.length).trim(), branch: null, isMain: false };
+        entries.push(cur);
+      } else if (line.startsWith('branch ') && cur) {
+        cur.branch = line.slice('branch '.length).trim().replace(/^refs\/heads\//, '');
+      }
+    }
+    if (entries.length > 0) entries[0].isMain = true;
+    return entries;
+  } catch {
+    return [];
+  }
+}
