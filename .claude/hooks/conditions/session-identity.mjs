@@ -8,7 +8,10 @@
  * o session-guard (register, terminal-title).
  */
 
+import fs from 'node:fs';
+import nodePath from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { mainWorktreePath } from './git-state.mjs';
 
 /**
  * Regex de validação de session_id. Claude Code envia UUID; validar evita
@@ -16,13 +19,49 @@ import { spawnSync } from 'node:child_process';
  */
 export const SESSION_ID_RE = /^[A-Za-z0-9_.-]{8,128}$/;
 
+/** Mesma regra de chave de phase-registry.getCurrentSessionId (DRY conceitual). */
+export function normalizeCwdKey(cwd) {
+  return String(cwd || '').replace(/\\/g, '/').toLowerCase();
+}
+
 /**
- * Resolve a persona (role) da sessão atual via registry local.
+ * Resolve a persona da sessão pelo registry consolidado
+ * (<mainWorktree>/.prismanage/registry/agents.json). Fail-open → null.
+ * @param {string} cwd
+ * @returns {{ role: string, personaName: string|null, provider: string|null, personaObj: object|null }|null}
+ */
+export function resolvePersonaFromRegistry(cwd) {
+  const main = mainWorktreePath();
+  if (!main || !cwd) return null;
+  try {
+    const file = nodePath.join(main, '.prismanage', 'registry', 'agents.json');
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const entry = data.agents?.[normalizeCwdKey(cwd)];
+    if (!entry || !entry.persona) return null;
+    return {
+      role: entry.persona,
+      personaName: entry.personaName ?? null,
+      provider: entry.provider ?? null,
+      personaObj: data.personas?.[entry.persona] ?? null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Resolve a persona (role) da sessão atual. Read-first: registry consolidado
+ * (quando cwd informado); fallback legado via `agent sync session list`.
  * @param {string} sessionId
+ * @param {string|null} [cwd]
  * @returns {string|null} — role (ex.: 'orquestrador'), ou null se desconhecida
  */
-export function resolveSessionPersona(sessionId) {
+export function resolveSessionPersona(sessionId, cwd = null) {
   if (!sessionId || !SESSION_ID_RE.test(sessionId)) return null;
+  if (cwd) {
+    const reg = resolvePersonaFromRegistry(cwd);
+    if (reg) return reg.role;
+  }
   const r = spawnSync('prismanage agent sync session list --json', {
     shell: true, encoding: 'utf8', timeout: 8000,
   });
