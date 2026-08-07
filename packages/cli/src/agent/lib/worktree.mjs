@@ -19,6 +19,7 @@ import {
   isBranchCheckedOut as sharedIsBranchCheckedOut,
 } from '../../lib/git.mjs';
 import { reconcileWorktrees } from './worktrees.mjs';
+import { isSessionAlive } from './process-detect.mjs';
 import { discoverNodeModulesDirs } from './node-modules-link.mjs';
 import { withFileLock } from '#lib/file-lock';
 
@@ -816,6 +817,7 @@ export function gatherGcInput(ctx) {
     integrationBranch: cfg.integrationBranch,
     integrationWorktreeName: INTEGRATION_NAME,
     mergedBranches,
+    isSessionAliveFn: isSessionAlive, // #398: detector impuro (cross-platform)
   };
 }
 

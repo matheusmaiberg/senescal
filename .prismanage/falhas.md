@@ -349,3 +349,11 @@ _Mantidos como histórico (append-only) — cada um confirmado corrigido por lei
 - Fix: Duas melhorias: (1) sync push detectar rebase e oferecer --force-with-lease; (2) hook permitir force-push quando a branch é do próprio agente (self-branch) e há confirmação explícita
 - Casa: workflows-deterministicos-v2
 - Verificado: sim · episódio PR #342, commit 74de898
+
+### [P2] win32-detector-cwd-invisivel — Detector de sessao por wmic/ps nao ve cwd de processo — falso-negativo empirico no Windows
+- Origem: resultado-errado
+- Onde: packages/cli/src/agent/lib/process-detect.mjs:45
+- Sintoma: wmic get CommandLine,ExecutablePath NAO expoe o cwd do processo. Demonstrado na maquina: 10 processos claude/node vivos, 0 com o path do repo no argv — isSessionAlive retorna false para dir com sessao viva. Consequuencia: sessao viva com branch mergeada vira falso claude-session-stale (teto de dano: warn-only, git recusa remover arvore suja). Unix tem o mesmo buraco (ps args nao expoe cwd).
+- Fix: Direcao futura: heartbeat/lockfile da sessao na propria worktree (registro ativo) ou scan de processos-filho; o scan de argv atual so cobre a direcao falso-positivo com confiabilidade
+- Casa: #398
+- Verificado: não
