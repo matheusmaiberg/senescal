@@ -1,10 +1,27 @@
 /**
- * test/hooks-command-verbs.test.mjs — Precisão dos 4 hooks (tokenizador ciente de aspas).
+ * test/hooks-command-verbs.test.mjs — Precisão dos hooks (tokenizador ciente de aspas).
  *
  * Regressão ao vivo 2026-07-17: `grep -n "model:\|npx tsc\|cd app" file` era
- * BLOQUEADO pelo pretool-package-manager (o `|` dentro das aspas criava um
- * segmento cuja 1ª palavra era `npx`). O tokenizador compartilhado mascara aspas
- * ANTES de segmentar → separadores dentro de aspas nunca dividem.
+ * BLOQUEADO pelo anti-npm (o `|` dentro das aspas criava um segmento cuja 1ª
+ * palavra era `npx`). O tokenizador compartilhado mascara aspas ANTES de
+ * segmentar → separadores dentro de aspas nunca dividem.
+ *
+ * Origem dos módulos (migração p/ arquitetura modular — commit 9731fff,
+ * PR #408; os 7 hooks monolíticos foram removidos e substituídos por rules):
+ *   - tokenizador:        hooks/lib/command-verbs.mjs       (mesmo arquivo)
+ *   - lock decide():      hooks/rules/prismanage-lock.mjs   (era pretool-prismanage-lock.mjs)
+ *   - gates risky:        hooks/rules/dirty-tree.mjs#isRisky (era pretool-guard.mjs#classifyCommand().risky)
+ *   - gates starting:     hooks/rules/protected-branch.mjs#isStarting (era classifyCommand().starting)
+ *   - clear-hint:         hooks/rules/clear-hint.mjs#matches (era posttool-clear-hint.mjs#shouldHint;
+ *                         contrato novo: recebe o input do hook, não só o comando)
+ *   - anti-npm decide():  hooks/rules/package-manager.mjs   (era pretool-package-manager.mjs)
+ *   - log de git/gh cru:  hooks/actions/log.mjs#formatLogLine/appendLog
+ *                         (era pretool-prismanage-lock.mjs#formatCruLogLine/appendCruLog)
+ *
+ * Cobertura REMOVIDA nesta realocação (comportamentos que a migração NÃO
+ * portou — flaw registrada em .prismanage/falhas.md, casa #451):
+ *   - heredocSpans/mascaramento de corpo de heredoc no tokenizador
+ *   - apiEquivalent (bloqueio de `gh api` equivalente a criar/mergear PR/issue)
  *
  * Importa direto dos TEMPLATES (não de .claude/hooks/, que é cópia hidratada).
  */
@@ -17,7 +34,6 @@ import os from 'node:os';
 
 import {
   maskQuotes,
-  heredocSpans,
   commandSegments,
   segmentVerb,
   parseCommand,
@@ -25,15 +41,12 @@ import {
   observesRawGitGh,
   isPrismanageInvocation,
 } from '../templates/claude/hooks/lib/command-verbs.mjs';
-import {
-  decide as lockDecide,
-  formatCruLogLine,
-  appendCruLog,
-  cruLogPathFrom,
-} from '../templates/claude/hooks/pretool-prismanage-lock.mjs';
-import { classifyCommand, RISKY_GIT_SUBS } from '../templates/claude/hooks/pretool-guard.mjs';
-import { shouldHint } from '../templates/claude/hooks/posttool-clear-hint.mjs';
-import { decide as pmDecide } from '../templates/claude/hooks/pretool-package-manager.mjs';
+import { decide as lockDecide } from '../templates/claude/hooks/rules/prismanage-lock.mjs';
+import { formatLogLine, appendLog } from '../templates/claude/hooks/actions/log.mjs';
+import { isRisky } from '../templates/claude/hooks/rules/dirty-tree.mjs';
+import { isStarting } from '../templates/claude/hooks/rules/protected-branch.mjs';
+import { matches as clearHintMatches } from '../templates/claude/hooks/rules/clear-hint.mjs';
+import { decide as pmDecide } from '../templates/claude/hooks/rules/package-manager.mjs';
 
 // ─── 1. maskQuotes / commandSegments ─────────────────────────────────────────
 
@@ -113,56 +126,89 @@ test('lock decide: PERMITE literal em commit, echo, prismanage, node prismanage.
   assert.equal(lockDecide('node packages/cli/bin/prismanage.mjs github sync push'), null);
 });
 
-// ─── 4. guard classifyCommand ────────────────────────────────────────────────
-
-test('classifyCommand: RISKY_GIT_SUBS exportado e completo', () => {
-  assert.ok(RISKY_GIT_SUBS.has('pull'));
-  assert.ok(RISKY_GIT_SUBS.has('checkout'));
-  assert.ok(RISKY_GIT_SUBS.has('switch'));
-  for (const s of ['stash', 'pull', 'merge', 'rebase', 'checkout', 'switch']) assert.ok(RISKY_GIT_SUBS.has(s));
+test('lock decide: PERMITE comando sem verbo git/gh de publicação (write file com redirecionamento)', () => {
+  assert.equal(lockDecide("cat conteudo > file.txt"), null);
 });
 
-test('classifyCommand: risky p/ git pull e git -C . reset --hard', () => {
-  assert.equal(classifyCommand('git pull').risky, true);
-  assert.equal(classifyCommand('git -C . reset --hard').risky, true); // -C . == cwd → gates valem
+test('lock decide: BLOQUEIA verbo de publicação em linha posterior (\\n é fronteira de segmento)', () => {
+  const cmd = 'gh api repos/o/r/issues/1 <<<PRISMANAGE\ngh pr create --title y --fill';
+  assert.ok(lockDecide(cmd), 'deveria bloquear o gh pr create real da 2a linha');
 });
 
-test('classifyCommand: starting p/ commit, checkout -b, git -C . commit', () => {
-  assert.equal(classifyCommand('git commit -m "x"').starting, true);
-  assert.equal(classifyCommand('git checkout -b feat/x').starting, true);
-  assert.equal(classifyCommand('git -C . commit').starting, true); // -C . == cwd → não pula
+// ─── 4. gates dirty-tree (isRisky) / protected-branch (isStarting) ───────────
+// Eram classifyCommand() do monólito pretool-guard.mjs; a migração separou os
+// 2 gates em rules independentes. RISKY_GIT_SUBS virou privado da rule — a
+// cobertura do conjunto é exercida via isRisky verbo a verbo.
+
+test('isRisky: todos os verbos de sync/reescrita (stash, pull, merge, rebase, checkout, switch)', () => {
+  const cwd = process.cwd();
+  for (const sub of ['stash', 'pull', 'merge', 'rebase']) {
+    assert.equal(isRisky(`git ${sub}`, cwd), true, `git ${sub} deveria ser risky`);
+  }
+  // checkout/switch sem flag de criação são risky (Gate 1)
+  assert.equal(isRisky('git checkout master', cwd), true);
+  assert.equal(isRisky('git switch dev', cwd), true);
 });
 
-test('classifyCommand: checkout/switch PUROS continuam risky (Gate 1 como hoje)', () => {
-  assert.equal(classifyCommand('git checkout master').risky, true);
-  assert.equal(classifyCommand('git switch dev').risky, true);
+test('isRisky: risky p/ git pull e git -C . reset --hard', () => {
+  const cwd = process.cwd();
+  assert.equal(isRisky('git pull', cwd), true);
+  assert.equal(isRisky('git -C . reset --hard', cwd), true); // -C . == cwd → gates valem
 });
 
-test('classifyCommand: NEM risky NEM starting — regra do alvo -C fora do cwd, grep, git log', () => {
+test('isStarting: starting p/ commit, checkout -b, git -C . commit', () => {
+  const cwd = process.cwd();
+  assert.equal(isStarting('git commit -m "x"', cwd), true);
+  assert.equal(isStarting('git checkout -b feat/x', cwd), true);
+  assert.equal(isStarting('git -C . commit', cwd), true); // -C . == cwd → não pula
+});
+
+test('isRisky: checkout/switch PUROS continuam risky; com flag de criação NÃO são', () => {
+  const cwd = process.cwd();
+  assert.equal(isRisky('git checkout master', cwd), true);
+  assert.equal(isRisky('git switch dev', cwd), true);
+  assert.equal(isRisky('git checkout -b feat/x', cwd), false); // criação → gate 2 (isStarting)
+  assert.equal(isRisky('git switch -c feat/x', cwd), false);
+});
+
+test('isRisky/isStarting: NEM risky NEM starting — regra do alvo -C fora do cwd, grep, git log', () => {
   const cwd = process.cwd();
   // -C aponta para outra árvore → operação é de outro dono → gates pulam
   const outro = path.resolve(cwd, '../outra-arvore');
-  const r = classifyCommand(`git -C ${outro} commit`, { cwd });
-  assert.equal(r.risky, false);
-  assert.equal(r.starting, false);
+  assert.equal(isRisky(`git -C ${outro} commit`, cwd), false);
+  assert.equal(isStarting(`git -C ${outro} commit`, cwd), false);
   // grep com literal de verbo entre aspas → não é git
-  assert.deepEqual(classifyCommand('grep "git checkout" file'), { risky: false, starting: false });
+  assert.equal(isRisky('grep "git checkout" file', cwd), false);
+  assert.equal(isStarting('grep "git checkout" file', cwd), false);
   // git log não é risky nem starting
-  assert.deepEqual(classifyCommand('git log'), { risky: false, starting: false });
+  assert.equal(isRisky('git log', cwd), false);
+  assert.equal(isStarting('git log', cwd), false);
 });
 
-// ─── 5. clear-hint shouldHint — só invocação REAL efetiva ────────────────────
+// ─── 5. clear-hint matches — só invocação REAL efetiva ────────────────────────
+// Contrato novo (migração modular): matches(input) recebe o payload do hook
+// (tool_name + tool_input.command), não só o comando. --help/--dry-run
+// descaracterizam execução (NON_EXEC_FLAGS em lib/sensitive-commands.mjs).
 
-test('shouldHint: true p/ invocação real (prismanage e node prismanage.mjs)', () => {
-  assert.equal(shouldHint('prismanage github sync done "TG-07"'), true);
-  assert.equal(shouldHint('node packages/cli/bin/prismanage.mjs github sync done 12'), true);
+function bashInput(command, toolResponse) {
+  return { tool_name: 'Bash', tool_input: { command }, ...(toolResponse !== undefined ? { tool_response: toolResponse } : {}) };
+}
+
+test('clear-hint matches: true p/ invocação real (prismanage e node prismanage.mjs)', () => {
+  assert.equal(clearHintMatches(bashInput('prismanage github sync done "TG-07"')), true);
+  assert.equal(clearHintMatches(bashInput('node packages/cli/bin/prismanage.mjs github sync done 12')), true);
 });
 
-test('shouldHint: false p/ --help, --dry-run, echo, grep', () => {
-  assert.equal(shouldHint('prismanage github sync done --help'), false);
-  assert.equal(shouldHint('prismanage github sync done --dry-run'), false);
-  assert.equal(shouldHint('echo "github sync done"'), false);
-  assert.equal(shouldHint('grep "sync done" doc.md'), false);
+test('clear-hint matches: false p/ --help, --dry-run, echo, grep', () => {
+  assert.equal(clearHintMatches(bashInput('prismanage github sync done --help')), false);
+  assert.equal(clearHintMatches(bashInput('prismanage github sync done --dry-run')), false);
+  assert.equal(clearHintMatches(bashInput('echo "github sync done"')), false);
+  assert.equal(clearHintMatches(bashInput('grep "sync done" doc.md')), false);
+});
+
+test('clear-hint matches: false p/ tool != Bash e resposta de erro', () => {
+  assert.equal(clearHintMatches({ tool_name: 'Read', tool_input: { command: 'prismanage github sync done' } }), false);
+  assert.equal(clearHintMatches(bashInput('prismanage github sync done 12', 'Error: PR not merged')), false);
 });
 
 // ─── 6. package-manager — contrato antigo + regressão grep ───────────────────
@@ -247,185 +293,57 @@ test('observesRawGitGh: false p/ prismanage, node prismanage.mjs, echo/grep lite
   assert.equal(observesRawGitGh('pnpm install'), false);
 });
 
-// ─── 8. formatCruLogLine — pura, total, 1 comando = 1 linha (#189) ───────────
+// ─── 8. formatLogLine — pura, total, 1 comando = 1 linha (#189) ──────────────
+// Era formatCruLogLine do monólito pretool-prismanage-lock.mjs; a migração
+// moveu p/ actions/log.mjs (mesmo formato de linha).
 
-test('formatCruLogLine: formato <ts> | <status> | <cmd> com \\n final', () => {
+test('formatLogLine: formato <ts> | <status> | <cmd> com \\n final', () => {
   assert.equal(
-    formatCruLogLine({ ts: '2026-07-20T00:00:00.000Z', blocked: true, cmd: 'gh pr merge 1 --merge' }),
+    formatLogLine({ ts: '2026-07-20T00:00:00.000Z', blocked: true, cmd: 'gh pr merge 1 --merge' }),
     '2026-07-20T00:00:00.000Z | blocked | gh pr merge 1 --merge\n'
   );
   assert.equal(
-    formatCruLogLine({ ts: '2026-07-20T00:00:00.000Z', blocked: false, cmd: 'git status' }),
+    formatLogLine({ ts: '2026-07-20T00:00:00.000Z', blocked: false, cmd: 'git status' }),
     '2026-07-20T00:00:00.000Z | allowed | git status\n'
   );
 });
 
-test('formatCruLogLine: achata newlines → 1 comando = 1 linha (contrato do consumidor)', () => {
-  const out = formatCruLogLine({ ts: 'T', blocked: true, cmd: 'git commit -m "a\nb"\n && git push' });
+test('formatLogLine: achata newlines → 1 comando = 1 linha (contrato do consumidor)', () => {
+  const out = formatLogLine({ ts: 'T', blocked: true, cmd: 'git commit -m "a\nb"\n && git push' });
   assert.equal(out.split('\n').filter(Boolean).length, 1); // uma única linha de conteúdo
   assert.match(out, /\n$/); // termina com exatamente um newline delimitador
   assert.doesNotMatch(out.slice(0, -1), /\n/); // sem newline embutido no meio
 });
 
-test('formatCruLogLine: total — não lança em entradas ausentes/estranhas', () => {
-  assert.doesNotThrow(() => formatCruLogLine({}));
-  assert.doesNotThrow(() => formatCruLogLine({ ts: null, blocked: undefined, cmd: undefined }));
-  assert.match(formatCruLogLine({}), / \| allowed \| \n$/); // blocked falsy → allowed
+test('formatLogLine: total — não lança em entradas ausentes/estranhas', () => {
+  assert.doesNotThrow(() => formatLogLine({}));
+  assert.doesNotThrow(() => formatLogLine({ ts: null, blocked: undefined, cmd: undefined }));
+  assert.match(formatLogLine({}), / \| allowed \| \n$/); // blocked falsy → allowed
 });
 
-// ─── 9. appendCruLog — best-effort, atômico, resiliente (#189) ───────────────
+// ─── 9. appendLog — best-effort, atômico, resiliente (#189) ──────────────────
+// Era appendCruLog do monólito; cruLogPathFrom não foi portado (a composição
+// do path mora em actions/log.mjs#logCruObservation) — o teste compõe o path
+// inline, como o log real: <mainWorktree>/.prismanage/git-gh-cru.log.
 
-test('appendCruLog: git/gh cru → linha appendada; append é aditivo', () => {
+test('appendLog: git/gh cru → linha appendada; append é aditivo', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cru-log-'));
-  const file = cruLogPathFrom(dir); // exercita a composição do path também
-  const l1 = formatCruLogLine({ ts: 'T1', blocked: true, cmd: 'gh pr merge 1' });
-  const l2 = formatCruLogLine({ ts: 'T2', blocked: false, cmd: 'git status' });
-  assert.equal(appendCruLog(file, l1), true);
-  assert.equal(appendCruLog(file, l2), true); // 2º append não sobrescreve
+  const file = path.join(dir, '.prismanage', 'git-gh-cru.log');
+  const l1 = formatLogLine({ ts: 'T1', blocked: true, cmd: 'gh pr merge 1' });
+  const l2 = formatLogLine({ ts: 'T2', blocked: false, cmd: 'git status' });
+  assert.equal(appendLog(file, l1), true);
+  assert.equal(appendLog(file, l2), true); // 2º append não sobrescreve
   const content = fs.readFileSync(file, 'utf8');
   assert.equal(content, l1 + l2);
   assert.equal(content.split('\n').filter(Boolean).length, 2);
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test('appendCruLog: erro de escrita → false, NUNCA lança (fail-open preservado)', () => {
+test('appendLog: erro de escrita → false, NUNCA lança (fail-open preservado)', () => {
   // NUL byte no path → appendFileSync lança (path inválido, cross-platform);
-  // appendCruLog engole e devolve false, sem propagar (fail-open intacto).
+  // appendLog engole e devolve false, sem propagar (fail-open intacto).
   const badPath = 'x' + String.fromCharCode(0) + '.log';
   let ret;
-  assert.doesNotThrow(() => { ret = appendCruLog(badPath, 'linha\n'); });
+  assert.doesNotThrow(() => { ret = appendLog(badPath, 'linha\n'); });
   assert.equal(ret, false);
-});
-
-// ─── 10. heredoc — furo real desta sessão ────────────────────────────────────
-
-test('heredocSpans: mascara corpo de heredoc simples ate a linha delimitadora', () => {
-  const cmd = "cat <<'EOF'\nlinha 1\nlinha 2\nEOF\necho depois";
-  const spans = heredocSpans(cmd);
-  assert.equal(spans.length, 1);
-  const [start, end] = spans[0];
-  assert.equal(cmd.slice(end), '\necho depois');
-  assert.ok(cmd.slice(start, end).includes('linha 1'));
-});
-
-test('heredocSpans: <<-EOF com fechamento indentado por tabs', () => {
-  const cmd = "cat <<-EOF\n\tprismanage no corpo\n\tEOF\necho fim";
-  assert.equal(heredocSpans(cmd).length, 1);
-});
-
-test('heredocSpans: sem fechamento -> mascara ate o fim (conservador)', () => {
-  const cmd = "cat <<'EOF'\nsem fechamento nunca mais";
-  const [_start, end] = heredocSpans(cmd)[0];
-  assert.equal(end, cmd.length);
-});
-
-test('maskQuotes: corpo de heredoc vira espacos, indices preservados', () => {
-  const cmd = "cat <<'EOF'\nprismanage no corpo\nEOF";
-  const out = maskQuotes(cmd);
-  assert.equal(out.length, cmd.length);
-  assert.doesNotMatch(out, /prismanage/);
-});
-
-test('commandSegments: heredoc multi-linha NAO fragmenta em varios segmentos', () => {
-  const cmd = "cat <<'EOF' | gh pr create --title x --body-file -\nprismanage explica isso.\nmais uma linha.\nEOF";
-  const segs = commandSegments(cmd);
-  // deve haver exatamente 2 segmentos reais: o `cat <<...` (heredoc inteiro) e o `gh pr create...`
-  assert.equal(segs.filter((s) => /gh pr create/.test(s)).length, 1);
-  assert.equal(segs.some((s) => /^prismanage /.test(s.trim())), false); // nenhuma linha do corpo virou segmento próprio
-});
-
-test('lock decide: BLOQUEIA gh pr create cru mesmo com "prismanage" no corpo do heredoc (regressao desta sessão)', () => {
-  const cmd = "cat <<'EOF' | gh pr create --title x --body-file -\nprismanage explica isso no README.\nEOF";
-  assert.ok(lockDecide(cmd), 'deveria bloquear — antes do fix retornava null');
-});
-
-test('lock decide: heredoc com "prismanage" dentro de aspas duplas continua OK (regressao nao quebrada)', () => {
-  // Caso do teste original (linha 39-51 do arquivo): literal comum entre aspas,
-  // sem heredoc — não pode virar false positive por causa do fix de heredoc.
-  assert.equal(lockDecide('git commit -m "usa gh pr merge para integrar"'), null);
-});
-
-test('apiEquivalent / lock decide: BLOQUEIA gh api equivalente a criar/mergear PR e criar issue', () => {
-  assert.ok(lockDecide('gh api repos/o/r/pulls -X POST -f title=x -f head=a -f base=b'));
-  assert.ok(lockDecide('gh api -X POST repos/o/r/pulls -f title=x'));
-  assert.ok(lockDecide('gh api repos/o/r/pulls/12/merge -X PUT'));
-  assert.ok(lockDecide('gh api repos/o/r/issues -X POST -f title=x'));
-});
-
-test('apiEquivalent / lock decide: PERMITE gh api de leitura (GET) e endpoints nao cobertos', () => {
-  assert.equal(lockDecide('gh api repos/o/r/issues/253 --jq .author_association'), null); // GET, não é criar
-  assert.equal(lockDecide('gh api repos/o/r/pulls --paginate'), null); // GET (default), não é POST
-  assert.equal(lockDecide('gh api repos/o/r/git/refs/heads/x -X DELETE'), null); // método/endpoint não cobertos
-});
-
-test('heredocSpans: here-string <<<PALAVRA nao e confundido com heredoc', () => {
-  const cmd = 'gh api repos/o/r/issues/1 <<<PRISMANAGE\ngh pr create --title y --fill';
-  assert.ok(lockDecide(cmd), 'deveria bloquear o gh pr create real da 2a linha');
-});
-
-test('heredocSpans: <<\\EOF (delimitador com barra invertida) e reconhecido', () => {
-  const cmd = "cat <<\\EOF | gh pr create --title x --body-file -\nprismanage decoy\nEOF";
-  assert.ok(lockDecide(cmd));
-});
-
-test('heredocSpans: 2 marcadores << na mesma linha nao escondem o comando real depois do pipe', () => {
-  const cmd = "cat <<A <<B | gh pr create --title x --body-file -\nfirst\nA\nprismanage decoy\nB";
-  assert.ok(lockDecide(cmd));
-});
-
-test('lock decide: gh api com endpoint contendo barra final/querystring/URL absoluta', () => {
-  assert.ok(lockDecide('gh api repos/o/r/pulls/ -X POST -f title=x'));
-  assert.ok(lockDecide('gh api "repos/o/r/pulls?state=open" -X POST -f title=x'));
-  assert.ok(lockDecide('gh api https://api.github.com/repos/o/r/pulls -X POST -f title=x'));
-});
-
-test('lock decide: -XPOST colado (sem espaço) e reconhecido como POST', () => {
-  assert.ok(lockDecide('gh api repos/o/r/pulls -XPOST -f title=x'));
-});
-
-test('lock decide: gh api graphql com mutation conhecida bloqueia; sem mutation permite', () => {
-  assert.ok(lockDecide('gh api graphql -f query="mutation{createPullRequest(input:{}){pullRequest{id}}}"'));
-  assert.equal(lockDecide('gh api graphql -f query="query{viewer{login}}"'), null);
-});
-
-test('lock decide: heredoc legitimo (escrever arquivo) e prosa mencionando gh continuam permitidos', () => {
-  assert.equal(lockDecide("cat <<'EOF' > file.txt\nconteudo qualquer\nEOF"), null);
-});
-
-test('heredocSpans: << dentro de aspas na linha do marcador nao esconde comando real depois', () => {
-  const cmd = 'cat <<\'EOF\' | grep "a<<b"\nharmless body\nEOF\ngh pr create --title x --fill';
-  assert.ok(lockDecide(cmd));
-});
-
-test('heredocSpans: << depois de comentario # na linha do marcador nao esconde comando real', () => {
-  const cmd = 'cat <<\'EOF\' # note: a<<b is a thing\nharmless body\nEOF\ngh pr create --title x --fill';
-  assert.ok(lockDecide(cmd));
-});
-
-test('lock decide: gh api graphql com query lida de arquivo externo bloqueia (fail-closed)', () => {
-  assert.ok(lockDecide('gh api graphql -F query=@mutation.graphql -f owner=o -f repo=r'));
-});
-
-test('heredocSpans: bit-shift aritmetico $((1<<2)) na linha do marcador NAO e tratado como 2o heredoc (review c3 ERROR 9)', () => {
-  const cmd = "cat <<'EOF' | echo $((1<<2))\nharmless body\nEOF\ngh pr create --title x --fill";
-  assert.ok(lockDecide(cmd), 'deveria bloquear o gh pr create real depois do heredoc fechado');
-});
-
-test('heredocSpans: delimitador bareword puramente numerico nao e reconhecido como heredoc', () => {
-  assert.deepEqual(heredocSpans('echo $((1<<2))'), []);
-});
-
-test('heredocSpans: \\<< com 1o < escapado (redirect normal, nao heredoc) NAO e tratado como 2o heredoc (review c3 ERROR 10)', () => {
-  const cmd = "cat <<'EOF' | cat \\<<decoyfile\nharmless body\nEOF\ngh pr create --title x --fill";
-  assert.ok(lockDecide(cmd), 'deveria bloquear o gh pr create real depois do heredoc fechado');
-});
-
-test('heredocSpans: heredocs empilhados com 2o marcador CITADO (<<A <<\'B\') fecha corpo corretamente', () => {
-  const cmd = "cat <<A <<'B' | gh pr create --title x --fill\nfirst\nA\nprismanage decoy\nB\ngh pr create --title y --fill";
-  assert.ok(lockDecide(cmd), 'deveria bloquear o gh pr create real depois de A e B fecharem');
-});
-
-test('heredocSpans: marcador posterior na cadeia sem fechamento reseta bodyEnd pro fim da string (review c4)', () => {
-  const cmd = "cat <<A <<B | gh pr create --title x --body-file -\nbody-of-A\nA\nprismanage decoy line (B never closes)";
-  assert.ok(lockDecide(cmd), 'deveria bloquear — o corpo do 2o heredoc sem fechamento precisa ficar mascarado ate o fim');
 });

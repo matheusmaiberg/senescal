@@ -7,12 +7,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { discoverAll, discoverPlugin } from '../src/_engine/discover.mjs';
+import { VALID_SEVERITIES } from '../src/_engine/validate.mjs';
 import { parseArgs } from '../src/lib/args.mjs';
 import { loadManageConfig } from '../src/lib/manage-config.mjs';
 import { isEmptyOrPlaceholder, assertNonEmpty } from '../src/lib/validation.mjs';
 
-const VALID_ACTIONS = new Set(['check', 'make', 'run', 'sync', 'list', 'create', 'guard']);
-const VALID_SEVERITY = new Set(['error', 'warn']);
+// 'phase' adicionado pelos plugins agent/phase/* (PRs #439/#440 — ciclo de fases).
+const VALID_ACTIONS = new Set(['check', 'make', 'run', 'sync', 'list', 'create', 'guard', 'phase']);
+// Fonte única no engine (DRY): ['error', 'warn', 'info'] — 'info' é legítimo
+// (ex.: setup/check/repos, check informativo não-bloqueante).
+const VALID_SEVERITY = new Set(VALID_SEVERITIES);
 
 test('discoverAll: acha plugins e nenhum com erro de import', async () => {
   const all = await discoverAll();

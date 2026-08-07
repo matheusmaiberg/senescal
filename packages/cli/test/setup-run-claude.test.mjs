@@ -6,9 +6,12 @@
  * provisionados, e o `session-guard`/`pretool-guard` do template invocavam um
  * caminho vendorizado que nenhum projeto atual possui). Este teste garante
  * que `setup run claude`:
- *   (a) cria os 7 arquivos de hook em .claude/hooks/
- *   (b) mescla os 7 blocos correspondentes em settings.json (SessionStart x2,
- *       PreToolUse x4, PostToolUse x1)
+ *   (a) cria a árvore de hooks modular em .claude/hooks/ (entry-point,
+ *       engine, rules, conditions, actions, lib, config — arquitetura do
+ *       commit 9731fff / PR #408, que substituiu os 7 monólitos antigos)
+ *   (b) mescla os blocos do snippet em settings.json (SessionStart x1,
+ *       PreToolUse x2, PostToolUse x1, SessionEnd x1 — todos apontando para
+ *       entry-points/run.mjs, exceto o test-lock-guard)
  *   (c) é idempotente na segunda execução
  *   (d) dry-run não escreve nada
  *
@@ -30,15 +33,33 @@ import claudePlugin, {
 
 const TEMPLATES_AGENTS_DIR = nodePath.join(PACKAGE_ROOT, 'templates', 'claude', 'agents');
 
+// Amostra determinística de cada camada da árvore modular de hooks
+// (commit 9731fff / PR #408): entry-point universal, engine, config, uma rule
+// por função crítica, condition, action, lib compartilhada e o guard de TDD
+// (único monólito mantido fora do modular).
 const EXPECTED_HOOK_FILES = [
-  'session-guard.mjs',
-  'session-rehydrate.mjs',
-  'pretool-guard.mjs',
-  'pretool-prismanage-lock.mjs',
-  'pretool-package-manager.mjs',
+  'entry-points/run.mjs',
+  'engine/runner.mjs',
+  'engine/config-loader.mjs',
+  'config.json',
+  'rules/prismanage-lock.mjs',
+  'rules/package-manager.mjs',
+  'rules/dirty-tree.mjs',
+  'rules/protected-branch.mjs',
+  'rules/session-rehydrate.mjs',
+  'rules/session-identity.mjs',
+  'rules/issue-state-check.mjs',
+  'rules/master-write-guard.mjs',
+  'rules/clear-hint.mjs',
+  'conditions/command-matches.mjs',
+  'actions/deny.mjs',
+  'lib/command-verbs.mjs',
   'pretool-test-lock-guard.mjs',
-  'posttool-clear-hint.mjs',
 ];
+
+// Comandos que settings.json pode referenciar: o entry-point universal
+// (despacha via config.json p/ todas as rules) e o guard de TDD standalone.
+const SETTINGS_HOOK_BASENAMES = ['entry-points/run.mjs', 'pretool-test-lock-guard.mjs'];
 
 function tmpDir(prefix) {
   return fsSync.realpathSync(fsSync.mkdtempSync(nodePath.join(os.tmpdir(), prefix)));
@@ -77,7 +98,7 @@ function walkFiles(dir, acc = []) {
   return acc;
 }
 
-test('(a) instalação limpa cria os 6 arquivos de hook', async () => {
+test('(a) instalação limpa cria a árvore de hooks modular', async () => {
   const dir = tmpDir('src-hooks-files-');
   try {
     writeCanonical(dir, { repo: { owner: 'a', name: 'b' } });
@@ -108,28 +129,37 @@ test('(a2) instalação copia hooks/lib/ recursivamente (command-verbs.mjs — #
   } finally { fsSync.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('(b) settings.json recebe os 7 blocos de hook nos eventos certos', async () => {
+test('(b) settings.json recebe os blocos do snippet nos eventos certos', async () => {
   const dir = tmpDir('src-hooks-settings-');
   try {
     writeCanonical(dir, { repo: { owner: 'a', name: 'b' } });
     await withRoot(dir, async () => {
       await claudePlugin.run(ctx(dir));
       const settings = readJson(nodePath.join(dir, '.claude', 'settings.json'));
-      assert.equal(settings.hooks.SessionStart.length, 2, 'SessionStart: session-guard + session-rehydrate');
-      assert.equal(settings.hooks.PreToolUse.length, 4, 'PreToolUse: pretool-guard + pretool-prismanage-lock + pretool-package-manager + pretool-test-lock-guard');
-      assert.equal(settings.hooks.PostToolUse.length, 1, 'PostToolUse: posttool-clear-hint');
+      // Arquitetura modular (commit 9731fff / PR #408): 1 entry-point universal
+      // por evento (engine despacha as rules via config.json) + o guard de TDD
+      // standalone no PreToolUse Edit|Write.
+      assert.equal(settings.hooks.SessionStart.length, 1, 'SessionStart: entry-points/run.mjs');
+      assert.equal(settings.hooks.PreToolUse.length, 2, 'PreToolUse: entry-points/run.mjs (Bash) + pretool-test-lock-guard.mjs (Edit|Write)');
+      assert.equal(settings.hooks.PostToolUse.length, 1, 'PostToolUse: entry-points/run.mjs (Bash)');
+      assert.equal(settings.hooks.SessionEnd.length, 1, 'SessionEnd: entry-points/run.mjs');
 
       const allCommands = [
         ...settings.hooks.SessionStart,
         ...settings.hooks.PreToolUse,
         ...settings.hooks.PostToolUse,
+        ...settings.hooks.SessionEnd,
       ].flatMap(block => block.hooks.map(h => h.command));
-      for (const file of EXPECTED_HOOK_FILES) {
+      for (const command of allCommands) {
         assert.ok(
-          allCommands.some(c => c.includes(file)),
-          `esperava comando referenciando ${file} em settings.json`,
+          SETTINGS_HOOK_BASENAMES.some(base => command.includes(base)),
+          `comando inesperado em settings.json: ${command}`,
         );
       }
+      // 5 comandos no total: entry-point em 4 eventos + guard de TDD 1x.
+      assert.equal(allCommands.length, 5, '5 comandos de hook somando os eventos');
+      assert.equal(allCommands.filter(c => c.includes('entry-points/run.mjs')).length, 4, 'entry-point em SessionStart/PreToolUse/PostToolUse/SessionEnd');
+      assert.equal(allCommands.filter(c => c.includes('pretool-test-lock-guard.mjs')).length, 1, 'pretool-test-lock-guard 1x');
     });
   } finally { fsSync.rmSync(dir, { recursive: true, force: true }); }
 });

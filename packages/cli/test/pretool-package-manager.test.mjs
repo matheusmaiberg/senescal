@@ -1,8 +1,12 @@
 /**
- * Testes da decisão pura do hook anti-npm (templates/claude/hooks/
- * pretool-package-manager.mjs). Cobre os falsos-positivos/negativos apontados
- * no review: npm em prosa (mensagem de commit) NÃO bloqueia; exceções não
- * vazam entre segmentos encadeados.
+ * Testes da decisão pura do hook anti-npm. Cobre os falsos-positivos/negativos
+ * apontados no review: npm em prosa (mensagem de commit) NÃO bloqueia; exceções
+ * não vazam entre segmentos encadeados.
+ *
+ * Origem do módulo: a migração p/ arquitetura modular de hooks (commit
+ * 9731fff, PR #408) moveu o monólito `pretool-package-manager.mjs` para a
+ * rule `rules/package-manager.mjs` — o contrato de decide() é o mesmo
+ * ({ segment, use } | null).
  *
  * Rodar: node --test
  */
@@ -10,7 +14,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { decide } from '../templates/claude/hooks/pretool-package-manager.mjs';
+import { decide } from '../templates/claude/hooks/rules/package-manager.mjs';
 
 // ── deve BLOQUEAR (segmento de manager em posição de comando) ────────────────
 
