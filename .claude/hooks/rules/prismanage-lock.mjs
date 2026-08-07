@@ -15,6 +15,43 @@
  * Comandos que JÁ invocam o prismanage são sempre permitidos (ele é dono
  * desses verbos). Log determinístico de git/gh cru: toda observação é
  * appendada em .prismanage/git-gh-cru.log (mesmo se permitida).
+ *
+ * ═══════════════════════════════════════════════════════════════════════════
+ * PARA AGENTES — COMO SE PORTAR:
+ * ═══════════════════════════════════════════════════════════════════════════
+ *
+ * ✅ Comandos `prismanage` NÃO são bloqueados por este hook — passam livremente.
+ *    A linha `if (invokesPrismanage(cmd)) return null;` garante bypass total.
+ *
+ * ❌ Este hook bloqueia APENAS git/gh CRU de publicação:
+ *    - git push
+ *    - gh pr create
+ *    - gh pr merge
+ *    - gh issue create
+ *    - git worktree add
+ *
+ * ✅ Exemplos PERMITIDOS (passam por este hook sem bloqueio):
+ *    - prismanage github sync push
+ *    - prismanage github sync pr "fix"
+ *    - prismanage github sync done "fix"
+ *    - prismanage github make issue --title "..."
+ *    - prismanage agent sync start 42
+ *    - prismanage github check context
+ *    - prismanage list
+ *    - git status / git log / git diff (read-only)
+ *    - git add <arquivo> (stage específico)
+ *    - git commit (em worktree isolada, não no dir principal em master)
+ *
+ * ❌ Exemplos BLOQUEADOS (use o equivalente prismanage):
+ *    - git push origin master         → use: prismanage github sync push
+ *    - gh pr create --title "..."     → use: prismanage github sync pr "..."
+ *    - gh pr merge 42                 → use: prismanage github sync done "..."
+ *    - git worktree add ../wt ...     → use: prismanage agent sync start <issue>
+ *
+ * 💡 Se você recebeu deny deste hook: use o comando prismanage sugerido na mensagem.
+ *
+ * Ver cheatsheet completo: .claude/hooks/HOOKS-CHEATSHEET.md
+ * ═══════════════════════════════════════════════════════════════════════════
  */
 
 import { parseCommand, invokesPrismanage, observesRawGitGh, nextWordAfterSub } from '../conditions/command-matches.mjs';

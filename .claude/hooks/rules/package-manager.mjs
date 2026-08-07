@@ -9,6 +9,34 @@
  *   - publicação (npm publish, yarn publish)
  *   - npx only-allow (preinstall guard)
  *   - consultas read-only (npm view, info, ping, whoami, ...)
+ *
+ * ═══════════════════════════════════════════════════════════════════════════
+ * PARA AGENTES — COMO SE PORTAR:
+ * ═══════════════════════════════════════════════════════════════════════════
+ *
+ * ✅ Comandos `prismanage` NÃO são bloqueados por este hook — passam livremente.
+ *
+ * ❌ Este hook bloqueia APENAS npm/yarn/bun/npx:
+ *    - npm install / npm i / npm ci
+ *    - npm add / npm run / npm test / npm exec
+ *    - yarn / bun / npx (sem exceções)
+ *
+ * ✅ Exemplos PERMITIDOS (passam por este hook sem bloqueio):
+ *    - prismanage github sync push / sync pr / sync done
+ *    - prismanage github check context / queue / etc.
+ *    - prismanage list
+ *    - pnpm install / pnpm run / pnpm exec / pnpm --filter
+ *    - npm i -g <tool> (instalação global, exceção)
+ *    - npm view / npm info / npm ping / npm whoami (read-only, exceção)
+ *    - git status / git log / git diff / git add / git commit
+ *
+ * 💡 Se você recebeu deny deste hook:
+ *    - Use `pnpm` no lugar de npm/yarn/bun/npx
+ *    - Ex: `pnpm install`, `pnpm run build`, `pnpm exec tsc --noEmit`
+ *    - Para instalação global: `npm i -g <tool>` é permitido
+ *
+ * Ver cheatsheet completo: .claude/hooks/HOOKS-CHEATSHEET.md
+ * ═══════════════════════════════════════════════════════════════════════════
  */
 
 import { commandSegments } from '../conditions/command-matches.mjs';
@@ -77,10 +105,15 @@ export function execute(input, { rule }) {
   const hit = decide(cmd, rule);
   if (!hit) return null;
   return deny(
-    'Este monorepo usa pnpm (pnpm-workspace.yaml + pnpm-lock.yaml versionados). ' +
-    'npm/yarn/bun geram lockfile incompatível e quebram o node_modules. ' +
-    'Use: ' + hit.use + '. ' +
-    '(Exceções liberadas: install -g de ferramenta, publish, npm view. Para ' +
-    'ajustar, edite .claude/hooks/config.json → package-manager.)'
+    '⛔ BLOQUEADO: npm/yarn/bun detectado.\n\n' +
+    '✅ REGRA: este repo usa **pnpm**. npm/yarn estão bloqueados para evitar conflitos de lockfile.\n\n' +
+    '✅ IMPORTANTE: comandos `prismanage` NÃO são afetados por este hook — use-os livremente.\n\n' +
+    '→ Use: ' + hit.use + '\n\n' +
+    '## Como se portar:\n' +
+    '- Use `pnpm` para tudo (install, run, exec, filter)\n' +
+    '- Exceção: `npm i -g` (instalação global) é permitida\n' +
+    '- Comandos `prismanage ...` são SEMPRE permitidos (não são package managers)\n' +
+    '- Na dúvida: `prismanage list` mostra todos os comandos disponíveis\n\n' +
+    '(Exceções liberadas: install -g de ferramenta, publish, npm view. Para ajustar, edite .claude/hooks/config.json → package-manager.)'
   );
 }

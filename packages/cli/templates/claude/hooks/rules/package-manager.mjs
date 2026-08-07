@@ -9,6 +9,16 @@
  *   - publicação (npm publish, yarn publish)
  *   - npx only-allow (preinstall guard)
  *   - consultas read-only (npm view, info, ping, whoami, ...)
+ *
+ * ═══════════════════════════════════════════════════════════════════════════
+ * PARA AGENTES — COMO SE PORTAR:
+ * ═══════════════════════════════════════════════════════════════════════════
+ *
+ * ✅ Comandos `prismanage` NÃO são bloqueados por este hook — passam livremente.
+ * ❌ Bloqueia APENAS npm/yarn/bun/npx (use `pnpm`).
+ * 💡 Se recebeu deny: use `pnpm install`, `pnpm run`, `pnpm exec`, etc.
+ * Ver cheatsheet completo: .claude/hooks/HOOKS-CHEATSHEET.md
+ * ═══════════════════════════════════════════════════════════════════════════
  */
 
 import { commandSegments } from '../conditions/command-matches.mjs';

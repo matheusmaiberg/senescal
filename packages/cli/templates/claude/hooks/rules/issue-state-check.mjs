@@ -19,6 +19,19 @@
  *   (roteção no PR) fica sem proteção. Futuro: implementar lookup via
  *   `prismanage github check pr-issues` ou `gh issue list --search`.
  * - `sync done` — não tem número, e o comando já falha naturalmente se a issue não existe.
+ *
+ * ═══════════════════════════════════════════════════════════════════════════
+ * PARA AGENTES — COMO SE PORTAR:
+ * ═══════════════════════════════════════════════════════════════════════════
+ *
+ * ⚠️ Este hook bloqueia APENAS 2 comandos `prismanage` (se issue CLOSED):
+ *    - prismanage github sync start <N>
+ *    - prismanage github sync state <N> <estado>
+ *
+ * ✅ Todos os OUTROS comandos `prismanage` passam livremente.
+ * 💡 Se recebeu deny: a issue está CLOSED — não trabalhe nela.
+ * Ver cheatsheet completo: .claude/hooks/HOOKS-CHEATSHEET.md
+ * ═══════════════════════════════════════════════════════════════════════════
  */
 
 import { spawnSync } from 'node:child_process';

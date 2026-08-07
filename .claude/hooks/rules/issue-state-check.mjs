@@ -19,6 +19,33 @@
  *   (roteção no PR) fica sem proteção. Futuro: implementar lookup via
  *   `prismanage github check pr-issues` ou `gh issue list --search`.
  * - `sync done` — não tem número, e o comando já falha naturalmente se a issue não existe.
+ *
+ * ═══════════════════════════════════════════════════════════════════════════
+ * PARA AGENTES — COMO SE PORTAR:
+ * ═══════════════════════════════════════════════════════════════════════════
+ *
+ * ⚠️ Este hook bloqueia APENAS 2 comandos `prismanage` (se a issue estiver CLOSED):
+ *    - prismanage github sync start <N>
+ *    - prismanage github sync state <N> <estado>
+ *
+ * ✅ Todos os OUTROS comandos `prismanage` passam livremente por este hook:
+ *    - prismanage github sync push / sync pr / sync done
+ *    - prismanage github check context / queue / playbook / etc.
+ *    - prismanage github make issue
+ *    - prismanage agent sync start / finish / merge
+ *    - prismanage list
+ *    - E todos os outros comandos prismanage
+ *
+ * 💡 Se você recebeu deny deste hook:
+ *    - A issue #N está CLOSED — NÃO trabalhe nela
+ *    - Verifique o estado: `gh issue view <N> --json state,title,closedAt`
+ *    - Se a issue foi fechada por engano, reabra no GitHub
+ *    - Se você quer trabalhar numa issue diferente, use o número correto
+ *
+ * ✅ Fail-open: se `gh` falhar (rede/auth/timeout), permite o comando.
+ *
+ * Ver cheatsheet completo: .claude/hooks/HOOKS-CHEATSHEET.md
+ * ═══════════════════════════════════════════════════════════════════════════
  */
 
 import { spawnSync } from 'node:child_process';
