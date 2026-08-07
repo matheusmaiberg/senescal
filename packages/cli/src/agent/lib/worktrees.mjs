@@ -216,16 +216,22 @@ export function reconcileWorktrees(input = {}) {
     // fora de agent/* (RAD-007). Sub-classificação (#398):
     //   - CLAUDE_SESSION      — processo vivo OU branch não-mergeada: NUNCA
     //                           prunável (pode ter trabalho não-commitado).
-    //   - CLAUDE_SESSION_STALE — branch mergeada E sem processo: avisável
-    //                           (sugere `git worktree remove`), mas NUNCA
-    //                           removido automaticamente (fail-safe: o prune
-    //                           apenas avisa, o humano confirma).
+    //   - CLAUDE_SESSION_STALE — branch mergeada E nenhum processo detectado:
+    //                           avisável (sugere `git worktree remove`), mas
+    //                           NUNCA removido automaticamente (fail-safe: o
+    //                           prune apenas avisa, o humano confirma).
     // A detecção de processo é injetada via `isSessionAliveFn` — o caller
     // impuro (`gatherGcInput`) passa `isSessionAlive` de `process-detect.mjs`.
     // Sem o detector (ex.: testes puros), assume viva (compatibilidade).
+    // Detecção PREGUIÇOSA: o detector (wmic/ps, até 3s) só é consultado com
+    // branch mergeada — único caso em que o resultado muda a classificação.
     if (root === 'claude' && !isAgentBranch) {
       const isMergedBranch = !!branch && merged.has(branch);
-      const sessionAlive = isSessionAliveFn ? isSessionAliveFn(wt.path) : true;
+      // Short-circuit (#398, review c1 F2): com branch aberta o item é
+      // CLAUDE_SESSION independentemente do processo — não pagar o scan.
+      const sessionAlive = isMergedBranch && isSessionAliveFn
+        ? isSessionAliveFn(wt.path)
+        : true;
 
       if (isMergedBranch && !sessionAlive) {
         items.push({
@@ -235,13 +241,22 @@ export function reconcileWorktrees(input = {}) {
           branch,
           registered: false,
           root,
-          reason: `sessão SDK morta em "${wt.path}" (branch "${branch}" mergeada, sem processo Claude) — encerre com: git worktree remove "${wt.path}"`,
+          // Wording honesto (#398, review c1 F3): detecção ≠ fato ontológico —
+          // o detector casa o path contra o argv, não vê cwd (ver flaw
+          // `win32-detector-cwd-invisivel` em .prismanage/falhas.md).
+          reason: `sessão SDK morta em "${wt.path}" (branch "${branch}" mergeada, nenhum processo Claude detectado com este path no argv) — encerre com: git worktree remove "${wt.path}"`,
         });
       } else {
+        // As notas refletem o estado REAL (#398, review c1 F1): nunca afirmar
+        // "processo ativo detectado" sem o detector ter rodado e retornado
+        // true. Com branch aberta o detector nem é consultado — o motivo de
+        // intocável é a própria branch (pode ter trabalho não-commitado).
         const notes = [];
         if (isMergedBranch) notes.push(`branch já absorvida em "${integrationBranch}"`);
+        else if (branch) notes.push('branch não mergeada (pode ter trabalho não commitado)');
+        else notes.push('HEAD destacado (pode ter trabalho não commitado)');
         if (!isSessionAliveFn) notes.push('detector de processo não fornecido — assumindo viva');
-        else notes.push('processo ativo detectado');
+        else if (isMergedBranch && sessionAlive) notes.push('processo ativo detectado');
         items.push({
           kind: KIND.CLAUDE_SESSION,
           name,

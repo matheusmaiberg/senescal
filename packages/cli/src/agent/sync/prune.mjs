@@ -42,7 +42,7 @@ import {
   listWorktrees,
   unlinkNodeModulesLinks,
 } from '../lib/worktree.mjs';
-import { reconcileWorktrees, KIND, findNestedWorktrees } from '../lib/worktrees.mjs';
+import { reconcileWorktrees, KIND } from '../lib/worktrees.mjs';
 import { ghCli } from '../../github/lib/sh.mjs';
 
 /**

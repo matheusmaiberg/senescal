@@ -15,7 +15,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { reconcileWorktrees, isPrunable, KIND } from '../src/agent/lib/worktrees.mjs';
+import { reconcileWorktrees, isPrunable, KIND, PRUNABLE_KINDS } from '../src/agent/lib/worktrees.mjs';
 
 // ─── fixtures ───────────────────────────────────────────────────────────────
 
@@ -260,6 +260,12 @@ test('reconcileWorktrees: claude-session mergeada + SEM processo -> CLAUDE_SESSI
   assert.match(items[0].reason, /sessão SDK morta/);
   assert.match(items[0].reason, /feat\/issue-375/);
   assert.match(items[0].reason, /git worktree remove/);
+  // Review c1 F3: wording honesto — detecção ≠ fato ontológico.
+  assert.match(items[0].reason, /nenhum processo Claude detectado/);
+  assert.doesNotMatch(items[0].reason, /sem processo Claude/);
+  // Review c1 F6: stale é warn-only — NUNCA prunável automaticamente.
+  assert.equal(isPrunable(items[0]), false, 'CLAUDE_SESSION_STALE nunca é auto-removível — só avisado');
+  assert.equal(PRUNABLE_KINDS.includes(KIND.CLAUDE_SESSION_STALE), false);
 });
 
 test('reconcileWorktrees: claude-session mergeada + COM processo -> CLAUDE_SESSION (viva)', () => {
@@ -291,6 +297,33 @@ test('reconcileWorktrees: claude-session NÃO mergeada + SEM processo -> CLAUDE_
   const { items } = reconcileWorktrees(input);
   assert.equal(items.length, 1);
   assert.equal(items[0].kind, KIND.CLAUDE_SESSION); // não é stale!
+  // Review c1 F1: o reason reflete o estado REAL — com detector presente e
+  // sessão morta, o motivo de intocável é a branch NÃO mergeada (pode ter
+  // trabalho não-commitado), nunca "processo ativo detectado".
+  assert.doesNotMatch(items[0].reason, /processo ativo detectado/);
+  assert.match(items[0].reason, /branch não mergeada/);
+  assert.match(items[0].reason, /trabalho não commitado/);
+});
+
+test('reconcileWorktrees: F2 — detector só é consultado quando a branch está mergeada (lazy)', () => {
+  // O scan de processos (wmic/ps, até 3s cada) só muda a classificação quando
+  // a branch está mergeada (stale = mergeada + morta). Com branch aberta o
+  // item é CLAUDE_SESSION de qualquer jeito — pagar o scan é latência inútil.
+  const calls = [];
+  const input = baseInput({
+    worktrees: [
+      { path: ROOT, branch: 'master' },
+      { path: `${CLAUDE_ROOT}/agent-merged`, branch: 'feat/issue-merged' },
+      { path: `${CLAUDE_ROOT}/agent-open`, branch: 'feat/issue-open' },
+    ],
+    mergedBranches: ['feat/issue-merged'],
+    isSessionAliveFn: (p) => { calls.push(p); return true; },
+  });
+  const { items } = reconcileWorktrees(input);
+  assert.equal(calls.length, 1, 'detector deve rodar apenas para a worktree com branch mergeada');
+  assert.equal(calls[0], `${CLAUDE_ROOT}/agent-merged`);
+  const open = items.find((i) => i.name === 'agent-open');
+  assert.equal(open.kind, KIND.CLAUDE_SESSION);
 });
 
 test('reconcileWorktrees: sem isSessionAliveFn -> assume viva (compatibilidade retroativa)', () => {
