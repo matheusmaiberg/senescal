@@ -65,6 +65,7 @@ export const KIND = Object.freeze({
   ACTIVE: 'active',
   STALE: 'stale',
   CLAUDE_SESSION: 'claude-session',
+  CLAUDE_SESSION_STALE: 'claude-session-stale',
   ORPHAN_UNTRACKED_WORKTREE: 'orphan-untracked-worktree',
   ORPHAN_EMPTY: 'orphan-empty',
   ORPHAN_DANGLING: 'orphan-dangling',
@@ -97,6 +98,7 @@ export const PRUNABLE_KINDS = Object.freeze([KIND.ORPHAN_EMPTY, KIND.ORPHAN_DANG
  *   integrationWorktreeName?: string,
  *   mergedBranches?: Set<string>|string[],
  *   caseInsensitivePaths?: boolean,
+ *   isSessionAliveFn?: (wtPath: string) => boolean,
  * }} ReconcileInput
  */
 
@@ -131,6 +133,7 @@ export function reconcileWorktrees(input = {}) {
     integrationWorktreeName = '_integration',
     mergedBranches = [],
     caseInsensitivePaths = process.platform === 'win32',
+    isSessionAliveFn = null,
   } = input;
 
   const merged = mergedBranches instanceof Set ? mergedBranches : new Set(mergedBranches);
@@ -209,24 +212,48 @@ export function reconcileWorktrees(input = {}) {
     const registered = isAgentBranch && registryByName.has(name);
     if (isAgentBranch) claimedNames.add(name);
 
-    // Sessão VIVA do Claude Code: worktree real sob .claude/worktrees/ com branch
-    // fora de agent/* (RAD-007). NUNCA prunável — reportada como intocada. Antes
-    // caía em orphan-untracked-worktree (warn-only, mas semanticamente "resíduo").
+    // Sessão do Claude Code: worktree real sob .claude/worktrees/ com branch
+    // fora de agent/* (RAD-007). Sub-classificação (#398):
+    //   - CLAUDE_SESSION      — processo vivo OU branch não-mergeada: NUNCA
+    //                           prunável (pode ter trabalho não-commitado).
+    //   - CLAUDE_SESSION_STALE — branch mergeada E sem processo: avisável
+    //                           (sugere `git worktree remove`), mas NUNCA
+    //                           removido automaticamente (fail-safe: o prune
+    //                           apenas avisa, o humano confirma).
+    // A detecção de processo é injetada via `isSessionAliveFn` — o caller
+    // impuro (`gatherGcInput`) passa `isSessionAlive` de `process-detect.mjs`.
+    // Sem o detector (ex.: testes puros), assume viva (compatibilidade).
     if (root === 'claude' && !isAgentBranch) {
-      const mergedNote = branch && merged.has(branch)
-        ? ` — a branch já foi absorvida em "${integrationBranch}"; candidata a encerramento manual (git worktree remove)`
-        : '';
-      items.push({
-        kind: KIND.CLAUDE_SESSION,
-        name,
-        path: wt.path,
-        branch,
-        registered: false,
-        root,
-        reason: branch
-          ? `sessão do Claude Code em "${wt.path}" (branch "${branch}") — worktree viva, não é resíduo${mergedNote}`
-          : `sessão do Claude Code em "${wt.path}" com HEAD destacado — worktree viva, não é resíduo`,
-      });
+      const isMergedBranch = !!branch && merged.has(branch);
+      const sessionAlive = isSessionAliveFn ? isSessionAliveFn(wt.path) : true;
+
+      if (isMergedBranch && !sessionAlive) {
+        items.push({
+          kind: KIND.CLAUDE_SESSION_STALE,
+          name,
+          path: wt.path,
+          branch,
+          registered: false,
+          root,
+          reason: `sessão SDK morta em "${wt.path}" (branch "${branch}" mergeada, sem processo Claude) — encerre com: git worktree remove "${wt.path}"`,
+        });
+      } else {
+        const notes = [];
+        if (isMergedBranch) notes.push(`branch já absorvida em "${integrationBranch}"`);
+        if (!isSessionAliveFn) notes.push('detector de processo não fornecido — assumindo viva');
+        else notes.push('processo ativo detectado');
+        items.push({
+          kind: KIND.CLAUDE_SESSION,
+          name,
+          path: wt.path,
+          branch,
+          registered: false,
+          root,
+          reason: branch
+            ? `sessão do Claude Code em "${wt.path}" (branch "${branch}") — worktree viva, não é resíduo (${notes.join(', ')})`
+            : `sessão do Claude Code em "${wt.path}" com HEAD destacado — worktree viva, não é resíduo (${notes.join(', ')})`,
+        });
+      }
       continue;
     }
 

@@ -163,11 +163,12 @@ export default {
       (i) =>
         i.kind === KIND.ORPHAN_UNTRACKED_WORKTREE ||
         i.kind === KIND.STALE ||
-        i.kind === KIND.ORPHAN_DANGLING_GITLINK,
+        i.kind === KIND.ORPHAN_DANGLING_GITLINK ||
+        i.kind === KIND.CLAUDE_SESSION_STALE, // #398: SDK morta — avisa, NÃO remove
     );
     // Sessões vivas — nunca tocadas pelo prune (RAD-007): agentes prismanage
-    // ativos + sessões do Claude Code. Reportadas como "intocadas", não como
-    // resíduo nem aviso de limpeza.
+    // ativos + sessões do Claude Code vivas (processo detectado). Reportadas
+    // como "intocadas", não como resíduo nem aviso de limpeza.
     const untouched = items.filter((i) => i.kind === KIND.ACTIVE || i.kind === KIND.CLAUDE_SESSION);
 
     // #375: worktrees aninhadas (bug #365) — classificadas como orphan-nested-worktree.
