@@ -9,7 +9,7 @@
  * 2. **I/O Layer** — writeWorkspace: escreve .vscode/ na worktree. Idempotente:
  *    não sobrescreve se já existe (a menos de --force).
  *
- * Reutiliza detectPlatform / detectBashPath de vscode-profiles.mjs (fonte única
+ * Reutiliza detectPlatform / detectBashPath de lib/platform.mjs (fonte única
  * de detecção de ambiente).
  *
  * Comando: prismanage agent sync ide --workspace [--force]

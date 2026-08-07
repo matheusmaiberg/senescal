@@ -21,7 +21,6 @@
 
 import { mainWorktreePath } from '../lib/worktree.mjs';
 import { createSessionRegistry, detectProvider } from '../lib/session-registry.mjs';
-import { resolveProviders } from '../../lib/providers.mjs';
 
 const USAGE = [
   'prismanage agent sync session register <session-id> [--provider <id>] [--worktree <path>] [--json]',
@@ -92,7 +91,7 @@ export default {
     const provider =
       typeof ctx.args.flags.provider === 'string' && ctx.args.flags.provider
         ? ctx.args.flags.provider
-        : detectProvider(ctx.env, resolveProviders(ctx.config));
+        : detectProvider(ctx.env);
     const worktreePath =
       typeof ctx.args.flags.worktree === 'string' && ctx.args.flags.worktree
         ? ctx.args.flags.worktree

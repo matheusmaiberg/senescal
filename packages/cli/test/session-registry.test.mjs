@@ -188,14 +188,18 @@ test('detectProvider: ANTHROPIC_API_KEY ⇒ anthropic; env limpa ⇒ unknown', (
   assert.equal(detectProvider({ ANTHROPIC_MODEL: '' }), 'unknown', 'env vazia não conta');
 });
 
-test('detectProvider: ANTHROPIC_BASE_URL casando com provider do registry ⇒ id do provider', () => {
-  const providers = {
-    zai: { baseUrl: 'https://api.z.ai/api/anthropic' },
-    anthropic: { baseUrl: null },
-  };
+test('detectProvider: ANTHROPIC_BASE_URL com CCR/porta 3456 ⇒ ccr; outro host ⇒ custom', () => {
   assert.equal(
-    detectProvider({ ANTHROPIC_BASE_URL: 'https://api.z.ai/api/anthropic' }, providers),
-    'zai',
+    detectProvider({ ANTHROPIC_BASE_URL: 'http://127.0.0.1:3456/v1' }),
+    'ccr',
+  );
+  assert.equal(
+    detectProvider({ ANTHROPIC_BASE_URL: 'https://ccr.example.com/v1' }),
+    'ccr',
+  );
+  assert.equal(
+    detectProvider({ ANTHROPIC_BASE_URL: 'https://api.z.ai/api/anthropic' }),
+    'custom',
   );
 });
 

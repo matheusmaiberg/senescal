@@ -26,7 +26,7 @@ import { git, isDirty } from '#lib/git';
 import { agentConfig, worktreesRoot, mainWorktreePath } from '../lib/worktree.mjs';
 import { writeWorkspace } from './ide-workspace.mjs';
 import { openEditor, defaultProcessPort } from '../lib/ide-editor.mjs';
-import { detectPlatform, detectBashPath } from '#lib/vscode-profiles';
+import { detectPlatform, detectBashPath } from '#lib/platform';
 
 /** Nome canônico da worktree IDE (reservado, não pode colidir com nome de agente). */
 export const IDE_NAME = 'ide';
