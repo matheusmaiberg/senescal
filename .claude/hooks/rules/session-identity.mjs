@@ -12,7 +12,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { registerIdentity, isPrismanageAvailable } from '../conditions/session-identity.mjs';
+import { registerIdentity, isPrismanageAvailable, resolvePersonaFromRegistry } from '../conditions/session-identity.mjs';
 import { mainWorktreePath } from '../conditions/git-state.mjs';
 import { setTerminalTitle } from '../actions/terminal-title.mjs';
 import { hint } from '../actions/hint.mjs';
@@ -72,17 +72,33 @@ export function execute(input) {
     );
   }
 
-  // Registra identidade
-  const sessionId = String(input.session_id || '');
+  // Read-first: registry consolidado (sem spawn do CLI)
   const cwd = String(input.cwd || '');
+  const reg = resolvePersonaFromRegistry(cwd);
+  if (reg && reg.personaObj) {
+    const p = { ...reg.personaObj, role: reg.role };
+    const provider = reg.provider || 'unknown';
+    setTerminalTitle(p.name + ' (' + provider + ')');
+    let message =
+      '🪪 [prismanage] Identidade desta sessão: ' + p.name +
+      (p.title ? ' — ' + p.title : '') +
+      ' (role ' + p.role + ', provider ' + provider + ').\n' +
+      'Assine como ' + p.name + '. Registry: .prismanage/registry/agents.json.\n';
+    const inbox = readMailbox(p.role);
+    if (inbox) message += inbox + '\n';
+    return hint(message, 'SessionStart');
+  }
+
+  // Fallback legado (D-04): registra identidade via CLI
+  const sessionId = String(input.session_id || '');
   const identity = registerIdentity(sessionId, cwd);
 
   if (!identity || !identity.persona) {
     return hint(
-      '⚠️ [prismanage] Persona desconhecida — sem entrada livre no registry ' +
-      '(.prismanage/sessions.json). Comandos sensíveis (sync done, agent sync ' +
-      'finish/merge, gh pr merge) seguem permitidos por fail-open, mas a sessão ' +
-      'não tem autoridade verificável.',
+      '⚠️ [prismanage] Persona desconhecida — sem entrada no registry consolidado ' +
+      '(.prismanage/registry/agents.json) nem no legado (.prismanage/sessions.json). ' +
+      'Comandos sensíveis (sync done, agent sync finish/merge, gh pr merge) seguem ' +
+      'permitidos por fail-open, mas a sessão não tem autoridade verificável.',
       'SessionStart'
     );
   }

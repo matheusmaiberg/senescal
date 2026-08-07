@@ -34,7 +34,7 @@ export function execute(input) {
   if (!hit) return null;
 
   const sessionId = String(input.session_id || '');
-  const persona = resolveSessionPersona(sessionId);
+  const persona = resolveSessionPersona(sessionId, String(input.cwd || ''));
 
   // Persona desconhecida/null → fail-open (session-guard já avisou)
   if (!persona || persona === hit.requiredPersona) return null;
