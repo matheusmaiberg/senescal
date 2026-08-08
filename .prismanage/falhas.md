@@ -381,3 +381,122 @@ _Mantidos como histórico (append-only) — cada um confirmado corrigido por lei
 - Fix: checkSession(fast, cwd) recebendo o cwd do payload (input.cwd || process.cwd(), ja montado no ctx do runner novo) e passando na opcao cwd do spawnSync; atualizar installed hooks via setup run claude
 - Casa: 451
 - Verificado: não
+
+### [P2] teste-contrato-rejeita-action-phase — Teste de contrato rejeita action phase dos plugins agent/phase
+- Origem: resultado-errado
+- Onde: packages/cli/test/prismanage.test.mjs:30
+- Sintoma: Apos #442 a suite tem 8 fails: contrato diz agent/phase/commit action invalida phase; discoverAll tambem falha
+- Fix: Incluir phase nas actions validas do teste de contrato ou alinhar o contrato dos plugins de fase
+- Casa: #445
+- Verificado: não
+
+### [P2] testes-pre-existentes-falham-master-pos442 — session-rehydrate e setup-run-claude falham na master sem causa em hooks
+- Origem: resultado-errado
+- Onde: packages/cli/test/session-rehydrate.test.mjs:1
+- Sintoma: Ambos falham na master verificado no dir principal sem o diff da #445; causa raiz nao diagnosticada
+- Fix: Diagnosticar cada arquivo isolado e comparar com estado anterior ao PR #442
+- Casa: #445
+- Verificado: não
+
+### [P2] make-flaw-flag-fix-booleana — tools make flaw: --fix separado do valor e engolido pelo parser
+- Origem: resultado-errado
+- Onde: packages/cli/src/lib/args.mjs
+- Sintoma: make flaw --fix f reporta Campos obrigatorios ausentes: fix; o parser trata --fix como flag booleana; --fix=f funciona; o --help documenta a forma quebrada
+- Fix: Tirar fix da lista de flags booleanas do parseArgs ou tratar valor seguinte quando nao-booleana
+- Casa: #445
+- Verificado: não
+
+### [P2] cheatsheet-hooks-sem-master-write-guard — HOOKS-CHEATSHEET.md (staged, nao-mergeado) sem a linha do master-write-guard
+- Origem: cru-direto
+- Onde: .claude/hooks/HOOKS-CHEATSHEET.md:57
+- Sintoma: A rule master-write-guard (#447) nao aparece na tabela 'Mapeamento de hooks' nem nas tabelas de comandos bloqueados do cheatsheet (que ainda nem esta no origin/master - trabalho staged de outra sessao no dir principal). Quando o cheatsheet for mergeado, agentes nao verao o novo gate documentado.
+- Fix: Ao mergeado o HOOKS-CHEATSHEET.md, adicionar linha '| master-write-guard | Write/Edit/NotebookEdit no dir principal em master/detached | NAO - so ferramentas de escrita' na tabela Mapeamento de hooks + exemplo no bloco ERRADO/CERTO
+- Casa: #447
+- Verificado: não
+
+### [P1] paridade-live-template-config-json-divergente — config.json live x template divergem no origin (message fields x issue-state-check)
+- Origem: cru-direto
+- Onde: .claude/hooks/config.json vs packages/cli/templates/claude/hooks/config.json
+- Sintoma: No origin/master 0d39b33 os dois config.json diferem: live tem campo message em 9 rules e NAO tem issue-state-check; template nao tem message (exceto prismanage-lock) e TEM issue-state-check (prio 160). Introduzido por f0df850 (tocou so o live). rules/persona-guard.mjs e session-identity.mjs tambem divergem (#446 tocou so o live - flaw template-hooks-desatualizado-pos446). Consequencia: setup run claude --overwrite sobrescreve o live com o template, perdendo os 9 message fields.
+- Fix: Issue propria de re-sync live x template: template como fonte de verdade, reconciliar config.json + persona-guard.mjs + session-identity.mjs; depois gate de paridade no setup
+- Casa: #447
+- Verificado: não
+
+### [P2] sync-deps-falha-target-fechada — sync deps reporta FALHA quando alvo do blocked_by esta MERGED/CLOSED (dep ja satisfeita deveria ser pulada)
+- Origem: resultado-errado
+- Onde: packages/cli/src/github/sync/deps.mjs:206
+- Sintoma: sync deps milestone 23 produziu 3 FALHAS (gh api POST blocked_by exit 1) para alvos MERGED (#366, #338, #265); o unico alvo OPEN (#375) passou. A API do GitHub rejeita blocked_by com issue fechada. getIssueState ja retorna o estado mas so e usado para o id.
+- Fix: Antes de addNativeBlockedBy, pular alvos CLOSED/MERGED com linha info dep-ja-satisfeita em vez de tentar o POST e reportar FALHA
+- Casa: #398
+- Verificado: não
+
+### [P2] args-fix-boolean-colide-make-flaw — Flag 'fix' sempre-boolean em args.mjs colide com --fix <valor> do tools make flaw
+- Origem: resultado-errado
+- Onde: packages/cli/src/lib/args.mjs:32
+- Sintoma: tools make flaw --fix 'texto' reporta 'Campos obrigatorios ausentes: fix' porque args.mjs declara fix como sempre-booleana: o valor vira posicional e flags.fix=true (flagStr(true)=''). O proprio usage do make flaw documenta --fix <valor> com espaco. Workaround nao-obvio: --fix=valor.
+- Fix: Remover 'fix' da lista ALWAYS_BOOLEAN ou fazer make flaw aceitar o valor via posicional/flag alt (--correcao); documentar a forma =valor no usage
+- Casa: #398
+- Verificado: não
+
+### [surface] agents-state-json-acumula-entradas-stale — agents-state.json acumula entradas de worktrees extintas sem comando de reconciliacao
+- Origem: resultado-errado
+- Onde: .prismanage/agents-state.json:1
+- Sintoma: agents-state.json tem ~60 entradas de sessoes antigas (issue-156 a issue-371, worktrees .claude antigas) apontando para diretorios que nao existem mais. agent sync prune remove diretorios orfaos e 0 entradas fantasma, mas nao reconcilia este arquivo. check list ignora essas entradas (mostrou so 3 agentes), entao o lixo e invisivel mas cresce indefinidamente.
+- Fix: Adicionar reconciliacao do agents-state.json no prune (drop de entradas cujo worktree_path nao existe) ou comando agent sync reconcile
+- Casa: #398
+- Verificado: não
+
+### [P2] prune-findnestedworktrees-import-fantasma — prune.mjs importa findNestedWorktrees sem usar (eslint no-unused-vars pre-existente em master)
+- Onde: packages/cli/src/agent/sync/prune.mjs:45
+- Sintoma: pnpm exec eslint packages/cli/src/agent/sync/prune.mjs reporta 'findNestedWorktrees is defined but never used'; import remanescente desde que prune delegou nested worktrees ao reconcileWorktrees (worktrees.mjs:160 chama internamente); ja presente em origin/master, fora do escopo da issue #398
+- Fix: remover findNestedWorktrees do import na linha 45 de prune.mjs (funcao continua exportada de worktrees.mjs para os testes que a usam diretamente)
+- Casa: #398
+- Verificado: não
+
+### [P1] suite-testes-quebrada-origin-master-398 — Suite node --test de packages/cli tem 7 falhas pre-existentes em origin/master (2 imports quebrados + 5 testes desalinhados)
+- Origem: resultado-errado
+- Onde: packages/cli/src/agent/sync/workspace.mjs:import platform.mjs; packages/cli/src/setup/lib/personas-renderer.mjs:28; test/hooks-command-verbs|pretool-package-manager|session-rehydrate|personas-renderer|setup-run-claude
+- Sintoma: node --test em packages/cli reporta 7 falhas ja presentes em origin/master: (1) workspace.mjs importa src/lib/platform.mjs que NAO EXISTE no repo (ERR_MODULE_NOT_FOUND); (2) personas-renderer.mjs importa applyModelLine de setup/run/claude.mjs que NAO exporta esse simbolo; (3) hooks-command-verbs, pretool-package-manager e session-rehydrate falham no load/alinhamento com templates/claude/hooks atualizados. Verificado durante gates da issue #398: diff do branch vs origin/master contem apenas os 6 arquivos da issue
+- Fix: criar src/lib/platform.mjs ou remover o import de workspace.mjs; mover/exportar applyModelLine de onde realmente mora; realinhar os 3 testes de hooks-template com o comportamento novo dos templates
+- Casa: #398
+- Verificado: não
+
+### [P1] sync-done-cleanup-fragil-windows — sync done cleanup falha em arquivo nul/cwd travado (Windows) e deixa esqueleto fora do git worktree list, sem prune nem Dica
+- Origem: resultado-errado
+- Onde: packages/cli/src/github/sync/done.mjs:506,516-520,839
+- Sintoma: No ciclo #398 (PR #452) o cleanup pos-merge falhou: (a) arquivo packages/cli/nul (nome reservado Windows, lixo de redirecimento) manteve a worktree suja/indeletavel — cru.log mostra 4 tentativas rm entre 15:09-15:36Z; (b) cwd de outro shell dentro da worktree deu Permission denied no git worktree remove; (c) o diretorio virou esqueleto fora do git worktree list (so agent check list o viu como orphan-empty); (d) a branch local feat/issue-398 SOBROU — o delete usa branchBase=issue-398 (basename) que nunca casa branch prefixada feat/issue-N, confirmado: branch ainda existe no repo; (e) em falha o comando sai SEM rodar git worktree prune e imprime a dica errada '(use --no-cleanup para pular)' (linha 839), o oposto do util
+- Fix: Em falha do worktree remove: rodar git worktree prune + sugerir prismanage agent sync prune (que ja remove orphan-empty/dangling, PRUNABLE_KINDS) em vez da dica --no-cleanup; retry com --force quando so ha untracked; deletar branch pelo nome CHEIO (wt.branch) e nao basename; detectar arquivo reservado Windows (nul/con/prn...) e avisar remocao via path UNC
+- Casa: #398
+- Verificado: sim · analista 2026-08-07 · cru.log 15:09-15:36Z e 17:00Z + leitura done.mjs origin/master 5ec8e6a + branch feat/issue-398 ainda presente local
+
+### [P2] sync-done-worktree-nao-refresca-master — sync done de worktree secundaria pula refresh do master local sem Dica — master e dir principal ficam para tras
+- Origem: resultado-errado
+- Onde: packages/cli/src/github/sync/done.mjs:780-798
+- Sintoma: sync done do PR #452 rodado de worktree secundaria mergeou no GitHub mas saiu com 'Sync local de master desabilitado (worktree secundaria); pulando detach/branch-force' — sem fetch, sem avancar o ref master, sem Dica de recuperacao; o dir principal ficou detached em checkout velho (perigo conhecido: checkout velho faz features mergeadas parecerem inexistentes). O orquestrador precisou checar o atraso na mao (cru.log 16:57Z: git fetch + rev-list master...origin/master). No modelo master-fixo master nao esta com checkout em lugar nenhum, entao avancar o ref seria seguro (agent sync merge ja faz isso de worktree)
+- Fix: No ramo syncLocal=false: (a) emitir Dica apontando prismanage agent sync detach (ou sync done de novo no dir principal); (b) ideal: best-effort fetch + detachAtRef no ROOT principal mesmo rodando de worktree (detachAtRef ja existe e e o que o proprio syncLocal usa), pois master sem checkout em nenhuma worktree pode avancar sem risco
+- Casa: #398
+- Verificado: sim · analista 2026-08-07 · leitura done.mjs origin/master 5ec8e6a + cru.log 16:57Z (checagem manual de master atrasado pos-merge)
+
+### [surface] gh-pr-merge-stderr-detached-ruido — gh pr merge vaza 'could not determine current branch' no output do sync done apos o pre-detach (ruido que parece erro)
+- Origem: resultado-errado
+- Onde: packages/cli/src/github/sync/done.mjs:706-708,738,740-746
+- Sintoma: No ciclo #398 (PR #452) o stderr do gh pr merge vazou 'could not determine current branch' no output do sync done. Causa: o proprio done.mjs detacha o working dir antes do merge (linha ~708, manobra correta pra nao perder a branch no --delete-branch); com HEAD detached o gh nao consegue determinar a branch atual no cleanup local e cospe o erro, que o catch (linha ~746) re-imprime junto com 'reportou erro no cleanup local, mas o PR esta MERGED'. Esperado e tratado, mas aparece como erro e pode assustar/agitar o agente sem necessidade
+- Fix: Classificar esse stderr conhecido quando o estado confirma MERGED (rebaixar pra info limpo, sem o stderr cru), ou espelhar a logica de planBranchDeletion tambem pro caso detached: nao depender do cleanup LOCAL do gh quando o proprio done.mjs detachou o dir
+- Casa: #398
+- Verificado: sim (parcial) · analista 2026-08-07 · caminho de codigo done.mjs origin/master 5ec8e6a + observacao direta no ciclo #398; sem reproducao offline
+
+### [P1] worktreestatus-walkup-vaza-entre-worktrees — worktreeStatus sem guarda de toplevel: git sobe do dir degradado ate o repo principal e sujidade e atribuida ao agente errado (remove/finish recusam com motivo falso)
+- Origem: resultado-errado
+- Onde: packages/cli/src/agent/lib/worktree.mjs:489-493 (worktreeStatus), :536 (agentFiles); call-sites agent/sync/remove.mjs:66, agent/sync/finish.mjs:53
+- Sintoma: No ciclo #398, agent sync remove contra o dir esqueleto da worktree i398 (sem .git, fora do git worktree list) recusou sem --force reportando 'mudancas nao-commitadas' que eram do REPO PRINCIPAL: worktreeStatus roda git status --porcelain com cwd no path alvo sem confirmar que o path ainda e uma worktree real; sem .git, a descoberta de repo do git SOBE a arvore ate o repo raiz e o status do repo principal vira status do agente morto. Consequencias: remove/finish recusam com motivo falso (bloqueando cleanup legitimo ou induzindo --force as cegas); agentFiles (worktree.mjs:536, radar de colisao) atribui arquivos do repo principal ao agente degradado. Mecanismo DISTINTO do P0 prismanage-root-vaza-entre-worktrees (la e a env PRISMANAGE_ROOT; aqui e repo-discovery do git) — mesma familia, fix em lugar diferente
+- Fix: Guarda em worktreeStatus/agentFiles: confirmar que wtPath e raiz de worktree antes de confiar no git status (git rev-parse --show-toplevel no cwd == wtPath, ou cross-check com git worktree list); se nao for, tratar como exists-sem-status (clean) ou reportar 'dir degradado, status indisponivel' em vez de subir a arvore
+- Casa: #398
+- Verificado: sim · analista 2026-08-07 · leitura worktree.mjs:489-493/536 + remove.mjs:66 origin/master 5ec8e6a + episodio do remove recusando dir vazio no ciclo #398
+
+### [P2] sync-done-rest-delete-falha-reporta-sucesso — sync done: delete do branch remoto via REST falha silencioso (log.warn) e branchNote final reporta 'remoto deletado via REST' baseado no PLAN, nao no resultado
+- Origem: resultado-errado
+- Onde: packages/cli/src/github/sync/done.mjs:750-763 (origin/master d064dea)
+- Sintoma: No ciclo #398 (PR #452, merged 2026-08-07 16:56Z) o sync done rodou ate o fim (output 'Sync local de master desabilitado' observado — ver flaw sync-done-worktree-nao-refresca-master) mas o branch remoto feat/issue-398 SOBROU orfao — confirmado vivo via git ls-remote origin em 2026-08-07 as 19:15Z. Caminho: head com checkout em worktree → plan.deleteRemoteViaRest=true → gh api DELETE dentro de try/catch que so faz log.warn em falha; em seguida branchNote e computado de plan.deleteRemoteViaRest (intencao), nao do resultado — o output final reporta 'merged (--merge); branch remoto deletado via REST' mesmo quando a chamada REST acabou de falhar. Mesma classe de report-desonesto que a flaw RESOLVIDA sync-done-delete-branch-worktree devia ter eliminado ('nunca reportar delete-branch se nao ocorreu') — residuo no caminho de falha. O orfao so apareceu porque o orquestrador checou na mao (cru.log 17:37-17:38Z: git branch -r + ls-remote). Causa-raiz da falha REST naquele ciclo desconhecida: o warn foi engolido sem rastro. Recuperacao existe: sync cleanup ja cobre o orfao (dry-run 2026-08-07 listou feat/issue-398 [merged])
+- Fix: Capturar o resultado real da chamada REST (ok/falha) e computar branchNote dele, nao do plan; em falha reportar 'branch remoto NAO deletado (REST falhou: <motivo>) — rode: prismanage github sync cleanup'; opcional: 1 retry do REST antes do warn
+- Casa: #398
+- Verificado: sim · analista 2026-08-07 · ls-remote origin feat/issue-398 vivo + leitura done.mjs d064dea:750-763 + episodio ciclo #398
