@@ -14,9 +14,22 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fsSync from 'node:fs';
+import os from 'node:os';
+import nodePath from 'node:path';
 
-import { runCheck, runAllChecks } from '../src/github/check/pre-push.mjs';
+import {
+  runCheck, runAllChecks, planChecks, isPrismanageMonorepo,
+} from '../src/github/check/pre-push.mjs';
 import plugin from '../src/github/check/pre-push.mjs';
+
+function tmpRepo(pkg) {
+  const root = fsSync.mkdtempSync(nodePath.join(os.tmpdir(), 'pre-push-'));
+  if (pkg !== undefined) {
+    fsSync.writeFileSync(nodePath.join(root, 'package.json'), JSON.stringify(pkg));
+  }
+  return root;
+}
 
 // ─── runCheck (unit) ─────────────────────────────────────────────────────────
 
@@ -76,16 +89,49 @@ test('runCheck: timeout curto mata subprocesso e retorna ok=false com signal', a
   assert.ok(elapsed < 5000, `esperava <5s, levou ${elapsed}ms`);
 });
 
+// ─── isPrismanageMonorepo / planChecks (Cluster 2: repo errado) ──────────────
+
+test('isPrismanageMonorepo: true só quando package.json#name === "prismanage-monorepo"', () => {
+  assert.equal(isPrismanageMonorepo(tmpRepo({ name: 'prismanage-monorepo' })), true);
+  assert.equal(isPrismanageMonorepo(tmpRepo({ name: 'abaline.com.br' })), false);
+  assert.equal(isPrismanageMonorepo(tmpRepo(undefined)), false, 'sem package.json → false, fail-safe');
+});
+
+test('planChecks: monorepo prismanage.ai usa o pipeline fixo de workspaces (comportamento histórico)', () => {
+  const plan = planChecks('/qualquer/coisa', { monorepo: true });
+  assert.deepEqual(plan.map((c) => c[0]), ['lint', 'test', 'tsc (vscode)']);
+  assert.deepEqual(plan[0], ['lint', 'pnpm', ['--filter', 'prismanage', 'lint']]);
+  assert.deepEqual(plan[2], ['tsc (vscode)', 'pnpm', ['--filter', 'vscode', 'exec', 'tsc', '--noEmit']]);
+});
+
+test('planChecks: repo consumidor sem lint/test/tsconfig → plano vazio (nunca hardcoda --filter)', () => {
+  const root = tmpRepo({ name: 'abaline.com.br', scripts: {} });
+  assert.deepEqual(planChecks(root), []);
+});
+
+test('planChecks: repo consumidor com só "lint" no package.json → 1 check, sem --filter', () => {
+  const root = tmpRepo({ name: 'abaline.com.br', scripts: { lint: 'eslint .' } });
+  const plan = planChecks(root);
+  assert.deepEqual(plan, [['lint', 'pnpm', ['run', 'lint']]]);
+});
+
+test('planChecks: repo consumidor com lint+test+tsconfig.json → 3 checks derivados do repo atual', () => {
+  const root = tmpRepo({ name: 'abaline.com.br', scripts: { lint: 'eslint .', test: 'vitest' } });
+  fsSync.writeFileSync(nodePath.join(root, 'tsconfig.json'), '{}');
+  const plan = planChecks(root);
+  assert.deepEqual(plan.map((c) => c[0]), ['lint', 'test', 'tsc']);
+  assert.deepEqual(plan[1], ['test', 'pnpm', ['run', 'test']]);
+  assert.deepEqual(plan[2], ['tsc', 'pnpm', ['exec', 'tsc', '--noEmit']]);
+});
+
 // ─── runAllChecks (integração fraca) ─────────────────────────────────────────
 
-test('runAllChecks: retorna array com 3 resultados', async () => {
-  // Não rodamos os checks reais (pnpm indisponível em CI). Em vez disso,
-  // monkey-patch temporário do módulo: sobrescrevemos runCheck via import
-  // dinâmico não é trivial em ESM. Teste de smoke: chamamos runAllChecks e
-  // esperamos 3 resultados — eles vão falhar (pnpm ausente no cwd do test),
-  // mas a estrutura deve existir.
-  // Se pnpm estiver disponível, os checks rodam de verdade (OK).
-  const results = await runAllChecks(process.cwd());
+test('runAllChecks: no monorepo prismanage.ai retorna array com 3 resultados', async () => {
+  // Não rodamos os checks reais (pnpm indisponível em CI). Força monorepo:true
+  // pra exercitar o pipeline fixo histórico independente do cwd real do teste
+  // (que roda dentro de packages/cli, um repo "consumidor" do ponto de vista
+  // da detecção estrutural — ver planChecks).
+  const results = await runAllChecks(process.cwd(), { monorepo: true });
   assert.ok(Array.isArray(results), 'runAllChecks retorna array');
   assert.equal(results.length, 3, 'são 3 checks (lint, test, tsc)');
   for (const r of results) {
@@ -94,6 +140,12 @@ test('runAllChecks: retorna array com 3 resultados', async () => {
     assert.ok('elapsed' in r, 'cada resultado tem elapsed');
   }
   assert.deepEqual(results.map((r) => r.name), ['lint', 'test', 'tsc (vscode)']);
+});
+
+test('runAllChecks: repo consumidor sem lint/test/tsconfig retorna array vazio (sem spawn nenhum)', async () => {
+  const root = tmpRepo({ name: 'abaline.com.br', scripts: {} });
+  const results = await runAllChecks(root);
+  assert.deepEqual(results, []);
 });
 
 // ─── plugin.run (bypass) ─────────────────────────────────────────────────────

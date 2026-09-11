@@ -28,7 +28,7 @@ const WIN_SHELL_COMMANDS = new Set([
  * @param {string[]} args
  * @returns {{ program: string, args: string[], shell: boolean }}
  */
-function resolveSpawn(program, args) {
+export function resolveSpawn(program, args) {
   if (process.platform !== 'win32') return { program, args, shell: false };
 
   const ext = nodePath.extname(program).toLowerCase();

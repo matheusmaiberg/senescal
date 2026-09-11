@@ -404,7 +404,7 @@ _Mantidos como histórico (append-only) — cada um confirmado corrigido por lei
 - Sintoma: make flaw --fix f reporta Campos obrigatorios ausentes: fix; o parser trata --fix como flag booleana; --fix=f funciona; o --help documenta a forma quebrada
 - Fix: Tirar fix da lista de flags booleanas do parseArgs ou tratar valor seguinte quando nao-booleana
 - Casa: #445
-- Verificado: não
+- Verificado: sim · 2026-09-11 · duplicata de args-fix-boolean-colide-make-flaw (mesmo root cause, fix único); removido 'fix' de BOOLEAN_FLAGS em args.mjs; regressão coberta por packages/cli/test/args.test.mjs (`--fix "valor com espaço"` agora captura o valor); node --test confirma 1653/1653 verdes
 
 ### [P2] cheatsheet-hooks-sem-master-write-guard — HOOKS-CHEATSHEET.md (staged, nao-mergeado) sem a linha do master-write-guard
 - Origem: cru-direto
@@ -436,7 +436,7 @@ _Mantidos como histórico (append-only) — cada um confirmado corrigido por lei
 - Sintoma: tools make flaw --fix 'texto' reporta 'Campos obrigatorios ausentes: fix' porque args.mjs declara fix como sempre-booleana: o valor vira posicional e flags.fix=true (flagStr(true)=''). O proprio usage do make flaw documenta --fix <valor> com espaco. Workaround nao-obvio: --fix=valor.
 - Fix: Remover 'fix' da lista ALWAYS_BOOLEAN ou fazer make flaw aceitar o valor via posicional/flag alt (--correcao); documentar a forma =valor no usage
 - Casa: #398
-- Verificado: não
+- Verificado: sim · 2026-09-11 · entrada canônica — mesma correção de make-flaw-flag-fix-booleana (dup); 'fix' removido de BOOLEAN_FLAGS (args.mjs), mantendo --fix=valor e --fix seguido de outra flag como boolean; teste novo packages/cli/test/args.test.mjs
 
 ### [surface] agents-state-json-acumula-entradas-stale — agents-state.json acumula entradas de worktrees extintas sem comando de reconciliacao
 - Origem: resultado-errado
@@ -500,3 +500,51 @@ _Mantidos como histórico (append-only) — cada um confirmado corrigido por lei
 - Fix: Capturar o resultado real da chamada REST (ok/falha) e computar branchNote dele, nao do plan; em falha reportar 'branch remoto NAO deletado (REST falhou: <motivo>) — rode: prismanage github sync cleanup'; opcional: 1 retry do REST antes do warn
 - Casa: #398
 - Verificado: sim · analista 2026-08-07 · ls-remote origin feat/issue-398 vivo + leitura done.mjs d064dea:750-763 + episodio ciclo #398
+
+### [P2] reconcile-closed-issues-nao-cura-board-drift — reconcile --closed-issues cura só pipeline:* órfã; board drift (CLOSED mas In Progress) só é curado pelo reconcile plain dentro da janela de PRs merged
+- Origem: resultado-errado
+- Onde: packages/cli/src/github/sync/reconcile.mjs
+- Sintoma: check context reportou board drift de #371 e #436 (CLOSED mas In Progress no board) e sugeriu 'sync reconcile --closed-issues'; o comando rodou e respondeu 'Nenhuma issue CLOSED com pipeline:* órfã' sem tocar no board. A cura real veio do reconcile plain (janela merged:>=2026-08-01, move issues vinculadas a PRs). Issues fechadas fora da janela ou sem PR vinculado seguem drifted.
+- Fix: Fazer reconcile --closed-issues também mover para Done no board as issues CLOSED que estão In Progress (independente de janela/PR), ou unificar a cura de board num único modo; atualizar a Dica do check context para o comando que realmente cura
+- Casa: #455
+- Verificado: não
+
+### [surface] next-command-defasado-pos-pr-criado — next_command pós-review approve segue sugerindo sync push/sync pr mesmo com o PR já criado (re-dispara create e gera ruído 'already exists')
+- Origem: resultado-errado
+- Onde: packages/cli/src/github/sync/review.mjs
+- Sintoma: No ciclo #455 o pr-reviewer aprovou e o hint do sync review mandou 'sync push / sync pr', mas o PR #456 já existia (criado antes da review, fluxo orquestrador). Re-rodar sync pr tenta gh pr create de novo e produz o ruído 'already exists' já documentado em memória (retry re-dispara create; o passo Review é abortado junto).
+- Fix: next_command do review approve checar se já há PR aberto para a branch (check reviews/context já resolve) e sugerir direto sync done quando existir
+- Casa: #455
+- Verificado: não
+
+### [P1] pre-push-check-hardcoded-monorepo-quebra-consumidor — github check pre-push hardcoda pipeline do monorepo prismanage.ai + ENOENT do pnpm no Windows
+- Origem: resultado-errado
+- Onde: packages/cli/src/github/check/pre-push.mjs:97-103 (antigo); packages/cli/src/lib/run.mjs:31 (spawn)
+- Sintoma: runAllChecks rodava sempre pnpm --filter prismanage/vscode, workspaces que só existem no monorepo do prismanage.ai — em qualquer repo consumidor o filtro não existe e o check falha sempre; adicionalmente spawn('pnpm', ..., {shell:false}) não resolve o shim .cmd do pnpm no Windows (ENOENT), fail-closed bloqueando push mesmo com lint/test ok
+- Fix: planChecks(cwd) detecta o monorepo via package.json#name==='prismanage-monorepo' (estrutural, não depende de config.json por-clone); em qualquer outro repo monta o plano a partir dos scripts reais do package.json da raiz (lint/test) + tsconfig.json (tsc), plano vazio quando nada existe; runCheck usa resolveSpawn (lib/run.mjs, exportado) pra envolver pnpm com cmd /c no win32
+- Casa: app-layer/f2
+- Verificado: sim · 2026-09-11 · node --test packages/cli/test/pre-push.test.mjs + test/run-resolve-spawn.test.mjs (18 casos) — inclui execução real de pnpm --filter prismanage lint/test via cmd /c no Windows sem ENOENT
+
+### [P2] falhas-md-nao-commitavel — hook pre-commit bloqueia commit de .prismanage/falhas.md (.md fora de docs/)
+- Origem: resultado-errado
+- Onde: packages/cli/hooks/pre-commit.cjs:112-158 (checkMarkdownLocation)
+- Sintoma: checkMarkdownLocation só isenta AGENTS.md/README.md na raiz, .github/, .claude/ e /templates/ — .prismanage/falhas.md (gravado por 'tools make flaw', fora de docs/) cai fora de toda exceção e o commit é bloqueado com 'Arquivo .md fora de docs/'
+- Fix: adicionada exceção 'if (file.startsWith(".prismanage/")) continue;' em checkMarkdownLocation, ao lado das demais isenções de estado/config
+- Casa: app-layer/f2
+- Verificado: sim · 2026-09-11 · leitura direta do fix aplicado; sem teste automatizado dedicado (checkMarkdownLocation é lógica inline não-exportada do script .cjs de pre-commit, fora do escopo desta correção)
+
+### [P1] master-write-guard-so-bloqueia-branch-protegida — master-write-guard só bloqueia Write/Edit no dir principal em master/main/detached — gap em branch qualquer
+- Origem: resultado-errado
+- Onde: .claude/hooks/rules/master-write-guard.mjs (execute); packages/cli/templates/claude/hooks/rules/master-write-guard.mjs (mesmo arquivo, template)
+- Sintoma: execute() só negava quando hit.entry.branch era null (detached) ou estava em DEFAULT_BRANCHES (master/main); um checkout pra uma branch EXISTENTE no dir principal (sem -b, portanto fora do escopo de protected-branch, que só intercepta commit/checkout -b/switch -c) deixava Write/Edit totalmente livres ali — violando 'isolamento de worktree por padrão' (1 escritor por working dir). Motivou incidente real relatado pelo usuário: agente editou/commitou/deu push/mergeou PR inteiro no dir principal compartilhado de um repo consumidor sem nenhum gate barrando
+- Fix: removida a saída antecipada 'branch !== null && !branches.includes(branch) → return null'; agora QUALQUER branch no dir principal (protegida, detached ou outra) é bloqueada, exceto os prefixos isentos (.prismanage/**); mensagem de deny diferencia os 3 casos (protegida / detached / branch qualquer)
+- Casa: app-layer/f2
+- Verificado: sim · 2026-09-11 · packages/cli/test/master-write-guard.test.mjs (9 casos, repos git reais em tmp dir) — cobre bloqueio em master, detached, branch arbitrária (checkout sem -b, o gap fechado), permissão em .prismanage/**, permissão em worktree isolada mesmo com cwd do processo no dir principal (regressão da flaw legada 'edit-hook-ignores-worktree-target', já resolvida arquiteturalmente pela migração modular dos hooks — findContainingWorktree resolve por PATH, não por cwd)
+
+### [P1] sync-pr-push-duplo-sem-trycatch — sync pr repete o push de sync push sem try/catch — 2ª falha derruba o plugin inteiro (bug ovo-galinha)
+- Origem: resultado-errado
+- Onde: packages/cli/src/github/sync/pr.mjs:220-221 (antigo, sem try/catch)
+- Sintoma: sync pr sempre roda 'git push -u origin <branch>' de novo, mesmo quando 'sync push' (fluxo comum do orquestrador) já pushou o mesmo commit segundos antes; se esse 2º push falhar por qualquer motivo (branch protection, secret scanning, corrida entre agentes etc.) a exceção não era capturada e o plugin crashava como 'Erro não mapeado no plugin' em vez de reportar {ok:false, fix_hint}. Reproduzido em repo consumidor (abaline.com.br): sync push OK, sync pr logo em seguida falhou com 'failed to push some refs'
+- Fix: isBranchUpToDateWithRemote(localSha, remoteSha) compara git rev-parse HEAD com a 1ª coluna de git ls-remote origin refs/heads/<branch>; se já sincronizada, pula o push (elimina a classe inteira de push redundante); senão, push dentro de try/catch retornando {ok:false, message, fix_hint} igual ao padrão já usado em sync/push.mjs
+- Casa: app-layer/f2
+- Verificado: sim · 2026-09-11 · packages/cli/test/sync-pr-body.test.mjs (4 casos novos para isBranchUpToDateWithRemote); node --test confirma 1657/1657 verdes

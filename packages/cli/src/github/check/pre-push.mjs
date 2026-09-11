@@ -4,21 +4,33 @@
  * Comando: prismanage github check pre-push
  *
  * Disparado automaticamente pelo hook `packages/cli/hooks/pre-push.cjs` (que
- * descobre plugins com `when: ['pre-push']`). Roda em PARALELO:
+ * descobre plugins com `when: ['pre-push']`). No monorepo do prismanage.ai
+ * (detectado por `package.json#name === 'prismanage-monorepo'` na raiz do
+ * repo) roda o pipeline fixo dos workspaces:
  *   - pnpm --filter prismanage lint
  *   - pnpm --filter prismanage test
  *   - pnpm --filter vscode exec tsc --noEmit
  *
- * Fail-closed: se algum check não conseguir rodar (crash/timeout/env ausente),
+ * Em qualquer OUTRO repo (consumidor do CLI) esses filtros de workspace não
+ * existem — rodar o pipeline fixo falharia sempre. Em vez disso, o plano é
+ * construído a partir do `package.json` da RAIZ do repo atual: roda
+ * `pnpm run lint`/`pnpm run test` só se o script existir, e `tsc --noEmit` só
+ * se houver `tsconfig.json`. Sem nenhum dos três → ok:true informativo (nada
+ * para checar), nunca fail-closed por ausência de script.
+ *
+ * Fail-closed: se algum check CONFIGURADO não passar (crash/timeout/exit≠0),
  * o hook BLOQUEIA o push. Bypass pra emergências: `SKIP_PRE_PUSH=1 git push`
  * ou `git push --no-verify`.
  *
  * Read-only — não modifica nada.
  *
- * Issue #180.
+ * Issue #180 · #398 (Cluster 2: repo errado + ENOENT no Windows).
  */
 
 import { spawn } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { resolveSpawn } from '../../lib/run.mjs';
 
 const TIMEOUT_MS = 300_000; // 5 min por check — tsc em codebase grande demora
 
@@ -37,9 +49,12 @@ const TIMEOUT_MS = 300_000; // 5 min por check — tsc em codebase grande demora
 export function runCheck(name, command, args, cwd, timeoutMs = TIMEOUT_MS) {
   return new Promise((resolve) => {
     const start = Date.now();
+    // Node no Windows não resolve .cmd/.bat via spawn direto (EINVAL/ENOENT);
+    // pnpm é um shim .cmd — envolve com `cmd /c` só nesse caso (ver lib/run.mjs).
+    const { program, args: resolvedArgs } = resolveSpawn(command, args);
     let child;
     try {
-      child = spawn(command, args, { cwd, shell: false });
+      child = spawn(program, resolvedArgs, { cwd, shell: false });
     } catch (err) {
       return resolve({
         name, ok: false,
@@ -93,13 +108,60 @@ export function runCheck(name, command, args, cwd, timeoutMs = TIMEOUT_MS) {
   });
 }
 
-/** Os 3 checks rodados em paralelo. Puro (recebe cwd). Testável sem IO real. */
-export function runAllChecks(cwd) {
-  return Promise.all([
-    runCheck('lint', 'pnpm', ['--filter', 'prismanage', 'lint'], cwd),
-    runCheck('test', 'pnpm', ['--filter', 'prismanage', 'test'], cwd),
-    runCheck('tsc (vscode)', 'pnpm', ['--filter', 'vscode', 'exec', 'tsc', '--noEmit'], cwd),
-  ]);
+function readRootPackageJson(cwd) {
+  try {
+    return JSON.parse(readFileSync(path.join(cwd, 'package.json'), 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+function hasScript(pkg, name) {
+  return typeof pkg?.scripts?.[name] === 'string' && pkg.scripts[name].trim() !== '';
+}
+
+/**
+ * É a raiz do monorepo prismanage.ai (não um repo consumidor)? Detecção
+ * estrutural via `package.json#name` — não depende de `.prismanage/config.json`
+ * (que é por-clone e pode estar vazio mesmo neste próprio repo).
+ * @param {string} cwd
+ * @returns {boolean}
+ */
+export function isPrismanageMonorepo(cwd) {
+  return readRootPackageJson(cwd)?.name === 'prismanage-monorepo';
+}
+
+/**
+ * Monta o plano de checks [name, command, args][] pro repo em `cwd`.
+ * No monorepo do prismanage.ai: pipeline fixo dos workspaces (comportamento
+ * histórico). Em qualquer outro repo: só os scripts que existem no
+ * `package.json` da raiz (+ tsc se houver tsconfig.json) — nunca hardcoda
+ * filtros de workspace que não existem lá.
+ * @param {string} cwd
+ * @param {{ monorepo?: boolean }} [opts] — override de detecção (testes)
+ * @returns {Array<[string, string, string[]]>}
+ */
+export function planChecks(cwd, { monorepo = isPrismanageMonorepo(cwd) } = {}) {
+  if (monorepo) {
+    return [
+      ['lint', 'pnpm', ['--filter', 'prismanage', 'lint']],
+      ['test', 'pnpm', ['--filter', 'prismanage', 'test']],
+      ['tsc (vscode)', 'pnpm', ['--filter', 'vscode', 'exec', 'tsc', '--noEmit']],
+    ];
+  }
+
+  const pkg = readRootPackageJson(cwd);
+  const plan = [];
+  if (hasScript(pkg, 'lint')) plan.push(['lint', 'pnpm', ['run', 'lint']]);
+  if (hasScript(pkg, 'test')) plan.push(['test', 'pnpm', ['run', 'test']]);
+  if (existsSync(path.join(cwd, 'tsconfig.json'))) plan.push(['tsc', 'pnpm', ['exec', 'tsc', '--noEmit']]);
+  return plan;
+}
+
+/** Os checks do plano, rodados em paralelo. Puro (recebe cwd). Testável sem IO real. */
+export function runAllChecks(cwd, opts) {
+  const plan = planChecks(cwd, opts);
+  return Promise.all(plan.map(([name, command, args]) => runCheck(name, command, args, cwd)));
 }
 
 export default {
@@ -132,6 +194,14 @@ export default {
         message: `pre-push: erro inesperado — ${err.message || err}`,
         details: ['fail-closed: pre-push não conseguiu rodar'],
         fix_hint: 'Rode os checks manualmente ou use SKIP_PRE_PUSH=1 pra bypass',
+      };
+    }
+
+    if (results.length === 0) {
+      return {
+        ok: true,
+        message: 'pre-push: nenhum script lint/test nem tsconfig.json na raiz do repo — nada para checar',
+        details: [],
       };
     }
 

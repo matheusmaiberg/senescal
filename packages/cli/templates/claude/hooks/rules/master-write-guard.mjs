@@ -1,11 +1,15 @@
 /**
- * rules/master-write-guard.mjs — Gate: bloqueia escrita de arquivo no working
- * dir PRINCIPAL em branch protegida (master/main) ou detached.
+ * rules/master-write-guard.mjs — Gate: isolamento de worktree POR PADRÃO.
+ * Bloqueia escrita de arquivo no working dir PRINCIPAL, sempre — não só em
+ * branch protegida/detached.
  *
  * BLOQUEIA Write / Edit / MultiEdit / NotebookEdit cujo arquivo-alvo fique
- * dentro da worktree PRINCIPAL quando ela está em branch protegida
- * (master/main) ou detached (modelo master-fixo — o dir principal é só
- * ref-alvo de integração, não lugar de trabalho).
+ * dentro da worktree PRINCIPAL, qualquer que seja a branch ali (master/main,
+ * detached, ou qualquer outra — um checkout de branch existente sem '-b' no
+ * dir principal não passa por protected-branch, que só olha verbos git de
+ * "início de trabalho"; sem este gate cobrindo TODA branch, a escrita de
+ * arquivo nesse estado ficava livre). Isolamento deixa de ser algo que o
+ * agente precisa lembrar de fazer — é o comportamento padrão inescapável.
  *
  * Os gates existentes só bloqueiam VERBOS git (protected-branch barra
  * commit/checkout -b; dirty-tree barra sync em árvore suja). Esta regra
@@ -26,8 +30,8 @@
  *   - Write/Edit em '.prismanage/**' do dir principal (estado de orquestração)
  *
  * ❌ BLOQUEADOS:
- *   - Write/Edit/MultiEdit/NotebookEdit em path do dir PRINCIPAL quando ele
- *     está em branch protegida (master/main) ou detached (inclui EDIT de
+ *   - Write/Edit/MultiEdit/NotebookEdit em path do dir PRINCIPAL, SEMPRE —
+ *     master/main, detached, OU qualquer outra branch (inclui EDIT de
  *     arquivo já existente, não só criação)
  *
  * 💡 SE RECEBEU DENY:
@@ -142,14 +146,15 @@ export function execute(input, { rule } = {}) {
     ? rule.exemptPrefixes : DEFAULT_EXEMPT_PREFIXES;
   if (isExempted(hit.relPath, exempt)) return null;
 
+  // Isolamento por padrão: dir PRINCIPAL bloqueia SEMPRE, qualquer branch —
+  // não só master/main/detached (fecha o gap de um checkout pra branch
+  // existente, sem '-b', que protected-branch não intercepta).
   const branch = hit.entry.branch; // null = detached
-  // Em branch NÃO protegida no dir principal → fora do escopo desta regra
-  // (protected-branch cobre commit/criação de branch aí).
-  if (branch !== null && !branches.includes(branch)) return null;
-
-  const motivo = branch !== null
-    ? `está na branch protegida '${branch}'`
-    : 'está detached (modelo master-fixo: o dir principal é só ref-alvo de integração)';
+  const motivo = branch === null
+    ? 'está detached (modelo master-fixo: o dir principal é só ref-alvo de integração)'
+    : branches.includes(branch)
+      ? `está na branch protegida '${branch}'`
+      : `está na branch '${branch}' — isolamento por padrão: o dir PRINCIPAL nunca é lugar de trabalho, mesmo fora de master/main`;
   return deny(
     `prismanage: o arquivo '${filePath}' fica no working dir PRINCIPAL, que ${motivo} — ` +
     `criar/editar arquivos aí é bloqueado (master-write-guard). ` +
