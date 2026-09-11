@@ -48,6 +48,20 @@ export function parseIssueNumberFromBranch(branch) {
   return m ? Number(m[1]) : null;
 }
 
+/**
+ * A branch local já está sincronizada com o remoto (mesmo SHA)? Usada para
+ * pular o push dentro de 'sync pr' quando 'sync push' já rodou antes — evita
+ * o bug "ovo-galinha": um 2º 'git push' do mesmo commit, sem nada novo, que
+ * em alguns remotos falha (branch protection, secret scanning etc.) e — sem
+ * try/catch — derrubava o plugin inteiro como "Erro não mapeado".
+ * @param {string} localSha — 'git rev-parse HEAD' (trimado)
+ * @param {string} remoteSha — 1ª coluna de 'git ls-remote origin refs/heads/<branch>' ('' se branch não existe no remoto)
+ * @returns {boolean}
+ */
+export function isBranchUpToDateWithRemote(localSha, remoteSha) {
+  return Boolean(localSha) && localSha === remoteSha;
+}
+
 export function buildPRBody(issue, meta, tasksContent, opts = {}) {
   const { customBody, specChecklist } = opts;
   const lines = [`Closes #${issue.number}`];
@@ -216,9 +230,30 @@ export default {
       };
     }
 
-    // Push
-    log.info(`Push da branch: ${branch}`);
-    sh('git', ['push', '-u', 'origin', branch], { cwd: repoRoot, timeout: PUSH_TIMEOUT_MS });
+    // Push — idempotente: se a branch já está sincronizada com o remoto (ex.:
+    // 'sync push' rodou antes desta chamada, fluxo comum do orquestrador) pula
+    // o push redundante em vez de arriscar uma falha espúria no 2º 'git push'
+    // do mesmo commit (bug "ovo-galinha" observado em repo consumidor: push
+    // OK em 'sync push', 2ª tentativa dentro de 'sync pr' falhava sem try/catch
+    // e derrubava o plugin inteiro como "Erro não mapeado").
+    const localSha = sh('git', ['rev-parse', 'HEAD'], { cwd: repoRoot });
+    const remoteRef = sh('git', ['ls-remote', 'origin', `refs/heads/${branch}`], { cwd: repoRoot });
+    const remoteSha = remoteRef ? remoteRef.split(/\s+/)[0] : '';
+
+    if (isBranchUpToDateWithRemote(localSha, remoteSha)) {
+      log.info(`Branch '${branch}' já sincronizada com o remoto — pulando push redundante`);
+    } else {
+      log.info(`Push da branch: ${branch}`);
+      try {
+        sh('git', ['push', '-u', 'origin', branch], { cwd: repoRoot, timeout: PUSH_TIMEOUT_MS });
+      } catch (err) {
+        return {
+          ok: false,
+          message: `Push falhou: ${err.message || 'erro desconhecido'}`,
+          fix_hint: 'Rode "prismanage github sync push" pra diagnosticar isoladamente, ou verifique branch protection/permissões no remoto',
+        };
+      }
+    }
 
     // Criar PR com body via arquivo temporário (evita injection)
     log.info('Criando pull request...');

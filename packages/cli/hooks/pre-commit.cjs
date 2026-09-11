@@ -135,6 +135,10 @@ function checkMarkdownLocation() {
     // Arquivos de configuração do Claude Code são permitidos
     if (file.startsWith('.claude/')) continue;
 
+    // Estado de orquestração do prismanage (ex.: .prismanage/falhas.md, gravado
+    // por `tools make flaw`) não é documentação — fica fora de docs/ por design.
+    if (file.startsWith('.prismanage/')) continue;
+
     // Templates versionados (ex.: specs do prismanage) são permitidos
     if (file.includes('/templates/') && file.endsWith('.md')) continue;
 

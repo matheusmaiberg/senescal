@@ -29,7 +29,6 @@ const BOOLEAN_FLAGS = new Set([
   'check',
   'closes',
   'dry-run',
-  'fix',
   'for-agent',
   'force',
   'here',
