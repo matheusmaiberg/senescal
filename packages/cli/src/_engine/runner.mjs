@@ -82,13 +82,7 @@ export async function runPlugin(domain, action, subcommand, args = [], opts = {}
   try {
     pluginResult = await plugin.run(ctx);
   } catch (err) {
-    return makeErrorResponse({
-      domain, action, subcommand, retryCommand,
-      startMs, dryRun: ctx.args.dryRun, unexpected: true,
-      message: 'Erro não mapeado no plugin',
-      rawError: err.message,
-      fixHint: `Erro inesperado dentro do plugin ${domain}/${action}/${subcommand} — veja rawError para o stack. Se persistir, é bug do prismanage; abra uma issue.`,
-    });
+    return responseFromThrown(err, { domain, action, subcommand, retryCommand, startMs, dryRun: ctx.args.dryRun });
   }
 
   // Normaliza resultado do plugin
@@ -179,7 +173,39 @@ function computeStatus(results, severity) {
   return 'ok';
 }
 
-function makeErrorResponse({ domain, action, subcommand, retryCommand, startMs, dryRun, unexpected, message, rawError, fixHint }) {
+/**
+ * Resposta de erro para uma exceção lançada por `plugin.run`.
+ *
+ * Erro ESPERADO (`err.expected === true`, ex.: GhApiError — o GitHub recusou a
+ * escrita): a mensagem já é clara e carrega `fixHint` próprio; não é bug do
+ * plugin nem "erro não mapeado". Demais exceções seguem como inesperadas.
+ *
+ * @param {any} err
+ * @param {{ domain: string, action: string, subcommand: string, retryCommand: string, startMs: number, dryRun?: boolean }} base
+ */
+export function responseFromThrown(err, base) {
+  if (err?.expected === true) {
+    const [headline, ...rest] = String(err.message).split('\n');
+    return makeErrorResponse({
+      ...base,
+      unexpected: false,
+      message: headline,
+      rawError: rest.join('\n') || null,
+      fixHint: err.fixHint ?? null,
+      details: rest.map((l) => l.trim()).filter(Boolean),
+    });
+  }
+  const { domain, action, subcommand } = base;
+  return makeErrorResponse({
+    ...base,
+    unexpected: true,
+    message: 'Erro não mapeado no plugin',
+    rawError: err.message,
+    fixHint: `Erro inesperado dentro do plugin ${domain}/${action}/${subcommand} — veja rawError para o stack. Se persistir, é bug do prismanage; abra uma issue.`,
+  });
+}
+
+function makeErrorResponse({ domain, action, subcommand, retryCommand, startMs, dryRun, unexpected, message, rawError, fixHint, details = [] }) {
   return {
     schema_version: 1,
     domain,
@@ -194,7 +220,7 @@ function makeErrorResponse({ domain, action, subcommand, retryCommand, startMs, 
         ok:             false,
         message,
         fix_hint:       fixHint ?? null,
-        details:        [],
+        details,
         open_questions: [],
         ...(rawError ? { raw_error: rawError } : {}),
       },

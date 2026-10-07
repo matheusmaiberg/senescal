@@ -223,7 +223,7 @@ export default {
       return {
         ok: false,
         message: `Falha ao criar issue: ${err.message}`,
-        fix_hint: 'Verifique auth: gh auth status',
+        fix_hint: err.fixHint ?? 'Verifique auth: gh auth status',
       };
     }
 

@@ -12,7 +12,8 @@
  *   - Retorna resultado estruturado em JSON via --json
  */
 
-import { getCurrentBranch, sh, PUSH_TIMEOUT_MS } from '../lib/sh.mjs';
+import { getCurrentBranch, sh, execOnce, PUSH_TIMEOUT_MS } from '../lib/sh.mjs';
+import { pushBranch } from '../lib/git-push.mjs';
 import { REPO_OWNER, REPO_NAME } from '../lib/config.mjs';
 
 export default {
@@ -56,15 +57,15 @@ export default {
 
     log.info(`Push da branch: ${branch}${isFirstPush ? ' (primeiro push)' : ''}`);
 
-    try {
-      sh('git', ['push', '-u', 'origin', branch], { cwd: paths.root, timeout: PUSH_TIMEOUT_MS });
-    } catch (err) {
+    // Retry transiente + linha do remoto em destaque (git-push.mjs). Nunca lança.
+    const pushed = pushBranch({ branch, cwd: paths.root, timeout: PUSH_TIMEOUT_MS }, { exec: execOnce });
+    if (!pushed.ok) {
       return {
         ok: false,
-        message: `Push falhou: ${err.message || 'erro desconhecido'}`,
-        fix_hint: isFirstPush
+        message: pushed.message,
+        fix_hint: pushed.fixHint ?? (isFirstPush
           ? 'Verifique conectividade e permissões no repositório'
-          : 'O hook de pre-push pode ter bloqueado — verifique se o PR está aberto',
+          : 'O hook de pre-push pode ter bloqueado — verifique se o PR está aberto'),
       };
     }
 

@@ -26,7 +26,9 @@ import {
   addItemToProject,
 } from '../lib/github.mjs';
 
-import { getCurrentBranch, sh, PUSH_TIMEOUT_MS } from '../lib/sh.mjs';
+import { getCurrentBranch, sh, execOnce, PUSH_TIMEOUT_MS } from '../lib/sh.mjs';
+import { pushBranch } from '../lib/git-push.mjs';
+import { createPullRequest } from '../lib/pr-create.mjs';
 
 import { STATUS_OPTIONS, PROJECT_NUMBER } from '../lib/config.mjs';
 import { assertNonEmpty } from '../../lib/validation.mjs';
@@ -244,13 +246,13 @@ export default {
       log.info(`Branch '${branch}' já sincronizada com o remoto — pulando push redundante`);
     } else {
       log.info(`Push da branch: ${branch}`);
-      try {
-        sh('git', ['push', '-u', 'origin', branch], { cwd: repoRoot, timeout: PUSH_TIMEOUT_MS });
-      } catch (err) {
+      const pushed = pushBranch({ branch, cwd: repoRoot, timeout: PUSH_TIMEOUT_MS }, { exec: execOnce });
+      if (!pushed.ok) {
         return {
           ok: false,
-          message: `Push falhou: ${err.message || 'erro desconhecido'}`,
-          fix_hint: 'Rode "prismanage github sync push" pra diagnosticar isoladamente, ou verifique branch protection/permissões no remoto',
+          message: pushed.message,
+          fix_hint: pushed.fixHint ??
+            'Rode "prismanage github sync push" pra diagnosticar isoladamente, ou verifique branch protection/permissões no remoto',
         };
       }
     }
@@ -268,7 +270,8 @@ export default {
 
     let prUrl;
     try {
-      prUrl = sh('gh', prArgs, { cwd: repoRoot, timeout: 30000 });
+      // Retry transiente (5xx/corpo vazio) SEM duplicar: reusa o PR da mesma head se já nasceu.
+      prUrl = createPullRequest({ prArgs, branch, cwd: repoRoot });
     } finally {
       try { unlinkSync(bodyFile); } catch { /* ignorar */ }
     }

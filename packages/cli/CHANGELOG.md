@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+### Fixes
+
+- **cli**: escritas no GitHub não mascaram mais o erro real. Quando o GitHub devolve
+  5xx com corpo vazio, o `gh` (Go) imprime só `unexpected end of JSON input`; agora
+  `gh api -X POST|PATCH|PUT|DELETE` roda com `--include` (status HTTP real), falha com
+  `gh api <MÉTODO> <endpoint> falhou: HTTP 500 ... resposta vazia` + `fix_hint`
+  acionável, e retenta transientes (5xx, corpo vazio, rede, rate limit com
+  Retry-After curto) com backoff 1s/2s/4s (`PRISMANAGE_GH_RETRIES`, default 3;
+  `PRISMANAGE_GH_BACKOFF_MS`). Nunca retenta 4xx. Antes de repetir, verifica se o
+  recurso já nasceu (comentário de issue, PR, issue criada) para não duplicar.
+  Ponto único: `github/lib/gh-write.mjs` (via `sh('gh', ['api', ...])`)
+- **cli**: `sync push`/`sync pr` mostram a linha do remoto em destaque
+  (`! [remote rejected] <branch> (Internal Server Error)`) e retentam rejeições
+  transitórias do servidor; non-fast-forward/branch protection/hook local continuam
+  sem retry (`github/lib/git-push.mjs`)
+- **cli**: erros marcados `expected` (ex.: `GhApiError`) saem como `✗ mensagem + Dica`
+  em vez de "Erro não mapeado no plugin"
+
 ### Features
 
 - **cli**: `github check pre-push` — gate de qualidade local antes do push. Roda em
