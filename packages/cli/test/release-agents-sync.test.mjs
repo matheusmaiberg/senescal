@@ -5,8 +5,8 @@
  * FONTE instalada de verdade: templates/claude/personas/*.md (topo) do pacote
  * sendo releasado (dir/templates/claude/personas) — é de lá que
  * renderPersonas grava .claude/agents/<nome>.md (setup/run/claude.mjs +
- * personas-renderer.mjs), carimbando versão#revisão. templates/claude/agents/
- * é espelho congelado e NÃO é a fonte.
+ * personas-renderer.mjs), carimbando versão#revisão. O antigo espelho
+ * congelado foi removido na F5 (#359) e NÃO é a fonte.
  *
  * Hermético: fixture mkdtempSync por caso (padrão de setup-run-claude.test.mjs).
  */

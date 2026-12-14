@@ -247,7 +247,7 @@ export function branchName(ctx, name) {
 }
 /**
  * Raiz das worktrees ad hoc criadas por agentes de review/inspeção fora do
- * fluxo `agent sync start` (ex.: templates/claude/agents/pr-reviewer.md cria
+ * fluxo `agent sync start` (ex.: templates/claude/personas/pr-reviewer.md cria
  * `${workdir}/.claude/worktrees/review-pr-<n>` diretamente com `git worktree
  * add`). Nunca aparecem no registry nem casam com `branchPrefix` — por isso
  * `listAgents()` nunca as vê. Varrida pelo GC (`gatherGcInput`/`agent sync prune`).

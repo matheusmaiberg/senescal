@@ -31,7 +31,7 @@ import claudePlugin, {
   colorDriftOf,
 } from '../src/setup/run/claude.mjs';
 
-const TEMPLATES_AGENTS_DIR = nodePath.join(PACKAGE_ROOT, 'templates', 'claude', 'agents');
+const TEMPLATES_PERSONAS_DIR = nodePath.join(PACKAGE_ROOT, 'templates', 'claude', 'personas');
 
 // Amostra determinística de cada camada da árvore modular de hooks
 // (commit 9731fff / PR #408): entry-point universal, engine, config, uma rule
@@ -223,7 +223,7 @@ test('(k) default sobrescreve arquivo adulterado; --preserve-existing pula e rep
   } finally { fsSync.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('(g) gera agents.md consolidado a partir dos templates', async () => {
+test('(g) gera agents.md consolidado a partir dos agents instalados', async () => {
   const dir = tmpDir('src-agents-index-');
   try {
     writeCanonical(dir, { repo: { owner: 'acme', name: 'rocket' } });
@@ -236,7 +236,7 @@ test('(g) gera agents.md consolidado a partir dos templates', async () => {
       assert.match(agentsMd, /## `github-implementor`/);
       assert.doesNotMatch(agentsMd, /\*\*Modelo:\*\*/);
       assert.match(agentsMd, /- \*\*Tools:\*\* Read, Write, Edit, Bash, Glob, Grep/);
-      assert.match(agentsMd, /- \*\*Versão:\*\* \d+\.\d+\.\d+ · Revisão: 2/);
+      assert.match(agentsMd, /- \*\*Versão:\*\* \d+\.\d+\.\d+ · Revisão: 3/);
       assert.match(agentsMd, /- \*\*Descrição:\*\* Subagente que implementa uma issue no repositório acme\/rocket/);
     });
   } finally { fsSync.rmSync(dir, { recursive: true, force: true }); }
@@ -377,10 +377,10 @@ test('colorDriftOf: reporta divergência instalado × roster; null quando bate o
   assert.equal(colorDriftOf('workflows/x.md', 'color: purple\n'), null);
 });
 
-test('templates dos 4 agents usam {{AGENT_COLOR}} — nenhuma cor hardcodada residual', () => {
+test('personas concretas dos 4 papéis usam {{AGENT_COLOR}} — nenhuma cor hardcodada residual', () => {
   const files = ['github-implementor.md', 'senescal-orchestrator.md', 'pr-reviewer.md', 'spec-planner.md'];
   for (const file of files) {
-    const content = fsSync.readFileSync(nodePath.join(TEMPLATES_AGENTS_DIR, file), 'utf8');
+    const content = fsSync.readFileSync(nodePath.join(TEMPLATES_PERSONAS_DIR, file), 'utf8');
     assert.match(content, /^color:\s*\{\{AGENT_COLOR\}\}\s*$/m, `${file}: esperava color: {{AGENT_COLOR}}`);
     assert.doesNotMatch(content, /^color:\s*(purple|blue|cyan|red)\s*$/m, `${file}: cor hardcodada residual`);
   }

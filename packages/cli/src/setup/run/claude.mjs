@@ -189,11 +189,10 @@ export default {
     });
     _clearPersonasCache();
 
-    // agents/ (congelado na F3, removido na F5): NÃO copiar mais.
+    // agents/ foi removido na F5 (substituído pelas personas); nada a excluir aqui.
     // personas/: delegado ao renderPersonas() acima.
     const files = listFiles(TEMPLATES_DIR).filter(f =>
       f !== SETTINGS_SNIPPET &&
-      !f.startsWith('agents/') &&
       !f.startsWith('personas/'),
     );
     const created = [...personasResult.created];

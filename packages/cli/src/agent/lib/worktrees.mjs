@@ -11,7 +11,7 @@
  *      bloqueado no Windows e deixou resíduo).
  *   3. Worktrees git REAIS mas fora da convenção `agent/*`, criadas ad hoc em
  *      `.claude/worktrees/` por outros agentes (ex.:
- *      templates/claude/agents/pr-reviewer.md cria
+ *      templates/claude/personas/pr-reviewer.md cria
  *      `.claude/worktrees/review-pr-<n>` direto via `git worktree add`) — nunca
  *      entram no registry e não casam com o filtro de branch de
  *      `listAgents()`, então ficam invisíveis pra sempre.

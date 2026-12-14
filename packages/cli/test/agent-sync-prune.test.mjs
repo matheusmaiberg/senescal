@@ -75,7 +75,7 @@ function buildMixedScenario(root) {
   git(['commit', '-q', '-m', 'feat: algo'], { cwd: worktreePath(ctx, 'done') });
   git(['merge', '-q', '--no-ff', '--no-edit', 'agent/done'], { cwd: root }); // master absorve agent/done
 
-  // Worktree ad hoc fora da convenção agent/* (ex.: templates/claude/agents/pr-reviewer.md).
+  // Worktree ad hoc fora da convenção agent/* (ex.: templates/claude/personas/pr-reviewer.md).
   const claudeRoot = claudeWorktreesRoot(ctx);
   fsSync.mkdirSync(claudeRoot, { recursive: true });
   git(['branch', '-q', 'fix/issue-9'], { cwd: root });
