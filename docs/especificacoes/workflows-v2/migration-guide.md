@@ -295,6 +295,25 @@ outros repos. Aponta drifts antes de virar bug.
 - [ ] `vars.required` ausente → throw (testado)
 - [ ] Personas (se usadas): `_base/default.md` existe, concretas têm `extends`
 
+**5. Validação pós-migração — zero órfãos (F5):**
+
+Em cada repo consumidor, rode o provisionamento (instala os agents a partir
+das personas do pacote senescal) e confirme zero órfãos:
+
+```bash
+senescal setup run claude
+ls .claude/agents/*.md
+```
+
+O conjunto de `.claude/agents/*.md` instalados deve ser **exatamente** o
+conjunto das personas concretas (`.md` de topo em
+`templates/claude/personas/*.md` do pacote senescal, sem `_base/`) — nenhum
+agent sem persona e nenhuma persona sem agent instalado. O antigo template
+congelado em `agents/` não existe mais pós-F5; se ele ainda aparecer no seu
+ambiente, você está numa versão pré-F5 do senescal — atualize o pacote.
+No próprio repo do senescal, essa invariante está travada em teste
+permanente (`packages/cli/test/workflows-f5-cleanup.test.mjs`, issue #359).
+
 ---
 
 ## Troubleshooting

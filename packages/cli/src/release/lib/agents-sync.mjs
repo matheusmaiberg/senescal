@@ -8,7 +8,7 @@
  * `_base/` é herança e fica fora): é a fonte instalada de verdade
  * (setup/run/claude.mjs provê via personas-renderer, que grava
  * `.claude/agents/<nome>.md` e carimba versão#revisão a partir da persona
- * concreta). `templates/claude/agents/` é espelho congelado e NÃO é a fonte.
+ * concreta). O antigo espelho congelado foi removido na F5 (#359).
  *
  * Procedência: os templates vêm do pacote sendo releasado
  * (`dir/templates/claude/personas` — `templates/` está em `files` do

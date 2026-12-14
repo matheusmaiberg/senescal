@@ -102,9 +102,9 @@ Cada TG mapeia para uma issue GitHub (F0-F5) no milestone #29.
 
 ## TG-11 — Cleanup final (F5) · EARS: WFV2-017
 **Arquivos:** cross-repo
-- [ ] **Impl:** Script de validação: zero schemas/prompts/personas órfãos ou duplicados
-- [ ] **Impl:** Remover `.claude/agents/` redundantes (se houver)
-- [ ] **Impl:** Validar cross-repo (templates vs instalados)
+- [x] **Impl:** Script de validação: zero schemas/prompts/personas órfãos ou duplicados
+- [x] **Impl:** Remover `.claude/agents/` redundantes (se houver)
+- [x] **Impl:** Validar cross-repo (templates vs instalados)
 - Issue: #359 · ⏳
 
 ## TG-12 — Documentar cleanup + migration guide (F5-doc) · EARS: WFV2-017
