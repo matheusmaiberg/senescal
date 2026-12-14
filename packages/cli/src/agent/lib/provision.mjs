@@ -209,7 +209,7 @@ export async function provisionWorktree(ctx, opts, deps = {}) {
 
   // .agent-owner: marca a posse da worktree com nonce único por sessão.
   // O pre-commit BLOQUEIA commits de qualquer sessão que não possua o nonce
-  // em ~/.prismanage/sessions/<nonce>. Arquivo local (não commitado).
+  // em ~/.senescal/sessions/<nonce>. Arquivo local (não commitado).
   const nonce = generateNonce();
   try {
     const ownerFile = join(wtPath, '.agent-owner');
@@ -240,7 +240,7 @@ export async function provisionWorktree(ctx, opts, deps = {}) {
     }
     if (excludeNote) log.warn(excludeNote);
 
-    // Registra o nonce no disco da máquina criadora (~/.prismanage/sessions/<nonce>)
+    // Registra o nonce no disco da máquina criadora (~/.senescal/sessions/<nonce>)
     claimSession(nonce);
   } catch { /* best-effort — não impede a criação da worktree */ }
 

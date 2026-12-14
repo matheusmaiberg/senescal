@@ -36,7 +36,7 @@ import {
   checkoutBranch,
 } from '../hooks/post-merge-ide.mjs';
 
-const MARKER_REL = nodePath.join('.prismanage', 'ide-worktree.json');
+const MARKER_REL = nodePath.join('.senescal', 'ide-worktree.json');
 
 function tmpDir(prefix) {
   return fsSync.mkdtempSync(nodePath.join(os.tmpdir(), prefix));
@@ -67,7 +67,7 @@ function repoWithIdeWorktree(prefix) {
   git(['worktree', 'add', idePath, 'master'], { cwd: root });
 
   // Grava o marker.
-  fsSync.mkdirSync(nodePath.join(root, '.prismanage'), { recursive: true });
+  fsSync.mkdirSync(nodePath.join(root, '.senescal'), { recursive: true });
   fsSync.writeFileSync(
     nodePath.join(root, MARKER_REL),
     JSON.stringify({ path: idePath, branch: 'master' }, null, 2) + '\n',
@@ -144,7 +144,7 @@ test('pre-merge-ide: no-op quando path do marker não existe no disco', () => {
   git(['commit', '-q', '-m', 'init'], { cwd: root });
 
   // Marker aponta p/ path inexistente.
-  fsSync.mkdirSync(nodePath.join(root, '.prismanage'), { recursive: true });
+  fsSync.mkdirSync(nodePath.join(root, '.senescal'), { recursive: true });
   fsSync.writeFileSync(
     nodePath.join(root, MARKER_REL),
     JSON.stringify({ path: '/tmp/ide-inexistente-xyz', branch: 'master' }, null, 2) + '\n',
@@ -239,7 +239,7 @@ test('ciclo: pre-merge detach + post-merge re-attach', () => {
 
 test('helpers: readIdeMarker retorna null p/ arquivo inválido', () => {
   const root = tmpDir('helper-bad-marker-');
-  fsSync.mkdirSync(nodePath.join(root, '.prismanage'), { recursive: true });
+  fsSync.mkdirSync(nodePath.join(root, '.senescal'), { recursive: true });
   fsSync.writeFileSync(nodePath.join(root, MARKER_REL), 'json-invalido{', 'utf-8');
   assert.equal(readIdeMarker(root), null);
 });

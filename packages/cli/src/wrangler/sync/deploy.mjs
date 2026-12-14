@@ -1,7 +1,7 @@
 /**
  * wrangler/sync/deploy — Deploy determinístico para Cloudflare Pages.
  *
- * Comando: prismanage wrangler sync deploy [--env production|preview] [--dry-run]
+ * Comando: senescal wrangler sync deploy [--env production|preview] [--dry-run]
  *
  * Regras:
  *   - production: só a partir da branch master

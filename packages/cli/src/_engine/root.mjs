@@ -6,11 +6,11 @@
  * derivar a raiz por conta própria.
  *
  * PRECEDÊNCIA de resolveProjectRoot():
- *   0. (#336) Se cwd está em git repo/worktree E PRISMANAGE_ROOT diverge do
+ *   0. (#336) Se cwd está em git repo/worktree E SENESCAL_ROOT diverge do
  *      git-toplevel atual → usar git-toplevel. Evita que a env (herdada do
  *      repo principal ou de outra worktree) contamine a resolução. git-toplevel
  *      já respeita worktree automaticamente (retorna a raiz DA worktree).
- *   1. env PRISMANAGE_ROOT (se absoluto e existente)     — set pelo bin, 1x
+ *   1. env SENESCAL_ROOT (se absoluto e existente)     — set pelo bin, 1x
  *   2. walk-up de process.cwd() → 1º dir com manage.config.json (closest-wins)
  *   3. git rev-parse --show-toplevel
  *   4. fallback legado = resolve(packageRoot, '..')
@@ -19,7 +19,7 @@
  *      [FIX#3] UM único '..' a partir de packageRoot — NÃO três de __dirname.
  *
  * Memoizado: resolve uma vez por processo. Idempotente com o bin (que seta
- * PRISMANAGE_ROOT antes de qualquer import dinâmico do _engine).
+ * SENESCAL_ROOT antes de qualquer import dinâmico do _engine).
  */
 
 import nodePath from 'node:path';
@@ -34,9 +34,9 @@ const __dirname = nodePath.dirname(__filename);
 export const PACKAGE_ROOT = nodePath.resolve(__dirname, '..', '..');
 
 // Nomes de arquivo reconhecidos como marcadores do root do projeto.
-// O canônico (.prismanage/config.json) é checado ANTES do legado.
+// O canônico (.senescal/config.json) é checado ANTES do legado.
 const CONFIG_FILENAME        = 'manage.config.json';
-const CANONICAL_CONFIG_PATH  = nodePath.join('.prismanage', 'config.json');
+const CANONICAL_CONFIG_PATH  = nodePath.join('.senescal', 'config.json');
 
 /**
  * Defaults dos paths do projeto (relativos ao root), na convenção padrão do monorepo.
@@ -49,7 +49,7 @@ export const DEFAULT_PATHS = Object.freeze({
   content: 'app/src/content',
   docs:    'docs',
   cms:     'backend',
-  hooks:   'prismanage/hooks',
+  hooks:   'senescal/hooks',
 });
 
 let _rootCache = null;
@@ -60,7 +60,7 @@ function isAbsExisting(p) {
 
 /**
  * Walk-up a partir de `start` procurando o 1º dir com:
- *   .prismanage/config.json  (canônico — verificado primeiro)
+ *   .senescal/config.json  (canônico — verificado primeiro)
  *   manage.config.json       (legado)
  */
 function findConfigUpwards(start) {
@@ -92,7 +92,7 @@ function gitToplevel(cwd) {
  * Normaliza case do path (Windows: C:/ vs c:/; macOS case-insensitive).
  * Fall-back: retorna o input se realpath falhar (path inexistente, symlink
  * quebrado, etc). #336 — sem isso, startsWith dá false-negative quando
- * PRISMANAGE_ROOT e git-toplevel divergem só no case.
+ * SENESCAL_ROOT e git-toplevel divergem só no case.
  */
 function normalizeCase(p) {
   try { return fsSync.realpathSync.native(p); } catch { return p; }
@@ -106,17 +106,17 @@ function normalizeCase(p) {
 export function resolveProjectRoot({ cwd = process.cwd(), force = false } = {}) {
   if (_rootCache && !force) return _rootCache;
 
-  const envRoot = process.env.PRISMANAGE_ROOT;
+  const envRoot = process.env.SENESCAL_ROOT;
 
   // 0. (#336) Worktree anti-contaminação: se cwd está em git repo (ou worktree)
-  //    E PRISMANAGE_ROOT aponta pra um ANCESTRAL do git-toplevel atual (i.e., o
-  //    repo principal), a env tá contaminada — agente herdou PRISMANAGE_ROOT do
+  //    E SENESCAL_ROOT aponta pra um ANCESTRAL do git-toplevel atual (i.e., o
+  //    repo principal), a env tá contaminada — agente herdou SENESCAL_ROOT do
   //    repo mas está rodando numa worktree. git-toplevel já retorna a raiz DA
   //    worktree quando cwd é worktree — vence.
   //
   //    Critério de "ancestral" (`gitTop.startsWith(envResolved + sep)`) é o que
   //    distingue contaminação real de isolamento deliberado (tests que setam
-  //    PRISMANAGE_ROOT pra tmpdir). Se envRoot é tmpdir (fora do repo), não é
+  //    SENESCAL_ROOT pra tmpdir). Se envRoot é tmpdir (fora do repo), não é
   //    ancestral de gitTop → não se aplica, env vence (comportamento antigo).
   const gitTop = gitToplevel(cwd);
   if (gitTop && isAbsExisting(envRoot)) {
@@ -141,10 +141,10 @@ export function resolveProjectRoot({ cwd = process.cwd(), force = false } = {}) 
     // (colisão de config / config aninhado). Não bloqueia — apenas alerta.
     const top = gitToplevel(cwd);
     if (top && nodePath.resolve(top) !== nodePath.resolve(byConfig)
-        && process.env.PRISMANAGE_DEBUG) {
+        && process.env.SENESCAL_DEBUG) {
       // stderr para não poluir --json em stdout
       console.error(
-        `\x1b[33m[prismanage] aviso: manage.config.json em ${byConfig} ` +
+        `\x1b[33m[senescal] aviso: manage.config.json em ${byConfig} ` +
         `difere do git toplevel ${top} — usando o config (closest-wins).\x1b[0m`,
       );
     }
@@ -160,7 +160,7 @@ export function resolveProjectRoot({ cwd = process.cwd(), force = false } = {}) 
   }
 
   // 4. fallback legado: UM '..' a partir do packageRoot. [FIX#3]
-  //    - no consumidor (CLI vendorizado em <root>/prismanage/) → <root>.
+  //    - no consumidor (CLI vendorizado em <root>/senescal/) → <root>.
   //    - no monorepo (packages/cli) → packages/ (dev usa o fixture via walk-up).
   _rootCache = nodePath.resolve(PACKAGE_ROOT, '..');
   return _rootCache;

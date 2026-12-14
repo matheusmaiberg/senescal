@@ -30,13 +30,13 @@ import { resolvePaths } from '../../_engine/root.mjs';
 
 /**
  * Resolve o path do arquivo de milestone ativo.
- * Caminho canônico: <root>/.prismanage/milestone-active.json
+ * Caminho canônico: <root>/.senescal/milestone-active.json
  * Fallback legado:  <root>/.milestone-active.json  (se existir; sem warn — arquivo local)
  */
 function activeFilePath() {
   const cfg = loadManageConfig();
   const root = cfg._root ?? process.cwd();
-  const canonical = join(root, '.prismanage', 'milestone-active.json');
+  const canonical = join(root, '.senescal', 'milestone-active.json');
   const legacy    = join(root, '.milestone-active.json');
   // Se o arquivo legado existir e o canônico não, use o legado (compat transparente).
   if (!existsSync(canonical) && existsSync(legacy)) {

@@ -1,7 +1,7 @@
 /**
  * test/github-check-gates-authz.test.mjs — isTrustedAuthor (gate de autoria pré-shell)
  *
- * Fecha `gates-shell-sem-authz-issue-body` (.prismanage/falhas.md, P1): `check
+ * Fecha `gates-shell-sem-authz-issue-body` (.senescal/falhas.md, P1): `check
  * gates` executava qualquer linha do bloco ```gates via shell sem checar quem
  * escreveu o corpo da issue. `isTrustedAuthor` é a função pura que decide se a
  * associação do autor é confiável o bastante — testável com literais, sem

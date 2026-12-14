@@ -1,7 +1,7 @@
 /**
  * setup/check/wrangler — Diagnostica o setup do Wrangler.
  *
- * Comando: prismanage setup check wrangler
+ * Comando: senescal setup check wrangler
  *
  * Read-only (só leitura de arquivo e wrangler whoami). severity: 'warn'.
  */
@@ -113,7 +113,7 @@ export default {
         if (missing.length === 0) {
           ok(`${envName}: todos os secrets críticos configurados no Wrangler`);
         } else {
-          bad(`${envName}: secrets não configurados no Wrangler: ${missing.join(', ')}`, `rode: prismanage setup run wrangler-coolify --env ${envName} --apply`);
+          bad(`${envName}: secrets não configurados no Wrangler: ${missing.join(', ')}`, `rode: senescal setup run wrangler-coolify --env ${envName} --apply`);
         }
       } catch (e) {
         bad(`${envName}: não foi possível listar secrets do Wrangler`, e.message);

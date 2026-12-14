@@ -1,13 +1,13 @@
 /**
  * github/sync/cleanup.mjs — Deleta branches remotos stale
  *
- * Comando: prismanage github sync cleanup [--force] [--dry-run]
+ * Comando: senescal github sync cleanup [--force] [--dry-run]
  *
  * Sem flags  : deleta apenas os que git confirma como merged
  * --force    : inclui também squash-merged (ahead=1, padrão squash do GitHub)
  * --dry-run  : lista o que seria deletado sem executar nada
  *
- * Rode prismanage github check branches primeiro para ver o relatório completo.
+ * Rode senescal github check branches primeiro para ver o relatório completo.
  */
 
 import { git } from '../../lib/git.mjs';
@@ -86,7 +86,7 @@ export default {
         message: force
           ? 'Nenhum branch stale encontrado (merged + squash-merged)'
           : 'Nenhum branch merged encontrado — rode com --force para incluir squash-merged',
-        fix_hint: force ? null : 'prismanage github sync cleanup --force --dry-run',
+        fix_hint: force ? null : 'senescal github sync cleanup --force --dry-run',
       };
     }
 

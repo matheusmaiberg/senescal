@@ -50,8 +50,8 @@ tags: [spec, context]
 ## Comandos úteis
 - Testes (tudo): `cd packages/cli && node --test`
 - Teste único: `cd packages/cli && node --test test/<arquivo>.test.mjs`
-- CLI local (worktree): `node packages/cli/bin/prismanage.mjs <domain> <action> <sub>`
-- Gates de uma issue: `prismanage github check gates <n>`
+- CLI local (worktree): `node packages/cli/bin/senescal.mjs <domain> <action> <sub>`
+- Gates de uma issue: `senescal github check gates <n>`
 
 ## Fonte de verdade
 O contrato vive no código de `packages/cli/src/` e `packages/cli/templates/`;

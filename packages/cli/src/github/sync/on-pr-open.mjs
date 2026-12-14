@@ -1,7 +1,7 @@
 /**
  * github/sync/on-pr-open — Sincroniza projeto quando um PR é aberto no GitHub.
  *
- * Comando: prismanage github sync on-pr-open <pr-number>
+ * Comando: senescal github sync on-pr-open <pr-number>
  *
  * Usado pelo workflow gh-pr-sync.yml (GitHub Actions).
  * Não precisa de git local — opera via gh CLI + GraphQL.
@@ -41,7 +41,7 @@ export default {
       return {
         ok: false,
         message: 'Argumento obrigatório: número do PR',
-        fix_hint: 'Uso: prismanage github sync on-pr-open <pr-number>',
+        fix_hint: 'Uso: senescal github sync on-pr-open <pr-number>',
       };
     }
 

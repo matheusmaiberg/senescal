@@ -23,7 +23,7 @@ tags: [spec, status]
 
 ## TL;DR
 
-Fases 1–4 implementadas na branch `agent/docs-workflow`, mergeadas via [PR #102](https://github.com/matheusmaiberg/prismanage.ai/pull/102). Correções pós-merge da Fase 4 (fechamento de sub-issues e sync local opcional em worktree) foram aplicadas e fazem parte da pavimentação da Fase 6/TG-14 (GitHub Project opcional + robustez em worktree).
+Fases 1–4 implementadas na branch `agent/docs-workflow`, mergeadas via [PR #102](https://github.com/matheusmaiberg/senescal/pull/102). Correções pós-merge da Fase 4 (fechamento de sub-issues e sync local opcional em worktree) foram aplicadas e fazem parte da pavimentação da Fase 6/TG-14 (GitHub Project opcional + robustez em worktree).
 
 ## Feito ✅
 - [x] Criar spec `docs/especificacoes/docs-workflow/` — `prd.md` preenchido com problema, solução, fases e riscos.
@@ -31,8 +31,8 @@ Fases 1–4 implementadas na branch `agent/docs-workflow`, mergeadas via [PR #10
 - [x] Preencher `tasks.md` com 14 TGs organizados por fase.
 - [x] Preencher `decisions.md` com 4 decisões arquiteturais iniciais.
 - [x] Preencher `context.md` e `tests.md`.
-- [x] Criar milestone [#12 docs-workflow/f1](https://github.com/matheusmaiberg/prismanage.ai/milestone/12).
-- [x] Criar [issue pai #85](https://github.com/matheusmaiberg/prismanage.ai/issues/85) e 14 sub-issues (#86..#99).
+- [x] Criar milestone [#12 docs-workflow/f1](https://github.com/matheusmaiberg/senescal/milestone/12).
+- [x] Criar [issue pai #85](https://github.com/matheusmaiberg/senescal/issues/85) e 14 sub-issues (#86..#99).
 - [x] **TG-01 (#86):** severidade diferenciada em `docs check conventions`.
 - [x] **TG-02 (#87):** `pre-commit` bloqueia em `error` e avisa em `warn`.
 - [x] **TG-03 (#88):** `docs check prds` no `pre-push`.
@@ -64,6 +64,6 @@ Fases 1–4 implementadas na branch `agent/docs-workflow`, mergeadas via [PR #10
 3. Seguir para Fase 6 (TG-12 a TG-14).
 
 ## Verificação
-- `prismanage docs check conventions` passa limpo.
-- `prismanage docs check prds` passa limpo.
+- `senescal docs check conventions` passa limpo.
+- `senescal docs check prds` passa limpo.
 - Milestone #12 ativo em `.milestone-active.json`.

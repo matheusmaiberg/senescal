@@ -1,7 +1,7 @@
 /**
  * setup/create/github-branch-protection — Configura proteção de branch e merge settings.
  *
- * Comando: prismanage setup create github-branch-protection [--dry-run]
+ * Comando: senescal setup create github-branch-protection [--dry-run]
  *
  * Requer `gh` autenticado com scope `repo`.
  */
@@ -28,8 +28,8 @@ export default {
     if (!owner || !name) {
       return {
         ok: false,
-        message: 'repo.owner/name ausente em .prismanage/config.json',
-        fix_hint: 'preencha o bloco repo e rode prismanage setup check github',
+        message: 'repo.owner/name ausente em .senescal/config.json',
+        fix_hint: 'preencha o bloco repo e rode senescal setup check github',
         steps,
       };
     }

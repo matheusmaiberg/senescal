@@ -37,10 +37,10 @@ cd packages/cli && pnpm exec vitest run src/agent/phase/phase.test.mjs
 cd packages/cli && pnpm exec vitest run
 
 # Validar registry
-cat .prismanage/registry/sessions.json | jq .
-cat .prismanage/registry/worktrees.json | jq .
-cat .prismanage/registry/agents.json | jq .
-cat .prismanage/registry/milestones.json | jq .
+cat .senescal/registry/sessions.json | jq .
+cat .senescal/registry/worktrees.json | jq .
+cat .senescal/registry/agents.json | jq .
+cat .senescal/registry/milestones.json | jq .
 ```
 
 ## Cobertura por requisito
@@ -147,14 +147,14 @@ cat .prismanage/registry/milestones.json | jq .
 
 ## Gaps conhecidos
 
-- [ ] Testes de migração (RP-032..RP-035) requerem dados reais de `.prismanage/sessions.json`, `agents-state.json`, `agents.json`. Usar dados do repositório como fixture.
+- [ ] Testes de migração (RP-032..RP-035) requerem dados reais de `.senescal/sessions.json`, `agents-state.json`, `agents.json`. Usar dados do repositório como fixture.
 
 ## Critérios de aceite globais
 
 - ✅ `tsc --noEmit` passa (zero erros de tipo)
 - ✅ `pnpm exec vitest run` passa (zero testes falhando)
 - ✅ Comandos antigos continuam funcionando (compatibilidade 60 dias)
-- ✅ Registry criado em `.prismanage/registry/` com 4 arquivos JSON
+- ✅ Registry criado em `.senescal/registry/` com 4 arquivos JSON
 - ✅ Módulos novos funcionando (registry-*.mjs)
 - ✅ Zero imports quebrados para módulos antigos (após 60 dias)
 

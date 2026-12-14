@@ -5,7 +5,7 @@
  * Deve ser idempotente: rodar N vezes produz o mesmo resultado.
  *
  * Copiar para: scripts/src/<domain>/make/<nome>.mjs
- * Comando resultante: prismanage <domain> make <nome>
+ * Comando resultante: senescal <domain> make <nome>
  *
  * Uso:
  *   cp scripts/src/_templates/make.mjs scripts/src/content/make/meu-gerador.mjs

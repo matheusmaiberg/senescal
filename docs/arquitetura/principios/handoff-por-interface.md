@@ -6,7 +6,7 @@
 > materializa no código, nos agentes e nos comandos do CLI.
 >
 > **Replicação:** seções `[MOLDE]` são reutilizáveis por outros repos que
-> adotarem a convenção. Seções `[ESPECÍFICO]` descrevem o prismanage; outros
+> adotarem a convenção. Seções `[ESPECÍFICO]` descrevem o senescal; outros
 > repos as reescrevem com os próprios domínios/contratos.
 
 ---
@@ -80,7 +80,7 @@ contrato; o que muda é quem faz o *fetch* — e o fetch é determinístico.
 Comandos que são consumidos por **outros comandos** emitem `--json`
 (machine-readable, sem ANSI). Comandos consumidos por **humanos ou
 agentes** emitem output plain legível. A flag `--json` não é default —
-ela é a exceção para piping. (Fonte: `skills/prismanage.md`, bloco
+ela é a exceção para piping. (Fonte: `skills/senescal.md`, bloco
 "Economia de contexto — NÃO use `--json`".)
 
 ### 3.4 Templates fora do JS
@@ -93,7 +93,7 @@ conteúdo é revisão humana/IA independente do JS.
 
 ---
 
-## 4. Como se manifesta no repo `[ESPECÍFICO — prismanage]`
+## 4. Como se manifesta no repo `[ESPECÍFICO — senescal]`
 
 ### 4.1 Agent packet (`check packet`)
 
@@ -102,7 +102,7 @@ Ele passa `#N + papel (implementor) + task + branch`. O primeiro passo
 do implementor é:
 
 ```bash
-prismanage github check packet #N --role implementor
+senescal github check packet #N --role implementor
 ```
 
 O comando (`src/github/check/packet.mjs`) resolve a issue, monta o
@@ -129,22 +129,22 @@ E no corpo, seção "Input":
 
 > *"O orquestrador passa no prompt da tarefa `issue_number`, `branch`,
 > `title` e um ponteiro pro contrato completo — SEMPRE rode isto
-> primeiro: `prismanage github check packet <issue_number> --role
+> primeiro: `senescal github check packet <issue_number> --role
 > implementor`."*
 
-### 4.3 Política do orquestrador (`prismanage-orchestrator.md`)
+### 4.3 Política do orquestrador (`senescal-orchestrator.md`)
 
 Regra explícita:
 
 > *"Handoffs carregam só `#N + papel + task` — NUNCA o body. O
-> subagente auto-carrega seu contexto com `prismanage github check
+> subagente auto-carrega seu contexto com `senescal github check
 > packet #N --role <papel>` (recorte determinístico por papel, montado
 > FORA da sua janela). A issue continua sendo o contrato — nunca
 > dependa de memória entre subagentes."*
 
 ### 4.4 `--json` vs output plain
 
-No skill `prismanage.md`:
+No skill `senescal.md`:
 
 > *"Use `--json` apenas quando for encadear a saída em outro comando
 > (pipe) ou quando precisar de saída machine-readable. A saída padrão
@@ -154,14 +154,14 @@ No skill `prismanage.md`:
 
 O diretório `packages/cli/templates/claude/` contém **6 agents, 7 hooks,
 3 skills, 5 workflows** — todos `.md` ou `.mjs` próprios. O código do
-prismanage (`src/_templates/sync.mjs`) só os provisiona; o conteúdo é
+senescal (`src/_templates/sync.mjs`) só os provisiona; o conteúdo é
 revisável sem abrir JS. Quando um agent muda, o diff é no `.md`, não
 dentro de uma string template-literal.
 
 ### 4.6 Marcadores canônicos (`github/lib/markers.mjs`)
 
 O diário, o review e a spec usam marcadores HTML invisíveis do tipo
-`<!-- prismanage:journal -->` / `<!-- prismanage:review c1 -->` como
+`<!-- senescal:journal -->` / `<!-- senescal:review c1 -->` como
 **ponteiros** de estado dentro do body da issue. O módulo `markers.mjs`
 é a **única** fonte que sabe construir/reconhecer esse formato — os
 consumidores chamam `buildMarker()`/`parseMarker()`, nunca reescrevem o
@@ -187,7 +187,7 @@ prompt de Y", pare — existe quase sempre um ponteiro + fetch canônico.
 
 ---
 
-## 6. Exemplos reais `[ESPECÍFICO — prismanage]`
+## 6. Exemplos reais `[ESPECÍFICO — senescal]`
 
 ### 6.1 Handoff orquestrador → implementor (errado vs certo)
 
@@ -204,18 +204,18 @@ Crie a branch refactor/issue-356 e implemente."
 ```
 Agente: "Implemente a issue #356 (papel: implementor).
 Branch: refactor/issue-356.
-1º passo: prismanage github check packet 356 --role implementor"
+1º passo: senescal github check packet 356 --role implementor"
 ```
 
 ### 6.2 Handoff entre comandos (pipe)
 
 ```bash
 # O --json é justificado porque outro comando vai consumir:
-prismanage github check queue --milestone 9 --json \
+senescal github check queue --milestone 9 --json \
   | jq '.next_ready | .number'
 
 # Output plano quando o consumidor é o humano/agente:
-prismanage github check queue --milestone 9
+senescal github check queue --milestone 9
 # → Fila topológica... → próximo: #412 (READY)
 ```
 

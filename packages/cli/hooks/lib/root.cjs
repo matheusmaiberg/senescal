@@ -13,14 +13,14 @@ const { execFileSync } = require('child_process');
 
 // hooks/lib/ → hooks/ → packageRoot
 const PACKAGE_ROOT = path.resolve(__dirname, '..', '..');
-// Layout canônico v0.7.0 (.prismanage/) com fallback legado. Espelha o
+// Layout canônico v0.7.0 (.senescal/) com fallback legado. Espelha o
 // resolver ESM (src/lib/manage-config.mjs) — a duplicata CJS ficou para trás
 // quando #10/#43 migraram a config, quebrando TODO commit (hook lia o arquivo
 // legado ausente → {} → requireProj lançava).
-const CONFIG_CANONICAL = path.join('.prismanage', 'config.json');
-const CONFIG_LOCAL = path.join('.prismanage', 'config.local.json');
+const CONFIG_CANONICAL = path.join('.senescal', 'config.json');
+const CONFIG_LOCAL = path.join('.senescal', 'config.local.json');
 const CONFIG_LEGACY = 'manage.config.json';
-// Marcadores de raiz (qualquer um identifica um projeto prismanage).
+// Marcadores de raiz (qualquer um identifica um projeto senescal).
 const CONFIG_MARKERS = [CONFIG_CANONICAL, CONFIG_LEGACY];
 
 const DEFAULT_PATHS = Object.freeze({
@@ -30,7 +30,7 @@ const DEFAULT_PATHS = Object.freeze({
   content: 'app/src/content',
   docs:    'docs',
   cms:     'backend',
-  hooks:   'prismanage/hooks',
+  hooks:   'senescal/hooks',
 });
 
 let _rootCache = null;
@@ -89,7 +89,7 @@ function resolveProjectRoot(opts) {
   const force = !!(opts && opts.force);
   if (_rootCache && !force) return _rootCache;
 
-  const envRoot = process.env.PRISMANAGE_ROOT;
+  const envRoot = process.env.SENESCAL_ROOT;
   if (isAbsExisting(envRoot)) { _rootCache = path.resolve(envRoot); return _rootCache; }
 
   const byConfig = findConfigUpwards(cwd);
@@ -105,8 +105,8 @@ function resolveProjectRoot(opts) {
 
 /**
  * Loader TOLERANTE da config (defaults mínimos se ausente).
- * Resolução (espelha o resolver ESM): .prismanage/config.json → legado
- * manage.config.json → {}. Merge de .prismanage/config.local.json (overrides
+ * Resolução (espelha o resolver ESM): .senescal/config.json → legado
+ * manage.config.json → {}. Merge de .senescal/config.local.json (overrides
  * por máquina) sobre a base. fail-soft: hooks não devem quebrar por falta de config.
  */
 function loadConfigTolerant(root) {

@@ -3,7 +3,7 @@
  *
  * BLOQUEIA comandos sensíveis (sync done, agent sync finish/merge, gh pr merge)
  * quando a persona da sessão ≠ 'orquestrador'. Resolve a persona via registry
- * local (.prismanage/sessions.json), sem rede.
+ * local (.senescal/sessions.json), sem rede.
  *
  * Fail-open: sem session_id, sem registry, ou persona desconhecida → permite
  * (session-guard já avisou "desconhecido" no início).
@@ -15,12 +15,12 @@
  * PARA AGENTES — COMO SE PORTAR:
  * ═══════════════════════════════════════════════════════════════════════════
  *
- * ⚠️ Este hook bloqueia APENAS 3 comandos `prismanage` sensíveis (se persona ≠ orquestrador):
- *    - prismanage github sync done
- *    - prismanage agent sync finish
- *    - prismanage agent sync merge
+ * ⚠️ Este hook bloqueia APENAS 3 comandos `senescal` sensíveis (se persona ≠ orquestrador):
+ *    - senescal github sync done
+ *    - senescal agent sync finish
+ *    - senescal agent sync merge
  *
- * ✅ Todos os OUTROS comandos `prismanage` passam livremente.
+ * ✅ Todos os OUTROS comandos `senescal` passam livremente.
  * 💡 Se recebeu deny: registre-se como orquestrador ou peça ao orquestrador.
  * Ver cheatsheet completo: .claude/hooks/HOOKS-CHEATSHEET.md
  * ═══════════════════════════════════════════════════════════════════════════
@@ -54,7 +54,7 @@ export function execute(input) {
   if (!persona || persona === hit.requiredPersona) return null;
 
   return deny(
-    `prismanage: ação '${hit.command}' só para persona '${hit.requiredPersona}'. ` +
+    `senescal: ação '${hit.command}' só para persona '${hit.requiredPersona}'. ` +
     `Sua persona: '${persona}'. (spec agent-comms AC-024) ` +
     `Peça ao orquestrador para executar, ou troque a persona da sessão.`
   );

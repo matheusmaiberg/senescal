@@ -6,7 +6,7 @@
 > **Replicação:** este documento é **molde + valores específicos**. Seções
 > marcadas `[MOLDE]` são reutilizáveis por outros repositórios que adotarem a
 > convenção — basta substituir os valores entre `«…»`. Seções `[ESPECÍFICO]`
-> descrevem o prismanage em si; outros repos as reescrevem com os próprios
+> descrevem o senescal em si; outros repos as reescrevem com os próprios
 > papéis, personas e caminhos.
 
 ---
@@ -43,7 +43,7 @@ description: |
   (check packet — o body-playbook chega por ele, não colado no prompt).
 color: {{AGENT_COLOR}}
 tools: ["Read", "Write", "Edit", "Bash", "Glob", "Grep"]
-prismanage_version: {{PRISMANAGE_VERSION}}
+senescal_version: {{SENESCAL_VERSION}}
 agent_revision: 2
 ---
 ```
@@ -54,12 +54,12 @@ agent_revision: 2
 | `description` | sim | Descrição curta + exemplos de uso (aparece no listing do Claude) |
 | `color` | não | Cor do roster (render no status/prompt) |
 | `tools` | sim | Lista **fechada** de ferramentas permitidas — é o gate de surface |
-| `prismanage_version` | sim | Versão do CLI no momento do provisionamento (token `{{PRISMANAGE_VERSION}}`) |
+| `senescal_version` | sim | Versão do CLI no momento do provisionamento (token `{{SENESCAL_VERSION}}`) |
 | `agent_revision` | sim | Número inteiro — incrementa quando o template muda. Invisível à IA; usado pelo `setup run claude` pra detectar agent desatualizado |
 | `model` | não | Pin de modelo (default: `inherit`, herda o da sessão). Sobreposto por `agents.personas.<role>.model` |
 
 Tokens substituídos no provisionamento (`setup run claude`):
-`{{REPO}}`, `{{OWNER}}`, `{{REPO_NAME}}`, `{{PRISMANAGE_VERSION}}`,
+`{{REPO}}`, `{{OWNER}}`, `{{REPO_NAME}}`, `{{SENESCAL_VERSION}}`,
 `{{AGENT_COLOR}}`. `WORKDIR` **não** é bakeado — o template resolve a raiz em
 runtime (`git worktree list --porcelain`, 1ª entrada; ver issue #69).
 
@@ -74,7 +74,7 @@ declarar "o que eu NUNCA faço" (ex.: `github-implementor` nunca faz push/PR).
 ## 3. Personas `[MOLDE]`
 
 Persona = nome fictício, cargo e voz de um papel. Mapeamento papel → persona
-fica em `«.prismanage/config.json»` no bloco `agents.personas`:
+fica em `«.senescal/config.json»` no bloco `agents.personas`:
 
 ```json
 {
@@ -100,7 +100,7 @@ Campos opcionais por modo:
 Resolução em runtime:
 
 ```bash
-prismanage agent check persona github-implementor --json
+senescal agent check persona github-implementor --json
 # → { ok: true, name: "Cleverson", title: "Executor", ... }
 ```
 
@@ -117,7 +117,7 @@ colar o corpo da issue no prompt do orquestrador (o que desperdiça janela e
 mistura papéis), o agent recebe só `#N + papel + task` e chama:
 
 ```bash
-prismanage github check packet <N> --role <papel>
+senescal github check packet <N> --role <papel>
 ```
 
 O comando (`src/github/check/packet.mjs`):
@@ -152,9 +152,9 @@ Dois diretórios com papéis distintos:
 | `.claude/agents/` | Ativos provisionados | Projeto consumidor | Sim (parcial) |
 | `.claude/.agent-seen.json` | Registro do que já foi instalado | Setup | Não |
 
-Ciclo de provisionamento (`prismanage setup run claude`):
+Ciclo de provisionamento (`senescal setup run claude`):
 1. Lista recursiva dos templates (`templates/claude/`).
-2. Substitui tokens (`{{REPO}}`, `{{PRISMANAGE_VERSION}}`, `{{AGENT_COLOR}}`…).
+2. Substitui tokens (`{{REPO}}`, `{{SENESCAL_VERSION}}`, `{{AGENT_COLOR}}`…).
 3. Se o agent ativo já existe e o `agent_revision` bate com o template, **pula** (idempotente).
 4. Se diverge (ou `--overwrite`), sobrescreve e atualiza `.agent-seen.json`.
 5. Gera índices (`setup/lib/claude-index.mjs`).
@@ -168,11 +168,11 @@ precisar ler o conteúdo de cada arquivo:
   "agent:github-implementor",
   "agent:pr-reviewer",
   "agent:spec-planner",
-  "agent:prismanage-orchestrator",
+  "agent:senescal-orchestrator",
   "agent:test-author",
   "agent:analista",
   "hook:pretool-guard",
-  "skill:prismanage",
+  "skill:senescal",
   ...
 ]
 ```
@@ -183,7 +183,7 @@ precisar ler o conteúdo de cada arquivo:
 
 ---
 
-## 6. Agents canônicos `[ESPECÍFICO — prismanage]`
+## 6. Agents canônicos `[ESPECÍFICO — senescal]`
 
 | Agent | Papel | Tools | Descrição |
 |---|---|---|---|
@@ -191,18 +191,18 @@ precisar ler o conteúdo de cada arquivo:
 | `github-implementor.md` | Implementador | Read, Write, Edit, Bash, Glob, Grep | Executa a issue-playbook à risca. NUNCA faz push/PR/merge. PARA em ambiguidade e registra no diário |
 | `pr-reviewer.md` | Revisor | Read, Grep, Glob, Edit, Write, Bash | Revisa diff em 2 dimensões (correção + arquitetura). NUNCA aprova bug; NUNCA mergeia |
 | `test-author.md` | TDD | Read, Write, Edit, Bash, Glob, Grep | Escreve testes que falham ANTES do implementor. Commita SÓ arquivos de teste. Registra test-lock no diário |
-| `analista.md` | Meta-melhoria | Read, Grep, Glob, Bash | Roda DEPOIS do merge. Procura gaps no próprio prismanage (cru, resultado errado, handoff-humano). NUNCA bloqueia |
-| `prismanage-orchestrator.md` | Orquestrador | Read, Write, Edit, Bash, Glob, Grep | Coordena o ciclo `context → start → implementar → push → pr → review → done` |
+| `analista.md` | Meta-melhoria | Read, Grep, Glob, Bash | Roda DEPOIS do merge. Procura gaps no próprio senescal (cru, resultado errado, handoff-humano). NUNCA bloqueia |
+| `senescal-orchestrator.md` | Orquestrador | Read, Write, Edit, Bash, Glob, Grep | Coordena o ciclo `context → start → implementar → push → pr → review → done` |
 
 Todos herdam o modelo da sessão (`CLAUDE_CODE_SUBAGENT_MODEL='inherit'`) —
 nenhum pin por padrão. Pin explícito via `agents.personas.<role>.model`.
 
 ---
 
-## 7. Skill vs agent `[ESPECÍFICO — prismanage]`
+## 7. Skill vs agent `[ESPECÍFICO — senescal]`
 
-O `prismanage-orchestrator` é **ambos**: agent (`.claude/agents/prismanage-orchestrator.md`)
-**e** skill (`.claude/skills/prismanage-orchestrator.md`). A diferença:
+O `senescal-orchestrator` é **ambos**: agent (`.claude/agents/senescal-orchestrator.md`)
+**e** skill (`.claude/skills/senescal-orchestrator.md`). A diferença:
 
 | | Agent | Skill |
 |---|---|---|
@@ -211,10 +211,10 @@ O `prismanage-orchestrator` é **ambos**: agent (`.claude/agents/prismanage-orch
 | Janela | Isolada (prompt próprio) | Compartilhada com o orquestrador |
 | Uso típico | "delegue ao implementor" | "Use quando for o agente principal" |
 
-O **skill** `prismanage-orchestrator` é complementar ao skill `prismanage` —
-fonte única de ambiente é o skill `prismanage`; o skill de orquestração cobre
-só o fluxo. O **agent** `prismanage-orchestrator` é a forma executável do
-mesmo papel, delegável via `Agent(subagent_type: "prismanage-orchestrator")`.
+O **skill** `senescal-orchestrator` é complementar ao skill `senescal` —
+fonte única de ambiente é o skill `senescal`; o skill de orquestração cobre
+só o fluxo. O **agent** `senescal-orchestrator` é a forma executável do
+mesmo papel, delegável via `Agent(subagent_type: "senescal-orchestrator")`.
 
 Regra prática: se você **é** o orquestrador, carregue o skill. Se você quer
 **delegar** a orquestração a um subagente, convoque o agent.
@@ -233,7 +233,7 @@ subagente. O handoff carrega só:
 O subagente auto-carrega o contexto no 1º passo:
 
 ```bash
-prismanage github check packet <N> --role <papel>
+senescal github check packet <N> --role <papel>
 ```
 
 Por quê:
@@ -251,17 +251,17 @@ roda o mesmo `check packet` (ou, na ausência do CLI, o fallback cru).
 
 1. **Crie o template** em `packages/cli/templates/claude/agents/<novo-role>.md`
    com o frontmatter canônico (`name`, `description`, `tools`,
-   `prismanage_version`, `agent_revision`).
+   `senescal_version`, `agent_revision`).
 2. **Registre o papel** no registry de atores (`src/lib/roles.mjs`) — se
    precisar de view próprio no packet, adicione entrada em `ROLE_VIEWS` via
    `project(resolveRoles(), ['view'])` (`src/lib/context/render.mjs`).
 3. **Registre no roster** (`src/lib/roster.mjs`) — define `claudeAgent`
    (mapeamento agent file → papel) e `color`.
 4. **Opcional — persona** no config do projeto consumidor
-   (`.prismanage/config.json` → `agents.personas.<novo-role>`).
-5. **Provisione**: `prismanage setup run claude --overwrite` copia o template
+   (`.senescal/config.json` → `agents.personas.<novo-role>`).
+5. **Provisione**: `senescal setup run claude --overwrite` copia o template
    pra `.claude/agents/`, atualiza `.agent-seen.json`, gera índices.
-6. **Valide**: `prismanage agent check persona <novo-role>` deve retornar a
+6. **Valide**: `senescal agent check persona <novo-role>` deve retornar a
    persona (ou o fallback de ator genérico).
 
 Agent novo sem `agent_revision` no frontmatter não é detectado como
@@ -277,7 +277,7 @@ O desenho é reutilizável em qualquer repo que adotar a convenção:
   verdade versionada com o CLI.
 - **Ativos** em `.claude/agents/` — provisionados pelo `setup run claude`,
   com tokens substituídos.
-- **Personas** em `.prismanage/config.json` (`agents.personas`) — conteúdo
+- **Personas** em `.senescal/config.json` (`agents.personas`) — conteúdo
   real sempre do projeto consumidor, nunca do núcleo do CLI.
 - **Packet** via `check packet <N> --role <papel>` — recorte determinístico
   por papel, fonte externa (GitHub), fallback cru.
@@ -303,4 +303,4 @@ continua igual.
 | Roster (mapeamento agent ↔ papel) | `src/lib/roster.mjs` |
 | Registry de papéis | `src/lib/roles.mjs` |
 | Tracking de instalação | `packages/cli/templates/claude/.agent-seen.json` |
-| Skill vs agent | `packages/cli/templates/claude/skills/prismanage-orchestrator.md` |
+| Skill vs agent | `packages/cli/templates/claude/skills/senescal-orchestrator.md` |

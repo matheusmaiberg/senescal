@@ -1,7 +1,7 @@
 /**
  * agent/phase/gates.mjs — Fase 7: rodar gates (tsc, testes, prisma validate).
  *
- * Comando: prismanage agent phase gates
+ * Comando: senescal agent phase gates
  *
  * Executa gates de validação antes de commitar:
  * - tsc --noEmit
@@ -30,7 +30,7 @@ export default {
         ok: false,
         message: 'Nenhuma fase ativa',
         details: [
-          'Use `prismanage agent phase discover` para iniciar',
+          'Use `senescal agent phase discover` para iniciar',
           'Complete as fases anteriores antes de rodar gates',
         ],
         fix_hint: 'Siga a ordem: discover → context → create → validate → start → implement → gates',
@@ -42,7 +42,7 @@ export default {
         ok: false,
         message: `Fase atual (${currentPhase}) já passou de gates`,
         details: ['O gates só pode ser executado após implement'],
-        fix_hint: 'Use `prismanage agent phase current` para verificar o estado',
+        fix_hint: 'Use `senescal agent phase current` para verificar o estado',
       };
     }
 
@@ -52,7 +52,7 @@ export default {
         message: `Fase atual (${currentPhase}) não é implement`,
         details: [
           'O gates requer que a implementação esteja completa',
-          'Use `prismanage agent phase implement` primeiro',
+          'Use `senescal agent phase implement` primeiro',
         ],
         fix_hint: 'Complete a implementação antes de rodar gates',
       };
@@ -111,7 +111,7 @@ export default {
         ok: false,
         message: 'Gates falharam — corrija os erros antes de commitar',
         details: results,
-        fix_hint: 'Corrija os erros e rode `prismanage agent phase gates` novamente',
+        fix_hint: 'Corrija os erros e rode `senescal agent phase gates` novamente',
       };
     }
 

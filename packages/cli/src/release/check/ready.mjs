@@ -5,9 +5,9 @@
  * Não executa nenhum efeito colateral.
  *
  * Uso:
- *   prismanage release check ready
- *   prismanage release check ready --path packages/cli
- *   prismanage release check ready --target npm --channel pre
+ *   senescal release check ready
+ *   senescal release check ready --path packages/cli
+ *   senescal release check ready --target npm --channel pre
  */
 
 import path from 'node:path';
@@ -21,9 +21,9 @@ export default {
   when: ['manual'],
   supports_dry_run: false,
   usage: [
-    'prismanage release check ready                              # detecta target automaticamente',
-    'prismanage release check ready --path packages/cli         # subpacote específico',
-    'prismanage release check ready --target npm --channel pre  # canal pre-release',
+    'senescal release check ready                              # detecta target automaticamente',
+    'senescal release check ready --path packages/cli         # subpacote específico',
+    'senescal release check ready --target npm --channel pre  # canal pre-release',
   ],
 
   async run(ctx) {
@@ -66,7 +66,7 @@ export default {
         message: `${problems.length} problema(s) impedem o release`,
         details: problems,
         fix_hint: 'Corrija todos os problemas listados antes de lançar.',
-        next_command: `prismanage release check ready --path ${relPath} --channel ${channel}`,
+        next_command: `senescal release check ready --path ${relPath} --channel ${channel}`,
       };
     }
 
@@ -85,8 +85,8 @@ export default {
 
     const nextPath = relPath !== '.' ? ` --path ${relPath}` : '';
     const nextCommand = channel === 'pre'
-      ? `prismanage release run pre${nextPath}`
-      : `prismanage release run pre${nextPath}`;
+      ? `senescal release run pre${nextPath}`
+      : `senescal release run pre${nextPath}`;
 
     return {
       ok: true,

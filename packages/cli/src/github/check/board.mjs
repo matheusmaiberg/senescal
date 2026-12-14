@@ -1,11 +1,11 @@
 /**
  * github/check/board.mjs — Consulta o GitHub Projects board
  *
- * Comando: prismanage github check board
- *          prismanage github check board --filter wave3
- *          prismanage github check board --status "In Progress"
- *          prismanage github check board --all
- *          prismanage github check board --json
+ * Comando: senescal github check board
+ *          senescal github check board --filter wave3
+ *          senescal github check board --status "In Progress"
+ *          senescal github check board --all
+ *          senescal github check board --json
  *
  * Flags:
  *   --filter, -f  Filtrar por texto no título (case-insensitive)

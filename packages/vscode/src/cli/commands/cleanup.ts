@@ -22,11 +22,11 @@ export class CleanupCommand {
     private trackingFile: string;
 
     constructor() {
-        this.trackingFile = '.vscode/scripts/prismanage-files.json';
+        this.trackingFile = '.vscode/scripts/senescal-files.json';
     }
 
     async execute(): Promise<void> {
-        logger.clean('Prismanage Cleanup - Removendo arquivos...\n');
+        logger.clean('Senescal Cleanup - Removendo arquivos...\n');
 
         // Carregar tracking
         const tracking = this.loadTracking();
@@ -89,7 +89,7 @@ export class CleanupCommand {
 
         if (!fs.existsSync(trackingPath)) {
             logger.error(`Arquivo de tracking não encontrado: ${trackingPath}`);
-            logger.info('Execute "prismanage sync" primeiro.');
+            logger.info('Execute "senescal sync" primeiro.');
             process.exit(1);
         }
 

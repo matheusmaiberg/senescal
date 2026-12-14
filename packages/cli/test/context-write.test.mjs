@@ -73,7 +73,7 @@ function makeStore(initialComments = []) {
 // ─── Caso 1 — buildContextMarker byte-exato ───────────────────────────────────
 
 test('Caso 1: buildContextMarker byte-exato', () => {
-  assert.equal(buildContextMarker('briefing'), '<!-- prismanage:ctx section=briefing -->');
+  assert.equal(buildContextMarker('briefing'), '<!-- senescal:ctx section=briefing -->');
 });
 
 // ─── Caso 2 — assertValidSection ──────────────────────────────────────────────

@@ -1,7 +1,7 @@
 /**
  * agent/sync/finish.mjs — Integra a branch do agente e encerra.
  *
- * Comando: prismanage agent sync finish <nome> [--dry-run] [--force]
+ * Comando: senescal agent sync finish <nome> [--dry-run] [--force]
  *
  * Igual ao merge, mas em caso de integração concluída remove a worktree e
  * apaga a branch. Se a branch de integração estiver em uso (status 'pending'),
@@ -43,11 +43,11 @@ export default {
     const cfg = agentConfig(ctx);
 
     const nameErr = validateName(name);
-    if (nameErr) return { ok: false, message: nameErr, fix_hint: 'Uso: prismanage agent sync finish <nome> [--dry-run] [--force]' };
+    if (nameErr) return { ok: false, message: nameErr, fix_hint: 'Uso: senescal agent sync finish <nome> [--dry-run] [--force]' };
 
     const branch = branchName(ctx, name);
     if (!branchExists(ctx, branch)) {
-      return { ok: false, message: `Agente "${name}" não tem branch ${branch}.`, fix_hint: 'Veja: prismanage agent check list' };
+      return { ok: false, message: `Agente "${name}" não tem branch ${branch}.`, fix_hint: 'Veja: senescal agent check list' };
     }
 
     const wtSt = worktreeStatus(ctx, worktreePath(ctx, name));
@@ -67,7 +67,7 @@ export default {
       return {
         ok: false,
         message: `Documentação não passou em conventions (${docsCheck.status}): ${docsCheck.message}`,
-        fix_hint: 'Corrija as violações de docs antes de encerrar: prismanage docs check conventions',
+        fix_hint: 'Corrija as violações de docs antes de encerrar: senescal docs check conventions',
       };
     }
     if (docsCheck.status === 'warn') {
@@ -105,10 +105,10 @@ export default {
         message: `Merge LIMPO, mas ${r.integrationBranch} está checked-out — agente NÃO encerrado (trabalho preservado).`,
         details: [
           `Modelo master-fixo: detache o dir principal p/ liberar o ref e encerre —`,
-          `  prismanage agent sync detach        (na aba principal)`,
-          `  prismanage agent sync finish ${name}`,
+          `  senescal agent sync detach        (na aba principal)`,
+          `  senescal agent sync finish ${name}`,
         ],
-        fix_hint: `Rode "prismanage agent sync detach" no dir principal p/ que ${r.integrationBranch} nunca segure o ref.`,
+        fix_hint: `Rode "senescal agent sync detach" no dir principal p/ que ${r.integrationBranch} nunca segure o ref.`,
       };
     }
 

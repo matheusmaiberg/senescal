@@ -5,12 +5,12 @@
  *   (a) `validate()` genérico sobre PERSONA_DESCRIPTOR / ROLE_SPEC_DESCRIPTOR.
  *   (b) `validatePersona`/`validateRoleSpec` (wrappers de conveniência).
  *   (c) `personaMode()` — derivação light|full.
- *   (d) Backward-compat: as 6 personas REAIS de `.prismanage/agents.json`
+ *   (d) Backward-compat: as 6 personas REAIS de `.senescal/agents.json`
  *       (fonte primária hoje, ver lib/agents-registry.mjs) passam limpo pelo
  *       schema — nenhuma tem tokenEnv/githubLogin, todas são modo "light".
  *
  * Zero rede — funções puramente determinísticas (exceto (d), que lê o
- * `.prismanage/agents.json` real do repositório via `readAgentsJson()`).
+ * `.senescal/agents.json` real do repositório via `readAgentsJson()`).
  */
 
 import { test } from 'node:test';
@@ -124,11 +124,11 @@ test('personaMode: persona ausente/undefined → "light" (não lança)', () => {
   assert.equal(personaMode(undefined), 'light');
 });
 
-// ─── Backward-compat: .prismanage/agents.json REAL deste repositório ────────
+// ─── Backward-compat: .senescal/agents.json REAL deste repositório ────────
 
-test('backward-compat: todas as personas reais de .prismanage/agents.json passam limpo pelo schema', () => {
+test('backward-compat: todas as personas reais de .senescal/agents.json passam limpo pelo schema', () => {
   const agentsJson = readAgentsJson();
-  assert.ok(agentsJson, '.prismanage/agents.json deveria existir neste repositório');
+  assert.ok(agentsJson, '.senescal/agents.json deveria existir neste repositório');
   const personas = agentsJson.personas ?? {};
   assert.ok(Object.keys(personas).length > 0, 'esperava ao menos 1 persona real configurada');
 
@@ -140,7 +140,7 @@ test('backward-compat: todas as personas reais de .prismanage/agents.json passam
   }
 });
 
-test('backward-compat: nenhuma persona real de .prismanage/agents.json declara tokenEnv → todas modo "light"', () => {
+test('backward-compat: nenhuma persona real de .senescal/agents.json declara tokenEnv → todas modo "light"', () => {
   const agentsJson = readAgentsJson();
   const personas = agentsJson?.personas ?? {};
   for (const [role, persona] of Object.entries(personas)) {

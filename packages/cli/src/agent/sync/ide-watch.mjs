@@ -12,7 +12,7 @@
  *   - Poll a cada 5s (configurável).
  *   - `git fetch origin master` + compara SHA da worktree IDE vs `origin/master`.
  *   - Se atrás e árvore limpa: `git merge --ff-only origin/master`.
- *   - PID file em `.prismanage/ide-watch.pid` para evitar duplicatas.
+ *   - PID file em `.senescal/ide-watch.pid` para evitar duplicatas.
  *   - Graceful shutdown: SIGINT/SIGTERM limpa PID file.
  *
  * Ports:
@@ -270,7 +270,7 @@ export function startWatcher(deps, opts) {
  * @returns {string}
  */
 export function watcherPidPath(ctx) {
-  return path.join(mainWorktreePath(ctx), '.prismanage', 'ide-watch.pid');
+  return path.join(mainWorktreePath(ctx), '.senescal', 'ide-watch.pid');
 }
 
 /**

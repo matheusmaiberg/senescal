@@ -1,7 +1,7 @@
 /**
  * agent/check/list.mjs — Lista os agentes ativos e seu estado.
  *
- * Comando: prismanage agent check list [--json]
+ * Comando: senescal agent check list [--json]
  *
  * TG-06 (agent-comms/f1, issue #173): além do radar de worktrees (sujo,
  * ahead/behind, órfão), mergeia os assignments do AssignmentResolver
@@ -34,7 +34,7 @@ export default {
     const collisions = detectPersonaCollisions(assignments);
     const activeIdByRole = new Map(collisions.map((c) => [c.role, c.active.id]));
 
-    // Radar unificado (RAD-003): agentes prismanage + sessões do Claude Code,
+    // Radar unificado (RAD-003): agentes senescal + sessões do Claude Code,
     // ambos do helper único listSessions. `source` distingue as duas famílias.
     const agents = listSessions(ctx).map((a) => {
       const st = worktreeStatus(ctx, a.path);
@@ -73,7 +73,7 @@ export default {
       return {
         ok: true,
         message: 'Nenhum agente ativo.',
-        details: ['Crie um: prismanage agent sync start <nome>'],
+        details: ['Crie um: senescal agent sync start <nome>'],
         agents: [],
         gc: { items: gcItems, summary: gcSummary },
       };
@@ -108,7 +108,7 @@ export default {
       for (const d of debris) {
         details.push(`  [${d.kind}] ${d.name}${d.path ? ` — ${d.path}` : ''}: ${d.reason}`);
       }
-      details.push('Veja: prismanage agent sync prune --dry-run');
+      details.push('Veja: senescal agent sync prune --dry-run');
     }
 
     const message = agents.length

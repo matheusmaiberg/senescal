@@ -1,7 +1,7 @@
 /**
  * github/sync/pr.mjs — Push da branch e abertura de PR
  *
- * Comando: prismanage github sync pr [substring-do-titulo]
+ * Comando: senescal github sync pr [substring-do-titulo]
  *
  * Fluxo:
  *   1. Resolve a Issue: pelo número da branch (<tipo>/issue-<N>-...) quando
@@ -130,7 +130,7 @@ export default {
         message: `Não foi possível identificar a issue: a branch "${branch}" não segue o padrão issue-<N> e nenhum título foi informado`,
         fix_hint: [
           `Renomeie a branch: git branch -m <tipo>/issue-<N>-<slug>`,
-          `Ou informe o título: prismanage github sync pr "<substring>"`,
+          `Ou informe o título: senescal github sync pr "<substring>"`,
         ].join(' | '),
       };
     }
@@ -164,7 +164,7 @@ export default {
         return {
           ok: false,
           message: `Inconsistência: a branch aponta para #${branchIssueNumber} ("${meta.title}"), mas o título informado "${titleQuery}" não casa`,
-          fix_hint: 'Para usar a issue da branch, rode sem argumento: prismanage github sync pr',
+          fix_hint: 'Para usar a issue da branch, rode sem argumento: senescal github sync pr',
         };
       }
       issue = { number: meta.number, title: meta.title, itemId: meta.itemId };
@@ -250,7 +250,7 @@ export default {
         return {
           ok: false,
           message: `Push falhou: ${err.message || 'erro desconhecido'}`,
-          fix_hint: 'Rode "prismanage github sync push" pra diagnosticar isoladamente, ou verifique branch protection/permissões no remoto',
+          fix_hint: 'Rode "senescal github sync push" pra diagnosticar isoladamente, ou verifique branch protection/permissões no remoto',
         };
       }
     }
@@ -318,7 +318,7 @@ export default {
       ok: true,
       message: `PR aberto para #${issue.number}`,
       // Campos estruturados (preservados pelo runner) — consumidores não devem
-      // parsear `message`/`details` por regex. Ver workflow prismanage-task.mjs.
+      // parsear `message`/`details` por regex. Ver workflow senescal-task.mjs.
       pr_number: Number(prNumber),
       pr_url: prUrl,
       issue_number: Number(issue.number),
@@ -327,7 +327,7 @@ export default {
         `Labels: ${meta.labels.join(', ') || '(nenhum)'}`,
         `Assignees: ${meta.assignees.join(', ') || '(nenhum)'}`,
         `Status: ${STATUS_OPTIONS.review ? 'Review' : 'In Progress (Review nao configurado)'}`,
-        `Próximo: Aguarde aprovação, depois rode: prismanage github sync done <titulo>`,
+        `Próximo: Aguarde aprovação, depois rode: senescal github sync done <titulo>`,
       ],
     };
   },

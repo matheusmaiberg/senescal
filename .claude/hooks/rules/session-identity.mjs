@@ -7,12 +7,12 @@
  *
  * Também injeta mensagens pendentes do mailbox do spoke (role da persona).
  *
- * Fail-open: se prismanage não está no PATH, avisa 1x (senão vira "hook fantasma").
+ * Fail-open: se senescal não está no PATH, avisa 1x (senão vira "hook fantasma").
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { registerIdentity, isPrismanageAvailable, resolvePersonaFromRegistry } from '../conditions/session-identity.mjs';
+import { registerIdentity, isSenescalAvailable, resolvePersonaFromRegistry } from '../conditions/session-identity.mjs';
 import { mainWorktreePath } from '../conditions/git-state.mjs';
 import { setTerminalTitle } from '../actions/terminal-title.mjs';
 import { hint } from '../actions/hint.mjs';
@@ -33,7 +33,7 @@ function readMailbox(spoke) {
   if (!spoke) return null;
   const mainPath = mainWorktreePath();
   if (!mainPath) return null;
-  const file = path.join(mainPath, '.prismanage', 'agent-comms', `${spoke}-inbox.md`);
+  const file = path.join(mainPath, '.senescal', 'agent-comms', `${spoke}-inbox.md`);
   let raw;
   try {
     raw = fs.readFileSync(file, 'utf-8');
@@ -54,7 +54,7 @@ function readMailbox(spoke) {
   if (messages.length === 0) return null;
   const recent = messages.slice(-5);
   const lines = recent.map((m) => `  • [${m.type}] ${m.from}: ${m.content}`);
-  return `📬 [prismanage] Inbox pendente para ${spoke} (${messages.length} mensagem(ns), últimas ${recent.length}):\n${lines.join('\n')}`;
+  return `📬 [senescal] Inbox pendente para ${spoke} (${messages.length} mensagem(ns), últimas ${recent.length}):\n${lines.join('\n')}`;
 }
 
 export function matches() {
@@ -62,12 +62,12 @@ export function matches() {
 }
 
 export function execute(input) {
-  // Verifica se prismanage está disponível
-  if (!isPrismanageAvailable()) {
+  // Verifica se senescal está disponível
+  if (!isSenescalAvailable()) {
     return hint(
-      '⚠️ [prismanage] CLI não encontrado no PATH desta máquina — os hooks de ' +
+      '⚠️ [senescal] CLI não encontrado no PATH desta máquina — os hooks de ' +
       'sessão (colisão multi-sessão, rehydrate pós /clear) vão rodar mudos até isso ' +
-      'ser corrigido.\n→ pnpm add -g prismanage  (ou, a partir do monorepo: cd packages/cli && pnpm link --global)',
+      'ser corrigido.\n→ pnpm add -g senescal  (ou, a partir do monorepo: cd packages/cli && pnpm link --global)',
       'SessionStart'
     );
   }
@@ -80,10 +80,10 @@ export function execute(input) {
     const provider = reg.provider || 'unknown';
     setTerminalTitle(p.name + ' (' + provider + ')');
     let message =
-      '🪪 [prismanage] Identidade desta sessão: ' + p.name +
+      '🪪 [senescal] Identidade desta sessão: ' + p.name +
       (p.title ? ' — ' + p.title : '') +
       ' (role ' + p.role + ', provider ' + provider + ').\n' +
-      'Assine como ' + p.name + '. Registry: .prismanage/registry/agents.json.\n';
+      'Assine como ' + p.name + '. Registry: .senescal/registry/agents.json.\n';
     const inbox = readMailbox(p.role);
     if (inbox) message += inbox + '\n';
     return hint(message, 'SessionStart');
@@ -95,8 +95,8 @@ export function execute(input) {
 
   if (!identity || !identity.persona) {
     return hint(
-      '⚠️ [prismanage] Persona desconhecida — sem entrada no registry consolidado ' +
-      '(.prismanage/registry/agents.json) nem no legado (.prismanage/sessions.json). ' +
+      '⚠️ [senescal] Persona desconhecida — sem entrada no registry consolidado ' +
+      '(.senescal/registry/agents.json) nem no legado (.senescal/sessions.json). ' +
       'Comandos sensíveis (sync done, agent sync finish/merge, gh pr merge) seguem ' +
       'permitidos por fail-open, mas a sessão não tem autoridade verificável.',
       'SessionStart'
@@ -109,10 +109,10 @@ export function execute(input) {
   setTerminalTitle(p.name + ' (' + provider + ')');
 
   let message =
-    '🪪 [prismanage] Identidade desta sessão: ' + p.name +
+    '🪪 [senescal] Identidade desta sessão: ' + p.name +
     (p.title ? ' — ' + p.title : '') +
     ' (role ' + p.role + ', provider ' + provider + ').\n' +
-    'Assine como ' + p.name + '. Registry: .prismanage/sessions.json.\n';
+    'Assine como ' + p.name + '. Registry: .senescal/sessions.json.\n';
 
   // Inbox do spoke
   const inbox = readMailbox(p.role);

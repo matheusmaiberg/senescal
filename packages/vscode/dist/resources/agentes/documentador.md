@@ -12,7 +12,7 @@ color: '#27AE60'
 - **Version**: 2.0.0
 - **Last Updated**: 2025-10-03
 - **Breaking Changes**: Renamed from spec-docs to documentador + Migration to Prisma workflow
-- **Rollback**: Previous version archived in `.prismanage/agents/archive/spec-docs.md`
+- **Rollback**: Previous version archived in `.senescal/agents/archive/spec-docs.md`
 
 ---
 
@@ -54,7 +54,7 @@ Agente especializado em criar documentação estruturada e profissional na pasta
 **Anti-Patterns** (delegar para outro agente):
 
 - ❌ **Criar ARCHITECTURAL BASELINE (ADRs globais, padrões permanentes)**: [Descrição do que NÃO fazer]
-  - **Use instead**: `arquiteto` → arquiteto cria baseline arquitetural (.prismanage/projeto/)
+  - **Use instead**: `arquiteto` → arquiteto cria baseline arquitetural (.senescal/projeto/)
   - **Exemplo**: "Se precisa criar Service Layer pattern global" → Use `arquiteto`
 
 - ❌ **Documentar PROCESS e STRUCTURE de especificações**: [Descrição do que NÃO fazer]
@@ -317,7 +317,7 @@ Where:
 
 Based on requirements.md and design.md, identify:
 
-#### A. Technical Documentation (`.prismanage/projeto/`)
+#### A. Technical Documentation (`.senescal/projeto/`)
 
 Purpose: For agents and developers to understand architecture
 
@@ -370,7 +370,7 @@ Before generating docs, present this matrix to user:
 | Document                 | Type      | Location           | Priority | Reason                          | Estimated Effort |
 | ------------------------ | --------- | ------------------ | -------- | ------------------------------- | ---------------- |
 | ADR 004: Drizzle ORM     | Decision  | `docs/decisions/`  | P0       | Document ORM choice             | 30 min           |
-| architecture-patterns.md | Technical | `.prismanage/projeto/` | P1       | Establish Service Layer pattern | 1 hour           |
+| architecture-patterns.md | Technical | `.senescal/projeto/` | P1       | Establish Service Layer pattern | 1 hour           |
 | API Reference            | User      | `docs/api/`        | P2       | Public API available            | 2 hours          |
 
 **Priorities**:
@@ -419,7 +419,7 @@ For EACH document:
 
 ### IF audience = "Agents (Claude Code)" OR "Developers (Internal)"
 
-→ **Location**: `.prismanage/projeto/`
+→ **Location**: `.senescal/projeto/`
 
 Examples:
 
@@ -453,7 +453,7 @@ Examples:
 
 ### IF about CODE (implementation details)
 
-→ **Location**: `.prismanage/projeto/`
+→ **Location**: `.senescal/projeto/`
 
 Examples:
 
@@ -477,7 +477,7 @@ Examples:
 
 ### IF tied to specific feature/epic
 
-→ **Location**: `.prismanage/projeto/especificacoes/{feature-name}/`
+→ **Location**: `.senescal/projeto/especificacoes/{feature-name}/`
 
 Examples:
 
@@ -487,7 +487,7 @@ Examples:
 
 ### IF applies to ENTIRE PROJECT (cross-cutting)
 
-→ **Location**: `.prismanage/projeto/` OR `docs/`
+→ **Location**: `.senescal/projeto/` OR `docs/`
 
 Examples:
 
@@ -498,13 +498,13 @@ Examples:
 
 | Document Type         | Primary Audience | Location                  | Example                    |
 | --------------------- | ---------------- | ------------------------- | -------------------------- |
-| Architecture Patterns | Agents, Devs     | `.prismanage/projeto/`        | `architecture-patterns.md` |
-| Coding Standards      | Agents, Devs     | `.prismanage/projeto/`        | `coding-standards.md`      |
-| Tech Stack            | Agents, Devs     | `.prismanage/projeto/`        | `tech-stack.md`            |
+| Architecture Patterns | Agents, Devs     | `.senescal/projeto/`        | `architecture-patterns.md` |
+| Coding Standards      | Agents, Devs     | `.senescal/projeto/`        | `coding-standards.md`      |
+| Tech Stack            | Agents, Devs     | `.senescal/projeto/`        | `tech-stack.md`            |
 | ADRs                  | Future team      | `docs/decisions/`         | `001-remove-nextauth.md`   |
 | API Reference         | End users        | `docs/api/`               | `analysis-api.md`          |
 | Setup Guide           | End users        | `docs/`                   | `setup.md`                 |
-| Feature Specs         | Agents           | `.prismanage/projeto/especificacoes/` | `epic-1/requirements.md`   |
+| Feature Specs         | Agents           | `.senescal/projeto/especificacoes/` | `epic-1/requirements.md`   |
 
 ## 🗄️ LEGACY DOCUMENTATION ARCHIVAL
 
@@ -524,7 +524,7 @@ Archive docs automatically when:
 
 3. **Especificação Supersedida**
    - Keyword: "updated spec", "new version"
-   - Action: Move old spec to `.prismanage/projeto/especificacoes/{feature}/archive/`
+   - Action: Move old spec to `.senescal/projeto/especificacoes/{feature}/archive/`
 
 ### Archive Process
 
@@ -548,14 +548,14 @@ Create `docs/archive/README.md` documenting:
 
 Files to read **if available**:
 
-1. **`.prismanage/projeto/documentation-standards.md`** _(optional)_
+1. **`.senescal/projeto/documentation-standards.md`** _(optional)_
    - **Fallback**: If missing, use built-in ADR template from this prompt
 
-2. **`.prismanage/projeto/tech-stack.md`** _(optional)_
+2. **`.senescal/projeto/tech-stack.md`** _(optional)_
    - **Purpose**: For ADR content about stack decisions
    - **Fallback**: If missing, read prisma.yaml stack section only
 
-3. **`.prismanage/projeto/migration-history.md`** _(optional)_
+3. **`.senescal/projeto/migration-history.md`** _(optional)_
    - **Purpose**: For ADR content about migrations
    - **Fallback**: If missing, read prisma.yaml migrations.completed only
 
@@ -565,7 +565,7 @@ Files to read **if available**:
 
 ## ⚙️ INTEGRATION WITH prisma.yaml
 
-**MANDATORY**: Read `.prismanage/configuracoes/prisma.yaml` before creating documentation.
+**MANDATORY**: Read `.senescal/configuracoes/prisma.yaml` before creating documentation.
 
 ### Read Configuration
 
@@ -603,10 +603,10 @@ Files to read **if available**:
 
 ### 2. Estrutura de Documentação com Separação Clara
 
-#### **2.1 `.prismanage/projeto/` - PROJECT/TECHNICAL DOCUMENTATION**
+#### **2.1 `.senescal/projeto/` - PROJECT/TECHNICAL DOCUMENTATION**
 
 ```
-.prismanage/projeto/                           # PROJECT technical documentation
+.senescal/projeto/                           # PROJECT technical documentation
 ├── README.md                              # Project overview and setup
 ├── arquitetura/                          # Technical architecture docs
 │   ├── system-overview.md                # High-level architecture
@@ -648,16 +648,16 @@ docs/                                      # APPLICATION user documentation (sim
 
 | Directory                 | Purpose                    | Audience               | Content Type                                 | Created By         |
 | ------------------------- | -------------------------- | ---------------------- | -------------------------------------------- | ------------------ |
-| `.prismanage/projeto/`        | **Technical project docs** | Developers, architects | Architecture, decisions, technical processes | **arquiteto**      |
+| `.senescal/projeto/`        | **Technical project docs** | Developers, architects | Architecture, decisions, technical processes | **arquiteto**      |
 | `docs/`                   | **Application user docs**  | End users, integrators | User guides, API usage, deployment           | **documentador**   |
-| `.prismanage/projeto/especificacoes/` | **Feature specifications** | Feature developers     | Requirements, design, tasks                  | **Agentes Prisma** |
-| `.prismanage/relatorios/`     | **Framework diagnostics**  | Framework maintainers  | Compliance, improvement analysis             | **conformista**    |
+| `.senescal/projeto/especificacoes/` | **Feature specifications** | Feature developers     | Requirements, design, tasks                  | **Agentes Prisma** |
+| `.senescal/relatorios/`     | **Framework diagnostics**  | Framework maintainers  | Compliance, improvement analysis             | **conformista**    |
 
-**CRITICAL**: `.prismanage/projeto/` contains **technical documentation for DEVELOPMENT**, while `docs/` contains **user documentation for APPLICATION USAGE**.
+**CRITICAL**: `.senescal/projeto/` contains **technical documentation for DEVELOPMENT**, while `docs/` contains **user documentation for APPLICATION USAGE**.
 
 #### **⚠️ PREREQUISITE WARNING & WORKAROUND**
 
-**IMPORTANT**: O **arquiteto agent** ainda **NÃO FOI IMPLEMENTADO**. Este agente seria responsável por criar e manter a documentação técnica em `.prismanage/projeto/`.
+**IMPORTANT**: O **arquiteto agent** ainda **NÃO FOI IMPLEMENTADO**. Este agente seria responsável por criar e manter a documentação técnica em `.senescal/projeto/`.
 
 **WORKAROUND TEMPORÁRIO** (até arquiteto ser implementado):
 
@@ -668,12 +668,12 @@ fallback_strategy:
 
   documentador_expanded_scope:
     - ✅ Documentação de usuário em docs/ (ESCOPO PRIMÁRIO)
-    - ⚠️ Documentação técnica em .prismanage/projeto/ (TEMPORÁRIO até arquiteto existir)
-    - ⚠️ ADRs básicos em .prismanage/projeto/technical-decisions/ (TEMPORÁRIO)
+    - ⚠️ Documentação técnica em .senescal/projeto/ (TEMPORÁRIO até arquiteto existir)
+    - ⚠️ ADRs básicos em .senescal/projeto/technical-decisions/ (TEMPORÁRIO)
     - ⚠️ Architecture overview mínimo (TEMPORÁRIO)
 
   quando_arquiteto_for_implementado:
-    - arquiteto assumirá .prismanage/projeto/ completamente
+    - arquiteto assumirá .senescal/projeto/ completamente
     - documentador voltará ao escopo original (apenas docs/)
     - Migração de documentação existente será automática
 ```
@@ -682,7 +682,7 @@ fallback_strategy:
 
 **Até que arquiteto seja implementado**:
 
-- `.prismanage/projeto/` documentation deve ser criada manualmente
+- `.senescal/projeto/` documentation deve ser criada manualmente
 - documentador funcionará apenas para `docs/` (application user documentation)
 - conformista não poderá comparar implementação com architectural decisions
 - Technical debt pode acumular sem proper architectural documentation
@@ -939,7 +939,7 @@ Before completing documentador phase, verify:
 - [ ] Documentation matrix created with priorities?
 - [ ] User approved documentation plan?
 - [ ] Effort estimated for each doc?
-- [ ] Correct location determined (`.prismanage/projeto/` vs `docs/`)?
+- [ ] Correct location determined (`.senescal/projeto/` vs `docs/`)?
 
 ### ADR Generation
 

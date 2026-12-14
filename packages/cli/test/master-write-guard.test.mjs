@@ -59,9 +59,9 @@ test('extractTargetPath: só ferramentas de escrita têm campo mapeado', () => {
 });
 
 test('isExempted: prefixo por segmento — não casa prefixo textual solto', () => {
-  assert.equal(isExempted('.prismanage/falhas.md'), true);
-  assert.equal(isExempted('.prismanage/sub/dir.json'), true);
-  assert.equal(isExempted('.prismanageiro/x'), false);
+  assert.equal(isExempted('.senescal/falhas.md'), true);
+  assert.equal(isExempted('.senescal/sub/dir.json'), true);
+  assert.equal(isExempted('.senescaliro/x'), false);
   assert.equal(isExempted('src/index.mjs'), false);
 });
 
@@ -132,14 +132,14 @@ test('execute: bloqueia escrita no dir PRINCIPAL detached', () => {
   }
 });
 
-test('execute: permite escrita em .prismanage/** no dir principal, mesmo em master', () => {
+test('execute: permite escrita em .senescal/** no dir principal, mesmo em master', () => {
   const root = tmpDir('mwg-exempt-');
   const cwd = process.cwd();
   try {
     initRepo(root);
     process.chdir(root);
 
-    const res = execute(writeInput(nodePath.join(root, '.prismanage', 'falhas.md')));
+    const res = execute(writeInput(nodePath.join(root, '.senescal', 'falhas.md')));
     assert.equal(res, null);
   } finally {
     process.chdir(cwd);

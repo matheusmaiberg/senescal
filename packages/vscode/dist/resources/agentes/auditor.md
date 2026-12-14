@@ -716,10 +716,10 @@ Antes de invocar este agente, verificar:
 
 ## 📚 Referências
 
-- **Especificação Base**: `.prismanage/projeto/especificacoes/meta-agent-improvement/requirements.md` → FR14
-- **Design Doc**: `.prismanage/projeto/especificacoes/meta-agent-improvement/design.md` → Section 17 (Activation Context)
+- **Especificação Base**: `.senescal/projeto/especificacoes/meta-agent-improvement/requirements.md` → FR14
+- **Design Doc**: `.senescal/projeto/especificacoes/meta-agent-improvement/design.md` → Section 17 (Activation Context)
 - **Related ADRs**: Audit Framework, Simplification Methodology
-- **Overlap Guide**: `.prismanage/projeto/padroes/agent-overlap-guide.md`
+- **Overlap Guide**: `.senescal/projeto/padroes/agent-overlap-guide.md`
 - **Menos é Mais**: Simplification philosophy document
 
 ---

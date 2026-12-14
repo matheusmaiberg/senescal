@@ -14,7 +14,7 @@ O PR #442 entregou as **Fases 1-4** da spec `registry-phases`:
 
 | Entrega | Arquivos | Status |
 |---|---|---|
-| Schema do registry | `.prismanage/registry/{sessions,worktrees,agents,milestones}.json` | ✅ |
+| Schema do registry | `.senescal/registry/{sessions,worktrees,agents,milestones}.json` | ✅ |
 | Plugins de fase | `packages/cli/src/agent/phase/*.mjs` (13 plugins) | ✅ |
 | Phase-registry | `packages/cli/src/agent/lib/phase-registry.mjs` (fonte de verdade) | ✅ |
 | Registry-helper | `packages/cli/src/agent/lib/registry-helper.mjs` (interface para hooks) | ✅ |
@@ -63,7 +63,7 @@ getContextualMessage()      // string genérica: "Você está na fase X. Próxim
 |---|---|---|---|---|
 | `persona-guard` | PreToolUse | 200 | Bloqueia comandos sensíveis por persona | Não menciona fase esperada |
 | `issue-state-check` | PreToolUse | 160 | Verifica se issue está OPEN | Poderia mostrar fase da sessão |
-| `prismanage-lock` | PreToolUse | 100 | Trava 5 verbos git/gh crus | Não sugere equivalente phase-aware |
+| `senescal-lock` | PreToolUse | 100 | Trava 5 verbos git/gh crus | Não sugere equivalente phase-aware |
 | `dirty-tree` | PreToolUse | 80 | Bloqueia sync em árvore suja | Não diferencia fase implement (esperado sujo) vs commit (precisa limpo) |
 | `protected-branch` | PreToolUse | 70 | Bloqueia início em branch protegida | Não menciona fase atual |
 | `clear-hint` | PostToolUse | 50 | Sugere `/clear` após `sync done` | Não sugere `agent phase next` |
@@ -97,7 +97,7 @@ const suggestions = {
   pr: 'pr-reviewer revisa diff',                    // ← não é comando CLI
   // vs:
   gates: 'git add <arquivos> && git commit -m "..."', // ← é comando cru
-  commit: 'prismanage github sync push',              // ← é comando prismanage
+  commit: 'senescal github sync push',              // ← é comando senescal
 };
 ```
 
@@ -168,7 +168,7 @@ if (phaseBefore && phaseAfter && phaseBefore !== phaseAfter) {
 **Exemplo 1 — dirty-tree em fase commit:**
 
 ```
-✗ prismanage: 'git pull' no working dir PRINCIPAL com árvore suja pode gerar conflito.
+✗ senescal: 'git pull' no working dir PRINCIPAL com árvore suja pode gerar conflito.
   🎯 Você está em fase: commit (8/11)
   💡 Dica: stage arquivos e commit primeiro, depois faça pull.
      Comando: `git add <arquivos> && git commit -m "..."`
@@ -177,22 +177,22 @@ if (phaseBefore && phaseAfter && phaseBefore !== phaseAfter) {
 **Exemplo 2 — protected-branch em fase implement:**
 
 ```
-✗ prismanage: iniciar trabalho (commit) no working dir PRINCIPAL com branch protegida.
+✗ senescal: iniciar trabalho (commit) no working dir PRINCIPAL com branch protegida.
   🎯 Você está em fase: implement (6/11)
   💡 Dica: use worktree isolada para implementar.
-     Comando: `prismanage agent sync start <issue>`
+     Comando: `senescal agent sync start <issue>`
 ```
 
-**Exemplo 3 — prismanage-lock em fase push:**
+**Exemplo 3 — senescal-lock em fase push:**
 
 ```
-✗ Fluxo travado no prismanage: comando cru 'git push' detectado.
+✗ Fluxo travado no senescal: comando cru 'git push' detectado.
   🎯 Você está em fase: push (9/11)
   💡 Dica: use equivalente phase-aware.
-     Comando: `prismanage agent phase push`
+     Comando: `senescal agent phase push`
 ```
 
-**Onde:** `dirty-tree.mjs`, `protected-branch.mjs`, `prismanage-lock.mjs`, `persona-guard.mjs`.
+**Onde:** `dirty-tree.mjs`, `protected-branch.mjs`, `senescal-lock.mjs`, `persona-guard.mjs`.
 
 **Como:** função helper `getPhaseHint()` que retorna `{phase, progress, next, hint}` formatado.
 
@@ -204,8 +204,8 @@ if (phaseBefore && phaseAfter && phaseBefore !== phaseAfter) {
 ⚠️ Você está na fase 'implement' há 5.2 horas.
    Isso pode indicar:
    - Implementação travou (verificar gates)
-   - Esqueceu de avançar fase (use `prismanage agent phase next`)
-   - Está trabalhando em outra coisa (use `prismanage agent phase current`)
+   - Esqueceu de avançar fase (use `senescal agent phase next`)
+   - Está trabalhando em outra coisa (use `senescal agent phase current`)
 ```
 
 **Onde:** `session-rehydrate.mjs` ou `phase-context.mjs` em SessionStart.
@@ -230,7 +230,7 @@ if (hoursInPhase > 4) {
 📡 Radar de fases (3 sessões ativas):
   • c:/users/.../worktrees/agent-xyz — fase: review (10/11) — PR #456
   • c:/users/.../worktrees/agent-abc — fase: implement (6/11) — issue #437
-  • c:/users/.../prismanage.ai (você) — fase: gates (7/11) — issue #436
+  • c:/users/.../senescal (você) — fase: gates (7/11) — issue #436
 ```
 
 **Onde:** `session-rehydrate.mjs` em SessionStart.
@@ -262,7 +262,7 @@ Se o próximo passo é uma NOVA issue, considere sugerir /clear.
 
 ```
 ✓ Ciclo concluído (review → done).
-  Próximo: `prismanage agent phase discover` (nova issue) ou `/clear` (reset contexto).
+  Próximo: `senescal agent phase discover` (nova issue) ou `/clear` (reset contexto).
 ```
 
 **Onde:** `clear-hint.mjs` em PostToolUse.
@@ -272,7 +272,7 @@ Se o próximo passo é uma NOVA issue, considere sugerir /clear.
 ```javascript
 const phase = getCurrentPhase();
 if (phase === 'review') {
-  const next = suggestNextCommand('review'); // 'prismanage github sync done'
+  const next = suggestNextCommand('review'); // 'senescal github sync done'
   return hint(`✓ Ciclo concluído. Próximo: \`${next}\` ou \`/clear\`.`);
 }
 ```
@@ -313,7 +313,7 @@ getPhaseContext() {
 
 Você perguntou: "Em camadas temos Hooks, Prompts, Workflow, Comando. O que mais temos?"
 
-**Resposta:** existem **11 camadas** disponíveis no ecossistema Claude Code + prismanage para tornar o sistema phase-aware. Hooks são só uma delas. Vou mapear todas e propor melhorias em cada uma.
+**Resposta:** existem **11 camadas** disponíveis no ecossistema Claude Code + senescal para tornar o sistema phase-aware. Hooks são só uma delas. Vou mapear todas e propor melhorias em cada uma.
 
 ### 4.1 Mapa completo de camadas
 
@@ -321,13 +321,13 @@ Você perguntou: "Em camadas temos Hooks, Prompts, Workflow, Comando. O que mais
 |---|---|---|---|---|---|
 | 1 | **Hooks** | `.claude/hooks/rules/*.mjs` | Bloqueia/injeta contexto em eventos de sessão | ❌ Não | Seção 3 (M1-M7) |
 | 2 | **CLAUDE.md** | `.claude/claude.md` | Contexto global do projeto (lido em toda sessão) | ❌ Não | M8: injetar fase atual no início |
-| 3 | **Commands** | `.claude/commands/*.md` | Comandos slash (`/prismanage`) | ❌ Não | M9: `/phase` command |
-| 4 | **Skills** | `.claude/skills/*.md` | Skills carregáveis (prismanage, prismanage-guard) | ❌ Não | M10: skill phase-aware |
+| 3 | **Commands** | `.claude/commands/*.md` | Comandos slash (`/senescal`) | ❌ Não | M9: `/phase` command |
+| 4 | **Skills** | `.claude/skills/*.md` | Skills carregáveis (senescal, senescal-guard) | ❌ Não | M10: skill phase-aware |
 | 5 | **Agents** | `.claude/agents/*.md` | Definições de subagentes (6 agents) | ❌ Não | M11: agents leem fase |
 | 6 | **Instructions** | `.claude/instructions/**/*.md` | Instruções para workflows (classify/, implement/, plan/, review/) | ❌ Não | M12: instructions phase-aware |
 | 7 | **Workflows** | `.claude/workflows/*.mjs` | 14 workflows atômicos (execute, review, plan, etc.) | ❌ Não | M13: workflows leem fase |
-| 8 | **Plugins CLI** | `packages/cli/src/**/*.mjs` | Plugins prismanage com `when: ['manual']` | ✅ Parcialmente (plugins de fase já existem) | M14: plugins legados com `--legacy` |
-| 9 | **Git hooks** | `prismanage/hooks/` ou `.git/hooks/` | pre-commit, pre-push, post-commit | ❌ Não | M15: git hooks phase-aware |
+| 8 | **Plugins CLI** | `packages/cli/src/**/*.mjs` | Plugins senescal com `when: ['manual']` | ✅ Parcialmente (plugins de fase já existem) | M14: plugins legados com `--legacy` |
+| 9 | **Git hooks** | `senescal/hooks/` ou `.git/hooks/` | pre-commit, pre-push, post-commit | ❌ Não | M15: git hooks phase-aware |
 | 10 | **Settings** | `.claude/settings.json` | Permissões, env vars, hooks | ❌ Não | M16: env vars phase-aware |
 | 11 | **Memory** | `.claude/projects/*/memory/*.md` | Memória persistente entre sessões | ❌ Não | M17: memory phase-aware |
 
@@ -362,7 +362,7 @@ Próximo: `git add <arquivos> && git commit -m "..."`
 description: Mostra fase atual da sessão e sugere próximo comando
 ---
 
-Rode `prismanage agent phase current` e mostre o resultado formatado com progress bar.
+Rode `senescal agent phase current` e mostre o resultado formatado com progress bar.
 ```
 
 **Valor:** agente pode invocar `/phase` a qualquer momento para verificar estado.
@@ -375,29 +375,29 @@ Rode `prismanage agent phase current` e mostre o resultado formatado com progres
 <!-- .claude/skills/phase-aware.md -->
 ---
 name: phase-aware
-description: Entende o sistema de fases do prismanage e sabe como avançar entre fases.
+description: Entende o sistema de fases do senescal e sabe como avançar entre fases.
 ---
 
-## Fases do prismanage
+## Fases do senescal
 
-O prismanage tem 11 fases: discover → context → create → validate → start → implement → gates → commit → push → pr → review.
+O senescal tem 11 fases: discover → context → create → validate → start → implement → gates → commit → push → pr → review.
 
 ### Como verificar fase atual
 
 ```bash
-prismanage agent phase current
+senescal agent phase current
 ```
 
 ### Como avançar para próxima fase
 
 ```bash
-prismanage agent phase next
+senescal agent phase next
 ```
 
 ### Como avançar para fase específica
 
 ```bash
-prismanage agent phase <fase>
+senescal agent phase <fase>
 ```
 
 ### Progress bar
@@ -427,7 +427,7 @@ expected_phase: implement
 
 ## Fase esperada
 
-Este agente roda na fase `implement` (6/11). Se você está em outra fase, avance com `prismanage agent phase implement` antes de delegar.
+Este agente roda na fase `implement` (6/11). Se você está em outra fase, avance com `senescal agent phase implement` antes de delegar.
 ```
 
 **Valor:** orquestrador sabe em qual fase cada agente deve ser invocado.
@@ -502,11 +502,11 @@ export default {
 
 ```bash
 #!/bin/bash
-# prismanage/hooks/pre-commit
-PHASE=$(prismanage agent phase current --json | jq -r '.phase')
+# senescal/hooks/pre-commit
+PHASE=$(senescal agent phase current --json | jq -r '.phase')
 if [ "$PHASE" != "commit" ] && [ "$PHASE" != "gates" ]; then
   echo "⚠️ Você está em fase $PHASE. Commit fora da fase commit pode indicar erro."
-  echo "   Avance para fase commit: prismanage agent phase commit"
+  echo "   Avance para fase commit: senescal agent phase commit"
   read -p "Continuar mesmo assim? [y/N] " -n 1 -r
   if [[ ! $REPLY =~ ^[Yy]$ ]]; then
     exit 1
@@ -523,8 +523,8 @@ fi
 ```json
 {
   "env": {
-    "PRISMANAGE_PHASE": "${phase}",
-    "PRISMANAGE_NEXT_COMMAND": "${nextCommand}"
+    "SENESCAL_PHASE": "${phase}",
+    "SENESCAL_NEXT_COMMAND": "${nextCommand}"
   }
 }
 ```
@@ -608,14 +608,14 @@ Você perguntou: "O que pode ser absorvido de comandos ou responsabilidade pelo 
 **Como funciona hoje:**
 ```bash
 # Humano precisa decidir e executar:
-prismanage agent phase implement  # avança para implement
+senescal agent phase implement  # avança para implement
 # ... implementador codifica ...
-prismanage agent phase next       # humano decide avançar para gates
+senescal agent phase next       # humano decide avançar para gates
 ```
 
 **Como seria com automação:**
 ```bash
-prismanage agent phase implement
+senescal agent phase implement
 # ... implementador codifica ...
 # Sistema detecta que gates passaram (hook PostToolUse) e automaticamente avança:
 # "Fase avançada automaticamente: implement → gates"
@@ -657,14 +657,14 @@ export default {
 **Como funciona hoje:**
 ```bash
 # Humano precisa decidir qual subagente invocar:
-prismanage agent phase implement
+senescal agent phase implement
 # ... depois manualmente:
 Agent(github-implementor, { issue_number: 436, ... })
 ```
 
 **Como seria com automação:**
 ```bash
-prismanage agent phase implement
+senescal agent phase implement
 # Sistema automaticamente invoca github-implementor com contexto correto:
 # "Subagente invocado: github-implementor (issue #436, branch refactor/issue-436)"
 ```
@@ -710,7 +710,7 @@ export default {
 **Como funciona hoje:**
 ```bash
 # Humano precisa lembrar de rodar gates:
-prismanage agent phase gates
+senescal agent phase gates
 tsc --noEmit  # manual
 pnpm test     # manual
 prisma validate  # manual
@@ -718,7 +718,7 @@ prisma validate  # manual
 
 **Como seria com automação:**
 ```bash
-prismanage agent phase gates
+senescal agent phase gates
 # Sistema automaticamente roda gates definidos na issue:
 # "Rodando gates: tsc --noEmit ... ok. pnpm test ... ok. prisma validate ... ok."
 # "Fase avançada: gates → commit"
@@ -745,7 +745,7 @@ export default {
           ok: false,
           message: `Gate falhou: ${gate}`,
           details: [result.stderr.toString()],
-          fix_hint: `Corrija o erro e rode \`prismanage agent phase gates\` novamente`,
+          fix_hint: `Corrija o erro e rode \`senescal agent phase gates\` novamente`,
         };
       }
     }
@@ -771,7 +771,7 @@ export default {
 
 **Exemplo:**
 ```bash
-prismanage agent phase commit
+senescal agent phase commit
 # Sistema automaticamente executa:
 # 1. git add <arquivos modificados>
 # 2. git commit -m "tipo(escopo): descrição"
@@ -816,7 +816,7 @@ export default {
 
 **Exemplo:**
 ```bash
-prismanage github sync pr
+senescal github sync pr
 # Falha: "PR already exists"
 # Sistema automaticamente volta para fase push:
 # "Rollback automático: pr → push (PR já existe)"
@@ -855,7 +855,7 @@ export default {
 
 **Exemplo:**
 ```bash
-prismanage github check queue
+senescal github check queue
 # Sistema detecta 3 sub-issues independentes:
 # "Detectadas 3 sub-issues independentes: #437, #438, #439"
 # "Criando worktrees paralelas..."
@@ -876,7 +876,7 @@ export default {
     if (independent.length > 1) {
       // Cria worktrees paralelas
       for (const issue of independent) {
-        execSync(`prismanage agent sync start issue-${issue.number}`);
+        execSync(`senescal agent sync start issue-${issue.number}`);
       }
       
       return {
@@ -932,7 +932,7 @@ export default {
 
 **Exemplo:**
 ```bash
-prismanage agent phase done
+senescal agent phase done
 # Sistema automaticamente executa:
 # 1. sync done --dry-run
 # 2. Verifica se passou
@@ -948,7 +948,7 @@ export default {
   
   async run() {
     // 1. Dry-run
-    const dryRun = execSync('prismanage github sync done --dry-run', { stdio: 'pipe' });
+    const dryRun = execSync('senescal github sync done --dry-run', { stdio: 'pipe' });
     
     if (dryRun.status !== 0) {
       return {
@@ -960,7 +960,7 @@ export default {
     }
     
     // 2. Executa de verdade
-    execSync('prismanage github sync done');
+    execSync('senescal github sync done');
     
     // 3. Avança para próxima issue (se houver)
     const nextIssue = await getNextReadyIssue();
@@ -988,7 +988,7 @@ export default {
 
 **Exemplo:**
 ```bash
-prismanage agent phase commit
+senescal agent phase commit
 # Sistema automaticamente valida:
 # "Validando pré-condições..."
 # "✗ Árvore suja: 3 arquivos modificados"
@@ -1130,7 +1130,7 @@ export function matches(input) {
   if (input.source !== undefined) return true; // SessionStart
   if (input.tool_name !== 'Bash') return false;
   const cmd = String(input.tool_input?.command || '');
-  return cmd.includes('prismanage') || cmd.includes('agent phase');
+  return cmd.includes('senescal') || cmd.includes('agent phase');
 }
 
 export function execute(input) {
@@ -1192,7 +1192,7 @@ if (phaseMsg) lines.push('  • ' + phaseMsg);
 if (radarMsg) lines.push(radarMsg);
 ```
 
-**`dirty-tree.mjs`, `protected-branch.mjs`, `prismanage-lock.mjs`** — adicionar dica de fase (M3):
+**`dirty-tree.mjs`, `protected-branch.mjs`, `senescal-lock.mjs`** — adicionar dica de fase (M3):
 
 ```javascript
 // Função helper compartilhada (em lib/phase-hint.mjs):
@@ -1251,7 +1251,7 @@ return hint('FRONTEIRA DE CONTEXTO: ...', 'PostToolUse');
 - [ ] Importar `registry-helper.mjs` com fail-open
 - [ ] Mostrar progress bar + próximo comando
 - [ ] Adicionar staleness check (>4h)
-- [ ] Validar: SessionStart injeta mensagem, PostToolUse só após prismanage
+- [ ] Validar: SessionStart injeta mensagem, PostToolUse só após senescal
 
 ### Wave 2 — Modificações em rules existentes (risco médio, 1.5h)
 
@@ -1264,7 +1264,7 @@ return hint('FRONTEIRA DE CONTEXTO: ...', 'PostToolUse');
 - [ ] Criar `lib/phase-hint.mjs` (helper compartilhado)
 - [ ] Modificar `dirty-tree.mjs` — adicionar fase + dica
 - [ ] Modificar `protected-branch.mjs` — adicionar fase + dica
-- [ ] Modificar `prismanage-lock.mjs` — adicionar fase + dica
+- [ ] Modificar `senescal-lock.mjs` — adicionar fase + dica
 - [ ] Validar: deny mostra fase + dica de como proceder
 
 **TG-05 — Modificar `clear-hint.mjs`** (15min)
@@ -1278,10 +1278,10 @@ return hint('FRONTEIRA DE CONTEXTO: ...', 'PostToolUse');
 - [ ] Atualizar `docs/arquitetura/sistemas/hooks.md` — nova rule + M1-M7
 - [ ] Corrigir inconsistência: remover 'done' do JSDoc em phase-registry.mjs
 - [ ] Padronizar `suggestNextCommand()` — retornar `{command, description}`
-- [ ] Validar: `prismanage setup run claude --overwrite` provisiona rule nova
+- [ ] Validar: `senescal setup run claude --overwrite` provisiona rule nova
 
 **TG-07 — Testes manuais** (30min)
-- [ ] Rodar `prismanage agent phase gates` → verificar registry atualizado
+- [ ] Rodar `senescal agent phase gates` → verificar registry atualizado
 - [ ] Rodar `/clear` → verificar `session-rehydrate` injeta fase + radar
 - [ ] Rodar comando bloqueado (`git push`) → verificar deny mostra fase + dica
 - [ ] Rodar `sync done` → verificar `clear-hint` sugere próximo phase-aware
@@ -1318,7 +1318,7 @@ Cada TG é independente. Rollback é simples:
 - **TG-01:** `git checkout HEAD~1 -- registry-helper.mjs`
 - **TG-02:** deletar `phase-context.mjs` + remover do config.json
 - **TG-03:** `git checkout HEAD~1 -- session-rehydrate.mjs`
-- **TG-04:** `git checkout HEAD~1 -- dirty-tree.mjs protected-branch.mjs prismanage-lock.mjs` + deletar `lib/phase-hint.mjs`
+- **TG-04:** `git checkout HEAD~1 -- dirty-tree.mjs protected-branch.mjs senescal-lock.mjs` + deletar `lib/phase-hint.mjs`
 - **TG-05:** `git checkout HEAD~1 -- clear-hint.mjs`
 - **TG-06:** `git checkout HEAD~1 -- config.json hooks.md phase-registry.mjs`
 
@@ -1333,16 +1333,16 @@ Cada TG é independente. Rollback é simples:
 **Hoje:**
 
 ```
-🧭 [prismanage] Re-hidratado apos clear — papel: ORQUESTRADOR (master/detached):
+🧭 [senescal] Re-hidratado apos clear — papel: ORQUESTRADOR (master/detached):
   • Estado: detached · sem PR · #398 "Detectar sessão SDK viva vs morta para…"
   • Agentes ativos: 3 agente(s) ativo(s) — integração: master · 3 órfão(s)
-  • → próximo: prismanage github sync deps --milestone 23
+  • → próximo: senescal github sync deps --milestone 23
 ```
 
 **Phase-aware (M1 + M5):**
 
 ```
-🧭 [prismanage] Re-hidratado apos clear — papel: ORQUESTRADOR (master/detached):
+🧭 [senescal] Re-hidratado apos clear — papel: ORQUESTRADOR (master/detached):
   • Estado: detached · sem PR · #398 "Detectar sessão SDK viva vs morta para…"
   • Agentes ativos: 3 agente(s) ativo(s) — integração: master · 3 órfão(s)
   • 🎯 ██████░░░░░░ 7/11: gates (issue #436)
@@ -1350,15 +1350,15 @@ Cada TG é independente. Rollback é simples:
   • 📡 Radar de fases:
     • worktrees/agent-abc — fase: review (10/11) — PR #456
     • worktrees/agent-xyz — fase: implement (6/11) — issue #437
-  • → próximo da fila: prismanage github sync deps --milestone 23
+  • → próximo da fila: senescal github sync deps --milestone 23
 ```
 
-### 8.2 PostToolUse após `prismanage agent phase gates` (transição: implement → gates)
+### 8.2 PostToolUse após `senescal agent phase gates` (transição: implement → gates)
 
 **Hoje:**
 
 ```
-(sem mensagem — PostToolUse não injeta contexto após comandos prismanage)
+(sem mensagem — PostToolUse não injeta contexto após comandos senescal)
 ```
 
 **Phase-aware (M2):**
@@ -1374,17 +1374,17 @@ Cada TG é independente. Rollback é simples:
 **Hoje:**
 
 ```
-✗ Fluxo travado no prismanage: comando cru de publicacao detectado.
-  Use: prismanage github sync pr <substring> (ou sync push).
+✗ Fluxo travado no senescal: comando cru de publicacao detectado.
+  Use: senescal github sync pr <substring> (ou sync push).
 ```
 
 **Phase-aware:**
 
 ```
-✗ Fluxo travado no prismanage: comando cru 'git push' detectado.
+✗ Fluxo travado no senescal: comando cru 'git push' detectado.
   🎯 Você está em fase: push (9/11)
   💡 Dica: use equivalente phase-aware.
-     Comando: `prismanage agent phase push`
+     Comando: `senescal agent phase push`
 ```
 
 ### 8.4 PreToolUse deny — `git pull` com árvore suja em fase commit (M3)
@@ -1392,15 +1392,15 @@ Cada TG é independente. Rollback é simples:
 **Hoje:**
 
 ```
-✗ prismanage: 'git pull' no working dir PRINCIPAL com árvore suja pode gerar
+✗ senescal: 'git pull' no working dir PRINCIPAL com árvore suja pode gerar
   conflito/stash-pop (foi o que quebrou o calendar.tsx).
-  Use uma worktree isolada (prismanage agent sync start <nome>).
+  Use uma worktree isolada (senescal agent sync start <nome>).
 ```
 
 **Phase-aware:**
 
 ```
-✗ prismanage: 'git pull' no working dir PRINCIPAL com árvore suja pode gerar
+✗ senescal: 'git pull' no working dir PRINCIPAL com árvore suja pode gerar
   conflito/stash-pop (foi o que quebrou o calendar.tsx).
   🎯 Você está em fase: commit (8/11)
   💡 Dica: stage arquivos e commit primeiro, depois faça pull.
@@ -1412,27 +1412,27 @@ Cada TG é independente. Rollback é simples:
 **Hoje:**
 
 ```
-🧭 [prismanage] Re-hidratado apos clear — papel: AGENTE do thread refactor/issue-436:
+🧭 [senescal] Re-hidratado apos clear — papel: AGENTE do thread refactor/issue-436:
   • Estado: refactor/issue-436 · PR #456 · gates
-  • → próximo: prismanage github sync push
+  • → próximo: senescal github sync push
 ```
 
 **Phase-aware:**
 
 ```
-🧭 [prismanage] Re-hidratado apos clear — papel: AGENTE do thread refactor/issue-436:
+🧭 [senescal] Re-hidratado apos clear — papel: AGENTE do thread refactor/issue-436:
   • Estado: refactor/issue-436 · PR #456 · gates
   • 🎯 ██████░░░░░░ 7/11: gates (issue #436)
        Próximo: `git add <arquivos> && git commit -m "..."`
   • ⚠️ Você está na fase 'gates' há 5.2 horas.
        Isso pode indicar:
        - Gates falharam (verificar output de tsc/testes)
-       - Esqueceu de avançar fase (use `prismanage agent phase next`)
-       - Está trabalhando em outra coisa (use `prismanage agent phase current`)
-  • → próximo: prismanage github sync push
+       - Esqueceu de avançar fase (use `senescal agent phase next`)
+       - Está trabalhando em outra coisa (use `senescal agent phase current`)
+  • → próximo: senescal github sync push
 ```
 
-### 8.6 PostToolUse após `prismanage github sync done` (M6)
+### 8.6 PostToolUse após `senescal github sync done` (M6)
 
 **Hoje:**
 
@@ -1447,7 +1447,7 @@ imediato. Se o próximo passo é uma NOVA issue (diferente da atual), considere 
 ```
 ✓ Ciclo concluído (review → done).
   🎯 ████████████ 11/11: review (issue #436)
-  Próximo: `prismanage agent phase discover` (nova issue) ou `/clear` (reset contexto).
+  Próximo: `senescal agent phase discover` (nova issue) ou `/clear` (reset contexto).
 ```
 
 ---
@@ -1464,7 +1464,7 @@ imediato. Se o próximo passo é uma NOVA issue (diferente da atual), considere 
 **Alternativa B:** mostrar progress bar em todo PostToolUse
 - **Prós:** agente sempre vê progresso
 - **Contras:** ruído excessivo (cada comando Bash injeta mensagem)
-- **Decisão:** mostrar só em SessionStart + PostToolUse após comandos prismanage
+- **Decisão:** mostrar só em SessionStart + PostToolUse após comandos senescal
 
 ### 9.2 Phase-transition detection (M2)
 
@@ -1485,7 +1485,7 @@ imediato. Se o próximo passo é uma NOVA issue (diferente da atual), considere 
 - **Contras:** agente não sabe como proceder
 - **Decisão:** rejeitada — dica é essencial para agente avançar
 
-**Alternativa B:** deny mostra fase + dica genérica ("use prismanage")
+**Alternativa B:** deny mostra fase + dica genérica ("use senescal")
 - **Prós:** mensagem mais curta que M3
 - **Contras:** dica não é específica da fase
 - **Decisão:** rejeitada — dica específica da fase é mais útil
@@ -1636,7 +1636,7 @@ M6 (clear-hint phase-aware) ← M7
 
 **Semana 1-2:** uso intensivo das melhorias P0 + P1
 - Humano anota problemas, sugestões, ruído
-- Orquestrador registra em `.prismanage/feedback/hooks-phases.md`
+- Orquestrador registra em `.senescal/feedback/hooks-phases.md`
 
 **Semana 3:** revisão de feedback
 - Orquestrador compila feedback em relatório
@@ -1663,7 +1663,7 @@ M6 (clear-hint phase-aware) ← M7
 
 1. **Prioridade da rule `phase-context`:** 40 (entre rehydrate e clear-hint) parece correto? Ou should ser maior (ex.: 60) para aparecer por último?
 
-2. **Escopo de PostToolUse:** mostrar fase só após comandos `prismanage`/`agent phase` (filtrado) ou em todo PostToolUse?
+2. **Escopo de PostToolUse:** mostrar fase só após comandos `senescal`/`agent phase` (filtrado) ou em todo PostToolUse?
 
 3. **Mensagens de deny:** progress bar + dica é suficiente? Ou should ser mais prescritivo (ex.: "você está em fase gates — resolva conflitos e avance com `agent phase commit`")?
 
@@ -1688,8 +1688,8 @@ M6 (clear-hint phase-aware) ← M7
 - Arquitetura de hooks: `docs/arquitetura/sistemas/hooks.md`
 - Phase-registry: `packages/cli/src/agent/lib/phase-registry.mjs`
 - Registry-helper: `packages/cli/src/agent/lib/registry-helper.mjs`
-- Registry de sessions: `.prismanage/registry/sessions.json`
+- Registry de sessions: `.senescal/registry/sessions.json`
 
 ---
 
-**Próximo passo:** humano revisa §16 (decisões pendentes) → aprova proposta → orquestrador cria worktree isolada (`prismanage agent sync start hooks-phases-f1`) → inicia Wave 1 (TG-01 + TG-02).
+**Próximo passo:** humano revisa §16 (decisões pendentes) → aprova proposta → orquestrador cria worktree isolada (`senescal agent sync start hooks-phases-f1`) → inicia Wave 1 (TG-01 + TG-02).

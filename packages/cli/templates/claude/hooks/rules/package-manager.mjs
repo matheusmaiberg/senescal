@@ -14,7 +14,7 @@
  * PARA AGENTES — COMO SE PORTAR:
  * ═══════════════════════════════════════════════════════════════════════════
  *
- * ✅ Comandos `prismanage` NÃO são bloqueados por este hook — passam livremente.
+ * ✅ Comandos `senescal` NÃO são bloqueados por este hook — passam livremente.
  * ❌ Bloqueia APENAS npm/yarn/bun/npx (use `pnpm`).
  * 💡 Se recebeu deny: use `pnpm install`, `pnpm run`, `pnpm exec`, etc.
  * Ver cheatsheet completo: .claude/hooks/HOOKS-CHEATSHEET.md

@@ -15,7 +15,7 @@
  *   em silêncio (review c1, I3).
  *
  * Usa repositórios git TEMPORÁRIOS reais (offline) + isolamento de
- * PRISMANAGE_ROOT (padrão de test/agent-resolver.test.mjs).
+ * SENESCAL_ROOT (padrão de test/agent-resolver.test.mjs).
  */
 
 import { test } from 'node:test';
@@ -68,20 +68,20 @@ function addAgent(ctx, root, name) {
 }
 
 /**
- * Isola PRISMANAGE_ROOT (leitura de .prismanage/agents.json pelo resolver).
+ * Isola SENESCAL_ROOT (leitura de .senescal/agents.json pelo resolver).
  * Async-aware: aguarda fn() antes de restaurar o env (o run do plugin é async).
  */
 async function withIsolatedRoot(root, fn) {
-  const originalRoot = process.env.PRISMANAGE_ROOT;
+  const originalRoot = process.env.SENESCAL_ROOT;
   resetProjectRootCache();
   invalidateManageConfig();
   resetAgentsRegistryWarn();
-  process.env.PRISMANAGE_ROOT = root;
+  process.env.SENESCAL_ROOT = root;
   try {
     return await fn();
   } finally {
-    if (originalRoot === undefined) delete process.env.PRISMANAGE_ROOT;
-    else process.env.PRISMANAGE_ROOT = originalRoot;
+    if (originalRoot === undefined) delete process.env.SENESCAL_ROOT;
+    else process.env.SENESCAL_ROOT = originalRoot;
     resetProjectRootCache();
     invalidateManageConfig();
     resetAgentsRegistryWarn();

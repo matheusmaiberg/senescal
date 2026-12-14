@@ -4,7 +4,7 @@
  * Valida por código (não por IA) se uma issue está executável por um
  * implementador barato: seções obrigatórias, header, bloco ```gates.
  *
- * Comando: prismanage github check playbook <#issue|numero>
+ * Comando: senescal github check playbook <#issue|numero>
  */
 
 import { validatePlaybook, parseDependsOn, parseGatesBlock } from '../lib/github.mjs';
@@ -17,8 +17,8 @@ export default {
   when: ['manual'],
   supports_dry_run: false,
   usage: [
-    'prismanage github check playbook 15',
-    'prismanage github check playbook "#15"',
+    'senescal github check playbook 15',
+    'senescal github check playbook "#15"',
   ],
 
   async run(ctx) {
@@ -64,7 +64,7 @@ export default {
       gates,
       depends_on: deps,
       details,
-      next_command: `prismanage github sync start ${issue.number} → Agent(github-implementor) → prismanage github check gates ${issue.number}`,
+      next_command: `senescal github sync start ${issue.number} → Agent(github-implementor) → senescal github check gates ${issue.number}`,
     });
   },
 };

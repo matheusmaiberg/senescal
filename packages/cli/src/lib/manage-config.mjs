@@ -2,8 +2,8 @@
  * lib/manage-config.mjs — Carrega a config do projeto (FONTE UNICA de verdade).
  *
  * Layout canônico (ordem de resolução por processo):
- *   1. <root>/.prismanage/config.json  (VERSIONADO — base do time)
- *      + <root>/.prismanage/config.local.json (GITIGNORADO — overrides por máquina)
+ *   1. <root>/.senescal/config.json  (VERSIONADO — base do time)
+ *      + <root>/.senescal/config.local.json (GITIGNORADO — overrides por máquina)
  *      Merge profundo determinístico: objetos mesclam recursivamente;
  *      arrays e escalares do local SUBSTITUEM os da base.
  *   2. <root>/manage.config.json       (LEGADO — funciona, emite warn 1x/processo)
@@ -15,7 +15,7 @@
  *
  * [FIX#2] O caminho do config NAO e mais fixo em SCRIPTS_DIR/manage.config.json.
  * Ele e resolvido via resolveProjectRoot() (mesmo resolver que o resto do
- * nucleo), avaliado LAZY dentro das funcoes — assim respeita o PRISMANAGE_ROOT
+ * nucleo), avaliado LAZY dentro das funcoes — assim respeita o SENESCAL_ROOT
  * setado pelo bin e o chdir dos testes.
  *
  * Loader TOLERANTE: se o arquivo nao existir, retorna {} em vez de lancar. Os
@@ -30,8 +30,8 @@ import fsSync from 'node:fs';
 import { resolveProjectRoot } from '../_engine/root.mjs';
 
 // Nomes de arquivo canônico, local e legado.
-const CANONICAL_FILENAME = nodePath.join('.prismanage', 'config.json');
-const LOCAL_FILENAME     = nodePath.join('.prismanage', 'config.local.json');
+const CANONICAL_FILENAME = nodePath.join('.senescal', 'config.json');
+const LOCAL_FILENAME     = nodePath.join('.senescal', 'config.local.json');
 const LEGACY_FILENAME    = 'manage.config.json';
 
 // Warn de compat legada emitido no MÁXIMO 1x por processo.
@@ -74,7 +74,7 @@ function deepMerge(base, override) {
  * Resolve o caminho da config LAZY a cada chamada.
  * Retorna { path, localPath, legacy } onde:
  *   - path      = arquivo base (canônico ou legado)
- *   - localPath = .prismanage/config.local.json (pode não existir)
+ *   - localPath = .senescal/config.local.json (pode não existir)
  *   - legacy    = true indica o arquivo legado
  *
  * @returns {{ path: string, localPath: string, legacy: boolean }}
@@ -107,7 +107,7 @@ let _cacheLocalMtime = null;
  * lancar. Cacheia tambem o caso 'ausente'. O cache e invalidado por mtime E
  * por mudanca do caminho resolvido (chdir em testes muda o root → muda o path).
  *
- * Se .prismanage/config.local.json existir, aplica deepMerge(base, local):
+ * Se .senescal/config.local.json existir, aplica deepMerge(base, local):
  *   - objetos mesclam recursivamente
  *   - arrays e escalares do local SUBSTITUEM os da base
  * Local sem base: funciona (base = {}) com warn "config.local sem config base".
@@ -151,8 +151,8 @@ export function loadManageConfig() {
     if (legacy && !_legacyWarnEmitted) {
       _legacyWarnEmitted = true;
       console.warn(
-        `\x1b[33m[prismanage] config legada detectada em manage.config.json — ` +
-        `rode: prismanage setup run migrate-config\x1b[0m`
+        `\x1b[33m[senescal] config legada detectada em manage.config.json — ` +
+        `rode: senescal setup run migrate-config\x1b[0m`
       );
     }
   }
@@ -176,8 +176,8 @@ export function loadManageConfig() {
     if (base === null && !_localWithoutBaseWarnEmitted) {
       _localWithoutBaseWarnEmitted = true;
       console.warn(
-        `\x1b[33m[prismanage] config.local.json encontrada sem config base — ` +
-        `crie .prismanage/config.json para versionar as configuracoes do time\x1b[0m`
+        `\x1b[33m[senescal] config.local.json encontrada sem config base — ` +
+        `crie .senescal/config.json para versionar as configuracoes do time\x1b[0m`
       );
     }
   }
@@ -186,7 +186,7 @@ export function loadManageConfig() {
 
   // Se nenhum arquivo existe: retorna defaults mínimos ({_root}).
   if (base === null && local === null) {
-    // Ausente: aponta _root para o dir que seria pai de .prismanage/
+    // Ausente: aponta _root para o dir que seria pai de .senescal/
     const root = nodePath.dirname(nodePath.dirname(CONFIG_PATH));
     _cache = { _root: root };
     _cacheMtime = null;
@@ -199,7 +199,7 @@ export function loadManageConfig() {
   const effectiveBase = base ?? {};
 
   // Fonte-única do root: derivado do arquivo BASE (não do local).
-  // Para o canônico: .prismanage/config.json → dirname(dirname(path)) = root.
+  // Para o canônico: .senescal/config.json → dirname(dirname(path)) = root.
   // Para o legado: manage.config.json → dirname(path) = root.
   const root = legacy
     ? nodePath.dirname(CONFIG_PATH)

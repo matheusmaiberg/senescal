@@ -2,7 +2,7 @@
  * agent/check/roster.mjs — Lista os papéis conhecidos (com ou sem persona),
  * com suporte a filtro por `group`.
  *
- * Comando: prismanage agent check roster [--role-group <grupo>] [--json]
+ * Comando: senescal agent check roster [--role-group <grupo>] [--json]
  *
  * Usado por workflows para descobrir DINAMICAMENTE quais papéis de
  * implementação/revisão existem, sem hardcodar quantidade/nomes no script —

@@ -19,7 +19,7 @@ Usuário: "quero criar uma nova feature"
 Você: [chama prisma] → [lê o prompt] → [inicia workflow]
 ```
 
-O agente `prisma` retorna o caminho para `.prismanage/prompts/prisma-prompt.md` que contém todas as instruções necessárias para coordenar o processo de especificações do prisma.
+O agente `prisma` retorna o caminho para `.senescal/prompts/prisma-prompt.md` que contém todas as instruções necessárias para coordenar o processo de especificações do prisma.
 
 ## Linguagem
 

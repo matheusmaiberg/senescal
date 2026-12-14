@@ -7,7 +7,7 @@
 > function, nunca `new Service(...)`.
 >
 > **Replicação:** as seções `[MOLDE]` são reutilizáveis por outros repos que
-> adotarem a convenção. As seções `[ESPECÍFICO]` descrevem o prismanage — outros
+> adotarem a convenção. As seções `[ESPECÍFICO]` descrevem o senescal — outros
 > repos as reescrevem com os próprios caminhos e contratos.
 >
 > **Fonte canônica:** este doc consolida o princípio. O plano de execução
@@ -22,7 +22,7 @@ Uma **regra de dialeto** para escrever contratos de arquitetura (ports, adapters
 wiring) em JavaScript/Node ESM sem recorrer a OOP. Em vez da trinca clássica
 `interface` + `class` + `constructor`, o repo usa:
 
-| Conceito     | OOP tradicional                      | Funcional (prismanage)                         |
+| Conceito     | OOP tradicional                      | Funcional (senescal)                         |
 |--------------|--------------------------------------|------------------------------------------------|
 | Port         | `interface` ou classe abstrata       | `@typedef` JSDoc + função `assert*`            |
 | Adapter      | `class X implements IPort`           | Módulo ou objeto literal que honra o typedef   |
@@ -59,7 +59,7 @@ routing).
 
 ---
 
-## 3. Como se manifesta no repo `[ESPECÍFICO — prismanage]`
+## 3. Como se manifesta no repo `[ESPECÍFICO — senescal]`
 
 Caminhos canônicos dentro de `packages/cli/`:
 
@@ -114,7 +114,7 @@ O §2 de `packages/cli/docs/desacoplamento-pragmatico.md` ancora o princípio:
 
 ---
 
-## 5. Exemplos reais `[ESPECÍFICO — prismanage]`
+## 5. Exemplos reais `[ESPECÍFICO — senescal]`
 
 ### 5.1 Port com typedef + assert — `ReleaseTarget.mjs`
 

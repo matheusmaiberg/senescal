@@ -32,7 +32,7 @@ test('reviewHeader: com nome de persona real produz header com o nome', () => {
 // ─── reviewMarker (inalterado) ──────────────────────────────────────────────────
 
 test('reviewMarker: formato inalterado', () => {
-  assert.equal(reviewMarker(3), '<!-- prismanage:review c3 -->');
+  assert.equal(reviewMarker(3), '<!-- senescal:review c3 -->');
 });
 
 // ─── HEADER_RE — regressão: continua casando o literal antigo ─────────────────
@@ -64,20 +64,20 @@ test('HEADER_RE: reconhece os 3 verdicts válidos', () => {
 // ─── replaceVerdictInHeader — regressão + novo comportamento ───────────────────
 
 test('replaceVerdictInHeader (regressão): body no formato antigo — atualiza verdict, preserva assinatura antiga', () => {
-  const oldBody = '## 🔍 Review c1 — pr-reviewer · opus — needs_fixes\n<!-- prismanage:review c1 -->\n\nfindings...';
+  const oldBody = '## 🔍 Review c1 — pr-reviewer · opus — needs_fixes\n<!-- senescal:review c1 -->\n\nfindings...';
   const updated = replaceVerdictInHeader(oldBody, 1, 'approve');
   assert.equal(
     updated,
-    '## 🔍 Review c1 — pr-reviewer · opus — approve\n<!-- prismanage:review c1 -->\n\nfindings...',
+    '## 🔍 Review c1 — pr-reviewer · opus — approve\n<!-- senescal:review c1 -->\n\nfindings...',
   );
 });
 
 test('replaceVerdictInHeader: body assinado por persona — atualiza verdict, preserva o nome real', () => {
-  const body = '## 🔍 Review c2 — Beatriz Lima (Revisora de Qualidade) — needs_fixes\n<!-- prismanage:review c2 -->\n\nfindings...';
+  const body = '## 🔍 Review c2 — Beatriz Lima (Revisora de Qualidade) — needs_fixes\n<!-- senescal:review c2 -->\n\nfindings...';
   const updated = replaceVerdictInHeader(body, 2, 'approve');
   assert.equal(
     updated,
-    '## 🔍 Review c2 — Beatriz Lima (Revisora de Qualidade) — approve\n<!-- prismanage:review c2 -->\n\nfindings...',
+    '## 🔍 Review c2 — Beatriz Lima (Revisora de Qualidade) — approve\n<!-- senescal:review c2 -->\n\nfindings...',
   );
 });
 
@@ -87,7 +87,7 @@ test('replaceVerdictInHeader: body sem header reconhecível retorna inalterado (
 });
 
 test('replaceVerdictInHeader: só substitui a primeira linha, preserva o resto do corpo', () => {
-  const body = '## 🔍 Review c1 — X · opus — reject\n<!-- prismanage:review c1 -->\n\nmuitas\nlinhas\nde findings';
+  const body = '## 🔍 Review c1 — X · opus — reject\n<!-- senescal:review c1 -->\n\nmuitas\nlinhas\nde findings';
   const updated = replaceVerdictInHeader(body, 1, 'approve');
   assert.ok(updated.startsWith('## 🔍 Review c1 — X · opus — approve\n'));
   assert.ok(updated.endsWith('muitas\nlinhas\nde findings'));

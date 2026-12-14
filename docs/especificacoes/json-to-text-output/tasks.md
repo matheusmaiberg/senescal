@@ -39,8 +39,8 @@ Cada **TG** passa por 3 waves antes do próximo começar:
 ## FASE 1 — Helper central + contrato (additivo; `--json` intacto)
 
 ### TG-01 — `_engine/render.mjs` + contrato de comando único  ·  EARS: JTT-001..008, JTT-030
-**Arquivos:** `packages/cli/src/_engine/render.mjs` (novo), `packages/cli/bin/prismanage.mjs`
-- [ ] **Test:** snapshot do contrato para casos OK / AVISO / ERRO / dry-run / com `details`/`fix_hint`/`open_questions`/`next_command`/extras escalares (`pr_number`, `signal.isMain`). Usar `PRISMANAGE_NO_TIMING=1`.
+**Arquivos:** `packages/cli/src/_engine/render.mjs` (novo), `packages/cli/bin/senescal.mjs`
+- [ ] **Test:** snapshot do contrato para casos OK / AVISO / ERRO / dry-run / com `details`/`fix_hint`/`open_questions`/`next_command`/extras escalares (`pr_number`, `signal.isMain`). Usar `SENESCAL_NO_TIMING=1`.
 - [ ] **Impl:** `renderResult(result, { tty, timing })` puro (string-building). Substituir o ramo `:318-359` do bin (JSON + human) por `renderResult`. Mapear `ok/warn/error → OK/AVISO/ERRO`. Achatar extras escalares em `· chave: valor`.
 - [ ] **Review:** nenhum `JSON.stringify` de envelope resta no dispatch domain-first; ANSI só em TTY.
 
@@ -51,15 +51,15 @@ Cada **TG** passa por 3 waves antes do próximo começar:
 - [ ] **Review:** nenhum `log.*` cai em stdout; comportamento de cores em stderr preservado.
 
 ### TG-03 — `renderCheck` (orquestrador) + `renderStatus`  ·  EARS: JTT-020, JTT-021, JTT-030
-**Arquivos:** `packages/cli/src/_engine/render.mjs`, `packages/cli/bin/prismanage.mjs`
+**Arquivos:** `packages/cli/src/_engine/render.mjs`, `packages/cli/bin/senescal.mjs`
 - [ ] **Test:** snapshot de `check <domain>` (cabeçalho agregado `n ok, m aviso, k erro` + 1 bloco por sub-check) e de `status`.
 - [ ] **Impl:** `renderCheck`/`renderStatus`; substituir os ramos `:256-282` e `:208-239` do bin. Reusar a lógica de rótulos do `status` atual.
 - [ ] **Review:** ordem determinística; `getStatus`/orquestrador seguem retornando objeto estruturado (JTT-031).
 
-### TG-04 — Determinismo (`PRISMANAGE_NO_TIMING`)  ·  EARS: JTT-013, JTT-014
+### TG-04 — Determinismo (`SENESCAL_NO_TIMING`)  ·  EARS: JTT-013, JTT-014
 **Arquivos:** `packages/cli/src/_engine/render.mjs`
 - [ ] **Test:** com a env setada, 2 execuções ⇒ bytes idênticos.
-- [ ] **Impl:** omitir `(<ms>ms)` quando `process.env.PRISMANAGE_NO_TIMING`.
+- [ ] **Impl:** omitir `(<ms>ms)` quando `process.env.SENESCAL_NO_TIMING`.
 - [ ] **Review:** timing só no fim da 1ª linha.
 
 ---
@@ -72,8 +72,8 @@ Cada **TG** passa por 3 waves antes do próximo começar:
 - [ ] **Impl:** garantir que extras estruturados desses plugins cheguem ao render como escalares (ou detail lines já no formato). Nenhuma mudança de comportamento além da renderização.
 - [ ] **Review:** o regex dos consumidores ainda casa.
 
-### TG-06 — Migrar `prismanage-task.mjs` para import direto  ·  EARS: JTT-050, JTT-031
-**Arquivos:** `packages/cli/templates/claude/workflows/prismanage-task.mjs`
+### TG-06 — Migrar `senescal-task.mjs` para import direto  ·  EARS: JTT-050, JTT-031
+**Arquivos:** `packages/cli/templates/claude/workflows/senescal-task.mjs`
 - [ ] **Test:** o workflow lê `ok`/`branch`/`issue_number`/`pr_number` do objeto retornado por `runPlugin`, sem `JSON.parse` de stdout.
 - [ ] **Impl:** substituir `sh(node … --json) + safeJsonParse` por `import { runPlugin }` (ou helper programático fino) → objeto estruturado.
 - [ ] **Review:** remover o `throw "output não-JSON"`; `plan-milestone.mjs`/`implement-milestone-issues.mjs` idem (tirar `--json`).
@@ -91,7 +91,7 @@ Cada **TG** passa por 3 waves antes do próximo começar:
 ### TG-08 — Guard hooks para import direto (`signals`)  ·  EARS: JTT-050, JTT-007
 **Arquivos:** `packages/cli/templates/claude/hooks/pretool-guard.mjs`, `session-guard.mjs`
 - [ ] **Test:** o hook lê `results[0].signals.isMain`/`.dirty` do objeto de `runPlugin('agent','check','session', ['--fast'])`, sem `--json`/`JSON.parse`.
-- [ ] **Impl:** substituir `spawnSync(prismanage … --json)` por import direto do engine (relativo ao dir vendorizado, como `pre-push` faz).
+- [ ] **Impl:** substituir `spawnSync(senescal … --json)` por import direto do engine (relativo ao dir vendorizado, como `pre-push` faz).
 - [ ] **Review:** fail-open preservado (degrade→permite); `signal.*` também sai como detalhe parseável no texto (fallback).
 
 ---
@@ -109,21 +109,21 @@ Cada **TG** passa por 3 waves antes do próximo começar:
 ## FASE 4 — Depreciar `--json` + prompts + guia
 
 ### TG-10 — `--json` no-op + aviso stderr  ·  EARS: JTT-041, JTT-042
-**Arquivos:** `packages/cli/bin/prismanage.mjs`
+**Arquivos:** `packages/cli/bin/senescal.mjs`
 - [ ] **Test:** `… --json` imprime o **texto** em stdout + aviso de descontinuação em stderr; exit code inalterado; não é "flag desconhecida".
 - [ ] **Impl:** bin ignora `flags.json` e sempre renderiza texto; aviso único em stderr.
 - [ ] **Review:** parser (`args.mjs`) ainda aceita a flag (sem crash).
 
 ### TG-11 — Limpar prompts e workflows  ·  EARS: JTT-051
-**Arquivos:** `templates/claude/skills/prismanage.md`, `commands/prismanage.md`, `agents/{prismanage-orchestrator,github-implementor,pr-reviewer}.md`, `workflows/*.mjs`
+**Arquivos:** `templates/claude/skills/senescal.md`, `commands/senescal.md`, `agents/{senescal-orchestrator,github-implementor,pr-reviewer}.md`, `workflows/*.mjs`
 - [ ] **Test:** grep por `--json` nesses arquivos = 0 (exceto `gh --json`/`wrangler --json`).
-- [ ] **Impl:** remover instruções de `--json`; alinhar com a mensagem de `commands/prismanage.md` (já correta).
+- [ ] **Impl:** remover instruções de `--json`; alinhar com a mensagem de `commands/senescal.md` (já correta).
 - [ ] **Review:** nenhuma referência órfã a `schema_version`/envelope.
 
 ### TG-12 — Guia de migração + re-materialização  ·  EARS: JTT-052
 **Arquivos:** `docs/especificacoes/json-to-text-output/` + nota no changelog
-- [ ] **Test:** rodar `prismanage setup run claude` num repo consumidor regenera os prompts sem `--json`.
-- [ ] **Impl:** guia curto: "scripts que faziam `JSON.parse` do prismanage → importar `runPlugin`; IA → ler o texto". Repos consumidores (fimdatrilha) re-materializam.
+- [ ] **Test:** rodar `senescal setup run claude` num repo consumidor regenera os prompts sem `--json`.
+- [ ] **Impl:** guia curto: "scripts que faziam `JSON.parse` do senescal → importar `runPlugin`; IA → ler o texto". Repos consumidores (fimdatrilha) re-materializam.
 - [ ] **Review:** guia lista os arquivos consumidores conhecidos.
 
 ---
@@ -131,7 +131,7 @@ Cada **TG** passa por 3 waves antes do próximo começar:
 ## FASE 5 — Remoção dura (após 1 release de no-op)
 
 ### TG-13 — Remover `--json` do parser + help + docs  ·  EARS: JTT-043
-**Arquivos:** `packages/cli/src/lib/args.mjs`, `bin/prismanage.mjs` (help), README/docs, changelog
+**Arquivos:** `packages/cli/src/lib/args.mjs`, `bin/senescal.mjs` (help), README/docs, changelog
 - [ ] **Test:** `parseArgs(['--json'])` não trata mais como flag conhecida especial; suíte verde.
 - [ ] **Impl:** remover o ramo `--json` de `args.mjs` (`:35`) e do help (`:86`, `:129`); changelog + bump (minor ou próximo major conforme D-03).
 - [ ] **Review:** nenhuma regressão; `--json` some da superfície pública.
@@ -140,7 +140,7 @@ Cada **TG** passa por 3 waves antes do próximo começar:
 
 ## Wave final — dois checkers
 - [ ] **Anti-pattern checker** (`_engine/`, `bin/`): render puro, sem efeitos colaterais; nenhum `console.log` de envelope resta.
-- [ ] **Bugs checker** (consumidores migrados): nenhum `JSON.parse` órfão sobre saída do prismanage; regex de PR ainda casa.
+- [ ] **Bugs checker** (consumidores migrados): nenhum `JSON.parse` órfão sobre saída do senescal; regex de PR ainda casa.
 
 ## Definition of Done (feature)
 - [ ] Todo requisito `JTT-NNN` coberto por teste (contrato + parsing + determinismo).
@@ -153,16 +153,16 @@ Cada **TG** passa por 3 waves antes do próximo começar:
 
 | TG | EARS | Arquivos | Pronto p/ buildar |
 |----|------|----------|-------------------|
-| TG-01 | JTT-001..008,030 | `_engine/render.mjs`, `bin/prismanage.mjs` | ⚠️ depende D-01/D-04 |
+| TG-01 | JTT-001..008,030 | `_engine/render.mjs`, `bin/senescal.mjs` | ⚠️ depende D-01/D-04 |
 | TG-02 | JTT-010,011 | `_engine/context.mjs` | ✅ agora |
-| TG-03 | JTT-020,021,030 | `_engine/render.mjs`, `bin/prismanage.mjs` | ✅ agora |
+| TG-03 | JTT-020,021,030 | `_engine/render.mjs`, `bin/senescal.mjs` | ✅ agora |
 | TG-04 | JTT-013,014 | `_engine/render.mjs` | ✅ agora |
 | TG-05 | JTT-007 | `src/github/**` | ✅ agora |
-| TG-06 | JTT-050,031 | `workflows/prismanage-task.mjs` (+ plan/implement) | ✅ agora |
+| TG-06 | JTT-050,031 | `workflows/senescal-task.mjs` (+ plan/implement) | ✅ agora |
 | TG-07 | JTT-050 | `hooks/pre-push.cjs` | ✅ agora |
 | TG-08 | JTT-050,007 | `hooks/{pretool,session}-guard.mjs` | ✅ agora |
 | TG-09 | JTT-001..008 | `src/**` demais domínios | ✅ agora |
-| TG-10 | JTT-041,042 | `bin/prismanage.mjs` | ⚠️ afeta prod (comportamental) |
+| TG-10 | JTT-041,042 | `bin/senescal.mjs` | ⚠️ afeta prod (comportamental) |
 | TG-11 | JTT-051 | `templates/claude/**` | ⚠️ afeta prod (prompts) |
 | TG-12 | JTT-052 | guia + changelog | ✅ agora |
 | TG-13 | JTT-043 | `lib/args.mjs`, help, docs | ⚠️ afeta prod (remoção) |

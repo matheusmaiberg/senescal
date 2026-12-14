@@ -1,8 +1,8 @@
 /**
  * github/sync/reconcile.mjs — Varre PRs merged recentemente e reconcilia
  *
- * Comando: prismanage github sync reconcile [--days N | --since YYYY-MM-DD] [--limit N]
- *          prismanage github sync reconcile --closed-issues [--limit N]
+ * Comando: senescal github sync reconcile [--days N | --since YYYY-MM-DD] [--limit N]
+ *          senescal github sync reconcile --closed-issues [--limit N]
  *
  * Para cada PR merged no período, roda a reconciliação pós-merge (resolve
  * Closes #N, move board, limpa label pipeline:* órfã) e sincroniza a branch de
@@ -41,7 +41,7 @@ export default {
     if (args.flags['closed-issues'] === true) {
       const limit = args.flags.limit ? Number(args.flags.limit) : 200;
       if (!Number.isFinite(limit) || limit <= 0) {
-        return { ok: false, message: `--limit inválido: "${args.flags.limit}"`, fix_hint: 'Ex.: prismanage github sync reconcile --closed-issues --limit 200' };
+        return { ok: false, message: `--limit inválido: "${args.flags.limit}"`, fix_hint: 'Ex.: senescal github sync reconcile --closed-issues --limit 200' };
       }
       log.info(`Varrendo issues CLOSED com label pipeline:* órfã (limite ${limit})...`);
       const res = await reconcileClosedPipelineIssues({ log, dryRun, limit });
@@ -75,7 +75,7 @@ export default {
     // Janela de tempo: --days N (default 7) ou --since YYYY-MM-DD.
     const days = args.flags.days ? Number(args.flags.days) : 7;
     if (!Number.isFinite(days) || days <= 0) {
-      return { ok: false, message: `--days inválido: "${args.flags.days}" (esperado número > 0)`, fix_hint: 'Ex.: prismanage github sync reconcile --days 7' };
+      return { ok: false, message: `--days inválido: "${args.flags.days}" (esperado número > 0)`, fix_hint: 'Ex.: senescal github sync reconcile --days 7' };
     }
     const limit = args.flags.limit ? Number(args.flags.limit) : 30;
     const since = args.flags.since

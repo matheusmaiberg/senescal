@@ -2,13 +2,13 @@
 
 > **Pergunta canônica:** "SDK vs manual, radar de colisão, merge, master-fixo?"
 >
-> O sistema de worktrees do prismanage tem 2 modos: **SDK** (ciclo automático via
-> Agent SDK do Claude Code) e **manual** (ciclo manual via `prismanage agent sync
+> O sistema de worktrees do senescal tem 2 modos: **SDK** (ciclo automático via
+> Agent SDK do Claude Code) e **manual** (ciclo manual via `senescal agent sync
 > start`, para multi-CLI sem SDK como Kimi e Z.AI). Ambos compartilham a mesma
 > camada de observação: radar de colisão, merge seguro, guards e limpeza.
 >
 > **Replicação:** as seções `[MOLDE]` são reutilizáveis por outros repos que
-> adotarem a convenção. As `[ESPECÍFICO]` descrevem o prismanage — outros repos
+> adotarem a convenção. As `[ESPECÍFICO]` descrevem o senescal — outros repos
 > as reescrevem com os próprios caminhos/contratos.
 
 ---
@@ -38,12 +38,12 @@ Este doc **complementa**, não reescreve.
 
 ## 2. Dois modos `[MOLDE]`
 
-| | SDK (Agent SDK do Claude Code) | Manual (prismanage) |
+| | SDK (Agent SDK do Claude Code) | Manual (senescal) |
 |---|---|---|
 | **Diretório** | `.claude/worktrees/` | `worktrees/<nome>/` |
 | **Branch** | `worktree-<task-id>` (opaca) | `agent/<nome>` (legível) |
 | **Ciclo de vida** | Automático (SDK cria/destrói) | Manual (`start`/`merge`/`finish`/`remove`) |
-| **Quem cria** | Claude Code via `isolation: 'worktree'` | `prismanage agent sync start <nome>` |
+| **Quem cria** | Claude Code via `isolation: 'worktree'` | `senescal agent sync start <nome>` |
 | **Registro** | Não usa `.registry.json` | Usa `.registry.json` em `worktrees/` |
 | **Quando usar** | Sessão/subagente do Claude Code | Multi-CLI sem SDK (Kimi, Z.AI) |
 | **Radar** | Visível via `listSessions()` | Visível via `listAgents()` |
@@ -54,7 +54,7 @@ Este doc **complementa**, não reescreve.
 Sou uma sessão / subagente do Claude Code?
 ├── SIM → worktree SDK (isolation:'worktree'). Ciclo automático.
 └── NÃO (Kimi / Z.AI / outra CLI sem SDK)
-          → worktrees/<nome> via `prismanage agent sync start`. Ciclo manual.
+          → worktrees/<nome> via `senescal agent sync start`. Ciclo manual.
 ```
 
 Ambos os modos compartilham a camada de **observação** (radar, merge, guards,
@@ -71,7 +71,7 @@ O ciclo de vida manual tem 6 comandos, todos no domínio `agent`:
 ### Criação
 
 ```bash
-prismanage agent sync start <nome> [--base <ref>] [--task "descrição"]
+senescal agent sync start <nome> [--base <ref>] [--task "descrição"]
 ```
 
 Cria branch `agent/<nome>` + worktree em `worktrees/<nome>/`. O provisionamento
@@ -81,7 +81,7 @@ mora em `src/agent/lib/provision.mjs` (extraído do `start.mjs`, decisão D-06):
 - Registry — grava metadata (branch, base, task, path, createdAt) em
   `worktrees/.registry.json` via `registrySet()` com file-lock.
 - `.agent-owner` — marca posse da worktree com nonce único (pre-commit bloqueia
-  commits sem o nonce correspondente em `~/.prismanage/sessions/`).
+  commits sem o nonce correspondente em `~/.senescal/sessions/`).
 - `.env` — cópia best-effort da raiz para a worktree (desligável com `--no-env`).
 - `node_modules` — junction (Windows) / symlink de dir (Unix) apontando pro
   `node_modules` da raiz (desligável com `--no-node-modules`).
@@ -94,7 +94,7 @@ está attached em `master` (força o operador a rodar `detach` primeiro).
 ### Merge
 
 ```bash
-prismanage agent sync merge <nome> [--dry-run]
+senescal agent sync merge <nome> [--dry-run]
 ```
 
 Integra `agent/<nome>` na branch de integração (`master`). Implementado em
@@ -111,8 +111,8 @@ Integra `agent/<nome>` na branch de integração (`master`). Implementado em
 ### Finalização
 
 ```bash
-prismanage agent sync finish <nome>     # merge + remove worktree + apaga branch
-prismanage agent sync remove <nome>     # remove worktree + apaga branch (sem merge)
+senescal agent sync finish <nome>     # merge + remove worktree + apaga branch
+senescal agent sync remove <nome>     # remove worktree + apaga branch (sem merge)
 ```
 
 `teardownAgent()` de `worktree.mjs` executa:
@@ -126,7 +126,7 @@ prismanage agent sync remove <nome>     # remove worktree + apaga branch (sem me
 ### Limpeza
 
 ```bash
-prismanage agent sync prune [--dry-run]
+senescal agent sync prune [--dry-run]
 ```
 
 GC seguro (detalhado na §9). Remove apenas dirs vazios/dangling e entradas
@@ -135,7 +135,7 @@ fantasmas do registry — **nunca** apaga worktrees git reais.
 ### Detach (modelo master-fixo)
 
 ```bash
-prismanage agent sync detach [--dry-run] [--ide]
+senescal agent sync detach [--dry-run] [--ide]
 ```
 
 Coloca o dir principal em detached HEAD no topo de `master` (detalhado na §6).
@@ -147,7 +147,7 @@ Coloca o dir principal em detached HEAD no topo de `master` (detalhado na §6).
 O radar detecta **arquivos tocados por 2+ agentes** — risco de conflito no
 merge. Implementado em `src/agent/check/status.mjs`, consumindo:
 
-- `listSessions(ctx)` — une agentes prismanage (`listAgents()`) com sessões do
+- `listSessions(ctx)` — une agentes senescal (`listAgents()`) com sessões do
   Claude Code (worktrees em `.claude/worktrees/`). Cada entrada tem `id`
   qualificado (`agent/<n>` | `claude/<n>`) para evitar fusão entre sources.
 - `agentFiles(ctx, agent)` — coleta arquivos tocados:
@@ -176,9 +176,9 @@ worktree e os merges vão dar `pending`.
 **Uso:**
 
 ```bash
-prismanage agent check status             # radar geral (todos os agentes)
-prismanage agent check status <nome>      # arquivos de um agente específico
-prismanage agent check list               # lista completa (sujo, ahead/behind, órfão, persona)
+senescal agent check status             # radar geral (todos os agentes)
+senescal agent check status <nome>      # arquivos de um agente específico
+senescal agent check list               # lista completa (sujo, ahead/behind, órfão, persona)
 ```
 
 ---
@@ -190,7 +190,7 @@ prismanage agent check list               # lista completa (sujo, ahead/behind, 
 | Status | Significado | Ação do operador |
 |---|---|---|
 | `conflict` | Conflito previsto (preview via `git merge-tree`) | Resolver conflitos na worktree do agente |
-| `pending` | Merge limpo, mas `master` está checked-out em outra worktree | Rodar `prismanage agent sync detach` e tentar de novo |
+| `pending` | Merge limpo, mas `master` está checked-out em outra worktree | Rodar `senescal agent sync detach` e tentar de novo |
 | `merged` | Merge realizado com sucesso | Continuar o fluxo (push, PR, done) |
 
 **Por que `pending` existe:** `master` checked-out numa worktree (ex.: dir
@@ -221,7 +221,7 @@ O modelo master-fixo resolve isto com uma regra simples:
 > roda **detached** no topo de `master`; todo trabalho acontece em worktrees
 > de agente.
 
-O comando `prismanage agent sync detach` implementa isto:
+O comando `senescal agent sync detach` implementa isto:
 
 1. Verifica se o dir principal é realmente o principal (1ª entrada do
    `git worktree list --porcelain`).
@@ -232,7 +232,7 @@ O comando `prismanage agent sync detach` implementa isto:
    `detachAtRef()` de `lib/git.mjs`).
 
 **Pós-merge:** após um merge de agente, `master` avança. O dir principal
-detached fica atrás. Re-rodar `prismanage agent sync detach` re-posiciona no
+detached fica atrás. Re-rodar `senescal agent sync detach` re-posiciona no
 novo topo (refresh da árvore principal).
 
 **Gate de criação:** `requireDetachedMain()` em `worktree.mjs` bloqueia
@@ -247,7 +247,7 @@ dir principal. Usado pelo `github sync done` antes do merge para liberar
 
 ## 7. Integração com remoto `[MOLDE]`
 
-Governada pelo bloco `git` em `.prismanage/config.json` (`autoSync` default
+Governada pelo bloco `git` em `.senescal/config.json` (`autoSync` default
 `true`, `remote` default `origin`):
 
 ```json
@@ -297,7 +297,7 @@ para `agent sync start`.
 
 **Gate 0 — persona:** bloqueia comandos sensíveis (`sync done`, `agent sync
 finish/merge`, `gh pr merge`) quando a persona da sessão ≠ `orquestrador`.
-Resolução via `prismanage agent sync session list --json` (sem rede).
+Resolução via `senescal agent sync session list --json` (sem rede).
 
 **Fail-open:** qualquer erro nos gates → `exit 0` (permite). Um hook com bug
 **nunca** bloqueia trabalho legítimo — só nega com sinais explícitos de
@@ -372,7 +372,7 @@ suja só por diferenças de CRLF/LF.
 
 Para adaptar este sistema a outro repositório:
 
-1. **Config:** o bloco `agents` em `.prismanage/config.json` tem 3 chaves:
+1. **Config:** o bloco `agents` em `.senescal/config.json` tem 3 chaves:
    `worktreesDir` (default `worktrees`), `integrationBranch` (default
    `master`), `branchPrefix` (default `agent/`). Ajuste conforme a convenção
    do repo.
@@ -380,7 +380,7 @@ Para adaptar este sistema a outro repositório:
    no config (`..`, paths absolutos, `.`) — o GC varreria subdiretórios da
    raiz (docs/, dist/) se o `worktreesDir` apontasse para lá.
 3. **O radar é agnóstico de source:** `listSessions()` une qualquer família de
-   worktree (prismanage + claude-code). Para adicionar uma terceira fonte
+   worktree (senescal + claude-code). Para adicionar uma terceira fonte
    (ex.: Cursor), basta estender `listSessions()` com um novo bloco de
    descoberta — o resto do radar/merge/GC funciona sem mudança.
 4. **O modelo master-fixo depende de `detachAtRef()`** em `lib/git.mjs` —

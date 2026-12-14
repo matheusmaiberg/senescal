@@ -75,8 +75,8 @@ function decidePushPermission({ branch, isDeletionOnly, remoteExists, openPRs, h
         "  1. Trabalhe numa branch:  git checkout -b feat/minha-feature",
         '  2. Commit:                git commit -m "feat: descricao"',
         "  3. Push da branch:        git push -u origin feat/minha-feature",
-        '  4. Abrir PR:              prismanage github sync pr "substring"',
-        '  5. Merge apos review:     prismanage github sync done "substring"',
+        '  4. Abrir PR:              senescal github sync pr "substring"',
+        '  5. Merge apos review:     senescal github sync done "substring"',
         "",
         "Para HOTFIX de producao (somente emergencias):",
         "   git push --no-verify  # pula hooks intencionalmente",
@@ -92,14 +92,14 @@ function decidePushPermission({ branch, isDeletionOnly, remoteExists, openPRs, h
         allow: true,
         reason: "first-push-issue",
         message: `Primeiro push da branch '${branch}' (issue detectada) — crie o PR em seguida:`,
-        hint: ["   prismanage github sync pr"],
+        hint: ["   senescal github sync pr"],
       };
     }
     return {
       allow: true,
       reason: "first-push-orphan",
       message: `Primeiro push da branch '${branch}' — crie o PR em seguida:`,
-      hint: ['   prismanage github sync pr "<substring-titulo>"'],
+      hint: ['   senescal github sync pr "<substring-titulo>"'],
     };
   }
 
@@ -126,7 +126,7 @@ function decidePushPermission({ branch, isDeletionOnly, remoteExists, openPRs, h
       allow: true,
       reason: "issue-linked-no-pr",
       message: `Branch '${branch}' tem issue aberta vinculada e ainda sem PR — permitindo push (crie o PR em seguida):`,
-      hint: ["   prismanage github sync pr"],
+      hint: ["   senescal github sync pr"],
     };
   }
 
@@ -138,7 +138,7 @@ function decidePushPermission({ branch, isDeletionOnly, remoteExists, openPRs, h
     hint: [
       "",
       "Antes de dar push, crie o PR:",
-      "   prismanage github sync pr",
+      "   senescal github sync pr",
       "",
       "Se o PR ja existe mas nao foi detectado:",
       `   gh pr list --head ${branch}`,

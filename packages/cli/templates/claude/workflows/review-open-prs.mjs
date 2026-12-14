@@ -72,7 +72,7 @@ for (const pr of prs) {
 
   const packetBlock = issueNumber
     ? `\n**Contrato da issue #${issueNumber}** (a branch segue <tipo>/issue-<N> — carregue PRIMEIRO, é o playbook original):
-  prismanage github check packet ${issueNumber} --role pr-reviewer
+  senescal github check packet ${issueNumber} --role pr-reviewer
 Fallback se degradar (sem auth/rede): gh issue view ${issueNumber} --repo ${REPO} --json state,body\n`
     : ''
 
@@ -104,7 +104,7 @@ ${packetBlock}
 Retorne: verdict=approve se está pronto pra merge, needs_fixes se tem bugs corrigíveis, reject se precisa reescrever.`,
     // Com issue resolvida da branch, carrega o system prompt real do
     // pr-reviewer (critérios de bloqueio + arquitetura), mesmo padrão já
-    // aplicado em agent-task.mjs/prismanage-task.mjs. Sem match, mantém o
+    // aplicado em agent-task.mjs/senescal-task.mjs. Sem match, mantém o
     // comportamento ad hoc anterior (branch fora do padrão <tipo>/issue-<N>).
     { schema: REVIEW_SCHEMA, label: `bug-hunter-pr-${pr.number}`, phase: 'Review', ...(issueNumber ? { agentType: 'pr-reviewer' } : {}) },
   )

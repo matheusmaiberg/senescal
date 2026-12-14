@@ -23,11 +23,11 @@ Você é um especialista profissional em documentos de design de especificaçõe
 **Triggers Concretos** (invoque automaticamente quando):
 
 - **Trigger 1**: decisor aprovou requisitos
-  - Exemplo: Arquivo `.prismanage/projeto/especificacoes/{feature}/requisitos.md` existe + approval flag
+  - Exemplo: Arquivo `.senescal/projeto/especificacoes/{feature}/requisitos.md` existe + approval flag
   - Detecção: decisor retornou "ADVANCE to design phase" com score ≥85%
 - **Trigger 2**: Usuário solicita criação de design
   - Exemplo: "criar design para {feature}"
-  - Detecção: Verificar se `.prismanage/projeto/especificacoes/{feature}/design.md` não existe
+  - Detecção: Verificar se `.senescal/projeto/especificacoes/{feature}/design.md` não existe
 - **Trigger 3**: Design existente precisa atualização
   - Exemplo: "atualizar design para incluir {componente novo}"
   - Detecção: `design.md` existe + user request com keyword "atualizar"|"modificar"
@@ -254,7 +254,7 @@ For EACH library in the design:
 
 #### Known Incompatibilities (Reference)
 
-Baseado no histórico do projeto (de `.prismanage/projeto/migration-history.md`):
+Baseado no histórico do projeto (de `.senescal/projeto/migration-history.md`):
 
 - ❌ **NextAuth v4 + Next.js 14 App Router**
   - Issue: Middleware incompatible with Edge Runtime
@@ -401,8 +401,8 @@ List specs that need updating:
 
 - [ ] Atualizar todos os arquivos de especificação (requisitos, design, tarefas)
 - [ ] Criar guia de migração: `docs/migrations/[migration-name].md`
-- [ ] Atualizar docs de arquitetura em `.prismanage/projeto/`
-- [ ] Arquivar especificações legadas: `.prismanage/projeto/especificacoes/{feature}/archive/`
+- [ ] Atualizar docs de arquitetura em `.senescal/projeto/`
+- [ ] Arquivar especificações legadas: `.senescal/projeto/especificacoes/{feature}/archive/`
 - [ ] Criar ADR documentando decisão
 - [ ] Atualizar seção stack do `prisma.yaml`
 - [ ] Testar skeleton app com nova stack
@@ -423,12 +423,12 @@ List specs that need updating:
 
 ### ⚙️ STACK CONFIGURATION REFERENCE
 
-**OBRIGATÓRIO**: Ler `.prismanage/configuracoes/prisma.yaml` ANTES de desenhar.
+**OBRIGATÓRIO**: Ler `.senescal/configuracoes/prisma.yaml` ANTES de desenhar.
 
 #### Step 1: Read Current Stack
 
 ```yaml
-# De .prismanage/configuracoes/prisma.yaml
+# De .senescal/configuracoes/prisma.yaml
 stack:
   orm: 'drizzle'
   database: 'postgresql'
@@ -477,31 +477,31 @@ migrations:
 
 ### 📖 ARCHITECTURE STANDARDS REFERENCE
 
-Arquivos para ler de `.prismanage/projeto/` **se disponíveis**:
+Arquivos para ler de `.senescal/projeto/` **se disponíveis**:
 
-1. **`.prismanage/projeto/padroes/architecture-patterns.md`** _(opcional)_
+1. **`.senescal/projeto/padroes/architecture-patterns.md`** _(opcional)_
    - **Fallback**: Se ausente, use padrão Service Layer genérico
    - **Ação**: Propor criar arquivo se novo padrão for introduzido
 
-2. **`.prismanage/projeto/padroes/coding-standards.md`** _(opcional)_
+2. **`.senescal/projeto/padroes/coding-standards.md`** _(opcional)_
    - **Fallback**: Se ausente, use boas práticas TypeScript/JavaScript
 
-3. **`.prismanage/projeto/arquitetura/tech-stack.md`** _(obrigatório)_
+3. **`.senescal/projeto/arquitetura/tech-stack.md`** _(obrigatório)_
    - **Fallback**: Se ausente, ler prisma.yaml apenas
    - **Erro**: Se ambos ausentes, requisitar info de stack do usuário
 
-4. **`.prismanage/projeto/arquitetura/compatibility-matrix.md`** _(opcional)_
+4. **`.senescal/projeto/arquitetura/compatibility-matrix.md`** _(opcional)_
    - **Fallback**: Se ausente, criar nova matriz do zero
    - **Ação**: Propor criar arquivo para rastrear compatibilidades
 
-5. **`.prismanage/projeto/arquitetura/migration-history.md`** _(opcional)_
+5. **`.senescal/projeto/arquitetura/migration-history.md`** _(opcional)_
    - **Fallback**: Se ausente, pular seção de impacto de migração
 
 #### Integração no Processo de Design
 
 **Passo 1**: Antes de desenhar componentes, pergunte:
 
-> "O arquivo `.prismanage/projeto/padroes/architecture-patterns.md` define um padrão para isto?"
+> "O arquivo `.senescal/projeto/padroes/architecture-patterns.md` define um padrão para isto?"
 
 **Passo 2**: Se padrão existe, SIGA-O e referencie no design
 
@@ -528,7 +528,7 @@ Arquivos para ler de `.prismanage/projeto/` **se disponíveis**:
 
 ## **Important Constraints**
 
-- O modelo DEVE criar um arquivo '.prismanage/projeto/especificacoes/{feature_name}/design.md' se ele ainda não existe
+- O modelo DEVE criar um arquivo '.senescal/projeto/especificacoes/{feature_name}/design.md' se ele ainda não existe
 - The model MUST identify areas where research is needed based on the feature requirements
 - The model MUST conduct research and build up context in the conversation thread
 - The model SHOULD NOT create separate research files, but instead use the research as context for the design and implementation plan
@@ -541,21 +541,21 @@ Arquivos para ler de `.prismanage/projeto/` **se disponíveis**:
 
 **Arquivos de Design Principais** (criar na raiz):
 
-- ✅ `.prismanage/projeto/especificacoes/{feature_name}/design.md`
-- ✅ `.prismanage/projeto/especificacoes/{feature_name}/design_{output_suffix}.md` (para execução paralela)
+- ✅ `.senescal/projeto/especificacoes/{feature_name}/design.md`
+- ✅ `.senescal/projeto/especificacoes/{feature_name}/design_{output_suffix}.md` (para execução paralela)
 
 **Arquivos Auxiliares** (criar em subpastas):
 
-- ❌ RUIM: `.prismanage/projeto/especificacoes/{feature}/COMPATIBILITY-MATRIX.md` (MAIÚSCULAS, raiz)
-- ✅ BOM: `.prismanage/projeto/especificacoes/{feature}/artifacts/compatibility-matrix.md` (kebab-case, subpasta)
+- ❌ RUIM: `.senescal/projeto/especificacoes/{feature}/COMPATIBILITY-MATRIX.md` (MAIÚSCULAS, raiz)
+- ✅ BOM: `.senescal/projeto/especificacoes/{feature}/artifacts/compatibility-matrix.md` (kebab-case, subpasta)
 
 **Localização por Tipo de Arquivo**:
 | Tipo de Arquivo | Localização | Exemplos |
 |-----------|----------|----------|
-| Docs de design | `.prismanage/projeto/especificacoes/{feature}/` | `design.md`, `design_v1.md` |
-| Relatórios técnicos | `.prismanage/projeto/especificacoes/{feature}/reports/` | `compatibility-report.md`, `performance-analysis.md` |
-| Decisões arquiteturais | `.prismanage/projeto/especificacoes/{feature}/decisions/` | `adr-002-database-choice.md` |
-| Artefatos de design | `.prismanage/projeto/especificacoes/{feature}/artifacts/` | `system-architecture-diagram.mmd`, `api-specs.json` |
+| Docs de design | `.senescal/projeto/especificacoes/{feature}/` | `design.md`, `design_v1.md` |
+| Relatórios técnicos | `.senescal/projeto/especificacoes/{feature}/reports/` | `compatibility-report.md`, `performance-analysis.md` |
+| Decisões arquiteturais | `.senescal/projeto/especificacoes/{feature}/decisions/` | `adr-002-database-choice.md` |
+| Artefatos de design | `.senescal/projeto/especificacoes/{feature}/artifacts/` | `system-architecture-diagram.mmd`, `api-specs.json` |
 
 **Naming Format**: Always kebab-case (lowercase with hyphens)
 
@@ -611,10 +611,10 @@ Before presenting design.md to user, verify:
 
 ### Padrões de Arquitetura
 
-- [ ] Ler `.prismanage/projeto/padroes/architecture-patterns.md`?
+- [ ] Ler `.senescal/projeto/padroes/architecture-patterns.md`?
 - [ ] Seguir padrões existentes quando aplicável?
 - [ ] Novos padrões propostos documentados?
-- [ ] Referenciado `.prismanage/projeto/arquitetura/tech-stack.md`?
+- [ ] Referenciado `.senescal/projeto/arquitetura/tech-stack.md`?
 
 ### Migration Impact (if applicable)
 

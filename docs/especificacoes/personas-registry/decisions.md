@@ -68,7 +68,7 @@ tags: [spec, decisions]
   model, ...}` — viola o invariante split-núcleo↔config de f1; (b) sub-blocos
   `agents.roles[role].{spec, persona}` — aninhamento desnecessário, quebra compat com
   `agents.personas` hoje.
-- **Impacto:** AP-011, AP-012; `.prismanage/config.json` schema.
+- **Impacto:** AP-011, AP-012; `.senescal/config.json` schema.
 
 ## D-02 — Unificar 3 registries em 1 + projeções vs manter 3 com override
 - **Data:** 2026-07-17
@@ -104,7 +104,7 @@ tags: [spec, decisions]
 - **Contexto / porquê:** o pacote `packages/cli` hoje tem **zero** deps de validação
   (`zod`/`ajv`/`joi` ausentes em `package.json`). O schema cobre **2 tipos** com **~10
   campos** cada — o peso de uma dependência (zod ~50kb min+gzip, API ampla) não se paga
-  aqui. Adicionar dep também incha o `@prismanage/cli` publicado (instalado globalmente).
+  aqui. Adicionar dep também incha o `@senescal/cli` publicado (instalado globalmente).
   O hand-rolled é determinístico, fica em `lib/` (camada 0), e mantém o ethos "deps mínimas"
   visível em `roster.mjs`/`personas.mjs` (sem imports externos). JSON-schema foi considerado
   mas exigiria `ajv` (peso similar ao zod) para ganho zero neste domínio pequeno.

@@ -30,7 +30,7 @@ const repoRoot = paths.root;
 - `agent/sync/start.mjs:196` — bug ativo
 - `github/sync/start.mjs:103` — PROTEGIDO por `resolveStartMode()` + `isMain` (só chama provision quando cwd = main). Mas a proteção é implícita; se alguém remover `isMain`, o bug volta.
 
-**Conflito semântico com PR #338**: o PR #338 mudou `paths.root` de "repo raiz" para "worktree atual" para resolver contaminação da env var `PRISMANAGE_ROOT`. O fix deste issue é **ortogonal** — troca no provision apenas, não reverte o PR #338. Commit message precisa documentar isso explicitamente.
+**Conflito semântico com PR #338**: o PR #338 mudou `paths.root` de "repo raiz" para "worktree atual" para resolver contaminação da env var `SENESCAL_ROOT`. O fix deste issue é **ortogonal** — troca no provision apenas, não reverte o PR #338. Commit message precisa documentar isso explicitamente.
 
 ## Especificação
 

@@ -1,7 +1,7 @@
 /**
  * github/sync/close.mjs — Fecha uma issue com motivo, sem gh cru
  *
- * Comando: prismanage github sync close <#issue> --reason <not-planned|completed> [--comment "<texto>"]
+ * Comando: senescal github sync close <#issue> --reason <not-planned|completed> [--comment "<texto>"]
  *
  * Fecha a issue via `gh issue close --reason` e limpa qualquer label
  * `pipeline:*` órfã remanescente (estado terminal = state CLOSED da própria
@@ -10,14 +10,14 @@
  * de forma estruturada em vez de um comentário solto.
  *
  * (falha no-close-issue-command, app-layer/f2 — antes disso o único caminho
- * era `gh issue close` cru, sem equivalente prismanage.)
+ * era `gh issue close` cru, sem equivalente senescal.)
  */
 
 import { requireAuth, requireIssueArg, requireOpenIssue, fail, succeed } from '../lib/plugin-kit.mjs';
 import { appendJournalEntry, renderActor, clearPipelineState } from '../lib/github.mjs';
 import { ghCli } from '../lib/sh.mjs';
 
-/** Motivos aceitos pelo `gh issue close --reason` (flag do prismanage → valor do gh). */
+/** Motivos aceitos pelo `gh issue close --reason` (flag do senescal → valor do gh). */
 export const REASON_MAP = { 'not-planned': 'not planned', completed: 'completed' };
 
 /**
@@ -47,8 +47,8 @@ export default {
   when: ['manual'],
   supports_dry_run: true,
   usage: [
-    'prismanage github sync close 63 --reason not-planned --comment "achado redundante, sem PR"',
-    'prismanage github sync close 238 --reason completed',
+    'senescal github sync close 63 --reason not-planned --comment "achado redundante, sem PR"',
+    'senescal github sync close 238 --reason completed',
   ],
 
   async run(ctx) {

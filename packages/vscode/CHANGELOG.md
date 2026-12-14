@@ -4,15 +4,15 @@
 
 ### Breaking Changes
 
-- **`.prisma/` directory renamed to `.prismanage/`**: Update all references in your workspace from `.prisma/` to `.prismanage/`. This is a breaking change — existing workspaces must rename their `.prisma/` folder to `.prismanage/`.
+- **`.prisma/` directory renamed to `.senescal/`**: Update all references in your workspace from `.prisma/` to `.senescal/`. This is a breaking change — existing workspaces must rename their `.prisma/` folder to `.senescal/`.
 
 ### Changed
 
-- Rebrand: "Prisma for Claude Code" → "Prismanage"
-- Repository URL updated to `github.com/matheusmaiberg/prismanage.ai`
+- Rebrand: "Prisma for Claude Code" → "Senescal"
+- Repository URL updated to `github.com/matheusmaiberg/senescal`
 - Publisher identity consolidated to `matheusmaiberg` (removes legacy `heisebaiyun` and `prisma-for-cc` references)
-- Agent name: `prisma` → `prismanage`; command `/prisma:iniciar` → `/prismanage:iniciar`
-- Extension ID `matheusmaiberg.prismanage` remains unchanged for Marketplace continuity
+- Agent name: `prisma` → `senescal`; command `/prisma:iniciar` → `/senescal:iniciar`
+- Extension ID `matheusmaiberg.senescal` remains unchanged for Marketplace continuity
 
 ---
 

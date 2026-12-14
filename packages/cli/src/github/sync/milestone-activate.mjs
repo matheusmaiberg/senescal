@@ -1,7 +1,7 @@
 /**
  * github/sync/milestone-activate.mjs — Ativa um milestone existente no GitHub
  *
- * Comando: prismanage github sync milestone-activate <query>
+ * Comando: senescal github sync milestone-activate <query>
  *
  * Resolve o milestone por substring do título via resolveMilestone(),
  * seta .milestone-active.json e retorna ok com o milestone ativado.
@@ -56,7 +56,7 @@ export default {
         return {
           ok: false,
           message: err.message,
-          fix_hint: 'Verifique os milestones disponíveis: prismanage github check milestones',
+          fix_hint: 'Verifique os milestones disponíveis: senescal github check milestones',
         };
       }
     } else {
@@ -67,14 +67,14 @@ export default {
         return {
           ok: false,
           message: 'Nenhum milestone aberto no GitHub',
-          fix_hint: 'Crie um milestone: prismanage github sync milestone <nome>',
+          fix_hint: 'Crie um milestone: senescal github sync milestone <nome>',
         };
       }
       if (open.length > 1) {
         return {
           ok: false,
           message: `Múltiplos milestones abertos: ${open.map(m => `#${m.number} ${m.title}`).join(', ')}`,
-          fix_hint: 'Especifique qual ativar: prismanage github sync milestone-activate <substring>',
+          fix_hint: 'Especifique qual ativar: senescal github sync milestone-activate <substring>',
         };
       }
       milestone = open[0];

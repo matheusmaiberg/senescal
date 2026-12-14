@@ -23,7 +23,7 @@ const SUBS = {
   REPO: 'acme/rocket',
   OWNER: 'acme',
   REPO_NAME: 'rocket',
-  PRISMANAGE_VERSION: '9.9.9',
+  SENESCAL_VERSION: '9.9.9',
 };
 
 test.beforeEach(() => _clearCache());
@@ -41,7 +41,7 @@ test('renderPersonas: grava concretas em outputDir, NÃO grava bases', async () 
     assert.ok(result.created.includes('spec-planner'));
     assert.ok(result.created.includes('analista'));
     assert.ok(result.created.includes('test-author'));
-    assert.ok(result.created.includes('prismanage-orchestrator'));
+    assert.ok(result.created.includes('senescal-orchestrator'));
     assert.equal(result.errors.length, 0);
 
     // Bases NÃO são gravadas
@@ -50,7 +50,7 @@ test('renderPersonas: grava concretas em outputDir, NÃO grava bases', async () 
   } finally { fsSync.rmSync(outDir, { recursive: true, force: true }); }
 });
 
-test('renderPersonas: output tem tokens substituídos (REPO, PRISMANAGE_VERSION)', async () => {
+test('renderPersonas: output tem tokens substituídos (REPO, SENESCAL_VERSION)', async () => {
   const outDir = tmpDir('renderer-tokens-');
   try {
     await renderPersonas({
@@ -63,7 +63,7 @@ test('renderPersonas: output tem tokens substituídos (REPO, PRISMANAGE_VERSION)
       'utf8',
     );
     assert.ok(!content.includes('{{REPO}}'), 'token {{REPO}} não deveria aparecer');
-    assert.ok(!content.includes('{{PRISMANAGE_VERSION}}'), 'token {{PRISMANAGE_VERSION}} não deveria aparecer');
+    assert.ok(!content.includes('{{SENESCAL_VERSION}}'), 'token {{SENESCAL_VERSION}} não deveria aparecer');
     assert.match(content, /acme\/rocket/);
     assert.match(content, /9\.9\.9/);
   } finally { fsSync.rmSync(outDir, { recursive: true, force: true }); }

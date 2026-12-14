@@ -55,14 +55,14 @@ O repo **já pratica** Ports & Adapters — em estilo funcional, não em classe.
 
 ## 3. Ordem de execução — por FOLHA, não pela raiz
 
-O erro mais caro da proposta original era começar pelo router (`bin/prismanage.mjs` + `_engine/`): big-bang no ponto de maior blast radius, num repo com agentes em worktrees paralelas. Aqui a raiz é **a última coisa**, se é que se toca nela.
+O erro mais caro da proposta original era começar pelo router (`bin/senescal.mjs` + `_engine/`): big-bang no ponto de maior blast radius, num repo com agentes em worktrees paralelas. Aqui a raiz é **a última coisa**, se é que se toca nela.
 
 | Passo | Alvo | Ação | Rede de segurança |
 |---|---|---|---|
 | 1 | `src/agent/lib/worktree.mjs` (26 shell + 10 disco) | Extrair `ShellPort` / `GitPort` (typedef + assert); worktree passa a **receber** o adapter. | Já tem integração `sync-start-worktree.test.mjs`. Maior ganho, risco isolado. |
 | 2 | `src/github/lib/github.mjs` (723, facade sem port) | Definir `github.port` (typedef) e o facade implementá-lo; os 9 consumidores dependem do **contrato**. `queries.mjs` **fica como está** (dado puro). | Novo teste unitário mockando o port (usa o 1 mock existente como molde). |
 | 3 | `src/github/make/issues-from-spec.mjs` (trinca) | Separar leitura de spec (disco) / criação de issue (rede) / git (shell) atrás dos ports dos passos 1–2. | Reaproveita os ports já criados. |
-| 4 | `_engine/` + `bin/prismanage.mjs` | **Só se** os passos 1–3 provarem ganho. E ainda assim **preservando** o file-system routing — sem factory de DI central. | — |
+| 4 | `_engine/` + `bin/senescal.mjs` | **Só se** os passos 1–3 provarem ganho. E ainda assim **preservando** o file-system routing — sem factory de DI central. | — |
 
 **Regra de strangler seguro:** nunca deixar dois arquivos resolvendo para o **mesmo path de rota** ao mesmo tempo (o auto-discovery colide). Migração de um comando = mover o comportamento para o adapter e **apagar o legado no mesmo PR**, não "na última etapa".
 
@@ -90,7 +90,7 @@ O erro mais caro da proposta original era começar pelo router (`bin/prismanage.
 
 **Verificação (não só testes):**
 - `node --test` verde (rodar como `cd packages/cli && node --test` — o literal do bloco de gates quebra no Windows).
-- Exercício real do fluxo: `prismanage agent sync start issue-N` cria/remove worktree igual a antes.
+- Exercício real do fluxo: `senescal agent sync start issue-N` cria/remove worktree igual a antes.
 - Diff não introduz `class` nova nem mexe em `_engine/`.
 
 Este PR prova o padrão num caso, no dialeto do repo, com risco isolado — e habilita os passos 2–3 sem comprometer a arquitetura inteira de antemão.

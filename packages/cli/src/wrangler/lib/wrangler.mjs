@@ -97,7 +97,7 @@ export function detectLocalSession() {
       hasSession: true,
       path: existsSync(cachePath) ? cachePath : tokenPath,
       source: 'file',
-      note: 'Sessão wrangler ativa no perfil local (cache.json/token). prismanage reutiliza essa sessão; não copiamos cookies.',
+      note: 'Sessão wrangler ativa no perfil local (cache.json/token). senescal reutiliza essa sessão; não copiamos cookies.',
     };
   }
 

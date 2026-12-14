@@ -42,7 +42,7 @@ export function agentConfig(ctx) {
 
 /** Valida o nome do agente. Retorna mensagem de erro, ou null se válido. */
 export function validateName(name) {
-  if (!name) return 'Informe o nome do agente. Ex.: prismanage agent sync start dashboard';
+  if (!name) return 'Informe o nome do agente. Ex.: senescal agent sync start dashboard';
   if (name === INTEGRATION_NAME) return `Nome reservado: "${INTEGRATION_NAME}".`;
   if (!NAME_RE.test(name)) {
     return 'Nome inválido. Use só letras minúsculas, números e hífen (ex.: dashboard, login-fix).';
@@ -346,13 +346,13 @@ export function requireDetachedMain(ctx, { force = false } = {}) {
   let fixHint;
   if (!detached) {
     message = `Working dir principal está na branch "${branch}". Agentes devem trabalhar detached no topo de ${intb}.`;
-    fixHint = `Rode "prismanage agent sync detach" para colocar o diretório principal em detached HEAD no topo de ${intb}, ou use uma worktree isolada.`;
+    fixHint = `Rode "senescal agent sync detach" para colocar o diretório principal em detached HEAD no topo de ${intb}, ou use uma worktree isolada.`;
   } else if (!intSha) {
     message = `Working dir principal está detached, mas a branch de integração "${intb}" não existe localmente.`;
     fixHint = `Atualize os refs: git fetch origin ${intb}:${intb}.`;
   } else {
     message = `Working dir principal está detached, mas não no topo de ${intb} (${intSha.slice(0, 8)}).`;
-    fixHint = `Rode "prismanage agent sync detach" para re-posicionar o diretório principal no topo de ${intb}.`;
+    fixHint = `Rode "senescal agent sync detach" para re-posicionar o diretório principal no topo de ${intb}.`;
   }
 
   return { ok: false, message, fix_hint: fixHint };
@@ -422,10 +422,10 @@ export function listAgents(ctx) {
 
 /**
  * Fonte ÚNICA de descoberta de sessões para o RADAR (decisão D-01): une os
- * agentes prismanage (`listAgents`, branch `agent/*`) com as sessões do Claude
+ * agentes senescal (`listAgents`, branch `agent/*`) com as sessões do Claude
  * Code (worktrees git reais sob `<principal>/.claude/worktrees/`, qualquer
  * branch). Cada entrada carrega:
- *   - `source`: 'prismanage' | 'claude-code'
+ *   - `source`: 'senescal' | 'claude-code'
  *   - `id`: identificador único por source — `agent/<nome>` | `claude/<nome>`
  *     (evita fundir um agente `x` com uma sessão claude `x`)
  * mais os campos que `agentFiles`/`detectOverlaps` consomem (`name`, `branch`,
@@ -444,9 +444,9 @@ export function listSessions(ctx) {
   const cfg = agentConfig(ctx);
   const sessions = [];
 
-  // (a) Agentes prismanage — contrato de listAgents intacto, só estampado.
+  // (a) Agentes senescal — contrato de listAgents intacto, só estampado.
   for (const a of listAgents(ctx)) {
-    sessions.push({ ...a, source: 'prismanage', id: `${cfg.branchPrefix}${a.name}` });
+    sessions.push({ ...a, source: 'senescal', id: `${cfg.branchPrefix}${a.name}` });
   }
 
   // (b) Sessões do Claude Code — worktrees git reais sob a .claude/worktrees/ da
@@ -549,7 +549,7 @@ export function agentFiles(ctx, agent) {
 /**
  * Cruza os arquivos de todas as sessões e devolve os tocados por 2+ sessões.
  * Chaveia por `id` (único por source: agent/<n> | claude/<n>) para não fundir
- * um agente prismanage `x` com uma sessão claude `x`. O rótulo exibido é o
+ * um agente senescal `x` com uma sessão claude `x`. O rótulo exibido é o
  * `name`, MAS quando duas sessões compartilham o mesmo nome (agent/x + claude/x)
  * o rótulo cai no `id` qualificado — senão a saída seria `['x','x']` e mataria a
  * desambiguação que o `id` existe pra dar.

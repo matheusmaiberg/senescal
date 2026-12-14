@@ -1,7 +1,7 @@
 /**
  * agent/phase/validate.mjs — Fase 4: validar gates pré-implementação.
  *
- * Comando: prismanage agent phase validate
+ * Comando: senescal agent phase validate
  *
  * Valida gates pré-implementação (playbook, gates da issue).
  * Avança a fase de create → validate.
@@ -24,7 +24,7 @@ export default {
         ok: false,
         message: `Fase atual (${currentPhase}) não é create nem validate`,
         details: [
-          'Use `prismanage agent phase current` para verificar',
+          'Use `senescal agent phase current` para verificar',
           'O validate só pode ser executado após create',
         ],
         fix_hint: 'Complete a fase create antes de validar',
@@ -41,8 +41,8 @@ export default {
         message: 'Nenhuma issue vinculada à sessão',
         details: [
           'Crie uma issue primeiro:',
-          '  prismanage github make issue --title "..." --body-file ...',
-          'Depois vincule à sessão com: prismanage github sync start <N>',
+          '  senescal github make issue --title "..." --body-file ...',
+          'Depois vincule à sessão com: senescal github sync start <N>',
         ],
         fix_hint: 'Complete a fase create (criar issue) antes de validar gates',
       };
@@ -54,13 +54,13 @@ export default {
         ok: false,
         message: `issueId inválido: ${issueId}`,
         details: ['Esperado: número inteiro', `Recebido: ${typeof issueId} = ${JSON.stringify(issueId)}`],
-        fix_hint: 'Corrompido registry? Delete .prismanage/registry/sessions.json e recomece',
+        fix_hint: 'Corrompido registry? Delete .senescal/registry/sessions.json e recomece',
       };
     }
 
     let playbookOutput;
     try {
-      playbookOutput = execSync(`prismanage github check playbook ${issueId}`, {
+      playbookOutput = execSync(`senescal github check playbook ${issueId}`, {
         encoding: 'utf-8',
         stdio: ['pipe', 'pipe', 'pipe'],
       });
@@ -85,7 +85,7 @@ export default {
         ok: false,
         message: `Falha ao validar playbook da issue #${issueId}`,
         details: [errorMsg],
-        fix_hint: 'Verifique se o comando funciona manualmente: prismanage github check playbook ' + issueId,
+        fix_hint: 'Verifique se o comando funciona manualmente: senescal github check playbook ' + issueId,
       };
     }
 

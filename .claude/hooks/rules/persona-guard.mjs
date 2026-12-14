@@ -3,7 +3,7 @@
  *
  * BLOQUEIA comandos sensíveis (sync done, agent sync finish/merge, gh pr merge)
  * quando a persona da sessão ≠ 'orquestrador'. Resolve a persona via registry
- * local (.prismanage/sessions.json), sem rede.
+ * local (.senescal/sessions.json), sem rede.
  *
  * Fail-open: sem session_id, sem registry, ou persona desconhecida → permite
  * (session-guard já avisou "desconhecido" no início).
@@ -15,24 +15,24 @@
  * PARA AGENTES — COMO SE PORTAR:
  * ═══════════════════════════════════════════════════════════════════════════
  *
- * ⚠️ Este hook bloqueia APENAS 3 comandos `prismanage` sensíveis (se persona ≠ orquestrador):
- *    - prismanage github sync done
- *    - prismanage agent sync finish
- *    - prismanage agent sync merge
+ * ⚠️ Este hook bloqueia APENAS 3 comandos `senescal` sensíveis (se persona ≠ orquestrador):
+ *    - senescal github sync done
+ *    - senescal agent sync finish
+ *    - senescal agent sync merge
  *
- * ✅ Todos os OUTROS comandos `prismanage` passam livremente por este hook:
- *    - prismanage github sync push
- *    - prismanage github sync pr
- *    - prismanage github sync start
- *    - prismanage github sync state
- *    - prismanage github check context / queue / playbook / etc.
- *    - prismanage github make issue
- *    - prismanage agent sync start
- *    - prismanage list
- *    - E todos os outros comandos prismanage não listados acima
+ * ✅ Todos os OUTROS comandos `senescal` passam livremente por este hook:
+ *    - senescal github sync push
+ *    - senescal github sync pr
+ *    - senescal github sync start
+ *    - senescal github sync state
+ *    - senescal github check context / queue / playbook / etc.
+ *    - senescal github make issue
+ *    - senescal agent sync start
+ *    - senescal list
+ *    - E todos os outros comandos senescal não listados acima
  *
  * 💡 Se você recebeu deny deste hook:
- *    - Registre-se como orquestrador: `prismanage agent check persona orquestrador`
+ *    - Registre-se como orquestrador: `senescal agent check persona orquestrador`
  *    - Ou peça ao orquestrador (humano ou agente principal) para executar o comando
  *    - Se você é um subagente (implementor, pr-reviewer): NÃO execute sync done —
  *      devolva o resultado ao orquestrador e deixe ele fazer o merge
@@ -71,7 +71,7 @@ export function execute(input) {
   if (!persona || persona === hit.requiredPersona) return null;
 
   return deny(
-    `prismanage: ação '${hit.command}' só para persona '${hit.requiredPersona}'. ` +
+    `senescal: ação '${hit.command}' só para persona '${hit.requiredPersona}'. ` +
     `Sua persona: '${persona}'. (spec agent-comms AC-024) ` +
     `Peça ao orquestrador para executar, ou troque a persona da sessão.`
   );

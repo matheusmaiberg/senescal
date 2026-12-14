@@ -64,7 +64,7 @@ export function applyBranchProtection(owner, name, branch = PROTECTED_BRANCH, { 
     allow_force_pushes: false,
     allow_deletions: false,
   };
-  const tmpFile = join(tmpdir(), 'prismanage-bp.json');
+  const tmpFile = join(tmpdir(), 'senescal-bp.json');
   try {
     writeFileSync(tmpFile, JSON.stringify(payload));
     ghCli([

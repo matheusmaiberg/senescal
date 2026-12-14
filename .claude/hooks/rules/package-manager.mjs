@@ -14,7 +14,7 @@
  * PARA AGENTES — COMO SE PORTAR:
  * ═══════════════════════════════════════════════════════════════════════════
  *
- * ✅ Comandos `prismanage` NÃO são bloqueados por este hook — passam livremente.
+ * ✅ Comandos `senescal` NÃO são bloqueados por este hook — passam livremente.
  *
  * ❌ Este hook bloqueia APENAS npm/yarn/bun/npx:
  *    - npm install / npm i / npm ci
@@ -22,9 +22,9 @@
  *    - yarn / bun / npx (sem exceções)
  *
  * ✅ Exemplos PERMITIDOS (passam por este hook sem bloqueio):
- *    - prismanage github sync push / sync pr / sync done
- *    - prismanage github check context / queue / etc.
- *    - prismanage list
+ *    - senescal github sync push / sync pr / sync done
+ *    - senescal github check context / queue / etc.
+ *    - senescal list
  *    - pnpm install / pnpm run / pnpm exec / pnpm --filter
  *    - npm i -g <tool> (instalação global, exceção)
  *    - npm view / npm info / npm ping / npm whoami (read-only, exceção)
@@ -107,13 +107,13 @@ export function execute(input, { rule }) {
   return deny(
     '⛔ BLOQUEADO: npm/yarn/bun detectado.\n\n' +
     '✅ REGRA: este repo usa **pnpm**. npm/yarn estão bloqueados para evitar conflitos de lockfile.\n\n' +
-    '✅ IMPORTANTE: comandos `prismanage` NÃO são afetados por este hook — use-os livremente.\n\n' +
+    '✅ IMPORTANTE: comandos `senescal` NÃO são afetados por este hook — use-os livremente.\n\n' +
     '→ Use: ' + hit.use + '\n\n' +
     '## Como se portar:\n' +
     '- Use `pnpm` para tudo (install, run, exec, filter)\n' +
     '- Exceção: `npm i -g` (instalação global) é permitida\n' +
-    '- Comandos `prismanage ...` são SEMPRE permitidos (não são package managers)\n' +
-    '- Na dúvida: `prismanage list` mostra todos os comandos disponíveis\n\n' +
+    '- Comandos `senescal ...` são SEMPRE permitidos (não são package managers)\n' +
+    '- Na dúvida: `senescal list` mostra todos os comandos disponíveis\n\n' +
     '(Exceções liberadas: install -g de ferramenta, publish, npm view. Para ajustar, edite .claude/hooks/config.json → package-manager.)'
   );
 }

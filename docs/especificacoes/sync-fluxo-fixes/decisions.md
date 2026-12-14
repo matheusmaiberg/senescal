@@ -71,5 +71,5 @@ tags: [spec, decisions]
 - **Status:** aceita
 - **Decisão:** a spec NÃO é renomeada nem duplicada: os 6 CASOS shipped em 2026-07-15 ficam registrados como FASE 0 (SHIPPED) no tasks.md, e o novo inventário (TEMAS 1-9 + L1-L7) ocupa as FASES 1-3.
 - **Contexto / porquê:** o scaffold já existia meio-preenchido (prd/tasks com os 6 CASOS; ears/status/decisions/context template). O tema é o mesmo — falhas do fluxo sync — e o mapeamento spec↔milestone é por slug; um slug novo órfão duplicaria a história.
-- **Alternativas rejeitadas:** spec nova `prismanage-flow-integrity` — perderia o vínculo com o histórico e violaria a instrução de preencher esta spec; apagar a FASE 0 — apagaria decisão/entrega real.
+- **Alternativas rejeitadas:** spec nova `senescal-flow-integrity` — perderia o vínculo com o histórico e violaria a instrução de preencher esta spec; apagar a FASE 0 — apagaria decisão/entrega real.
 - **Impacto:** prd/tasks/ears reestruturados; numeração de TG contínua (TG-06+).

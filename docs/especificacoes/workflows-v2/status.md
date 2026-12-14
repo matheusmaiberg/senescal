@@ -21,7 +21,7 @@ tags: [spec, status]
 
 ## TL;DR
 
-Migração dos workflows do prismanage pra arquitetura determinística (lib
+Migração dos workflows do senescal pra arquitetura determinística (lib
 compartilhada + instructions em .md + personas + recipes). **F0-F4-doc
 completas** (10/12 fases). **F5-doc em andamento** — cleanup documentado em
 `arquitetura.md` + `migration-guide.md` criado. **F3, F4, F5 (código)**
@@ -64,5 +64,5 @@ Nenhum bloqueio ativo.
 
 - `cd .claude/workflows && node --test __tests__/` — 5 suítes verdes
 - `tsc --noEmit` — N/A (JS puro)
-- `prismanage docs check conventions` — sem violações
+- `senescal docs check conventions` — sem violações
 - `test -f docs/especificacoes/workflows-v2/migration-guide.md` — arquivo existe

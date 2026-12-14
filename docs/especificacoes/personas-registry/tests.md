@@ -50,7 +50,7 @@ Três eixos de teste:
 ### Equivalência (AP-013, AP-014)
 - Snapshot de `ROSTER` (6 entradas), `ACTORS` (6 entradas), `ROLE_VIEWS` (6 entradas) como
   objetos literais colhidos do código atual → `assert.deepEqual(projection, snapshot)`.
-- `.prismanage/config.json` atual → `agent check roster --json` do pré vs pós (byte-a-byte
+- `.senescal/config.json` atual → `agent check roster --json` do pré vs pós (byte-a-byte
   onde possível; mesmas chaves/valores onde houver non-determinismo de ordenação).
 
 ### Extensibilidade (AP-011, AP-012)
@@ -74,7 +74,7 @@ Três eixos de teste:
 
 ### Fix-hints (AP-019)
 - `setup run claude` com `.claude/agents/foo.md` de cor divergente → fix_hint cita
-  `agents.roles (.prismanage/config.json)`, **não** `lib/roster.mjs`.
+  `agents.roles (.senescal/config.json)`, **não** `lib/roster.mjs`.
 
 ## Comandos
 
@@ -86,7 +86,7 @@ cd packages/cli && node --test
 cd packages/cli && node --test test/roles.test.mjs test/schema.test.mjs
 
 # Gate de specs
-node packages/cli/bin/prismanage.mjs docs check conventions
+node packages/cli/bin/senescal.mjs docs check conventions
 ```
 
 ## Fora de escopo (explícito)

@@ -28,7 +28,7 @@ import { agentConfig, worktreesRoot, mainWorktreePath } from '../lib/worktree.mj
 const IDE_WT_NAME = 'ide';
 
 function markerPathOf(ctx) {
-  return path.join(mainWorktreePath(ctx), '.prismanage', 'ide-worktree.json');
+  return path.join(mainWorktreePath(ctx), '.senescal', 'ide-worktree.json');
 }
 
 function worktreePathOf(ctx) {

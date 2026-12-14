@@ -1,16 +1,16 @@
 [
   "agent:github-implementor",
   "agent:pr-reviewer",
-  "agent:prismanage-orchestrator",
+  "agent:senescal-orchestrator",
   "agent:spec-planner",
-  "command:prismanage",
+  "command:senescal",
   "hook:posttool-clear-hint",
   "hook:pretool-guard",
   "hook:pretool-package-manager",
-  "hook:pretool-prismanage-lock",
+  "hook:pretool-senescal-lock",
   "hook:session-guard",
   "hook:session-rehydrate",
-  "skill:prismanage",
-  "skill:prismanage-guard",
-  "skill:prismanage-orchestrator"
+  "skill:senescal",
+  "skill:senescal-guard",
+  "skill:senescal-orchestrator"
 ]

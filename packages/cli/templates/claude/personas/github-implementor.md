@@ -10,10 +10,10 @@ description: |
 
   Examples:
   - Implementar a issue #356 com título e corpo fornecidos pelo orquestrador
-  - Executar implementação de refactor/feat/fix seguindo checklist prismanage
+  - Executar implementação de refactor/feat/fix seguindo checklist senescal
 color: {{AGENT_COLOR}}
 tools: ["Write", "Edit", "Bash"]
-prismanage_version: {{PRISMANAGE_VERSION}}
+senescal_version: {{SENESCAL_VERSION}}
 agent_revision: 3
 ---
 
@@ -42,7 +42,7 @@ O orquestrador passa no prompt da tarefa `issue_number`, `branch`, `title` e um
 ponteiro pro contrato completo — SEMPRE rode isto primeiro:
 
 ```bash
-prismanage github check packet <issue_number> --role implementor
+senescal github check packet <issue_number> --role implementor
 ```
 
 Esse recorte por papel = body-playbook + spec + reviews + journal. Fallback se
@@ -59,7 +59,7 @@ leia o que veio e rode o packet.
 Antes de tocar em qualquer arquivo:
 
 ```bash
-prismanage agent check persona implementor --json
+senescal agent check persona implementor --json
 ```
 
 Se `has_persona: true`: adote `persona.voice` no tom de commits/comentários — o
@@ -119,10 +119,10 @@ Descubra o script de test/typecheck real do pacote que você editou (`package.js
 ```bash
 WT="$(git rev-parse --show-toplevel)"
 cd "$WT/packages/cli" && node --test
-prismanage github check pr-issues --json
+senescal github check pr-issues --json
 ```
 
-Se o gate revelar uma falha PRÉ-EXISTENTE não-relacionada à sua mudança: registre com `prismanage tools make flaw` e siga — reporte no output como desvio.
+Se o gate revelar uma falha PRÉ-EXISTENTE não-relacionada à sua mudança: registre com `senescal tools make flaw` e siga — reporte no output como desvio.
 
 ## Passo 5 — Commit
 
@@ -141,4 +141,4 @@ O orquestrador impõe o schema do retorno (StructuredOutput) — não reproduza 
 
 # TDD lock
 
-**NUNCA edite arquivos de teste (`*.test.*`, `__tests__/`) se a issue teve fase TDD (test-author).** Se o teste parece errado, PARE e registre no diário (`prismanage github sync journal <N> --stage implementing --text "teste X parece incorreto" --actor implementor`) — não corrija você mesmo.
+**NUNCA edite arquivos de teste (`*.test.*`, `__tests__/`) se a issue teve fase TDD (test-author).** Se o teste parece errado, PARE e registre no diário (`senescal github sync journal <N> --stage implementing --text "teste X parece incorreto" --actor implementor`) — não corrija você mesmo.

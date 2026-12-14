@@ -2,7 +2,7 @@
  * agent/lib/mailbox.mjs — Mailboxes por spoke (modelo hub-and-spoke, D-05).
  *
  * TG-01 (agent-comms/f1, issue #173). Cada spoke (papel/persona) tem um único
- * arquivo de mailbox em `.prismanage/agent-comms/<spoke>-inbox.md` — GITIGNORADO
+ * arquivo de mailbox em `.senescal/agent-comms/<spoke>-inbox.md` — GITIGNORADO
  * (estado ephemeral de coordenação, nunca versionado). O hub (orquestrador)
  * escreve tarefas no mailbox do spoke; o spoke escreve o próprio resultado no
  * MESMO inbox. **Log de append atômico por linha — múltiplos escritores
@@ -44,9 +44,9 @@ export function validateSpokeName(spoke) {
   return null;
 }
 
-/** Diretório raiz de todos os mailboxes: `<worktree-principal>/.prismanage/agent-comms/`. */
+/** Diretório raiz de todos os mailboxes: `<worktree-principal>/.senescal/agent-comms/`. */
 export function mailboxDir(ctx) {
-  return path.join(mainWorktreePath(ctx), '.prismanage', COMMS_DIRNAME);
+  return path.join(mainWorktreePath(ctx), '.senescal', COMMS_DIRNAME);
 }
 
 /** Caminho do mailbox de um spoke específico. Não garante que exista (ver ensureMailbox). */
@@ -56,7 +56,7 @@ export function mailboxPath(ctx, spoke) {
 
 /**
  * Factory (TG-01): garante que o mailbox do spoke exista — cria o diretório
- * `.prismanage/agent-comms/` e o arquivo vazio se ainda não existirem.
+ * `.senescal/agent-comms/` e o arquivo vazio se ainda não existirem.
  * Idempotente: chamar de novo com o arquivo já existente não apaga conteúdo.
  *
  * @param {object} ctx

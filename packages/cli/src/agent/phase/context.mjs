@@ -1,9 +1,9 @@
 /**
  * agent/phase/context.mjs — Fase 2: gathering contexto da sessão.
  *
- * Comando: prismanage agent phase context
+ * Comando: senescal agent phase context
  *
- * Captura o output de `prismanage github check context` e salva no registry.
+ * Captura o output de `senescal github check context` e salva no registry.
  * Avança a fase de discover → context.
  */
 
@@ -24,7 +24,7 @@ export default {
         ok: false,
         message: `Fase atual (${currentPhase}) não é discover nem context`,
         details: [
-          'Use `prismanage agent phase current` para verificar',
+          'Use `senescal agent phase current` para verificar',
           'O context só pode ser executado após discover',
         ],
         fix_hint: 'Complete a fase atual antes de voltar ao context',
@@ -33,16 +33,16 @@ export default {
 
     let contextOutput;
     try {
-      contextOutput = execSync('prismanage github check context', {
+      contextOutput = execSync('senescal github check context', {
         encoding: 'utf-8',
         stdio: ['pipe', 'pipe', 'pipe'],
       });
     } catch (err) {
       return {
         ok: false,
-        message: 'Falha ao executar `prismanage github check context`',
+        message: 'Falha ao executar `senescal github check context`',
         details: [err.stderr || err.message],
-        fix_hint: 'Verifique se o comando funciona manualmente: prismanage github check context',
+        fix_hint: 'Verifique se o comando funciona manualmente: senescal github check context',
       };
     }
 

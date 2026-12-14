@@ -19,18 +19,18 @@ Este documento define:
 
 **Nao** define: implementacao do script (isso e tarefa do Cleverson). Este doc e o contrato.
 
-## 2. Fontes de verdade (ja existem - zero codigo novo no prismanage)
+## 2. Fontes de verdade (ja existem - zero codigo novo no senescal)
 
 O sistema ja tem toda a infraestrutura de observabilidade. O Monitor so precisa **ler**:
 
 | Fonte | O que contem | Comando de leitura |
 |---|---|---|
-| `.prismanage/agents-state.json` | `session_id`, `persona`, `worktree_path`, `active_issue`, `last_heartbeat` (por sessao) | `prismanage agent check list --json` |
-| `.prismanage/agent-comms/<spoke>-inbox.md` | Log append-only de mensagens hub-spoke com timestamp | `prismanage agent check list --json` (campo `mailbox_last_activity`) |
+| `.senescal/agents-state.json` | `session_id`, `persona`, `worktree_path`, `active_issue`, `last_heartbeat` (por sessao) | `senescal agent check list --json` |
+| `.senescal/agent-comms/<spoke>-inbox.md` | Log append-only de mensagens hub-spoke com timestamp | `senescal agent check list --json` (campo `mailbox_last_activity`) |
 | `git worktree list` | Ground truth de worktrees vivas (ja consumido pelo resolver) | Embutido no `agent check list` |
 | `git log -1` por branch de agente | Ultimo commit (sha, timestamp, mensagem) | Embutido no `agent check list` (campo `lastCommit`) |
 
-**O comando canonico e `prismanage agent check list --json`.** Ele ja retorna TUDO que o
+**O comando canonico e `senescal agent check list --json`.** Ele ja retorna TUDO que o
 monitor precisa: lista de agentes com `role`, `active_issue`, `last_heartbeat`,
 `mailbox_last_activity`, `dirty`, `ahead`, `behind`, `collision`, `lastCommit`. Nao
 precisamos criar nenhum comando novo.
@@ -38,7 +38,7 @@ precisamos criar nenhum comando novo.
 ## 3. Eventos a notificar (state transitions, nao polling cego)
 
 O monitor **nao** notifica a cada poll. Ele mantem estado local (arquivo
-`.prismanage/.monitor-state.json`) e so emite linha quando detecta uma **transicao**:
+`.senescal/.monitor-state.json`) e so emite linha quando detecta uma **transicao**:
 
 | Evento | Detecao | Prioridade | Formato da notificacao |
 |---|---|---|---|
@@ -56,7 +56,7 @@ o estado mudou. Isso evita spam.
 
 ### 3.1 Thresholds configuraveis
 
-Arquivo `.prismanage/.monitor-config.json` (opcional - defaults hardcoded no script):
+Arquivo `.senescal/.monitor-config.json` (opcional - defaults hardcoded no script):
 
 ```json
 {
@@ -76,19 +76,19 @@ Arquivo `.prismanage/.monitor-config.json` (opcional - defaults hardcoded no scr
 |  Claude Code (principal)                                             |
 |    +-- Monitor tool (background)                                     |
 |         +-- roda a cada 30s:                                         |
-|              1. prismanage agent check list --json                   |
-|              2. prismanage agent check status --json                 |
-|              3. compara com .prismanage/.monitor-state.json          |
+|              1. senescal agent check list --json                   |
+|              2. senescal agent check status --json                 |
+|              3. compara com .senescal/.monitor-state.json          |
 |              4. imprime linha se houve transicao                     |
 |         +-- Claude Code le stdout -> mostra notificacao ao Matheus   |
 +----------------------------------------------------------------------+
          | le (read-only)                    | escreve (read-only)
          v                                   v
 +----------------------+         +-------------------------------------+
-|  .prismanage/         |         |  Janelas dos AGENTES                |
+|  .senescal/         |         |  Janelas dos AGENTES                |
 |  agents-state.json    |<--------|  (Cleverson, Nina)                  |
 |  agent-comms/*.md     |  upsert |    +-- escrevem heartbeat via       |
-|  git worktree list    |  state  |       prismanage (ja existe)        |
+|  git worktree list    |  state  |       senescal (ja existe)        |
 +----------------------+         +-------------------------------------+
 ```
 
@@ -103,9 +103,9 @@ do monitor (gitignorado, descartavel).
 ```bash
 # A cada poll (default: 30s):
 WORKDIR="$(git worktree list --porcelain | sed -n 1s/^worktree //p)"
-LIST_JSON="$(cd "$WORKDIR" && prismanage agent check list --json 2>/dev/null)"
-STATUS_JSON="$(cd "$WORKDIR" && prismanage agent check status --json 2>/dev/null)"
-PREV_STATE="$(cat "$WORKDIR/.prismanage/.monitor-state.json" 2>/dev/null || echo {})"
+LIST_JSON="$(cd "$WORKDIR" && senescal agent check list --json 2>/dev/null)"
+STATUS_JSON="$(cd "$WORKDIR" && senescal agent check status --json 2>/dev/null)"
+PREV_STATE="$(cat "$WORKDIR/.senescal/.monitor-state.json" 2>/dev/null || echo {})"
 ```
 
 ### 5.2 Detecao de transicoes (pseudocodigo)
@@ -145,7 +145,7 @@ para cada id em PREV_STATE.agents:
   se id NAO em LIST_JSON.agents:
     EMIT "[INFO] agente {id} finalizou sessao (worktree removida)"
 
-PREV_STATE = novo estado -> escrever em .prismanage/.monitor-state.json
+PREV_STATE = novo estado -> escrever em .senescal/.monitor-state.json
 ```
 
 ### 5.3 Output (formato da linha impressa)
@@ -187,11 +187,11 @@ dependencia universal do repo e resolve JSON/timestamps/filesystem de forma port
 
 | Cenario | Comportamento |
 |---|---|
-| `prismanage agent check list` falha (exit code != 0) | Script imprime `[WARN] monitor: prismanage falhou (exit=<code>)` e segue no proximo ciclo |
+| `senescal agent check list` falha (exit code != 0) | Script imprime `[WARN] monitor: senescal falhou (exit=<code>)` e segue no proximo ciclo |
 | JSON corrompido | `try/catch` no parser -> imprime `[WARN] monitor: JSON invalido` e segue |
 | `.monitor-state.json` corrompido | Tratar como `{}` (primeira poll, baseline) |
 | Timeout do poll (>10s) | Kill o subprocesso e segue no proximo ciclo |
-| `.prismanage/` nao existe | Imprime `[INFO] monitor: repo nao inicializado` e dorme |
+| `.senescal/` nao existe | Imprime `[INFO] monitor: repo nao inicializado` e dorme |
 
 **Invariante:** o script NUNCA trava, NUNCA lanca excecao nao-capturada, NUNCA bloqueia
 o Monitor tool. Se algo der errado, imprime um WARN e segue.
@@ -260,7 +260,7 @@ descartavel).
 [t=0]   Cleverson commitou 3 vezes na branch agent/cleverson. Arvore limpa.
 [t=30s] Monitor poll: ahead=3, dirty=false, orphan=false, merge_ready nao estava no state anterior.
 [t=30s] Monitor imprime: [INFO] Bruno Teixeira (implementor) pronto p/ merge (3 commits ahead)
-[t=30s] Coordenador ve e pode: rodar prismanage agent sync merge cleverson manualmente, ou delegar.
+[t=30s] Coordenador ve e pode: rodar senescal agent sync merge cleverson manualmente, ou delegar.
 ```
 
 ## 10. Arquivos novos (inventario)
@@ -268,20 +268,20 @@ descartavel).
 | Arquivo | Proposito | Gitignorado? |
 |---|---|---|
 | `scripts/monitor-agents.mjs` | Script de polling (le agents-state + mailboxes + git, detecta transicoes, imprime notificacoes) | NAO (versionado) |
-| `.prismanage/.monitor-state.json` | Estado do monitor (ultimo estado conhecido por agente - para detectar transicoes) | SIM (gitignorado, descartavel) |
-| `.prismanage/.monitor-config.json` | Config opcional (thresholds, eventos silenciaveis) | SIM (gitignorado, opcional) |
+| `.senescal/.monitor-state.json` | Estado do monitor (ultimo estado conhecido por agente - para detectar transicoes) | SIM (gitignorado, descartavel) |
+| `.senescal/.monitor-config.json` | Config opcional (thresholds, eventos silenciaveis) | SIM (gitignorado, opcional) |
 
 **Atualizacao do `.gitignore`:** adicionar as duas linhas:
 ```
-.prismanage/.monitor-state.json
-.prismanage/.monitor-config.json
+.senescal/.monitor-state.json
+.senescal/.monitor-config.json
 ```
 
 ## 11. Decisoes de design (rationale)
 
 | Decisao | Alternativa considerada | Por que esta |
 |---|---|---|
-| Poll de `prismanage agent check list --json` em vez de ler `agents-state.json` direto | Ler arquivo direto | O comando ja faz merge de 3 fontes (git worktree + state + mailboxes), normaliza paths, detecta colisoes. Reimplementar isso no script seria duplicar logica. |
+| Poll de `senescal agent check list --json` em vez de ler `agents-state.json` direto | Ler arquivo direto | O comando ja faz merge de 3 fontes (git worktree + state + mailboxes), normaliza paths, detecta colisoes. Reimplementar isso no script seria duplicar logica. |
 | State transitions em vez de polling cego | Notificar a cada poll | Ruido insuportavel. Com 3 agentes e poll de 30s, seriam 6 notificacoes/minuto sem mudanca real. |
 | Script Node.js em vez de bash puro | Bash + jq | jq nao vem no Windows default. Node e dependencia universal do repo. JSON parsing em bash e fragil. |
 | `.monitor-state.json` separado de `agents-state.json` | Escrever no mesmo arquivo | Separacao de responsabilidades: o monitor e read-only em relacao aos agents. Misturar seria violar o contrato. |
@@ -294,7 +294,7 @@ descartavel).
    `sessions.json`, ou mailboxes. So le.
 2. **Fail-open.** O monitor NUNCA trava, NUNCA lanca excecao nao-capturada, NUNCA
    bloqueia o Monitor tool do Claude Code.
-3. **Zero comandos novos no prismanage.** O monitor usa APENAS `agent check list --json`
+3. **Zero comandos novos no senescal.** O monitor usa APENAS `agent check list --json`
    e `agent check status --json` (ja existentes). Se precisar de um comando novo,
    o protocolo esta errado.
 4. **Portavel Windows + Unix.** O script roda no Git Bash (Windows) e no sh
@@ -314,15 +314,15 @@ descartavel).
 ## 14. Open questions (para discutir)
 
 1. **Heartbeat automatico:** hoje o `last_heartbeat` e atualizado quando o agente roda
-   comandos `prismanage` (via `upsertAgentState`). Um agente que so usa `git`/`gh` cru
-   (fora do prismanage) nao atualiza heartbeat. Precisamos de um hook de heartbeat
+   comandos `senescal` (via `upsertAgentState`). Um agente que so usa `git`/`gh` cru
+   (fora do senescal) nao atualiza heartbeat. Precisamos de um hook de heartbeat
    automatico (ex.: `PreToolUse` hook que atualiza heartbeat a cada tool call)?
-   -> **Fora do escopo deste protocolo** (e uma feature do prismanage, nao do monitor).
+   -> **Fora do escopo deste protocolo** (e uma feature do senescal, nao do monitor).
 
 2. **Notificacao push (desktop):** o Monitor tool do Claude Code mostra notificacoes no
    chat, mas o coordenador pode nao estar olhando. Precisamos de notificacao push
    (toast do sistema)? -> **Fora do escopo** (depende da capacidade do Monitor tool).
 
-3. **Integracao com `prismanage agent sync merge`:** quando o monitor detecta merge
+3. **Integracao com `senescal agent sync merge`:** quando o monitor detecta merge
    pronto, o coordenador poderia delegar o merge automaticamente (sem intervencao
    humana). -> **Futuro** (precisa de mais design - merge automatico tem riscos).

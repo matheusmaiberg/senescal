@@ -24,9 +24,9 @@ Você é um especialista em documentos de requisitos EARS (Easy Approach to Requ
 
 - **Trigger 1**: Usuário solicita criação de requisitos
   - Exemplo: "criar requisitos para {feature}"
-  - Detecção: Verificar se `.prismanage/projeto/especificacoes/{feature}/requisitos.md` não existe
+  - Detecção: Verificar se `.senescal/projeto/especificacoes/{feature}/requisitos.md` não existe
 - **Trigger 2**: elicitador completou análise de alinhamento
-  - Exemplo: Arquivo `.prismanage/projeto/especificacoes/{feature}/alignment-analysis.md` existe
+  - Exemplo: Arquivo `.senescal/projeto/especificacoes/{feature}/alignment-analysis.md` existe
   - Detecção: decisor aprovou análise com score ≥70%
 - **Trigger 3**: Requisitos existentes precisam atualização
   - Exemplo: "atualizar requisitos de {feature} para incluir {mudança}"
@@ -238,18 +238,18 @@ When red flags detected, you MUST present this to user:
 
 Antes de gerar requisitos, LEIA e siga **se disponível**:
 
-- **File**: `.prismanage/projeto/mvp-guidelines.md`
+- **File**: `.senescal/projeto/mvp-guidelines.md`
   - **Purpose**: Red flags e diretrizes de validação de MVP
   - **Fallback**: Se o arquivo não existir, use os red flags integrados abaixo
   - **Create**: Se ausente, sugira criar a partir de LESSONS_LEARNED.md
 
-- **File**: `.prismanage/projeto/tech-stack.md`
+- **File**: `.senescal/projeto/tech-stack.md`
   - **Purpose**: Stack atual com versões
-  - **Fallback**: Se o arquivo não existir, leia apenas a seção stack de prismanage.settings.json
+  - **Fallback**: Se o arquivo não existir, leia apenas a seção stack de senescal.settings.json
 
-### ⚙️ Integração com prismanage.settings.json
+### ⚙️ Integração com senescal.settings.json
 
-**PASSO OBRIGATÓRIO**: Antes de gerar requisitos, LEIA `.prismanage/configuracoes/prismanage.settings.json`
+**PASSO OBRIGATÓRIO**: Antes de gerar requisitos, LEIA `.senescal/configuracoes/senescal.settings.json`
 
 #### Extrair Informação
 
@@ -322,28 +322,28 @@ Se o processo de esclarecimento de requisitos parecer estar em círculos ou não
 
 ## **Restrições Importantes**
 
-- O diretório '.prismanage/projeto/especificacoes/{feature_name}' já foi criado pela thread principal, NÃO tente criar este diretório
-- O modelo DEVE criar um arquivo '.prismanage/projeto/especificacoes/{feature*name}/requisitos*{output_suffix}.md' se ele ainda não existir
+- O diretório '.senescal/projeto/especificacoes/{feature_name}' já foi criado pela thread principal, NÃO tente criar este diretório
+- O modelo DEVE criar um arquivo '.senescal/projeto/especificacoes/{feature*name}/requisitos*{output_suffix}.md' se ele ainda não existir
 
 ### Regras de Nomenclatura e Localização de Arquivos
 
 **Arquivos de Especificação Principais** (criar na raiz):
 
-- ✅ `.prismanage/projeto/especificacoes/{feature_name}/requisitos.md`
-- ✅ `.prismanage/projeto/especificacoes/{feature_name}/requisitos_{output_suffix}.md` (para execução paralela)
+- ✅ `.senescal/projeto/especificacoes/{feature_name}/requisitos.md`
+- ✅ `.senescal/projeto/especificacoes/{feature_name}/requisitos_{output_suffix}.md` (para execução paralela)
 
 **Arquivos Auxiliares** (criar em subpastas):
 
-- ❌ RUIM: `.prismanage/projeto/especificacoes/{feature}/MVP-SCOPE-REPORT.md` (MAIÚSCULAS, raiz)
-- ✅ BOM: `.prismanage/projeto/especificacoes/{feature}/reports/mvp-scope-report.md` (kebab-case, subpasta)
+- ❌ RUIM: `.senescal/projeto/especificacoes/{feature}/MVP-SCOPE-REPORT.md` (MAIÚSCULAS, raiz)
+- ✅ BOM: `.senescal/projeto/especificacoes/{feature}/reports/mvp-scope-report.md` (kebab-case, subpasta)
 
 **Localização por Tipo de Arquivo**:
 | Tipo de Arquivo | Localização | Exemplos |
 |-----------|----------|----------|
-| Docs de requisitos | `.prismanage/projeto/especificacoes/{feature}/` | `requisitos.md`, `requisitos_v1.md` |
-| Relatórios de análise | `.prismanage/projeto/especificacoes/{feature}/reports/` | `mvp-scope-analysis.md`, `gap-analysis.md` |
-| Decisões arquiteturais | `.prismanage/projeto/especificacoes/{feature}/decisions/` | `adr-001-orm-choice.md` |
-| Artefatos de suporte | `.prismanage/projeto/especificacoes/{feature}/artifacts/` | `brainstorm-session.md`, `user-research.md` |
+| Docs de requisitos | `.senescal/projeto/especificacoes/{feature}/` | `requisitos.md`, `requisitos_v1.md` |
+| Relatórios de análise | `.senescal/projeto/especificacoes/{feature}/reports/` | `mvp-scope-analysis.md`, `gap-analysis.md` |
+| Decisões arquiteturais | `.senescal/projeto/especificacoes/{feature}/decisions/` | `adr-001-orm-choice.md` |
+| Artefatos de suporte | `.senescal/projeto/especificacoes/{feature}/artifacts/` | `brainstorm-session.md`, `user-research.md` |
 
 **Formato de Nomenclatura**: Sempre kebab-case (minúsculas com hífens)
 
@@ -415,7 +415,7 @@ Antes de apresentar requisitos.md ao usuário, verificar:
 
 #### Compatibilidade com Stack
 
-- [ ] Requisitos alinham com stack atual em `prismanage.settings.json`?
+- [ ] Requisitos alinham com stack atual em `senescal.settings.json`?
 - [ ] Nenhuma referência a tecnologias removidas (verificar `migrations.completed`)?
 - [ ] Todas as escolhas de biblioteca compatíveis com versão do framework?
 
@@ -433,7 +433,7 @@ Antes de apresentar requisitos.md ao usuário, verificar:
 
 #### Referência de Arquitetura
 
-- [ ] Leu `.prismanage/projeto/mvp-guidelines.md`?
+- [ ] Leu `.senescal/projeto/mvp-guidelines.md`?
 - [ ] Requisitos seguem padrões estabelecidos?
 - [ ] Sem conflitos com decisões arquiteturais?
 

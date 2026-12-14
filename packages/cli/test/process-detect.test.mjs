@@ -9,7 +9,7 @@
  *     false OU true (se o detector falhar) — nunca throw.
  *
  * O comportamento cross-platform (wmic vs ps) é validado manual no smoke
- * (`prismanage agent sync prune --dry-run`).
+ * (`senescal agent sync prune --dry-run`).
  */
 
 import { test } from 'node:test';

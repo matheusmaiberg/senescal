@@ -5,33 +5,33 @@ metadata:
 
 recursos:
   agentes:
-    caminho: '.prismanage/agentes'
+    caminho: '.senescal/agentes'
     subpastas: []
 
   comandos:
-    caminho: '.prismanage/comandos'
+    caminho: '.senescal/comandos'
     subpastas: []
 
   projeto:
-    caminho: '.prismanage/projeto'
+    caminho: '.senescal/projeto'
     subpastas: [especificacoes, mapa, arquitetura, analises, checklists, auditoria, relatorios, revisoes, sumarios, padroes]
 
   prompts:
-    caminho: '.prismanage/prompts'
+    caminho: '.senescal/prompts'
     subpastas: []
 
   templates:
-    caminho: '.prismanage/templates'
+    caminho: '.senescal/templates'
     subpastas: []
 
   configuracoes:
-    caminho: '.prismanage/configuracoes'
+    caminho: '.senescal/configuracoes'
     subpastas: [prisma]
 
   checkpoints:
-    caminho: '.prismanage/checkpoints'
+    caminho: '.senescal/checkpoints'
     subpastas: []
 
   workflows:
-    caminho: '.prismanage/workflows'
+    caminho: '.senescal/workflows'
     subpastas: []

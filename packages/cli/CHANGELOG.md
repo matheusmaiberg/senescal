@@ -5,7 +5,7 @@
 ### Features
 
 - **cli**: `github check pre-push` — gate de qualidade local antes do push. Roda em
-  paralelo `pnpm --filter prismanage lint` + `test` + `pnpm --filter vscode exec tsc
+  paralelo `pnpm --filter senescal lint` + `test` + `pnpm --filter vscode exec tsc
   --noEmit`. Fail-closed: se algum check não roda, push não segue. Bypass:
   `SKIP_PRE_PUSH=1 git push` ou `git push --no-verify`. Hook `pre-push.cjs` ajusta
   timeout (20s → 5min) e passa a bloquear quando plugin retornar `ok: false` (antes
@@ -23,7 +23,7 @@
 - **cli**: provisiona node_modules na worktree (agent sync start) — junction/symlink desacoplado (cd8b5ab)
 - **cli**: GC de worktrees — agent sync prune + reconciliacao registro x git x fs no agent check list (07e88e8)
 - **cli**: guarda anti-colisao no workflow implement-milestone-issues (e2fb808)
-- **cli**: versionamento de agents (prismanage_version/agent_revision) + deteccao de staleness (21770c3)
+- **cli**: versionamento de agents (senescal_version/agent_revision) + deteccao de staleness (21770c3)
 - **cli**: --body-file/--depends-on em github make issue + parseDependsOn tolerante a heading (0d4976d)
 - **cli**: templates .claude — Passo 0 (identidade) nos 4 agentes + fase Classify nas workflows (6940ce2)
 - **cli**: diagnóstico de personas — checkPersonaTokens() + setup check personas (aa5a47b)
@@ -42,19 +42,19 @@
 - **cli**: next_command + github-implementor worktree-aware (evita colisao de checkout) (498fc0a)
 - **cli**: branch protection config-driven + --skip-protection no setup run github (4c49e81)
 - **cli**: sync done robusto a detached HEAD apos merge de PR (0ad7723)
-- **hooks**: resolver CJS reconhece .prismanage/config.json (+ config.local, fallback legado) (38f6c0f)
+- **hooks**: resolver CJS reconhece .senescal/config.json (+ config.local, fallback legado) (38f6c0f)
 - **hook**: check-secrets allowlist de host local no matcher de URL (correcao de falso-positivo) (3f3feec)
 
 ### Docs
 
 - **json-to-text-output**: fecha D-01..D-04 (dono) — TG-01 desbloqueada (330b86a)
-- **cli**: skill prismanage.md — isolamento multi-sessao, personas/versao e uso de --body-file/--depends-on (d923be1)
+- **cli**: skill senescal.md — isolamento multi-sessao, personas/versao e uso de --body-file/--depends-on (d923be1)
 - **cli**: documenta o schema agents.personas no template de config (9a1dd09)
 - **spec**: PRD do rip-out global do --json (json-to-text-output) (d5af585)
 
 ### Chores
 
-- provisiona GitHub Project #5 do prismanage.ai (setup run github --skip-protection) (4d502f9)
+- provisiona GitHub Project #5 do senescal (setup run github --skip-protection) (4d502f9)
 - **release**: npm v0.8.0 — sistema de personas GitHub por agente (91dca61)
 
 ### Outros
@@ -92,7 +92,7 @@ nunca contém nomes reais nem credenciais. Backward-compat total: sem
 
 ### Features
 
-- **config**: .prismanage/config.json como layout canônico (#10) (fe52583)
+- **config**: .senescal/config.json como layout canônico (#10) (fe52583)
 - **transport**: fetch nativo com fallback gh e REST paginado por Link header (#8) (86b24b7)
 
 ### Fixes
@@ -113,7 +113,7 @@ nunca contém nomes reais nem credenciais. Backward-compat total: sem
 ### Outros
 
 - Merge feat/issue-9 — hot paths sem spawns: config-first projectId, pr/run/reviews via REST (#9) (675a83c)
-- Merge feat/issue-10 — config em .prismanage/ (base + local overrides), migrate-config, auto-hospedagem, fail-loud (#10) (6891fbd)
+- Merge feat/issue-10 — config em .senescal/ (base + local overrides), migrate-config, auto-hospedagem, fail-loud (#10) (6891fbd)
 - Merge feat/issue-8 — fetch nativo no transporte, fix paginacao milestones, otimizacoes de query (#8) (19fb798)
 
 ## v0.6.0 — 2026-07-03
@@ -132,7 +132,7 @@ nunca contém nomes reais nem credenciais. Backward-compat total: sem
 - **queue**: paraleliza lookups de dependencias nativas em check queue (#7) (44eea22)
 - **state**: paraleliza board + journal em sync state (#7) (0f1d35f)
 - **auth**: memoiza requireToken() por processo e unifica ponto de cache (#7) (1116b0e)
-- **profile**: instrumentacao PRISMANAGE_PROFILE=1 no transporte sh.mjs (#7) (721ed01)
+- **profile**: instrumentacao SENESCAL_PROFILE=1 no transporte sh.mjs (#7) (721ed01)
 
 ### Docs
 
@@ -227,16 +227,16 @@ nunca contém nomes reais nem credenciais. Backward-compat total: sem
 - **cli**: config-driven plugins (26d141e)
 - **cli**: config-driven hooks (c5cf079)
 - **cli**: config-driven core (3ffd9c9)
-- **prismanage**: modelo master-fixo — dir principal detached, merges sempre-ff (881dc63)
-- **prismanage**: exibe milestone ativo e doc com cache em status, check e context (20a24dd)
-- **prismanage**: adiciona dominio wrangler com status, dev e deploy multi-env (9959f4c)
+- **senescal**: modelo master-fixo — dir principal detached, merges sempre-ff (881dc63)
+- **senescal**: exibe milestone ativo e doc com cache em status, check e context (20a24dd)
+- **senescal**: adiciona dominio wrangler com status, dev e deploy multi-env (9959f4c)
 - **payments**: persistir gateway_slug e gateway_response no booking (#354) (38aac32)
 - **github**: criar issue pai a partir do PRD e sub-issues a partir de tasks.md (#361) (464d9a9)
 - **github**: milestone ativo sincronizado com GitHub + dashboard de plano (#358) (26c0d00)
 - **github**: criar issue pai a partir do PRD e sub-issues a partir de tasks.md (#350) (841fc4a)
 - **github**: PR com body gerado de tasks.md e sub-issues herdando metadados (#349) (ae04379)
 - **github**: milestone ativo sincronizado com GitHub + dashboard de plano (#348) (3a7cc09)
-- **prismanage**: validar campos vazios/inválidos em issues, PRs e specs (#347) (8ab5ddc)
+- **senescal**: validar campos vazios/inválidos em issues, PRs e specs (#347) (8ab5ddc)
 - **agent**: comando guard here e skill anti-colisao para Kimi/Claude (bc01e95)
 - **github/check**: adiciona --agent-format em context.mjs (8f7fcb0)
 - **github/check**: exibir link para doc de milestone ativo no output (cdc226a)
@@ -247,31 +247,31 @@ nunca contém nomes reais nem credenciais. Backward-compat total: sem
 - **github/sync**: milestone-close — fechar milestone por substring do título (0160044)
 - **github/sync**: implementar GitHub Milestones — planning layer + opt-in gate (8f24855)
 - **github/check**: context exibe últimos 3 erros de CI (97b8b7e)
-- **github/project**: sincroniza PR com projeto via prismanage (a646965)
+- **github/project**: sincroniza PR com projeto via senescal (a646965)
 - **github/sync**: PR com metadados ricos, spawnSync e fix owner (94470fd)
 - **setup/run/github**: guia criação das 3 views do Project + abre browser (454dd71)
 - **setup/run/github**: integra merge settings + branch protection no setup padrão (8e7310e)
-- **prismanage**: adiciona action `create` + setup create github-branch-protection (41c33f5)
+- **senescal**: adiciona action `create` + setup create github-branch-protection (41c33f5)
 - **docs**: adiciona tests.md ao núcleo de specs (config-driven) (7896a42)
-- **prismanage**: detecta colisão multi-sessão no pre-commit (#158) (4ae4f37)
+- **senescal**: detecta colisão multi-sessão no pre-commit (#158) (4ae4f37)
 - **issues**: github check pr-issues — cross-check issues vs branch pré-PR (c1661d2)
 - **issues**: github check pr-issues — lista issues vinculadas ao PR (902310d)
 - **issues**: github make issue — cria issues ricas via gh issue create (58bcfc9)
 - **issues**: lib/issues.mjs + bloco issues em manage.config.json + testes (9b42dfe)
-- **prismanage**: hooks anti-colisao do Claude Code (SessionStart + PreToolUse) (af2cc55)
-- **prismanage**: agent check session — radar de colisao multi-sessao (078697e)
-- **prismanage**: convencao de specs vira config central (per-projeto) (0f45614)
-- **prismanage**: tira da IA a criacao das specs (ela preenche) (de61bfe)
+- **senescal**: hooks anti-colisao do Claude Code (SessionStart + PreToolUse) (af2cc55)
+- **senescal**: agent check session — radar de colisao multi-sessao (078697e)
+- **senescal**: convencao de specs vira config central (per-projeto) (0f45614)
+- **senescal**: tira da IA a criacao das specs (ela preenche) (de61bfe)
 - **docs**: repointa o check prds p/ docs/especificacoes (painel Obsidian-aware) (#148) (30fd35c)
 - **build**: reimplementa IndexNow dominio-agnostico (sitemap + key do config/env) (bc27faa)
 - **tools**: validador de plugins roda no pre-push (gate automatico) (1974048)
 - **tools**: check plugins — valida o contrato de todos os plugins (4a00fd6)
-- **prismanage**: '<dominio> check' roda todos os checks + --help lista dominios (a64a9ba)
+- **senescal**: '<dominio> check' roda todos os checks + --help lista dominios (a64a9ba)
 - **setup**: runs de pocketbase, cloudflare e coolify (07eaddc)
 - **setup**: checks de cloudflare, coolify e pocketbase (5223239)
 - **setup**: dominio setup + github (check + run) (f48a3c9)
 - **github**: resolve Project pelo titulo (= nome do repo) (927beb0)
-- **prismanage**: fonte unica de config em manage.config.json (efb665e)
+- **senescal**: fonte unica de config em manage.config.json (efb665e)
 - **booking**: promove camada channel-manager (webhook/locks/cron/provisioning) + engine beds24 (086f976)
 - **templates**: adiciona 7 templates de spec importados do fimdatrilha (1df2558)
 - **rooms-admin**: editor de quartos modo fácil + seed atualizado (ebc520d)
@@ -308,21 +308,21 @@ nunca contém nomes reais nem credenciais. Backward-compat total: sem
 
 ### Fixes
 
-- **release**: não vazar PRISMANAGE_ROOT para o npm filho (contaminava testes) (831606d)
+- **release**: não vazar SENESCAL_ROOT para o npm filho (contaminava testes) (831606d)
 - **release**: npm via npm-cli.js + node (EINVAL de .cmd no Node >=20 do Windows) (24959aa)
 - **cli**: corrige path obsoleto em perf.test (scripts/→bin) (eac7809)
 - **cli**: loader seta cfg._root + orchestrator usa resolveProjectRoot (single-source completo) (16daa20)
-- **prismanage**: ignora nonce .agent-owner e refina fix_hint de session p/ feature branch (bf89398)
-- **prismanage**: sync pr resolve issue pelo numero da branch (#483) (e6147e2)
-- **prismanage**: corrige sincronizacao de issues, sub-issues e PRs com GitHub Project (34966a3)
-- **prismanage**: sync pr usa milestone ativo local ao criar PR (e57dbae)
+- **senescal**: ignora nonce .agent-owner e refina fix_hint de session p/ feature branch (bf89398)
+- **senescal**: sync pr resolve issue pelo numero da branch (#483) (e6147e2)
+- **senescal**: corrige sincronizacao de issues, sub-issues e PRs com GitHub Project (34966a3)
+- **senescal**: sync pr usa milestone ativo local ao criar PR (e57dbae)
 - **cloudflare**: corrige nome do projeto Pages para fimdatrilha-website (b0e5365)
-- **prismanage**: corrigir milestone object no github sync pr (d52a422)
+- **senescal**: corrigir milestone object no github sync pr (d52a422)
 - **github**: github sync done usa merge normal e valida CI/review (#362) (08808da)
 - **github**: branch <type>/issue-<N> e PR com milestone/assignee (9448ebf)
 - **github**: corrigir STATUS_OPTIONS/TYPES duplicados e validar config do GitHub Project (db7ab5f)
 - resolve conflito de merge com master em milestones.mjs (05520d4)
-- **prismanage/check**: normalizar diacríticos no milestoneSlug (5b20e18)
+- **senescal/check**: normalizar diacríticos no milestoneSlug (5b20e18)
 - resolver conflito de merge com master — facade completa sem graphql.mjs (87f7c30)
 - resolver conflito de merge — preserva diagrama de camadas do master em github.mjs (9f790ab)
 - **github/lib**: adicionar addItemToProject e updateDraftIssueBody em github.mjs (b9eee5d)
@@ -333,14 +333,14 @@ nunca contém nomes reais nem credenciais. Backward-compat total: sem
 - **github/check**: status.mjs filtra projeto em JS em vez de interpolação no jq (83222c2)
 - **setup/github**: corrige payload de branch protection (contexts, não checks) (fa50f5a)
 - **hooks**: conserta entrypoints dos git hooks + comando de wiring (sem ativar) (10c68ba)
-- **prismanage**: blinda scaffolder + extractFrontmatter (review) (4e12915)
+- **senescal**: blinda scaffolder + extractFrontmatter (review) (4e12915)
 - **build**: importa pickForContext em build/check/sitemap (quebrava check build/CI) (3372d48)
 - **build**: feriados pula gracioso se fetch-feriados.mjs ausente (10b7c0d)
 - **config**: canonico www.fimdatrilha.com.br (alinha IndexNow/sitemap/llms) (6c87753)
 - **build**: corrige refs ao plugin removido 'build make sitemap' (review multi-agente) (3027381)
 - **config**: aponta analytics/screenshot/marker p/ fimdatrilha (resto do drift) (b723c3c)
 - **plugins**: corrige contrato flagrado pelo validador (8279bf2)
-- **prismanage**: check <domain> detecta --json/--verbose/--pretty em qualquer posicao (7b29611)
+- **senescal**: check <domain> detecta --json/--verbose/--pretty em qualquer posicao (7b29611)
 - **pagamento**: servidor cobra o preco do painel (PocketBase), nao o hardcoded (#73) (3c2fae3)
 - **manage**: troca git pull perigoso por fetch no github sync done (d9fac5b)
 - **seed**: preserva media (capa/galeria) enviada pelo dono no merge (cbdcaa1)
@@ -348,17 +348,17 @@ nunca contém nomes reais nem credenciais. Backward-compat total: sem
 
 ### Performance
 
-- **prismanage**: busca milestone individual em getActiveMilestoneDocPath (f4f3d52)
+- **senescal**: busca milestone individual em getActiveMilestoneDocPath (f4f3d52)
 
 ### Refactors
 
-- **cli**: limpa packages/cli (só CLI-CORE) + refs internas scripts/→prismanage/ (4ba9b5e)
-- rebrand prisma → prismanage.ai (mantém ID Marketplace matheusmaiberg.prismanage; BREAKING .prisma/→.prismanage/) (2bd7e7e)
-- **prismanage**: engine validation + result schema (#472) (990815c)
-- **prismanage**: contexto de agentes — campos estruturados, fonte única e doc de milestone (2214578)
-- **prismanage**: robustez deterministica no CLI (fb56af7)
-- **scripts**: melhora performance do prismanage (18a28b9)
-- **prismanage**: corrigir bugs de contexto, output e documentação desatualizada (96b5171)
+- **cli**: limpa packages/cli (só CLI-CORE) + refs internas scripts/→senescal/ (4ba9b5e)
+- rebrand prisma → senescal (mantém ID Marketplace matheusmaiberg.senescal; BREAKING .prisma/→.senescal/) (2bd7e7e)
+- **senescal**: engine validation + result schema (#472) (990815c)
+- **senescal**: contexto de agentes — campos estruturados, fonte única e doc de milestone (2214578)
+- **senescal**: robustez deterministica no CLI (fb56af7)
+- **scripts**: melhora performance do senescal (18a28b9)
+- **senescal**: corrigir bugs de contexto, output e documentação desatualizada (96b5171)
 - **github**: context lista todos os milestones e skill remove --json (fc16c18)
 - **github**: adiciona getMilestoneDocPath em milestones.mjs (cbd2b78)
 - **github**: migrar 8 plugins restantes de lib/auth.mjs → lib/github.mjs (320990a)
@@ -397,11 +397,11 @@ nunca contém nomes reais nem credenciais. Backward-compat total: sem
 - **github**: substitui interpolação shell por spawnSync em start.mjs (2c8cc52)
 - **setup**: extrai branch-protection para lib compartilhada (b04c95b)
 - **build**: remove build path de turismo (sitemap/CATEGORIES/LANGS) (af1b970)
-- **build**: prismanage defere ao build canonico do app; remove legado vemprailhadomel (7167303)
-- **prismanage**: consumidores leem do config unico (bdb44cb)
-- **prismanage**: renomeia o CLI manage -> prismanage + remove engine legado (29cabeb)
+- **build**: senescal defere ao build canonico do app; remove legado vemprailhadomel (7167303)
+- **senescal**: consumidores leem do config unico (bdb44cb)
+- **senescal**: renomeia o CLI manage -> senescal + remove engine legado (29cabeb)
 - **functions**: organiza Pages Functions em pastas por dominio (#123) (3d49166)
-- rename extension from prisma to prismanage (ad65071)
+- rename extension from prisma to senescal (ad65071)
 - remover comentários do caminhos.yaml (ca75b72)
 - consolidar caminhos.yaml em duas seções principais (6737126)
 - reestruturar caminhos.yaml com objetos aninhados (703a71d)
@@ -412,18 +412,18 @@ nunca contém nomes reais nem credenciais. Backward-compat total: sem
 
 ### Docs
 
-- **prismanage**: atualiza cabecalho do sync pr para o novo fluxo de resolucao (#483) (34b0e0f)
+- **senescal**: atualiza cabecalho do sync pr para o novo fluxo de resolucao (#483) (34b0e0f)
 - **github**: adicionar diagrama de camadas em lib/github.mjs (99862e0)
-- **prismanage**: documenta a guarda anti-colisao (skill + README) (43bb82a)
+- **senescal**: documenta a guarda anti-colisao (skill + README) (43bb82a)
 - reformular README.md para refletir PRISMA v4.0 (7179175)
 
 ### Chores
 
-- **vscode**: renomeia workspace para prismanage-vscode (conflito com o pacote npm do CLI) (89b804f)
-- **cli**: renomeia pacote para 'prismanage' (unscoped — org @prismanage nao existe no npm) (126f8d3)
+- **vscode**: renomeia workspace para senescal-vscode (conflito com o pacote npm do CLI) (89b804f)
+- **cli**: renomeia pacote para 'senescal' (unscoped — org @senescal nao existe no npm) (126f8d3)
 - ignora .env (secrets locais) (25c3e56)
 - **cli**: neutraliza branding fimda residual no pacote (ce90138)
-- **cli**: comentários de header dos hooks scripts/hooks→prismanage/hooks (nit do review #513) (f257475)
+- **cli**: comentários de header dos hooks scripts/hooks→senescal/hooks (nit do review #513) (f257475)
 - lockfile root do workspace + normaliza line-endings do bin (f293d84)
 - monorepo layout — extensão movida p/ packages/vscode + workspace root (9821a1e)
 - versão 0.0.1 (pré-release — público mas não é versão final) (81a5069)
@@ -434,8 +434,8 @@ nunca contém nomes reais nem credenciais. Backward-compat total: sem
 - **payments**: script para configurar webhook Pagar.me via API (7164720)
 - **config**: remove _note legado do githubProject + vincula project ao repo (eb50d43)
 - **infra**: move scripts/beds24 → infra/beds24 (#156) (a1f1320)
-- **prismanage**: aposenta o sistema flat de PRDs (docs make prd + prd-convention) (87774b8)
-- **prismanage**: MANAGE_DEBUG -> PRISMANAGE_DEBUG (consistencia pos-rename) (9fa8e03)
+- **senescal**: aposenta o sistema flat de PRDs (docs make prd + prd-convention) (87774b8)
+- **senescal**: MANAGE_DEBUG -> SENESCAL_DEBUG (consistencia pos-rename) (9fa8e03)
 - **build**: remove factories orfas de scripts/app/build (010850b)
 - **build**: remove plugin fetch-cms (Payload descontinuado, migrado p/ PocketBase) (898084c)
 - **manage**: checkers de estrutura — required_files (specs) + functions structure (eb53ff2)
@@ -457,14 +457,14 @@ nunca contém nomes reais nem credenciais. Backward-compat total: sem
 - config-driven CLI (#475) — root resolver + paths de config + fail-loud, multi-projeto (344bb5a)
 - Add 'packages/cli/' from commit '990815cbaf2ecf4872d2a130fb55ebf39478885e' (3e46dad)
 - Merge branch 'agent/master-fixo' into HEAD (9928d96)
-- **prismanage**: aumenta thresholds de performance para evitar flakiness em rede lenta (9eade9e)
+- **senescal**: aumenta thresholds de performance para evitar flakiness em rede lenta (9eade9e)
 - **payments**: runbook e helper de smoke test de cartao (ca491d3)
 - Merge pull request #364 from groufy/feat/issue-354 (866ff2e)
 - Merge remote-tracking branch 'origin/master' into merge-363 (b4dbe0f)
 - Merge remote-tracking branch 'origin/master' into merge-360 (4e0eb46)
 - Merge remote-tracking branch 'origin/master' into merge-357 (ceb0899)
 - Merge remote-tracking branch 'origin/master' into merge-352 (1a38907)
-- Merge remote-tracking branch 'origin/master' into feat/issue-343/prismanage-guard (9887574)
+- Merge remote-tracking branch 'origin/master' into feat/issue-343/senescal-guard (9887574)
 - Merge pull request #259 from groufy/refactor/issue-248 (e83a0b3)
 - resolver conflito com master e adicionar exports de mutations.mjs (7c16f88)
 - Merge pull request #264 from groufy/refactor/issue-250 (ca4917f)
@@ -491,7 +491,7 @@ nunca contém nomes reais nem credenciais. Backward-compat total: sem
 - Merge pull request #168 from groufy/feat/github-sync-pr-metadata (98adb6b)
 - Merge pull request #157 from groufy/agent/issues-system (22812d3)
 - Merge pull request #153 from groufy:chore/specs-backlog (a9b5c21)
-- **prismanage**: suite node:test (zero deps) — engine + contrato + config (48e316a)
+- **senescal**: suite node:test (zero deps) — engine + contrato + config (48e316a)
 - Beds24 + pagamentos + admin: specs, BookingEngine, CI/pnpm e reorg de docs (#100) (51ec757)
 - Feat/beds24 payments admin specs (#99) (c0ffbb7)
 - adicionar testes de integração e benchmarks de performance (4d58c2d)

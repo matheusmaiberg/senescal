@@ -81,7 +81,7 @@ export class SpecExplorerProvider implements vscode.TreeDataProvider<SpecItem> {
                     element.specName!,
                     'requirements',
                     {
-                        command: 'prismanage.spec.navigate.requirements',
+                        command: 'senescal.spec.navigate.requirements',
                         title: getTranslations().titles.openRequirements,
                         arguments: [element.specName]
                     },
@@ -95,7 +95,7 @@ export class SpecExplorerProvider implements vscode.TreeDataProvider<SpecItem> {
                     element.specName!,
                     'design',
                     {
-                        command: 'prismanage.spec.navigate.design',
+                        command: 'senescal.spec.navigate.design',
                         title: getTranslations().titles.openDesign,
                         arguments: [element.specName]
                     },
@@ -109,7 +109,7 @@ export class SpecExplorerProvider implements vscode.TreeDataProvider<SpecItem> {
                     element.specName!,
                     'tasks',
                     {
-                        command: 'prismanage.spec.navigate.tasks',
+                        command: 'senescal.spec.navigate.tasks',
                         title: getTranslations().titles.openTasks,
                         arguments: [element.specName]
                     },

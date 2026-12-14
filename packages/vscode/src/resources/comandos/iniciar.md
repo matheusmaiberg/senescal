@@ -1,4 +1,4 @@
-# Comando: /prismanage:iniciar
+# Comando: /senescal:iniciar
 
 ## Descrição
 
@@ -7,7 +7,7 @@ Inicializa o sistema Prisma e carrega o agente orquestrador principal para geren
 ## Uso
 
 ```bash
-/prismanage:iniciar [feature-name]
+/senescal:iniciar [feature-name]
 ```
 
 ## Parâmetros
@@ -18,8 +18,8 @@ Inicializa o sistema Prisma e carrega o agente orquestrador principal para geren
 
 ## O Que Este Comando Faz
 
-1. **Carrega System Prompt**: Lê `.prismanage/prompts/prisma-system.md`
-2. **Invoca Agente Orquestrador**: Chama agente `prisma` (`.prismanage/agentes/prisma.md`)
+1. **Carrega System Prompt**: Lê `.senescal/prompts/prisma-system.md`
+2. **Invoca Agente Orquestrador**: Chama agente `prisma` (`.senescal/agentes/prisma.md`)
 3. **Inicializa Workflow**: Prepara estrutura para nova feature ou continua existente
 4. **Apresenta Opções**: Mostra menu de ações disponíveis
 
@@ -29,24 +29,24 @@ Inicializa o sistema Prisma e carrega o agente orquestrador principal para geren
 
 ✅ **Iniciar nova feature**
 ```bash
-/prismanage:iniciar payment-api
+/senescal:iniciar payment-api
 ```
 
 ✅ **Primeiro contato com Prisma**
 ```bash
-/prismanage:iniciar
+/senescal:iniciar
 # Sistema perguntará o que você quer fazer
 ```
 
 ✅ **Retomar workflow interrompido**
 ```bash
-/prismanage:iniciar user-authentication
+/senescal:iniciar user-authentication
 # Detecta estado atual e oferece continuar
 ```
 
 ✅ **Não sabe qual agente usar**
 ```bash
-/prismanage:iniciar
+/senescal:iniciar
 # Orquestrador te guiará
 ```
 
@@ -63,11 +63,11 @@ Inicializa o sistema Prisma e carrega o agente orquestrador principal para geren
 ### Cenário 1: Nova Feature
 
 ```yaml
-User: /prismanage:iniciar payment-gateway
+User: /senescal:iniciar payment-gateway
 
 System:
   1. Carrega agente prisma
-  2. Verifica se .prismanage/projeto/especificacoes/payment-gateway/ existe
+  2. Verifica se .senescal/projeto/especificacoes/payment-gateway/ existe
   3. Se não existe: Oferece criar nova especificação
   4. Se existe: Mostra status atual e oferece continuar
 
@@ -75,7 +75,7 @@ Prisma:
   "🚀 Iniciando Prisma para feature: payment-gateway
 
   📁 Criando estrutura:
-     .prismanage/projeto/especificacoes/payment-gateway/
+     .senescal/projeto/especificacoes/payment-gateway/
      ├── requirements.md (pendente)
      ├── design.md (pendente)
      ├── tasks.md (pendente)
@@ -104,7 +104,7 @@ Prisma:
 ### Cenário 2: Sem Feature Name
 
 ```yaml
-User: /prismanage:iniciar
+User: /senescal:iniciar
 
 Prisma:
   "🎯 Sistema Prisma Carregado
@@ -123,7 +123,7 @@ Prisma:
 ### Cenário 3: Feature Existente
 
 ```yaml
-User: /prismanage:iniciar user-authentication
+User: /senescal:iniciar user-authentication
 
 System: Detecta que user-authentication já existe
 
@@ -153,7 +153,7 @@ Prisma:
 ### Output 1: Feature Nova
 
 ```markdown
-✅ Estrutura criada: .prismanage/projeto/especificacoes/{feature-name}/
+✅ Estrutura criada: .senescal/projeto/especificacoes/{feature-name}/
 ✅ TodoList inicializado: 8 fases
 ✅ Agente prisma ativado: pronto para orquestrar
 ⏭️  Próximo: Análise de complexidade e início de requisitos
@@ -181,8 +181,8 @@ Prisma:
 
 ### Comandos que Este Invoca:
 
-- **Internamente**: Carrega `.prismanage/prompts/prisma-system.md`
-- **Agente**: Invoca `.prismanage/agentes/prisma.md`
+- **Internamente**: Carrega `.senescal/prompts/prisma-system.md`
+- **Agente**: Invoca `.senescal/agentes/prisma.md`
 - **Opcional**: Pode invocar `elicitador` se feature complexa
 
 ### Comandos Relacionados:
@@ -197,7 +197,7 @@ Prisma:
 ### Exemplo 1: Nova Feature Simples
 
 ```bash
-User: /prismanage:iniciar dark-mode-toggle
+User: /senescal:iniciar dark-mode-toggle
 
 Prisma:
   "Feature: dark-mode-toggle
@@ -216,7 +216,7 @@ Prisma:
 ### Exemplo 2: Nova Feature Complexa
 
 ```bash
-User: /prismanage:iniciar oauth-integration
+User: /senescal:iniciar oauth-integration
 
 Prisma:
   "Feature: oauth-integration
@@ -235,7 +235,7 @@ Prisma:
 ### Exemplo 3: Continuar Feature
 
 ```bash
-User: /prismanage:iniciar payment-api
+User: /senescal:iniciar payment-api
 
 Prisma:
   "Feature: payment-api
@@ -253,7 +253,7 @@ Prisma:
 ### Exemplo 4: Modo Exploratório
 
 ```bash
-User: /prismanage:iniciar
+User: /senescal:iniciar
 
 Prisma:
   "O que você quer fazer?"
@@ -274,18 +274,18 @@ Prisma:
 
 ### Problema: "Agente prisma não encontrado"
 
-**Causa**: Arquivo `.prismanage/agentes/prisma.md` não existe
+**Causa**: Arquivo `.senescal/agentes/prisma.md` não existe
 **Fix**: Executar setup ou criar manualmente
 
 ### Problema: "System prompt não carregado"
 
-**Causa**: Arquivo `.prismanage/prompts/prisma-system.md` não existe
-**Fix**: Verificar estrutura de pastas com `ls .prismanage/prompts/`
+**Causa**: Arquivo `.senescal/prompts/prisma-system.md` não existe
+**Fix**: Verificar estrutura de pastas com `ls .senescal/prompts/`
 
 ### Problema: "Estrutura de pastas incorreta"
 
 **Causa**: Projeto não foi inicializado
-**Fix**: Executar `bash .prismanage/comandos/setup-structure.sh`
+**Fix**: Executar `bash .senescal/comandos/setup-structure.sh`
 
 ### Problema: "Feature já existe mas não é detectada"
 
@@ -296,14 +296,14 @@ Prisma:
 
 Este comando NÃO tem quality gates próprios, mas:
 
-- ✅ Valida que estrutura `.prismanage/` existe
+- ✅ Valida que estrutura `.senescal/` existe
 - ✅ Valida que agente `prisma` está disponível
 - ✅ Valida que system prompt existe
 - ⚠️ Avisa se configurações ausentes
 
 ## Configuration
 
-**Lê de `.prismanage/configuracoes/prisma.yaml`**:
+**Lê de `.senescal/configuracoes/prisma.yaml`**:
 
 ```yaml
 workflow:
@@ -318,9 +318,9 @@ startup:
 
 ## Ver Também
 
-- **Onboarding**: `.prismanage/comandos/onboarding.md`
-- **System Prompt**: `.prismanage/prompts/prisma-system.md`
-- **Agente Orquestrador**: `.prismanage/agentes/prisma.md`
+- **Onboarding**: `.senescal/comandos/onboarding.md`
+- **System Prompt**: `.senescal/prompts/prisma-system.md`
+- **Agente Orquestrador**: `.senescal/agentes/prisma.md`
 - **Comandos relacionados**: `/prisma:especificacao-*`, `/prisma:tarefa-*`
 
 ---

@@ -45,7 +45,7 @@ tese da feature: *nenhum desses casos deveria chegar ao usuário*.
 
 ## 3. Hooks com precisão de verbo (TEMA 2 + L7)
 
-**SFF-020** — SE um literal proibido aparecer apenas entre aspas ou em prosa (mensagem de `git commit -m`, pattern de `grep`, `echo`), os hooks PreToolUse não devem bloquear. *Evidência: `templates/claude/hooks/pretool-prismanage-lock.mjs:21-39` (regex no comando cru); `pretool-package-manager.mjs:40` (split `[\n;&|()]+` cego a aspas — reproduzido AO VIVO em 2026-07-17: `grep -n "model:\|npx tsc\|cd app"` bloqueado); `pretool-guard.mjs:28-34`.*
+**SFF-020** — SE um literal proibido aparecer apenas entre aspas ou em prosa (mensagem de `git commit -m`, pattern de `grep`, `echo`), os hooks PreToolUse não devem bloquear. *Evidência: `templates/claude/hooks/pretool-senescal-lock.mjs:21-39` (regex no comando cru); `pretool-package-manager.mjs:40` (split `[\n;&|()]+` cego a aspas — reproduzido AO VIVO em 2026-07-17: `grep -n "model:\|npx tsc\|cd app"` bloqueado); `pretool-guard.mjs:28-34`.*
 
 **SFF-021** — QUANDO o verbo real for executado — inclusive nas formas `git -C <path> <verbo>` e com flags globais antes do verbo — os hooks devem aplicar a proteção (a precisão deve AUMENTAR o recall, não afrouxar). *Evidência: `pretool-guard.mjs:28-34` não casa `git -C <wt> commit` (a evasão documentada na memória `orchestrator-worktree-not-syncstart`).*
 
@@ -53,7 +53,7 @@ tese da feature: *nenhum desses casos deveria chegar ao usuário*.
 
 **SFF-023** — QUANDO `github sync done` rodar com `--help` ou `--dry-run`, o `posttool-clear-hint` não deve sinalizar fronteira de contexto. *Evidência: `posttool-clear-hint.mjs:23` — `/\bgithub\s+sync\s+done\b/` disparou com `sync done --help` (L7).*
 
-**SFF-024** — O sistema deve corrigir os hooks no TEMPLATE (`packages/cli/templates/claude/hooks/`) — `.claude/hooks/` é cópia hidratada por `prismanage setup run claude` e nunca é editada como fonte. *Evidência: `setup/run/claude.mjs:61-68` copia recursivamente de `templates/claude/`.*
+**SFF-024** — O sistema deve corrigir os hooks no TEMPLATE (`packages/cli/templates/claude/hooks/`) — `.claude/hooks/` é cópia hidratada por `senescal setup run claude` e nunca é editada como fonte. *Evidência: `setup/run/claude.mjs:61-68` copia recursivamente de `templates/claude/`.*
 
 ## 4. Fluxo start sem deadlock (TEMA 3)
 
@@ -75,7 +75,7 @@ tese da feature: *nenhum desses casos deveria chegar ao usuário*.
 
 **SFF-044** — `sync journal` deve aceitar `--body-file` além de `--text`, via helper comum texto|arquivo compartilhado com `sync comment` (DRY). *Evidência L6: `sync/journal.mjs:43-57` só aceita inline; `sync/comment.mjs:72-90` já tem o padrão.*
 
-**SFF-045** — O contrato de plugin deve ganhar campo declarativo `flags` (nome, tipo, descrição, obrigatoriedade), renderizado no `--help` e validado pelo validator. *Evidência L5: `bin/prismanage.mjs:84-104` só imprime description/usage; `_engine/discover.mjs:237-247` não extrai flags.*
+**SFF-045** — O contrato de plugin deve ganhar campo declarativo `flags` (nome, tipo, descrição, obrigatoriedade), renderizado no `--help` e validado pelo validator. *Evidência L5: `bin/senescal.mjs:84-104` só imprime description/usage; `_engine/discover.mjs:237-247` não extrai flags.*
 
 ## 6. Ambiente & DX — FASE 3
 
@@ -89,7 +89,7 @@ tese da feature: *nenhum desses casos deveria chegar ao usuário*.
 
 **SFF-054** — TODO caminho de remoção de worktree deve desvincular junctions/symlinks de node_modules ANTES do `git worktree remove` (nunca apagar o node_modules real). *Evidência TEMA 8: memória `worktree-dir-locked-windows`; data-loss no PR #72; `agent sync remove/finish/prune` devem compartilhar o unlink.*
 
-**SFF-055** — O CLI global deve resolver config/plugins do cwd da worktree de forma consistente com o bin local (`node packages/cli/bin/prismanage.mjs`). *Evidência TEMA 9: memória `prismanage-local-vs-global-bin`.*
+**SFF-055** — O CLI global deve resolver config/plugins do cwd da worktree de forma consistente com o bin local (`node packages/cli/bin/senescal.mjs`). *Evidência TEMA 9: memória `senescal-local-vs-global-bin`.*
 
 ---
 
@@ -101,5 +101,5 @@ tese da feature: *nenhum desses casos deveria chegar ao usuário*.
 | SFF-010..012 | reconcile determinístico | `src/github/lib/reconcile.mjs`, `sync/done.mjs`, `sync/reconcile.mjs` |
 | SFF-020..024 | hooks precisos | `templates/claude/hooks/*.mjs`, `templates/claude/hooks/lib/` (novo) |
 | SFF-030..032 | start worktree-first | `src/github/sync/start.mjs`, `src/agent/sync/start.mjs`, `src/agent/lib/` |
-| SFF-040..045 | paridade gh | `src/github/check/issue.mjs` (novo), `sync/update-desc.mjs`, `sync/pr.mjs`, `sync/spec-pr.mjs`, `sync/journal.mjs`, `bin/prismanage.mjs`, `_engine/{discover,validate}.mjs` |
+| SFF-040..045 | paridade gh | `src/github/check/issue.mjs` (novo), `sync/update-desc.mjs`, `sync/pr.mjs`, `sync/spec-pr.mjs`, `sync/journal.mjs`, `bin/senescal.mjs`, `_engine/{discover,validate}.mjs` |
 | SFF-050..055 | ambiente & DX | `src/agent/sync/remove.mjs`, `templates/claude/workflows/agent-task.mjs`, `src/agent/lib/`, engine/bin |

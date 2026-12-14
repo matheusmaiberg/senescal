@@ -1,171 +1,124 @@
-# Prismanage
+# Senescal
 
-> A camada de controle que falta entre você, sua IA e o GitHub.
+**The control layer between you, your AI, and GitHub.**
 
----
+Senescal is a deterministic command-line pipeline for AI-assisted development.
+It hands your coding agents the project context they need, isolates concurrent
+sessions so they cannot overwrite each other, gates every change behind declared
+checks, and drives the GitHub workflow — issue, branch, pull request, milestone,
+release — from a single command.
 
-## Em uma frase
+It runs locally, treats GitHub as the single source of truth, and makes no model
+calls of its own: it orchestrates the agents you already run.
 
-**Prismanage é uma secretária particular para quem programa com ajuda de inteligência artificial.**
+- **Deterministic.** The CLI decides; the agent executes. Every command prints the
+  next step instead of leaving the pipeline to be rediscovered.
+- **Composable.** Every capability is a `senescal <domain> <action> <subcommand>`
+  triple. The file that exists *is* the registration — no central command list.
+- **Framework-agnostic.** Built around Claude Code, but usable by any agent that
+  can run a shell command.
 
-Ele organiza o contexto do seu projeto, previne erros da IA e automatiza o fluxo de trabalho — para que você programe mais e corrija menos.
+> Portuguese documentation lives in [`README.pt-BR.md`](README.pt-BR.md).
 
----
+## The problem
 
-## O problema que resolve
+AI agents are fast, but they misbehave when they do not know the project:
 
-### 1. A IA erra muito quando não conhece o projeto
+- They guess conventions, write files in the wrong place, and forget project rules.
+- Two or three concurrent sessions become chaos — each needs the same context again,
+  and one can clobber what another just wrote.
+- The GitHub side drifts: unordered issues, forgotten branches, unreviewed PRs,
+  abandoned milestones.
 
-Você contrata uma funcionária superinteligente (a IA), mas não conta as regras da empresa. Ela chuta:
+Senescal makes the project's context explicit (specs, rules, configuration) so the
+agents read it automatically, isolates each session in its own worktree, and keeps
+the GitHub workflow in step.
 
-- Usa padrão de código errado
-- Cria arquivos no lugar errado
-- Esquece regras do projeto
-- Sobe código quebrado sem perceber
+## What it does
 
-**Resultado:** você passa mais tempo corrigindo a IA do que programando.
+- **Context for agents** — materializes specs, steering rules and agent definitions
+  into the project, resolved at runtime (not baked paths).
+- **Session isolation** — gives every agent session its own git worktree, with a
+  registry that prevents two sessions from touching the same files.
+- **Deterministic gates** — `check` commands validate code, content, links, images
+  and docs before anything ships; a failure stops the pipeline.
+- **GitHub workflow** — issues-playbook, dependency-ordered queues (`--depends-on`),
+  branches, PRs, reviews and milestones, driven by the API.
+- **Multi-target releases** — conventional-commit changelog, versioning and publish
+  across the targets a project declares.
 
-### 2. Múltiplas sessões viram caos
+## Quick start
 
-Trabalhar com 2 ou 3 janelas de IA ao mesmo tempo é como ter 3 funcionários que não se falam:
+```bash
+# Install the CLI (Node.js >= 20)
+npm install -g senescal
 
-- Cada um precisa da mesma explicação do zero
-- Um pode apagar o que o outro acabou de fazer
-- Você perde o rastro do que cada um está fazendo
+# Check the environment and see what is available
+senescal status
+senescal list
 
-### 3. GitHub vira bagunça
-
-Issues sem ordem, branches esquecidas, PRs sem revisão, milestones abandonados. O projeto cresce, o controle não.
-
----
-
-## A solução
-
-Prismanage cria **documentos de contexto** (specs, regras, configurações) que a IA lê automaticamente. É como dar um manual da empresa para a funcionária nova — ela acerta de primeira.
-
-Além disso, ele:
-
-- **Interface Web Integrada (Workspace)** — Um painel visual centralizado para navegar por toda a documentação e utilizar agentes IA para compreender regras de negócios e arquitetura.
-- **Isola cada sessão de IA** em seu próprio espaço de trabalho, evitando conflitos
-- **Valida automaticamente** código, textos, links e imagens antes de publicar
-- **Automatiza o fluxo GitHub** — cria issue, branch, PR, revisão e merge em comandos de uma linha
-- **Controla custo** — define qual modelo de IA usar para planejar (barato), executar (médio) ou revisar (premium)
-
----
-
-## Quanto tempo economiza
-
-| Situação do dia a dia | Sem Prismanage | Com Prismanage | Economia |
-|---|---|---|---|
-| Passar contexto do projeto para a IA | 15-20 minutos | 0 (lê automaticamente) | **15-20 min** |
-| Corrigir código que a IA fez errado | 30-60 minutos | Quase zero | **30-60 min** |
-| Criar issue, branch e PR no GitHub | 10-15 minutos | 1 comando | **10-15 min** |
-| Verificar se links/imagens estão certos | 15-20 minutos | 1 comando | **15-20 min** |
-| Resolver conflito entre 2 sessões de IA | 20-40 minutos | Prevenido automaticamente | **20-40 min** |
-| Descobrir bug que a IA introduziu depois | 1-2 horas | Prevenido pelas validações | **1-2 h** |
-
-**Em um dia de trabalho intenso:** economia de **3 a 6 horas**.
-
-**Em uma semana:** economia de **15 a 30 horas**.
-
----
-
-## Como funciona
-
-Prismanage é um **assistente de linha de comando** com 102 comandos organizados em 9 áreas. Tudo funciona com 3 palavras:
-
-```
-prismanage <área> <ação> <tarefa>
+# Provision the agent context into a project
+senescal setup check env
+senescal setup run claude        # writes agents/, skills/, commands/, hooks/
 ```
 
-| Área | O que cuida | Exemplo de comando |
+A feature, end to end:
+
+```bash
+senescal github sync start "feat: my feature"   # issue + branch + isolated worktree
+senescal github sync pr "feat: my feature"      # pull request + board card
+senescal github sync done                       # merge, close, clean up
+```
+
+## Command model
+
+Commands are `senescal <domain> <action> <subcommand>`. Valid actions: `check`
+(read-only validation), `make` (generate artifacts), `run` (pipelines / side
+effects), `sync` (git and GitHub), `list`, `guard`.
+
+| Domain | What it covers | Example |
 |---|---|---|
-| **agent** | Suas sessões de IA (as 3 janelas) | `prismanage agent sync start` — cria espaço isolado para uma nova sessão |
-| **github** | Issues, branches, PRs, milestones | `prismanage github sync pr` — cria PR e move card no board |
-| **content** | Textos, posts, imagens, links | `prismanage content check frontmatter` — verifica se posts estão completos |
-| **build** | Construção do site/blog | `prismanage build run full` — constrói tudo de uma vez |
-| **docs** | Documentação e especificações | `prismanage docs make spec` — cria esqueleto de nova especificação |
-| **setup** | Configuração e diagnósticos | `prismanage setup check env` — verifica se tudo está configurado |
-| **release** | Lançar novas versões | `prismanage release run publish` — testa, gera changelog e publica |
-| **wrangler** | Publicação na nuvem (Cloudflare) | `prismanage wrangler sync deploy` — sobe site para produção |
-| **tools** | Ferramentas diversas | `prismanage tools check plugins` — verifica se tudo funciona |
+| `agent` | agent sessions and worktrees | `senescal agent sync start` |
+| `github` | issues, branches, PRs, milestones | `senescal github sync pr` |
+| `content` | posts, frontmatter, images, links | `senescal content check frontmatter` |
+| `build` | site / blog build | `senescal build run full` |
+| `docs` | documentation and specs | `senescal docs make spec` |
+| `setup` | configuration and diagnostics | `senescal setup check env` |
+| `release` | versioning, changelog, publish | `senescal release run publish` |
+| `wrangler` | Cloudflare deploys | `senescal wrangler sync deploy` |
+| `tools` | misc tooling | `senescal tools check plugins` |
 
----
+Discover everything with `senescal list` (or `senescal list --names` for a compact,
+machine-friendly listing). Use `--json` on commands that support it for structured
+output.
 
-## Exemplo real: o fluxo de uma feature
+## Monorepo layout
 
-### Antes (sem Prismanage)
+This repository is a [pnpm](https://pnpm.io) monorepo:
 
-1. Abre GitHub, procura a tarefa → **5 min**
-2. Cria branch manualmente → **3 min**
-3. Explica para a IA o contexto do projeto → **15 min**
-4. Programa... a IA erra, corrige → **30 min**
-5. Faz commit, push, cria PR manualmente → **10 min**
-6. Move card no board manualmente → **2 min**
-7. Verifica se não quebrou nada → **10 min**
-
-**Total: 1h15min** — e ainda pode ter bugs escondidos.
-
-### Depois (com Prismanage)
-
-1. `prismanage github sync start "feat: minha feature"` → cria issue, branch e espaço isolado → **1 min**
-2. Programa... a IA acerta de primeira porque leu as specs → **0 min de correção**
-3. `prismanage github sync pr "feat: minha feature"` → cria PR e move card → **1 min**
-4. `prismanage content check images-size` → valida antes de publicar → **1 min**
-5. `prismanage github sync done` → merge, deleta branch, move para Done → **1 min**
-
-**Total: 5 minutos de comandos + tempo de programação.**
-
----
-
-## Para quem é
-
-Prismanage foi feito para **desenvolvedores solo ou pequenos times** que:
-
-- Usam IA (Claude, GPT, etc.) para programar
-- Gerenciam múltiplos repositórios no GitHub
-- Perdem tempo corrigindo erros da IA ou organizando GitHub
-- Querem mais produtividade sem contratar mais gente
-
----
-
-## Instalação
-
-```bash
-pnpm add -g prismanage   # ou: npm install -g prismanage
+```
+packages/
+  cli/       # the `senescal` npm package — the domain-first command router
+  vscode/    # `senescal-vscode` — VS Code / Cursor extension
+  web/       # web workspace for browsing project documentation and specs
+docs/        # architecture, ADRs, specs, milestones (Portuguese)
 ```
 
-Ou, para desenvolvimento (o monorepo usa **pnpm**):
+The CLI registers commands by filesystem layout:
 
-```bash
-git clone https://github.com/matheusmaiberg/prismanage.ai.git
-cd prismanage.ai && pnpm install
-cd packages/cli && pnpm link --global
+```
+packages/cli/src/<domain>/<action>/<subcommand>.mjs
 ```
 
----
+If the file exists, the command exists.
 
-## Extensão VS Code
+## Contributing
 
-Também disponível como extensão visual para o VS Code e Cursor:
+Contributions are welcome. Start with [`CONTRIBUTING.md`](CONTRIBUTING.md), and
+read [`GOVERNANCE.md`](GOVERNANCE.md) and our
+[`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md). Security reports go through
+[`SECURITY.md`](SECURITY.md).
 
-- [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=matheusmaiberg.prismanage)
-- [OpenVSX Registry](https://open-vsx.org/extension/matheusmaiberg/prismanage) (para Cursor)
+## License
 
----
-
-## Documentação técnica
-
-- [CLI — README técnico](packages/cli/README.md)
-- [VS Code — README técnico](packages/vscode/README.md)
-- [Changelog](packages/cli/CHANGELOG.md)
-
----
-
-## Licença
-
-MIT — veja [LICENSE](LICENSE) para detalhes.
-
----
-
-> **Prismanage** — menos tempo organizando, mais tempo criando.
+[MIT](LICENSE) © 2026 Matheus Maiberg.

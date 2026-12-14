@@ -15,7 +15,7 @@ unificado desde a spec `personas-registry` (f1, #17, fechada 100%):
 - `packages/cli/src/lib/roles.mjs:54-59` — `DEFAULT_ROLE_SPECS['test-author']` já existe
   (`color:'orange'`, `claudeAgent:'test-author'`, `kind:'llm'`), com o comentário explícito
   "model ausente: papel nunca existiu em ACTORS" — ausência **deliberada**, não bug.
-- `.prismanage/agents.json` já tem a persona **Caio Fontes** para `test-author` (nome, título
+- `.senescal/agents.json` já tem a persona **Caio Fontes** para `test-author` (nome, título
   "Testes (Dev)", voz, email) — migrado de `config.json` pelo commit `f8fa565` (agent-comms/f1).
 - `docs/milestones/agent-pipeline-f1-identidade-nomeada-e-fonte-unica.md` (linha 82, tabela
   "Roadmap das fases seguintes") já descreve literalmente o escopo desta fase: *"agente
@@ -57,10 +57,10 @@ ser autodeclarado e vira um teste real, versionado, que roda antes e depois da i
 - **AP-022** — QUANDO uma issue-playbook declarar explicitamente uma seção `## TDD` (marcador
   opt-in — ver "Perguntas bloqueantes" da TG-03), o orquestrador deve invocar `test-author`
   ANTES de `github-implementor`, na mesma branch, registrando o commit do teste via
-  `prismanage github sync journal <N> --stage testing --text "test-lock: <sha>" --actor
+  `senescal github sync journal <N> --stage testing --text "test-lock: <sha>" --actor
   test-author`. Issues SEM a seção `## TDD` seguem o fluxo atual de 3 papéis, sem nenhuma
   mudança de comportamento (backward-compat total).
-- **AP-023** — O sistema deve prover um comando read-only `prismanage github check test-lock
+- **AP-023** — O sistema deve prover um comando read-only `senescal github check test-lock
   <issue>` que: (a) localiza o marcador `test-lock: <sha>` mais recente no diário da issue
   (comentários postados por `sync journal`); (b) roda `git diff <sha>..HEAD --name-only` no
   repositório; (c) FALHA (`ok:false`, severidade `error`) se algum arquivo do diff casar um
@@ -73,8 +73,8 @@ ser autodeclarado e vira um teste real, versionado, que roda antes e depois da i
 - **AP-025** — O sistema deve expor `test-author` em `agent check persona`/`agent check
   roster`/`agent check providers` com o mesmo comportamento dos outros papéis `llm` (persona
   leve por padrão, sem exigir conta GitHub própria).
-- **AP-026** — A documentação de papéis (`.claude/agents/prismanage-orchestrator.md`, skill
-  espelho `.claude/skills/prismanage-orchestrator.md`, `packages/cli/docs/
+- **AP-026** — A documentação de papéis (`.claude/agents/senescal-orchestrator.md`, skill
+  espelho `.claude/skills/senescal-orchestrator.md`, `packages/cli/docs/
   personas-e-versionamento.md`) deve descrever a fase `test-author` como um **4º papel
   opcional** no ciclo, preservando a política fixa existente (spec-planner escala →
   implementor implementa → pr-reviewer revisa) como default quando `## TDD` não está presente.
@@ -85,7 +85,7 @@ ser autodeclarado e vira um teste real, versionado, que roda antes e depois da i
 |---|---|---|---|---|
 | **TG-01** | `roles.mjs`: `model: null` em `test-author` + agent `.md` (template + instalado) | — | AP-020, AP-021, AP-025 | `packages/cli/src/lib/roles.mjs`, `packages/cli/test/roles.test.mjs`, `packages/cli/templates/claude/agents/test-author.md` *(criar)*, `.claude/agents/test-author.md` *(criar, via `setup run claude`)* |
 | **TG-02** | `github check test-lock <issue>` — gate determinístico do contrato travado | TG-01 | AP-023, AP-024 | criar `packages/cli/src/github/check/test-lock.mjs`; teste `packages/cli/test/github-check-test-lock.test.mjs` |
-| **TG-03** | Wiring no orquestrador (fase `Test` opt-in) + docs de papéis | TG-01, TG-02 | AP-022, AP-026 | `.claude/agents/prismanage-orchestrator.md`, `.claude/skills/prismanage-orchestrator.md`, `packages/cli/docs/personas-e-versionamento.md`, `packages/cli/CHANGELOG.md` |
+| **TG-03** | Wiring no orquestrador (fase `Test` opt-in) + docs de papéis | TG-01, TG-02 | AP-022, AP-026 | `.claude/agents/senescal-orchestrator.md`, `.claude/skills/senescal-orchestrator.md`, `packages/cli/docs/personas-e-versionamento.md`, `packages/cli/CHANGELOG.md` |
 
 **Ordem:** TG-01 → TG-02 (paralelo possível com TG-01 se o glob de teste já for conhecido, mas
 a issue trava dependência serial por simplicidade) → TG-03 depende de ambos (cita o comando

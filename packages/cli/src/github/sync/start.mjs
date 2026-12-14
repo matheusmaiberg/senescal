@@ -1,7 +1,7 @@
 /**
  * github/sync/start.mjs — Converte DraftIssue em Issue real e inicia branch
  *
- * Comando: prismanage github sync start <substring-do-titulo>
+ * Comando: senescal github sync start <substring-do-titulo>
  *
  * Fluxo:
  *   1. Encontra DraftIssue pelo título
@@ -139,8 +139,8 @@ export default {
   when: ['manual'],
   supports_dry_run: true,
   usage: [
-    'prismanage github sync start "<substring do draft>"   # converte DraftIssue do board',
-    'prismanage github sync start 15                        # issue EXISTENTE: branch + pipeline:implementing',
+    'senescal github sync start "<substring do draft>"   # converte DraftIssue do board',
+    'senescal github sync start 15                        # issue EXISTENTE: branch + pipeline:implementing',
   ],
 
   async run(ctx) {
@@ -153,7 +153,7 @@ export default {
       return {
         ok: false,
         message: 'Argumento obrigatório: substring do título do draft issue',
-        fix_hint: 'Uso: prismanage github sync start <substring-do-titulo>',
+        fix_hint: 'Uso: senescal github sync start <substring-do-titulo>',
       };
     }
 
@@ -185,7 +185,7 @@ export default {
         return {
           ok: false,
           message: 'REQUIRE_MILESTONE=true mas nenhum milestone ativo encontrado',
-          fix_hint: 'Crie e ative um milestone: prismanage github sync milestone <nome>',
+          fix_hint: 'Crie e ative um milestone: senescal github sync milestone <nome>',
         };
       }
     }
@@ -230,7 +230,7 @@ export default {
         return {
           ok: false,
           message: `Issue #${issue.number} não tem milestone (REQUIRE_MILESTONE=true)`,
-          fix_hint: `Atribua: prismanage github make issue --milestone <n> (ou gh issue edit ${issue.number} --milestone "<título>")`,
+          fix_hint: `Atribua: senescal github make issue --milestone <n> (ou gh issue edit ${issue.number} --milestone "<título>")`,
         };
       }
 
@@ -310,7 +310,7 @@ export default {
         ],
         next_command: (() => {
           const wt = findWorktreeForBranch(repoRoot, branch);
-          const impl = `Agent(github-implementor) com o body da #${issue.number} → prismanage github check gates ${issue.number}`;
+          const impl = `Agent(github-implementor) com o body da #${issue.number} → senescal github check gates ${issue.number}`;
           return wt && resolve(wt.path) !== resolve(repoRoot)
             ? `A branch ${branch} está com checkout na worktree ${wt.path} — implemente LÁ (cwd nessa worktree), sem git checkout em outro dir. ${impl}`
             : impl;
@@ -451,7 +451,7 @@ export default {
       ok: true,
       message: `Task iniciada: #${issueNumber} — branch ${branchName}`,
       // Campos estruturados (preservados pelo runner) — consumidores não devem
-      // parsear `message`/`details` por regex. Ver workflow prismanage-task.mjs.
+      // parsear `message`/`details` por regex. Ver workflow senescal-task.mjs.
       issue_number: Number(issueNumber),
       issue_url: issueUrl,
       branch: branchName,
@@ -463,7 +463,7 @@ export default {
         milestoneDetail,
         switchWarning,
         established.worktreePath ? `Worktree isolada: ${established.worktreePath} — implemente LÁ (cwd nessa worktree)` : null,
-        `Próximo: Implementar, commitar, depois rode: prismanage github sync pr <titulo>`,
+        `Próximo: Implementar, commitar, depois rode: senescal github sync pr <titulo>`,
       ].filter(Boolean),
     };
   },

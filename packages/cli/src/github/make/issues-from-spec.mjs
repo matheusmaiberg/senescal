@@ -1,7 +1,7 @@
 /**
  * github/make/issues-from-spec.mjs — Cria issue pai a partir do PRD + sub-issues a partir de tasks.md
  *
- * Comando: prismanage github make issues-from-spec <feature>
+ * Comando: senescal github make issues-from-spec <feature>
  *
  * Fluxo:
  *   1. Resolve o diretório da feature em docs/especificacoes/<feature>/.
@@ -13,7 +13,7 @@
  *   7. Escreve "Depende de: #N" nos corpos a partir das deps por TG do tasks.md.
  *
  * Idempotência: cada issue carrega um marcador HTML invisível
- * `<!-- prismanage:spec spec=<feature> tg=<TG-NN> -->` (ou `role=parent`). O
+ * `<!-- senescal:spec spec=<feature> tg=<TG-NN> -->` (ou `role=parent`). O
  * dedupe casa por esse marcador — reexecutar não duplica nem cria órfãs.
  *
  * Flags:
@@ -118,7 +118,7 @@ function fetchFeatureIndex(feature) {
 }
 
 function issueBodyFile(body) {
-  const path = join(tmpdir(), `prismanage-issue-${Date.now()}-${Math.random().toString(36).slice(2)}.md`);
+  const path = join(tmpdir(), `senescal-issue-${Date.now()}-${Math.random().toString(36).slice(2)}.md`);
   writeFileSync(path, body, 'utf8');
   return path;
 }
@@ -291,7 +291,7 @@ export default {
       return {
         ok: false,
         message: 'Argumento obrigatório: nome da feature',
-        fix_hint: 'Uso: prismanage github make issues-from-spec <feature>',
+        fix_hint: 'Uso: senescal github make issues-from-spec <feature>',
       };
     }
 
@@ -305,7 +305,7 @@ export default {
       return {
         ok: false,
         message: `Feature "${featureName}" não encontrada em docs/especificacoes/`,
-        fix_hint: 'Verifique o nome da feature ou crie a spec primeiro: prismanage docs make spec <feature>',
+        fix_hint: 'Verifique o nome da feature ou crie a spec primeiro: senescal docs make spec <feature>',
       };
     }
 
@@ -504,7 +504,7 @@ export default {
         ? 'Reveja os avisos acima — algumas sub-issues podem estar fora do board/milestone. Reexecutar é seguro (idempotente por marcador).'
         : null,
       next_command: milestone?.number != null
-        ? `prismanage github sync deps --milestone ${milestone.number}`
+        ? `senescal github sync deps --milestone ${milestone.number}`
         : null,
       data: { parent: parent.number, subIssues: subLines, skipped, depsWired, warnings },
     };

@@ -6,7 +6,7 @@ status: draft
 owner: "Matheus (humano coordenador)"
 updated: "2026-08-06"
 created: "2026-08-06"
-scope: ".prismanage/registry/ + packages/cli/src/agent/phase/"
+scope: ".senescal/registry/ + packages/cli/src/agent/phase/"
 aliases: ["registry-phases-prd"]
 cssclasses: [spec, spec-prd]
 tags: [spec, prd]
@@ -16,15 +16,15 @@ tags: [spec, prd]
 
 ## 1. Problema e contexto
 
-O prismanage tem **estado fragmentado** em múltiplos arquivos `.prismanage/`:
+O senescal tem **estado fragmentado** em múltiplos arquivos `.senescal/`:
 
 | Arquivo | Conteúdo | Módulo que lê |
 |---|---|---|
-| `.prismanage/sessions.json` | `{sessions: []}` (schema vazio) | `src/agent/lib/session-registry.mjs` |
-| `.prismanage/agents-state.json` | `{agents: [...]}` (58 agentes com session_id, worktree_path, active_issue) | `src/agent/lib/state.mjs` |
-| `.prismanage/agents.json` | `{personas: {...}}` (7 personas estáticas) | `src/lib/agents-registry.mjs` |
-| `.prismanage/config.json` | Config geral (site, repo, paths, githubProject, issues, agents, git, specs) | vários |
-| `.prismanage/milestone-active.json` | `{number: 23, title: "..."}` | vários |
+| `.senescal/sessions.json` | `{sessions: []}` (schema vazio) | `src/agent/lib/session-registry.mjs` |
+| `.senescal/agents-state.json` | `{agents: [...]}` (58 agentes com session_id, worktree_path, active_issue) | `src/agent/lib/state.mjs` |
+| `.senescal/agents.json` | `{personas: {...}}` (7 personas estáticas) | `src/lib/agents-registry.mjs` |
+| `.senescal/config.json` | Config geral (site, repo, paths, githubProject, issues, agents, git, specs) | vários |
+| `.senescal/milestone-active.json` | `{number: 23, title: "..."}` | vários |
 
 **Problemas causados:**
 1. **Hooks não sabem em qual fase o agent está** → mensagens genéricas, não contextuais
@@ -47,9 +47,9 @@ O prismanage tem **estado fragmentado** em múltiplos arquivos `.prismanage/`:
 ## 2. Objetivos e não-objetivos
 
 **Objetivos:**
-1. ✅ Criar registry consolidado em `.prismanage/registry/` (4 arquivos JSON versionados)
+1. ✅ Criar registry consolidado em `.senescal/registry/` (4 arquivos JSON versionados)
 2. ✅ Criar módulos novos (`registry-sessions.mjs`, `registry-worktrees.mjs`, `registry-agents.mjs`, `registry-milestones.mjs`) que SUBSTITUEM os antigos (session-registry.mjs, state.mjs, agents-registry.mjs)
-3. ✅ Migrar dados existentes para `.prismanage/registry/` e deletar antigos
+3. ✅ Migrar dados existentes para `.senescal/registry/` e deletar antigos
 4. ✅ Implementar comando `agent phase` com 11 fases (discover → review)
 5. ✅ Integrar hooks com registry (mensagens contextuais baseadas em fase)
 6. ✅ Implementar estratégia "stale" com critérios objetivos ("<5 usos/mês após 60 dias = candidato a deprecar")
@@ -62,7 +62,7 @@ O prismanage tem **estado fragmentado** em múltiplos arquivos `.prismanage/`:
 - ⛔ Atomicidade cross-file (cada arquivo é self-contained, sem joins)
 
 **Critérios de sucesso:**
-- Registry criado em `.prismanage/registry/` com 4 arquivos JSON versionados
+- Registry criado em `.senescal/registry/` com 4 arquivos JSON versionados
 - Módulos novos funcionando (registry-*.mjs) substituindo antigos (session-registry.mjs, state.mjs, agents-registry.mjs)
 - Dados existentes migrados sem perda
 - Comando `agent phase` funcionando (11 fases + current + next)
@@ -76,11 +76,11 @@ O prismanage tem **estado fragmentado** em múltiplos arquivos `.prismanage/`:
 
 | Arquivo | Schema | Módulo | Status |
 |---|---|---|---|
-| `.prismanage/sessions.json` | `{sessions: []}` | `src/agent/lib/session-registry.mjs` | Schema vazio, módulo em produção |
-| `.prismanage/agents-state.json` | `{agents: [{session_id, persona?, worktree_path?, active_issue?, last_heartbeat?}]}` | `src/agent/lib/state.mjs` | 58 agentes ativos |
-| `.prismanage/agents.json` | `{personas: {role: {name, title?, voice?, ...}}}` | `src/lib/agents-registry.mjs` | 7 personas estáticas |
-| `.prismanage/config.json` | Config geral (site, repo, paths, githubProject, issues, agents, git, specs) | vários | Em produção |
-| `.prismanage/milestone-active.json` | `{number: 23, title: "master-fixo/f1 — Defesa-em-profundidade do modelo master-fixo"}` | vários | Em produção |
+| `.senescal/sessions.json` | `{sessions: []}` | `src/agent/lib/session-registry.mjs` | Schema vazio, módulo em produção |
+| `.senescal/agents-state.json` | `{agents: [{session_id, persona?, worktree_path?, active_issue?, last_heartbeat?}]}` | `src/agent/lib/state.mjs` | 58 agentes ativos |
+| `.senescal/agents.json` | `{personas: {role: {name, title?, voice?, ...}}}` | `src/lib/agents-registry.mjs` | 7 personas estáticas |
+| `.senescal/config.json` | Config geral (site, repo, paths, githubProject, issues, agents, git, specs) | vários | Em produção |
+| `.senescal/milestone-active.json` | `{number: 23, title: "master-fixo/f1 — Defesa-em-profundidade do modelo master-fixo"}` | vários | Em produção |
 
 ### 3.2 Módulos de código existentes (serão substituídos)
 
@@ -96,13 +96,13 @@ O prismanage tem **estado fragmentado** em múltiplos arquivos `.prismanage/`:
 
 ```bash
 # Agentes/worktrees
-prismanage agent sync start/finish/merge/remove
-prismanage agent check list/status/persona/session
-prismanage agent sync detach/prune
+senescal agent sync start/finish/merge/remove
+senescal agent check list/status/persona/session
+senescal agent sync detach/prune
 
 # Sync
-prismanage github sync start/push/pr/done/review/state
-prismanage github check context/queue/playbook/gates/reviews/pr-issues
+senescal github sync start/push/pr/done/review/state
+senescal github check context/queue/playbook/gates/reviews/pr-issues
 ```
 
 ### 3.4 Lacunas
@@ -135,7 +135,7 @@ prismanage github check context/queue/playbook/gates/reviews/pr-issues
                       ↓
 ┌──────────────────────────────────────────────┐
 │   Persistência (ADAPTERS)                    │
-│   .prismanage/registry/                      │
+│   .senescal/registry/                      │
 │   ├── sessions.json    (fase, type, links)   │
 │   ├── worktrees.json   (status, branch, etc) │
 │   ├── agents.json      (ativos, personas)    │
@@ -238,24 +238,24 @@ prismanage github check context/queue/playbook/gates/reviews/pr-issues
 **11 fases (enum fechado):**
 
 ```bash
-prismanage agent phase discover    # fase 1 — descobrir necessidade
-prismanage agent phase context     # fase 2 — check context + queue
-prismanage agent phase create      # fase 3 — criar issue com playbook
-prismanage agent phase validate    # fase 4 — check playbook + gates
-prismanage agent phase start       # fase 5 — sync start (branch)
-prismanage agent phase implement   # fase 6 — implementador codifica
-prismanage agent phase gates       # fase 7 — tsc + testes + prisma validate
-prismanage agent phase commit      # fase 8 — git add + commit
-prismanage agent phase push        # fase 9 — sync push
-prismanage agent phase pr          # fase 10 — sync pr
-prismanage agent phase review      # fase 11 — pr-reviewer
+senescal agent phase discover    # fase 1 — descobrir necessidade
+senescal agent phase context     # fase 2 — check context + queue
+senescal agent phase create      # fase 3 — criar issue com playbook
+senescal agent phase validate    # fase 4 — check playbook + gates
+senescal agent phase start       # fase 5 — sync start (branch)
+senescal agent phase implement   # fase 6 — implementador codifica
+senescal agent phase gates       # fase 7 — tsc + testes + prisma validate
+senescal agent phase commit      # fase 8 — git add + commit
+senescal agent phase push        # fase 9 — sync push
+senescal agent phase pr          # fase 10 — sync pr
+senescal agent phase review      # fase 11 — pr-reviewer
 ```
 
 **Meta-comandos (não são fases):**
 
 ```bash
-prismanage agent phase current     # mostra fase atual da sessão
-prismanage agent phase next        # avança para próxima fase + sugere próximo comando
+senescal agent phase current     # mostra fase atual da sessão
+senescal agent phase next        # avança para próxima fase + sugere próximo comando
 ```
 
 **Nota:** "done" NÃO é fase — é estado final (quando review = approve + sync done). O fluxo termina na fase "review" com verdict "approve".
@@ -263,21 +263,21 @@ prismanage agent phase next        # avança para próxima fase + sugere próxim
 ### 4.4 Estratégia "stale" (critérios objetivos)
 
 **Critério de depreciação:**
-- Comando marcado como "stale" (flag `--legacy`) é logado em `.prismanage/registry/usage.log`
+- Comando marcado como "stale" (flag `--legacy`) é logado em `.senescal/registry/usage.log`
 - Após 60 dias, se comando tem <5 usos/mês → candidato a deprecar
 - Humano decide: deprecar, manter, ou remover flag `--legacy`
 
 **Comandos candidatos a "stale" (a validar com dados reais):**
-- `prismanage agent sync start` (substituído por `agent phase start`?)
-- `prismanage github sync push` (substituído por `agent phase push`?)
-- `prismanage github sync pr` (substituído por `agent phase pr`?)
+- `senescal agent sync start` (substituído por `agent phase start`?)
+- `senescal github sync push` (substituído por `agent phase push`?)
+- `senescal github sync pr` (substituído por `agent phase pr`?)
 
 **Nota:** Estes comandos NÃO são deprecados agora. A estratégia "stale" apenas monitora uso por 60 dias. Decisão de deprecar é humana, baseada em dados.
 
 ## 5. Requisitos
 
 **Funcionais:**
-1. Registry deve persistir estado de sessões, worktrees, agents, milestones em `.prismanage/registry/`
+1. Registry deve persistir estado de sessões, worktrees, agents, milestones em `.senescal/registry/`
 2. Módulos novos (`registry-*.mjs`) devem substituir antigos (session-registry.mjs, state.mjs, agents-registry.mjs)
 3. Comando `agent phase` deve atualizar fase no registry
 4. Hooks devem ler registry e mostrar mensagens contextuais (baseadas em fase)
@@ -288,7 +288,7 @@ prismanage agent phase next        # avança para próxima fase + sugere próxim
 - **Performance:** leitura de registry < 100ms
 - **Confiabilidade:** write atômico por arquivo (tmp+rename+lock); design sem atomicidade cross-file
 - **Compatibilidade:** comandos antigos continuam funcionando durante migração
-- **Segurança:** registry não expõe dados sensíveis (tokens, senhas); `.prismanage/registry/` é gitignored
+- **Segurança:** registry não expõe dados sensíveis (tokens, senhas); `.senescal/registry/` é gitignored
 
 ## 6. Decisões tomadas
 
@@ -308,16 +308,16 @@ Ver [decisions.md](decisions.md) para detalhes. Resumo:
 ## 7. Fases de entrega
 
 **Fase 1: Schema do Registry** (baixo risco, 1 dia)
-- Criar `.prismanage/registry/` com 4 arquivos JSON versionados (schema vazio)
+- Criar `.senescal/registry/` com 4 arquivos JSON versionados (schema vazio)
 - Zero impacto em comandos existentes
 - Validação: `cat` nos 4 arquivos + `jq .`
 
 **Fase 2: Migração de dados** (risco médio, 2 dias)
-- Migrar `.prismanage/sessions.json` → `.prismanage/registry/sessions.json` (adicionar campos phase/type/links)
-- Migrar `.prismanage/agents-state.json` → `.prismanage/registry/agents.json`
-- Migrar `.prismanage/agents.json` (personas) → `.prismanage/registry/agents.json` (campo personas)
-- Criar `.prismanage/registry/worktrees.json` do zero (ler `git worktree list`)
-- Criar `.prismanage/registry/milestones.json` do zero (ler milestone-active.json)
+- Migrar `.senescal/sessions.json` → `.senescal/registry/sessions.json` (adicionar campos phase/type/links)
+- Migrar `.senescal/agents-state.json` → `.senescal/registry/agents.json`
+- Migrar `.senescal/agents.json` (personas) → `.senescal/registry/agents.json` (campo personas)
+- Criar `.senescal/registry/worktrees.json` do zero (ler `git worktree list`)
+- Criar `.senescal/registry/milestones.json` do zero (ler milestone-active.json)
 - Manter arquivos antigos por 60 dias (compatibilidade)
 - Validação: comandos antigos continuam funcionando
 
@@ -350,7 +350,7 @@ Ver [decisions.md](decisions.md) para detalhes. Resumo:
 
 **Fase 7: Limpeza** (risco baixo, 1 dia)
 - Deletar módulos antigos: session-registry.mjs, state.mjs, agents-registry.mjs
-- Deletar arquivos antigos: .prismanage/sessions.json, agents-state.json, agents.json (após 60 dias)
+- Deletar arquivos antigos: .senescal/sessions.json, agents-state.json, agents.json (após 60 dias)
 - Atualizar consumidores para usar módulos novos
 - Validação: `tsc --noEmit` + testes de integração
 

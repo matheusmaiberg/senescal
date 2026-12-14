@@ -20,12 +20,12 @@ tags: [spec, runbook, ops]
 | `CLAUDE_ROUTER_METRICS_PORT` | não | shell / `.env` | Porta do dashboard de métricas (default: `9192`) |
 | `CLAUDE_ROUTER_CONFIG_PATH` | não | shell / `.env` | Path do config.json (default: `~/.claude/router/config.json`) |
 | `CLAUDE_ROUTER_LOG_LEVEL` | não | shell / `.env` | Nível de log: `debug`, `info`, `warn`, `error` (default: `info`) |
-| `QWEN_API_KEY` | sim | `~/.prismanage/.env` | API key do Qwen (lida pelo router, nunca logada) |
-| `ZAI_API_KEY` | sim | `~/.prismanage/.env` | API key do Z.AI (lida pelo router, nunca logada) |
-| `KIMI_API_KEY` | sim | `~/.prismanage/.env` | API key do Kimi (lida pelo router, nunca logada) |
-| `ANTHROPIC_API_KEY` | sim | `~/.prismanage/.env` | API key do Anthropic (lida pelo router, nunca logada) |
+| `QWEN_API_KEY` | sim | `~/.senescal/.env` | API key do Qwen (lida pelo router, nunca logada) |
+| `ZAI_API_KEY` | sim | `~/.senescal/.env` | API key do Z.AI (lida pelo router, nunca logada) |
+| `KIMI_API_KEY` | sim | `~/.senescal/.env` | API key do Kimi (lida pelo router, nunca logada) |
+| `ANTHROPIC_API_KEY` | sim | `~/.senescal/.env` | API key do Anthropic (lida pelo router, nunca logada) |
 
-**Nota:** API keys são lidas do `~/.prismanage/.env` (env global) ou `.env` do projeto. NUNCA são logadas ou expostas em métricas.
+**Nota:** API keys são lidas do `~/.senescal/.env` (env global) ou `.env` do projeto. NUNCA são logadas ou expostas em métricas.
 
 ## Configuração
 
@@ -96,13 +96,13 @@ tags: [spec, runbook, ops]
 
 ```bash
 # Gera config.json a partir do registry canônico (providers.mjs)
-prismanage setup run providers --provider qwen
+senescal setup run providers --provider qwen
 
 # Dry-run (preview sem escrever)
-prismanage setup run providers --provider qwen --dry-run
+senescal setup run providers --provider qwen --dry-run
 
 # Overwrite (sobrescreve config existente)
-prismanage setup run providers --provider qwen --overwrite
+senescal setup run providers --provider qwen --overwrite
 ```
 
 ### Editar config manualmente
@@ -255,10 +255,10 @@ pkill -f "node.*router/server.mjs"
 # Ou no Windows: taskkill /F /IM node.exe /FI "WINDOWTITLE eq ClaudeRouter"
 
 # 3. Restaura settings.json antigo (sem ANTHROPIC_BASE_URL=localhost:9191)
-prismanage setup run providers --provider qwen --overwrite
+senescal setup run providers --provider qwen --overwrite
 
 # 4. Verifica se voltou para modo antigo
-prismanage agent check providers
+senescal agent check providers
 # Deve mostrar provider direto (não localhost:9191)
 ```
 
@@ -368,7 +368,7 @@ curl -X POST http://localhost:9192/metrics/reset?provider=qwen
 
 ```bash
 # 1. Gera config.json
-prismanage setup run providers --provider qwen
+senescal setup run providers --provider qwen
 
 # 2. Ativa feature flag
 export CLAUDE_ROUTER_ENABLED=true
@@ -415,8 +415,8 @@ curl http://localhost:9191/health
 # 2. Verifica config.json
 cat ~/.claude/router/config.json | jq
 
-# 3. Verifica provider (comando prismanage)
-prismanage agent check providers --ping
+# 3. Verifica provider (comando senescal)
+senescal agent check providers --ping
 
 # 4. Verifica logs do router
 tail -f /tmp/claude-router.log
@@ -428,13 +428,13 @@ tail -f /tmp/claude-router.log
 node packages/cli/src/router/server.mjs &
 
 # Se config.json inválido:
-prismanage setup run providers --provider qwen --overwrite
+senescal setup run providers --provider qwen --overwrite
 
 # Se provider não reconhece model ID:
 # Edita config.json e ajusta models.{alias}
 
 # Se API key inválida:
-# Verifica ~/.prismanage/.env ou .env do projeto
+# Verifica ~/.senescal/.env ou .env do projeto
 ```
 
 ### "Connection refused"
@@ -564,7 +564,7 @@ exec claude
 ```
 
 **Passos:**
-1. Gera config.json: `prismanage setup run providers --provider qwen`
+1. Gera config.json: `senescal setup run providers --provider qwen`
 2. Ativa feature flag: `export CLAUDE_ROUTER_ENABLED=true`
 3. Usa wrapper `claude-router` em vez de `claude-pick`
 4. (Opcional) Depreca scripts `.sh` antigos
@@ -598,30 +598,30 @@ exec claude
 ```
 
 **Passos:**
-1. Gera novos profiles: `prismanage setup run claude --overwrite`
+1. Gera novos profiles: `senescal setup run claude --overwrite`
 2. Restart VS Code
 3. Testa atalhos (ctrl+shift+1/2/3)
 
-### De prismanage antigo (Sistema C) para router
+### De senescal antigo (Sistema C) para router
 
 **Antes:**
 ```bash
 # setup run providers escrevia active.json + settings.json env
-prismanage setup run providers --provider qwen
+senescal setup run providers --provider qwen
 # settings.json env: ANTHROPIC_BASE_URL=https://..., ANTHROPIC_DEFAULT_*_MODEL=...
 ```
 
 **Depois:**
 ```bash
 # setup run providers escreve config.json + settings.json env
-prismanage setup run providers --provider qwen
+senescal setup run providers --provider qwen
 # settings.json env: ANTHROPIC_BASE_URL=http://localhost:9191
 # config.json: providers, models, fallback, etc.
 ```
 
 **Passos:**
 1. Ativa feature flag: `export CLAUDE_ROUTER_ENABLED=true`
-2. Roda setup: `prismanage setup run providers --provider qwen --overwrite`
+2. Roda setup: `senescal setup run providers --provider qwen --overwrite`
 3. Inicia router: `node packages/cli/src/router/server.mjs &`
 4. Testa: `claude`
 
@@ -635,7 +635,7 @@ prismanage setup run providers --provider qwen
 - [ ] Testar router localmente (feature flag=false, depois true)
 - [ ] Migrar scripts shell (Sistema A)
 - [ ] Migrar VS Code profiles (Sistema B)
-- [ ] Migrar prismanage setup (Sistema C)
+- [ ] Migrar senescal setup (Sistema C)
 - [ ] Documentar migração (MIGRATION.md)
 - [ ] Testar migração em 1 repo piloto
 - [ ] Migrar todos repos

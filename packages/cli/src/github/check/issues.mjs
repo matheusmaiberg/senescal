@@ -2,8 +2,8 @@
  * github/check/issues.mjs — Busca issues por termo (read-only)
  *
  * Comando:
- *   prismanage github check issues --search "<termo>" [--milestone <n|título>] [--state open|closed|all]
- *   prismanage github check issues "<termo>"        (positional[0] = --search)
+ *   senescal github check issues --search "<termo>" [--milestone <n|título>] [--state open|closed|all]
+ *   senescal github check issues "<termo>"        (positional[0] = --search)
  *
  * Motivação (falha check-issues-search-ausente): read-command determinístico
  * para descobrir/deduplicar issues ANTES de criar, sem cair em `gh issue list`
@@ -32,7 +32,7 @@ export default {
       return {
         ok: false,
         message: 'Termo de busca obrigatório',
-        fix_hint: 'Uso: prismanage github check issues --search "<termo>" [--milestone <n>] [--state open|closed|all]',
+        fix_hint: 'Uso: senescal github check issues --search "<termo>" [--milestone <n>] [--state open|closed|all]',
       };
     }
 

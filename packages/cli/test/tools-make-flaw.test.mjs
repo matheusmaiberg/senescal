@@ -2,7 +2,7 @@
  * test/tools-make-flaw.test.mjs — tools/make/flaw.mjs (issue #190)
  *
  * Cobre as funções puras (render/validate/dedup/flags) e o run() end-to-end
- * contra um `.prismanage/falhas.md` em diretório temporário: append bem-formado,
+ * contra um `.senescal/falhas.md` em diretório temporário: append bem-formado,
  * dedup por slug (idempotência), --force e --dry-run. Determinístico — sem
  * timestamp automático (o `--verificado` é passado como flag).
  */
@@ -28,7 +28,7 @@ const noopLog = { info() {}, warn() {}, error() {}, success() {}, debug() {} };
 
 function tmpRoot() {
   const root = fsSync.mkdtempSync(nodePath.join(os.tmpdir(), 'flaw-'));
-  fsSync.mkdirSync(nodePath.join(root, '.prismanage'), { recursive: true });
+  fsSync.mkdirSync(nodePath.join(root, '.senescal'), { recursive: true });
   return root;
 }
 
@@ -37,7 +37,7 @@ function makeCtx(root, flags = {}, { dryRun = false } = {}) {
 }
 
 function readFalhas(root) {
-  const f = nodePath.join(root, '.prismanage', 'falhas.md');
+  const f = nodePath.join(root, '.senescal', 'falhas.md');
   return fsSync.existsSync(f) ? fsSync.readFileSync(f, 'utf8') : '';
 }
 
@@ -194,7 +194,7 @@ test('entryFromFlags: origem aceita alias EN (origin) e normaliza para lowercase
 
 // ─── run() end-to-end ─────────────────────────────────────────────────────────
 
-test('run(): appenda entrada bem-formada em .prismanage/falhas.md', async () => {
+test('run(): appenda entrada bem-formada em .senescal/falhas.md', async () => {
   const root = tmpRoot();
   const res = await flawCmd.run(makeCtx(root, { ...FULL, sev: 'P0', verificado: 'sim · v 2026-07-19' }));
   assert.equal(res.ok, true);
@@ -224,7 +224,7 @@ test('run(): 2ª entrada NÃO reescreve o header (só a 1ª escrita faz bootstra
 
   const content = readFalhas(root);
   // header aparece exatamente 1 vez (o título do inventário é a âncora mais simples)
-  const headerTitle = '# Falhas do prismanage';
+  const headerTitle = '# Falhas do senescal';
   const occurrences = content.split(headerTitle).length - 1;
   assert.equal(occurrences, 1);
 });

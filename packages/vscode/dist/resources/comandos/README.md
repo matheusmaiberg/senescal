@@ -5,7 +5,7 @@ Sistema de comandos organizados hierarquicamente para o workflow Prisma.
 ## 📁 Estrutura de Diretórios
 
 ```
-.prismanage/comandos/
+.senescal/comandos/
 ├── analisar/          # Comandos de análise
 │   └── riscos.md      # Análise de riscos
 ├── especificacao/     # Gerenciamento de especificações
@@ -36,27 +36,27 @@ Sistema de comandos organizados hierarquicamente para o workflow Prisma.
 
 | Claude Code Command | Prisma Command Path | Descrição |
 |---------------------|---------------------|-----------|
-| **`/prismanage:iniciar`** | **`.prismanage/comandos/iniciar.md`** | **🚀 Inicializa sistema Prisma e carrega orquestrador principal** |
-| `/prisma:analisar-riscos` | `.prismanage/comandos/analisar/riscos.md` | Análise de riscos com spec-risk agent |
-| `/prisma:especificacao-nova` | `.prismanage/comandos/especificacao/nova.md` | Inicia criação de nova especificação |
-| `/prisma:especificacao-atualizar` | `.prismanage/comandos/especificacao/atualizar.md` | Atualiza especificação existente |
-| `/prisma:especificacao-listar` | `.prismanage/comandos/especificacao/listar.md` | Lista todas especificações |
-| `/prisma:especificacao-status` | `.prismanage/comandos/especificacao/status.md` | Status detalhado de especificação |
-| `/prisma:especificacao-auditar` | `.prismanage/comandos/especificacao/auditar.md` | Audita especificação |
-| `/prisma:especificacao-validar` | `.prismanage/comandos/especificacao/validar.md` | Valida conformidade |
-| `/prisma:implementacao-paralela` | `.prismanage/comandos/implementacao/paralela.md` | Implementação paralela com múltiplos agentes |
-| `/prisma:implementacao-revisar` | `.prismanage/comandos/implementacao/revisar.md` | Revisão de código implementado |
-| `/prisma:tarefa-executar` | `.prismanage/comandos/tarefa/executar.md` | Executa tarefas sequencialmente |
-| `/prisma:testes-executar` | `.prismanage/comandos/testes/executar.md` | Executa testes com spec-test agent |
-| `/prisma:decidir` | `.prismanage/comandos/decidir.md` | Cria ADR para decisões importantes |
-| `/prisma:organizar-documentacao` | `.prismanage/comandos/organizar/documentacao.md` | Organiza documentação |
-| `/prisma:organizar-relatorios` | `.prismanage/comandos/organizar/relatorios.md` | Organiza relatórios |
+| **`/senescal:iniciar`** | **`.senescal/comandos/iniciar.md`** | **🚀 Inicializa sistema Prisma e carrega orquestrador principal** |
+| `/prisma:analisar-riscos` | `.senescal/comandos/analisar/riscos.md` | Análise de riscos com spec-risk agent |
+| `/prisma:especificacao-nova` | `.senescal/comandos/especificacao/nova.md` | Inicia criação de nova especificação |
+| `/prisma:especificacao-atualizar` | `.senescal/comandos/especificacao/atualizar.md` | Atualiza especificação existente |
+| `/prisma:especificacao-listar` | `.senescal/comandos/especificacao/listar.md` | Lista todas especificações |
+| `/prisma:especificacao-status` | `.senescal/comandos/especificacao/status.md` | Status detalhado de especificação |
+| `/prisma:especificacao-auditar` | `.senescal/comandos/especificacao/auditar.md` | Audita especificação |
+| `/prisma:especificacao-validar` | `.senescal/comandos/especificacao/validar.md` | Valida conformidade |
+| `/prisma:implementacao-paralela` | `.senescal/comandos/implementacao/paralela.md` | Implementação paralela com múltiplos agentes |
+| `/prisma:implementacao-revisar` | `.senescal/comandos/implementacao/revisar.md` | Revisão de código implementado |
+| `/prisma:tarefa-executar` | `.senescal/comandos/tarefa/executar.md` | Executa tarefas sequencialmente |
+| `/prisma:testes-executar` | `.senescal/comandos/testes/executar.md` | Executa testes com spec-test agent |
+| `/prisma:decidir` | `.senescal/comandos/decidir.md` | Cria ADR para decisões importantes |
+| `/prisma:organizar-documentacao` | `.senescal/comandos/organizar/documentacao.md` | Organiza documentação |
+| `/prisma:organizar-relatorios` | `.senescal/comandos/organizar/relatorios.md` | Organiza relatórios |
 
 ## 📋 Comandos por Categoria
 
 ### 🚀 Sistema Principal
 
-#### `/prismanage:iniciar`
+#### `/senescal:iniciar`
 **Caminho**: [iniciar.md](./iniciar.md)
 
 **Comando de entrada principal do sistema Prisma.** Carrega o agente orquestrador e inicializa workflow completo.
@@ -68,8 +68,8 @@ Sistema de comandos organizados hierarquicamente para o workflow Prisma.
 - ✅ Retomar workflow interrompido
 
 **Modos de execução:**
-1. **Com feature name**: `/prismanage:iniciar {feature-name}` - Inicia workflow para feature específica
-2. **Sem parâmetro**: `/prismanage:iniciar` - Modo menu interativo
+1. **Com feature name**: `/senescal:iniciar {feature-name}` - Inicia workflow para feature específica
+2. **Sem parâmetro**: `/senescal:iniciar` - Modo menu interativo
 
 **O que faz:**
 1. Carrega system prompt do Prisma
@@ -80,10 +80,10 @@ Sistema de comandos organizados hierarquicamente para o workflow Prisma.
 **Exemplo**:
 ```bash
 # Nova feature
-/prismanage:iniciar payment-api
+/senescal:iniciar payment-api
 
 # Modo exploratório
-/prismanage:iniciar
+/senescal:iniciar
 ```
 
 ---
@@ -306,7 +306,7 @@ Cada fase tem critérios mínimos de qualidade:
 
 ```bash
 # 🚀 COMEÇAR AQUI - Inicializar Prisma
-/prismanage:iniciar [feature-name]
+/senescal:iniciar [feature-name]
 
 # Ou criar especificação diretamente
 /prisma:especificacao-nova
@@ -356,36 +356,36 @@ Cada fase tem critérios mínimos de qualidade:
 
 Os comandos Prisma são espelhados em `.claude/commands/prisma/` para integração com Claude Code:
 
-- **Prisma**: `.prismanage/comandos/` → Implementação completa dos comandos
+- **Prisma**: `.senescal/comandos/` → Implementação completa dos comandos
 - **Claude Code**: `.claude/commands/prisma/` → Pointers que carregam comandos Prisma
 
 **Exemplo**:
 ```markdown
 # .claude/commands/prisma/especificacao/nova.md
-Este comando carrega as instruções de `.prismanage/comandos/especificacao/nova.md`.
+Este comando carrega as instruções de `.senescal/comandos/especificacao/nova.md`.
 
-**Caminho**: `.prismanage/comandos/especificacao/nova.md`
+**Caminho**: `.senescal/comandos/especificacao/nova.md`
 ```
 
 ## 📚 Documentação Adicional
 
-- **Agentes**: [.prismanage/agentes/](../agentes/)
-- **Templates**: [.prismanage/templates/](../templates/)
-- **Configurações**: [.prismanage/configuracoes/prisma.yaml](../configuracoes/prisma.yaml)
-- **Prompts**: [.prismanage/prompts/](../prompts/)
+- **Agentes**: [.senescal/agentes/](../agentes/)
+- **Templates**: [.senescal/templates/](../templates/)
+- **Configurações**: [.senescal/configuracoes/prisma.yaml](../configuracoes/prisma.yaml)
+- **Prompts**: [.senescal/prompts/](../prompts/)
 
 ---
 
 **Precisa de Ajuda?**
 
-1. **Primeiro contato?** → `/prismanage:iniciar` (modo menu interativo)
+1. **Primeiro contato?** → `/senescal:iniciar` (modo menu interativo)
 2. **Quer explorar?** → `/prisma:especificacao-listar` (ver specs disponíveis)
-3. **Feature específica?** → `/prismanage:iniciar {feature-name}` (workflow guiado)
+3. **Feature específica?** → `/senescal:iniciar {feature-name}` (workflow guiado)
 4. **Já sabe o que fazer?** → Use comando específico diretamente
 5. **Dúvidas?** → Leia documentação individual de cada comando
 
 **Fluxo Recomendado para Iniciantes:**
 ```bash
-/prismanage:iniciar                    # Passo 1: Inicializar sistema
+/senescal:iniciar                    # Passo 1: Inicializar sistema
 # Sistema te guiará pelo resto!
 ```

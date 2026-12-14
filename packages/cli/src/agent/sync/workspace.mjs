@@ -1,28 +1,27 @@
 /**
- * agent/sync/workspace.mjs — Regenera o .prismanage/registry/prismanage.code-workspace
+ * agent/sync/workspace.mjs — Regenera o .senescal/registry/senescal.code-workspace
  * a partir do registry consolidado (worktrees ativas).
  *
- * Comando: prismanage agent sync workspace [--dry-run] [--force]
+ * Comando: senescal agent sync workspace [--dry-run] [--force]
  *
  * Fluxo:
- *   1. Lê worktrees ativas do registry (.prismanage/registry/worktrees.json)
+ *   1. Lê worktrees ativas do registry (.senescal/registry/worktrees.json)
  *   2. Gera o .code-workspace via writeWorkspaceFile
  *   3. Se já existe e force=false: pula com aviso (idempotente)
  *   4. Se --force: sobrescreve
  *
  * Não abre o editor — apenas gera o arquivo. Para abrir, use:
- *   code .prismanage/registry/prismanage.code-workspace
+ *   code .senescal/registry/senescal.code-workspace
  *
  * severity: 'error'  ·  when: ['manual']
  */
 
-import path from 'node:path';
 import { writeWorkspaceFile, workspaceFilePath } from './ide-workspace-file.mjs';
 import { detectPlatform, detectBashPath } from '#lib/platform';
 
 export default {
   name: 'agent-sync-workspace',
-  description: 'Regenera .prismanage/registry/prismanage.code-workspace com worktrees ativas',
+  description: 'Regenera .senescal/registry/senescal.code-workspace com worktrees ativas',
   when: ['manual'],
   supports_dry_run: true,
 
@@ -49,7 +48,7 @@ export default {
         message: `[dry-run] Regeneraria ${wsPath} com worktrees ativas do registry.`,
         details: [
           `Workspace: ${wsPath}`,
-          'Le worktrees ativas de .prismanage/registry/worktrees.json',
+          'Le worktrees ativas de .senescal/registry/worktrees.json',
           'Use sem --dry-run para gerar o arquivo',
         ],
       };

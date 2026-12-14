@@ -3,14 +3,14 @@
 > **Pergunta canônica:** "Como um plugin nasce, é descoberto, executa e retorna
 > resultado?"
 >
-> Cada comando CLI do prismanage (`prismanage <domain> <action> <subcommand>`) é
+> Cada comando CLI do senescal (`senescal <domain> <action> <subcommand>`) é
 > **um plugin** — um arquivo `.mjs` em `src/<domain>/<action>/<subcommand>.mjs`
 > que exporta um objeto com contrato específico. Não há registro manual, não há
 > factory tree central: **o arquivo existir é o registro**.
 >
 > **Replicação:** seções `[MOLDE]` são reutilizáveis por qualquer CLI que adote
 > a convenção domain/action/subcommand. Seções `[ESPECÍFICO]` descrevem o
-> prismanage.ai.
+> senescal.
 >
 > **Relação com outros docs:** este documento foca no **contrato do plugin**
 > (o que ele exporta, o que recebe, o que devolve). O roteamento por
@@ -24,7 +24,7 @@
 
 ## 1. O que é `[MOLDE]`
 
-Um **plugin** é a unidade mínima de comando no prismanage. É um módulo ESM
+Um **plugin** é a unidade mínima de comando no senescal. É um módulo ESM
 (`.mjs`) que exporta um objeto default com, no mínimo, uma função `run(ctx)` e
 metadados de descrição (`name`, `description`, `severity`, `when`). O motor
 descobre plugins varrendo o filesystem, valida o contrato, monta o contexto e
@@ -47,7 +47,7 @@ O `default export` de um plugin é um objeto. Campos **obrigatórios** e
 |---|---|---|---|
 | `run` | `async (ctx) => result` | **sim** | Função de execução do plugin. Recebe o contexto, devolve resultado. |
 | `name` | `string` | não | Identificador curto (ex.: `'agent-check-list'`). Usado em logs. |
-| `description` | `string` | não | Texto livre que aparece em `prismanage list`. |
+| `description` | `string` | não | Texto livre que aparece em `senescal list`. |
 | `severity` | `'error' \| 'warn' \| 'info'` | não | Severidade default do plugin. Valida contra `VALID_SEVERITIES`. |
 | `when` | `string[]` | não | Gatilhos em que o plugin roda: `'manual'`, `'pre-commit'`, `'pre-push'`, `'post-build'`. |
 | `supports_dry_run` | `boolean` | não | Declara suporte a `--dry-run`. Default `true` para actions `sync`/`run`. |
@@ -129,7 +129,7 @@ O `ctx` é a **única interface** entre o engine e os plugins. Construído por
 |---|---|---|
 | `log` | `{ info, warn, error, debug, success }` | Logger com cores em TTY, texto puro em pipe (agente/CI). |
 | `paths` | `object` | Paths canônicos do projeto: `repoRoot`, `distDir`, `configDir`, `docsDir`, etc. Resolvidos por `resolvePaths(root, cfg)`. |
-| `config` | `object` | `.prismanage/config.json` carregado e mergeado (via `loadManageConfig()`). |
+| `config` | `object` | `.senescal/config.json` carregado e mergeado (via `loadManageConfig()`). |
 | `args` | `{ positionals: string[], flags: object }` | Argumentos parseados após domain/action/subcommand. `parseArgs()` separa flags (`--json`, `--dry-run`, etc.) de positionals. |
 | `env` | `object` | `process.env` — acesso direto quando necessário. |
 | `envSources` | `object` | Mapa `{ VAR: 'file:/caminho/.env' \| 'process' }` — origem de cada variável carregada. |
@@ -173,7 +173,7 @@ return {
   ok: false,
   message: '2 variáveis de ambiente faltando',
   details: ['GITHUB_TOKEN não definida', 'CLOUDFLARE_API_TOKEN não definida'],
-  fix_hint: 'Rode: prismanage setup check tokens',
+  fix_hint: 'Rode: senescal setup check tokens',
 };
 ```
 
@@ -187,7 +187,7 @@ do pior resultado.
 
 O campo `when` declara **quando** o plugin roda automaticamente. Plugins com
 `when: ['manual']` só executam quando o usuário os invoca diretamente
-(`prismanage <domain> <action> <subcommand>`). Os demais gatilhos são
+(`senescal <domain> <action> <subcommand>`). Os demais gatilhos são
 consumidos por hooks do Claude Code (`.claude/hooks/`) ou pelo CI:
 
 | Gatilho | Quando roda | Consumidor |
@@ -201,7 +201,7 @@ consumidos por hooks do Claude Code (`.claude/hooks/`) ou pelo CI:
 hooks — eles rodam quando chamados. Plugins com gatilhos automáticos são
 descobertos pelo motor e invocados pelos hooks correspondentes. O
 `pretool-guard.mjs` (hook do Claude Code) bloqueia comandos git/gh crus e
-redireciona para plugins do prismanage — a barreira é no **verbo**, não no
+redireciona para plugins do senescal — a barreira é no **verbo**, não no
 plugin.
 
 **Exemplo real** (plugin com gatilho automático):
@@ -219,7 +219,7 @@ export default {
 
 ---
 
-## 7. Manifesto (`[ESPECÍFICO — prismanage]`)
+## 7. Manifesto (`[ESPECÍFICO — senescal]`)
 
 O arquivo `.plugin-manifest.json` (na raiz de `packages/cli/`) é a saída
 **materializada** do discovery. Cada entrada tem `domain`, `action`,
@@ -257,7 +257,7 @@ automaticamente.
 
 ---
 
-## 8. Exemplos reais `[ESPECÍFICO — prismanage]`
+## 8. Exemplos reais `[ESPECÍFICO — senescal]`
 
 ### 8.1 `agent/check/list.mjs` — plugin read-only com ctx rico
 
@@ -341,7 +341,7 @@ e devolve um resumo formatado. O `ctx.paths.repoRoot` é usado para invocar
    // src/<domain>/<action>/<subcommand>.mjs
    export default {
      name: '<domain>-<action>-<subcommand>',
-     description: 'O que este plugin faz (aparece em prismanage list)',
+     description: 'O que este plugin faz (aparece em senescal list)',
      severity: 'warn',       // 'error' | 'warn' | 'info'
      when: ['manual'],       // gatilhos
 
@@ -352,12 +352,12 @@ e devolve um resumo formatado. O `ctx.paths.repoRoot` é usado para invocar
    };
    ```
 
-3. **Teste** — rode `prismanage <domain> <action> <subcommand>`. O discovery
+3. **Teste** — rode `senescal <domain> <action> <subcommand>`. O discovery
    varre, encontra o arquivo, importa, valida e executa. Se o contrato estiver
    errado, o motor rejeita com mensagem estruturada (ex.: `'falta a função
    run(ctx)'`).
 
-4. **Liste** — `prismanage list` (ou `prismanage list <domain>`) deve mostrar o
+4. **Liste** — `senescal list` (ou `senescal list <domain>`) deve mostrar o
    novo plugin com a descrição.
 
 **Zero registro manual.** Não há JSON para atualizar, não há tabela de

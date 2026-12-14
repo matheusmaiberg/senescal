@@ -19,5 +19,5 @@ Bugs a corrigir (todos severity=error):
 {{bugsJson}}
 
 Contrato (carregue PRIMEIRO — recorte por papel, FORA da janela do orquestrador):
-  prismanage github check packet {{issueNumber}} --role implementor
+  senescal github check packet {{issueNumber}} --role implementor
 Fallback se degradar (sem auth/rede): gh issue view {{issueNumber}} --repo {{repo}} --json state,body

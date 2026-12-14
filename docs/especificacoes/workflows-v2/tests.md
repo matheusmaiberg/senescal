@@ -25,7 +25,7 @@ instruction ou schema quebra o snapshot.
   template)
 - **Snapshot:** instructions renderizadas são comparadas contra snapshots
   gravados em `__tests__/lib/snapshots.mjs`
-- **Integração:** os workflows (agent-task, prismanage-task, etc.) são
+- **Integração:** os workflows (agent-task, senescal-task, etc.) são
   testados via o workflow completo com `--dry-run` quando aplicável
 
 ## Cobertura por requisito
@@ -59,8 +59,8 @@ cd .claude/workflows && node --test __tests__/ --test-update-snapshots
 ## Fora de escopo (explícito)
 
 - **Testes dos workflows em produção** (agent-task rodando de verdade): o
-  prismanage é um CLI, não uma API. Os workflows são orquestradores que
-  chamam o Agent SDK + CLI prismanage — testá-los "de verdade" exigiria
+  senescal é um CLI, não uma API. Os workflows são orquestradores que
+  chamam o Agent SDK + CLI senescal — testá-los "de verdade" exigiria
   mockar o SDK, o que não vale o custo. A estratégia é: snapshot tests da
   lib + review manual do diff.
 - **Testes E2E com agentes reais:** inviável em CI (requer API key, consome

@@ -30,9 +30,9 @@ export class SyncCommand {
 
     constructor() {
         this.config = {
-            sourceDir: '.prismanage',
+            sourceDir: '.senescal',
             targetDir: '.claude',
-            trackingFile: '.vscode/scripts/prismanage-files.json',
+            trackingFile: '.vscode/scripts/senescal-files.json',
             excludeDirs: ['.git', 'node_modules', '.vscode']
         };
 
@@ -44,7 +44,7 @@ export class SyncCommand {
     }
 
     async execute(): Promise<void> {
-        logger.step('Prismanage Sync - Copiando arquivos...\n');
+        logger.step('Senescal Sync - Copiando arquivos...\n');
 
         const sourceDir = path.join(process.cwd(), this.config.sourceDir);
         const targetDir = path.join(process.cwd(), this.config.targetDir);

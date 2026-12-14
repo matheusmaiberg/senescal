@@ -1,7 +1,7 @@
 /**
  * agent/phase/next.mjs — Meta-comando: avança para próxima fase.
  *
- * Comando: prismanage agent phase next
+ * Comando: senescal agent phase next
  */
 
 import { getSessionPhase, getNextPhase, setSessionPhase, isValidPhase, PHASES, suggestNextCommand, getCurrentSessionId } from '../lib/phase-registry.mjs';
@@ -19,7 +19,7 @@ export default {
       return {
         ok: true,
         message: 'Nenhuma fase ativa',
-        details: ['Use `prismanage agent phase discover` para iniciar'],
+        details: ['Use `senescal agent phase discover` para iniciar'],
       };
     }
 
@@ -30,13 +30,13 @@ export default {
           ok: false,
           message: `Fase inválida: ${phase}`,
           details: [`Fases válidas: ${PHASES.join(', ')}`],
-          fix_hint: 'Use `prismanage agent phase <fase>` para definir uma fase válida',
+          fix_hint: 'Use `senescal agent phase <fase>` para definir uma fase válida',
         };
       }
       return {
         ok: true,
         message: `Já está na última fase (${phase})`,
-        details: ['Sessão completa. Merge e finalize com `prismanage github sync done`.'],
+        details: ['Sessão completa. Merge e finalize com `senescal github sync done`.'],
       };
     }
 

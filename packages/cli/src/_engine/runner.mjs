@@ -35,7 +35,7 @@ import { validatePlugin, validateResultItem } from './validate.mjs';
  * }>}
  */
 export async function runPlugin(domain, action, subcommand, args = [], opts = {}) {
-  const retryCommand = `prismanage ${domain} ${action} ${subcommand}`;
+  const retryCommand = `senescal ${domain} ${action} ${subcommand}`;
   const jsonMode = opts.jsonMode ?? args.includes('--json');
   const ctx = buildContext(args, { jsonMode });
   const startMs = Date.now();
@@ -50,7 +50,7 @@ export async function runPlugin(domain, action, subcommand, args = [], opts = {}
       startMs, dryRun: ctx.args.dryRun, unexpected: true,
       message: `Falha ao carregar plugin: ${err.message}`,
       rawError: err.message,
-      fixHint: `Erro ao importar o módulo do plugin. Verifique o arquivo do plugin; \`prismanage list ${domain}\` lista os plugins válidos de ${domain}.`,
+      fixHint: `Erro ao importar o módulo do plugin. Verifique o arquivo do plugin; \`senescal list ${domain}\` lista os plugins válidos de ${domain}.`,
     });
   }
 
@@ -58,9 +58,9 @@ export async function runPlugin(domain, action, subcommand, args = [], opts = {}
     return makeErrorResponse({
       domain, action, subcommand, retryCommand,
       startMs, dryRun: ctx.args.dryRun, unexpected: false,
-      message: `Plugin não encontrado: prismanage ${domain} ${action} ${subcommand}`,
+      message: `Plugin não encontrado: senescal ${domain} ${action} ${subcommand}`,
       rawError: null,
-      fixHint: `\`prismanage list ${domain}\` lista os subcommands disponíveis de ${domain}.`,
+      fixHint: `\`senescal list ${domain}\` lista os subcommands disponíveis de ${domain}.`,
     });
   }
 
@@ -87,7 +87,7 @@ export async function runPlugin(domain, action, subcommand, args = [], opts = {}
       startMs, dryRun: ctx.args.dryRun, unexpected: true,
       message: 'Erro não mapeado no plugin',
       rawError: err.message,
-      fixHint: `Erro inesperado dentro do plugin ${domain}/${action}/${subcommand} — veja rawError para o stack. Se persistir, é bug do prismanage; abra uma issue.`,
+      fixHint: `Erro inesperado dentro do plugin ${domain}/${action}/${subcommand} — veja rawError para o stack. Se persistir, é bug do senescal; abra uma issue.`,
     });
   }
 

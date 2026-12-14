@@ -87,7 +87,7 @@ como ponto único de merge** em `github.mjs:236-240`. O `roles.mjs` replica este
 
 - ✅ Espelhar o par `PERSONAS_DEFAULT` ↔ `agents.personas` ↔ `resolvePersonas()` ao desenhar
   `DEFAULT_ROLE_SPECS` ↔ `agents.roles` ↔ `resolveRoles()`.
-- ✅ Validar com o bin LOCAL: `node packages/cli/bin/prismanage.mjs agent check roster --json`.
+- ✅ Validar com o bin LOCAL: `node packages/cli/bin/senescal.mjs agent check roster --json`.
 - ✅ Colher o snapshot de `ROSTER`/`ACTORS`/`ROLE_VIEWS` **antes** de tocar nos frozen
   objects (fixture de backward-compat, TG-07).
 - ❌ **Não** adicionar papéis novos no refactor — `test-author`/`quality-gate` viram
@@ -100,11 +100,11 @@ como ponto único de merge** em `github.mjs:236-240`. O `roles.mjs` replica este
 
 - Suite do pacote: `cd packages/cli && node --test`
 - Um arquivo: `cd packages/cli && node --test test/roles.test.mjs`
-- Gate de specs: `node packages/cli/bin/prismanage.mjs docs check conventions`
-- Reprodução do sintoma canônico: `node packages/cli/bin/prismanage.mjs agent check roster`
+- Gate de specs: `node packages/cli/bin/senescal.mjs docs check conventions`
+- Reprodução do sintoma canônico: `node packages/cli/bin/senescal.mjs agent check roster`
   — hoje lista papéis da união de 3 fontes; após refactor, vem de `allRoles()`.
 - Snapshot de output (baseline p/ TG-07):
-  `node packages/cli/bin/prismanage.mjs agent check roster --json > /tmp/roster-baseline.json`
+  `node packages/cli/bin/senescal.mjs agent check roster --json > /tmp/roster-baseline.json`
 
 ## Links externos
 

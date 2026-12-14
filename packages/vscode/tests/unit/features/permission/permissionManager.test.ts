@@ -304,7 +304,7 @@ describe('PermissionManager', () => {
             );
             expect(vscode.commands.executeCommand).toHaveBeenCalledWith(
                 'workbench.extensions.uninstallExtension',
-                'matheusmaiberg.prismanage'
+                'matheusmaiberg.senescal'
             );
             expect(result).toBe(false);
         });

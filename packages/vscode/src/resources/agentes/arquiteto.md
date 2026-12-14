@@ -136,7 +136,7 @@ current_state:
 
 ```
 REQUIRED:
-- .prismanage/projeto/especificacoes/{feature-name}/design.md (aprovado)
+- .senescal/projeto/especificacoes/{feature-name}/design.md (aprovado)
 
 OPTIONAL:
 - .claude/project/architecture/ (documentação existente)

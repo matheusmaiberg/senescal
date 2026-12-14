@@ -1,7 +1,7 @@
 /**
  * setup/check/next — Diagnostica a estrutura de um projeto Next.js.
  *
- * Comando: prismanage setup check next
+ * Comando: senescal setup check next
  *
  * Read-only (só leitura de arquivos). severity: 'warn'.
  */

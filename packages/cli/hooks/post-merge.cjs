@@ -14,23 +14,23 @@
  * faz import() dinâmico de list.mjs).
  *
  * PORQUÊ cwd-based e não delegado ao plugin: `agent sync merge` roda o
- * `git merge` com process.env herdado (inclui PRISMANAGE_ROOT -> MAIN). Se o
+ * `git merge` com process.env herdado (inclui SENESCAL_ROOT -> MAIN). Se o
  * hook só spawnasse `agent sync detach`, o filho resolveria root=MAIN e
  * detacharia a main NO MEIO do merge em _integration. O guard por cwd corta
- * isso antes de qualquer spawn; o scrub de PRISMANAGE_ROOT é a segunda barreira.
+ * isso antes de qualquer spawn; o scrub de SENESCAL_ROOT é a segunda barreira.
  */
 // Requires de topo também dentro de try/catch: se algum falhar (ex.: arquivo
 // relocado no futuro), o processo sairia com exceção não capturada e stack
 // trace cru ANTES do .finally(() => process.exit(0)) sequer ser anexado —
 // ruído em TODO merge no dir principal, mesmo o hook sendo best-effort
 // (review c1 do PR #265).
-let spawnSync, path, pathToFileURL, log, prismanage;
+let spawnSync, path, pathToFileURL, log, senescal;
 try {
   ({ spawnSync } = require("child_process"));
   path = require("path");
   ({ pathToFileURL } = require("url"));
   ({ defaultLogger: log } = require("./lib/logger.cjs"));
-  prismanage = path.join(__dirname, "../bin/prismanage.mjs");
+  senescal = path.join(__dirname, "../bin/senescal.mjs");
 } catch {
   process.exit(0); // best-effort: setup falhou -> não age, merge segue intocado
 }
@@ -47,14 +47,14 @@ async function main() {
   if (typeof isWorktree !== "function") return;
   if (isWorktree(process.cwd())) return; // merge numa worktree/_integration -> silêncio (MFX-003)
 
-  // Scrub de PRISMANAGE_ROOT: o filho resolve root a partir do cwd (a main),
-  // imune a vazamento de env de um processo prismanage pai (ex.: agent sync merge).
+  // Scrub de SENESCAL_ROOT: o filho resolve root a partir do cwd (a main),
+  // imune a vazamento de env de um processo senescal pai (ex.: agent sync merge).
   const env = { ...process.env };
-  delete env.PRISMANAGE_ROOT;
+  delete env.SENESCAL_ROOT;
 
   const result = spawnSync(
     "node",
-    [prismanage, "agent", "sync", "detach", "--json"],
+    [senescal, "agent", "sync", "detach", "--json"],
     { encoding: "utf-8", timeout: 20000, env }
   );
   if (result.status === 0 && result.stdout.trim()) {

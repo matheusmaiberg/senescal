@@ -1,7 +1,7 @@
 # Comando: /organizar-relatorios
 
 ## Propósito
-Organizar automaticamente relatórios em `.prismanage/relatorios/` categorizando por tipo e renomeando para kebab-case.
+Organizar automaticamente relatórios em `.senescal/relatorios/` categorizando por tipo e renomeando para kebab-case.
 
 ## Sintaxe
 ```
@@ -15,7 +15,7 @@ Organizar automaticamente relatórios em `.prismanage/relatorios/` categorizando
 
 ## Descrição
 
-Este comando organiza relatórios soltos na raiz de `.prismanage/relatorios/` movendo-os para subcategorias apropriadas e renomeando para kebab-case.
+Este comando organiza relatórios soltos na raiz de `.senescal/relatorios/` movendo-os para subcategorias apropriadas e renomeando para kebab-case.
 
 ### Categorias Automáticas
 
@@ -52,7 +52,7 @@ O comando automaticamente converte nomes de arquivo para kebab-case:
 ### READMEs Automáticos
 
 O comando gera/atualiza automaticamente:
-- **README principal** em `.prismanage/relatorios/README.md` com visão geral
+- **README principal** em `.senescal/relatorios/README.md` com visão geral
 - **README por categoria** listando todos os relatórios da categoria
 
 ## Uso
@@ -64,7 +64,7 @@ npm run organizar-relatorios:dry
 
 **Output:**
 ```
-🗂️  Organizando relatórios em .prismanage/relatorios/
+🗂️  Organizando relatórios em .senescal/relatorios/
 
 ⚠️  MODO DRY-RUN (nenhuma alteração será feita)
 
@@ -89,7 +89,7 @@ npm run organizar-relatorios
 
 **Output:**
 ```
-🗂️  Organizando relatórios em .prismanage/relatorios/
+🗂️  Organizando relatórios em .senescal/relatorios/
 
 ✅ AGENT-5-ENV-CLEANUP-REPORT.md
   → correcoes/agent-5-env-cleanup-report.md
@@ -121,7 +121,7 @@ npm run organizar-relatorios:dry
 ### Exemplo 2: Organizar novos relatórios
 ```bash
 # Criar novo relatório na raiz
-echo "# Relatório" > .prismanage/relatorios/NOVO-RELATORIO-AUDIT.md
+echo "# Relatório" > .senescal/relatorios/NOVO-RELATORIO-AUDIT.md
 
 # Organizar automaticamente
 npm run organizar-relatorios
@@ -132,16 +132,16 @@ npm run organizar-relatorios
 ### Exemplo 3: Verificar estrutura
 ```bash
 # Após organizar, ver estrutura
-ls -R .prismanage/relatorios/
+ls -R .senescal/relatorios/
 
 # Ou ver README
-cat .prismanage/relatorios/README.md
+cat .senescal/relatorios/README.md
 ```
 
 ## Estrutura Criada
 
 ```
-.prismanage/relatorios/
+.senescal/relatorios/
 ├── README.md                    # Índice principal
 ├── agent-reports/               # Execuções de agentes
 │   ├── README.md
@@ -175,7 +175,7 @@ cat .prismanage/relatorios/README.md
 ## Comportamento
 
 ### Detecção de Relatórios
-O comando procura por arquivos `.md` na raiz de `.prismanage/relatorios/` (não em subdiretórios).
+O comando procura por arquivos `.md` na raiz de `.senescal/relatorios/` (não em subdiretórios).
 
 ### Categorização
 1. Analisa nome do arquivo
@@ -235,13 +235,13 @@ Se destino já existe, arquivo é pulado com warning:
 
 ### Recomendação
 
-Agentes devem executar `npm run organizar-relatorios` após criar novos relatórios na raiz de `.prismanage/relatorios/`.
+Agentes devem executar `npm run organizar-relatorios` após criar novos relatórios na raiz de `.senescal/relatorios/`.
 
 **Exemplo no fluxo:**
 ```markdown
-1. Criar relatório: `.prismanage/relatorios/NOVO-AUDIT-REPORT.md`
+1. Criar relatório: `.senescal/relatorios/NOVO-AUDIT-REPORT.md`
 2. Executar: `npm run organizar-relatorios`
-3. Resultado: `.prismanage/relatorios/auditoria/novo-audit-report.md`
+3. Resultado: `.senescal/relatorios/auditoria/novo-audit-report.md`
 ```
 
 ## Customização
@@ -299,8 +299,8 @@ const descricoes: Record<string, string> = {
 ## Referências
 
 - **Script:** `scripts/organizar-relatorios.ts`
-- **README Principal:** `.prismanage/relatorios/README.md`
-- **Relatório de Implementação:** `.prismanage/relatorios/execucao/organizacao-relatorios-2025-01-15.md`
+- **README Principal:** `.senescal/relatorios/README.md`
+- **Relatório de Implementação:** `.senescal/relatorios/execucao/organizacao-relatorios-2025-01-15.md`
 
 ## Notas
 

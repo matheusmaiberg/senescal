@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "If you use Senescal in your work, please cite it using the metadata below."
+title: Senescal
+abstract: >-
+  A deterministic control layer between developers, AI coding agents, and
+  GitHub. Senescal hands agents the project context they need, isolates
+  concurrent sessions, gates changes behind declared checks, and drives the
+  GitHub workflow from a single command.
+type: software
+authors:
+  - family-names: Maiberg
+    given-names: Matheus
+license: MIT
+repository-code: "https://github.com/matheusmaiberg/senescal"
+url: "https://github.com/matheusmaiberg/senescal"
+keywords:
+  - cli
+  - ai-agents
+  - github
+  - workflow
+  - release
+  - conventional-commits
+  - deterministic

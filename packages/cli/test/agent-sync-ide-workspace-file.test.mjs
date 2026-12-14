@@ -1,6 +1,6 @@
 /**
  * Testes do módulo `agent/sync/ide-workspace-file.mjs` — gera
- * .prismanage/registry/prismanage.code-workspace a partir do registry
+ * .senescal/registry/senescal.code-workspace a partir do registry
  * consolidado (worktrees ativas).
  *
  * Fluxos cobertos:
@@ -117,14 +117,14 @@ test('workspaceFilePath: retorna caminho correto', () => {
   const wsPath = workspaceFilePath('/tmp/test');
   // Normaliza para forward slashes (cross-platform).
   const normalized = wsPath.replace(/\\/g, '/');
-  assert.equal(normalized, '/tmp/test/.prismanage/registry/prismanage.code-workspace');
+  assert.equal(normalized, '/tmp/test/.senescal/registry/senescal.code-workspace');
 });
 
 test('writeWorkspaceFile: cria o .code-workspace file', () => {
   const rootPath = tmpDir('ide-ws-file-create-');
 
-  // Cria .prismanage/registry/worktrees.json mock.
-  const registryDir = nodePath.join(rootPath, '.prismanage', 'registry');
+  // Cria .senescal/registry/worktrees.json mock.
+  const registryDir = nodePath.join(rootPath, '.senescal', 'registry');
   fsSync.mkdirSync(registryDir, { recursive: true });
   fsSync.writeFileSync(
     nodePath.join(registryDir, 'worktrees.json'),
@@ -163,8 +163,8 @@ test('writeWorkspaceFile: cria o .code-workspace file', () => {
 test('writeWorkspaceFile: idempotente (não sobrescreve sem --force)', () => {
   const rootPath = tmpDir('ide-ws-file-idemp-');
 
-  // Cria .prismanage/registry/worktrees.json mock.
-  const registryDir = nodePath.join(rootPath, '.prismanage', 'registry');
+  // Cria .senescal/registry/worktrees.json mock.
+  const registryDir = nodePath.join(rootPath, '.senescal', 'registry');
   fsSync.mkdirSync(registryDir, { recursive: true });
   fsSync.writeFileSync(
     nodePath.join(registryDir, 'worktrees.json'),
@@ -207,8 +207,8 @@ test('writeWorkspaceFile: idempotente (não sobrescreve sem --force)', () => {
 test('writeWorkspaceFile: --force sobrescreve', () => {
   const rootPath = tmpDir('ide-ws-file-force-');
 
-  // Cria .prismanage/registry/worktrees.json mock.
-  const registryDir = nodePath.join(rootPath, '.prismanage', 'registry');
+  // Cria .senescal/registry/worktrees.json mock.
+  const registryDir = nodePath.join(rootPath, '.senescal', 'registry');
   fsSync.mkdirSync(registryDir, { recursive: true });
   fsSync.writeFileSync(
     nodePath.join(registryDir, 'worktrees.json'),

@@ -2,6 +2,6 @@ Classifique a issue abaixo em UM destes papéis: implementor, schema-implementor
 
 Título: Adicionar tabela X
 Busque o corpo SÓ desta issue (não a lista inteira do milestone) antes de decidir:
-  gh issue view 100 --repo matheusmaiberg/prismanage.ai --json body --jq .body
+  gh issue view 100 --repo matheusmaiberg/senescal --json body --jq .body
 
 Responda só com o "role" mais adequado ao TIPO de trabalho que a issue pede.

@@ -1,7 +1,7 @@
 /**
  * github/sync/milestone.mjs — Cria milestone no GitHub e seta como ativo
  *
- * Comando: prismanage github sync milestone <nome>
+ * Comando: senescal github sync milestone <nome>
  *            [--due YYYY-MM-DD]
  *            [--description "..."]
  *            [--no-activate]
@@ -33,7 +33,7 @@ export default {
       return {
         ok: false,
         message: 'Argumento obrigatório: nome do milestone',
-        fix_hint: 'Uso: prismanage github sync milestone <nome> [--due YYYY-MM-DD] [--description "..."] [--no-activate]',
+        fix_hint: 'Uso: senescal github sync milestone <nome> [--due YYYY-MM-DD] [--description "..."] [--no-activate]',
       };
     }
 
@@ -93,7 +93,7 @@ export default {
     // faltam <feature>/<fase> para montá-lo.
     const specHint = !description
       ? '💡 Sem descrição. Para o contrato executável (objetivo + EARS + DoD) a partir de uma '
-        + `spec: prismanage github make milestone-from-spec <feature> --fase <N> --update ${milestone.number}`
+        + `spec: senescal github make milestone-from-spec <feature> --fase <N> --update ${milestone.number}`
       : null;
 
     const details = [

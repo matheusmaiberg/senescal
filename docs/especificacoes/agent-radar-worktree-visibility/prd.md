@@ -16,7 +16,7 @@ tags: [spec, prd]
 
 ## 1. Problema e contexto
 
-O prismanage tem um radar de colisão multi-sessão (`agent check list`, `agent check status`,
+O senescal tem um radar de colisão multi-sessão (`agent check list`, `agent check status`,
 `agent check session`) que detecta agentes ativos (worktrees git) e cruza os arquivos tocados
 por cada um para alertar risco de conflito de merge. **Esse radar é cego para as worktrees
 criadas pelo Claude Code** em `.claude/worktrees/` (branches `worktree-<nome>`, criadas pelo
@@ -26,9 +26,9 @@ harness via `EnterWorktree`/`--worktree`): ele só reconhece como "agente" quem 
 **Evidência reproduzida (2026-07-15, este repo):** `git worktree list` mostrava 7 worktrees
 vinculadas, entre elas `.claude/worktrees/sync-fluxo-fixes` (branch `worktree-sync-fluxo-fixes`,
 ativa, `locked`, ~10 arquivos tocados) e `worktrees/issue-51` (branch `agent/issue-51`).
-`prismanage agent check list` e `agent check status` reportaram **apenas** os agentes `agent/*`
+`senescal agent check list` e `agent check status` reportaram **apenas** os agentes `agent/*`
 — a worktree do Claude Code não apareceu no radar. Se as duas sessões tocassem os mesmos
-arquivos, o prismanage **não alertaria**: a worktree do Claude Code é um "agente fantasma".
+arquivos, o senescal **não alertaria**: a worktree do Claude Code é um "agente fantasma".
 
 O problema é dobrado por um **segundo bug de ancoragem**: toda a descoberta (roots do GC,
 registry) é ancorada em `ctx.paths.root` (o cwd-root do processo). Rodando o CLI de DENTRO de
@@ -64,7 +64,7 @@ errado) e (b) essa consciência nunca foi propagada para o radar de colisão.
 
 **Não-objetivos (⛔):**
 - ⛔ Gerenciar o ciclo de vida das worktrees do Claude Code (criar/remover/finish/merge) —
-  elas pertencem ao harness; o prismanage só as **enxerga**.
+  elas pertencem ao harness; o senescal só as **enxerga**.
 - ⛔ Resolver o deadlock do `agent sync start` com os gates do pretool-guard (fricção
   conhecida, outra spec).
 - ⛔ Registrar worktrees do Claude Code no `.registry.json` (ver decisions.md D-01,
@@ -135,7 +135,7 @@ checks consumirem esse helper** (padrão a espelhar: a dupla coleta-impura/class
    `worktreesRoot(ctx)` e `claudeWorktreesRoot(ctx)` passam a ancorar nele (e, por
    consequência, registry e GC). Rodar de qualquer worktree = mesmo inventário.
 2. **`listSessions(ctx)`** (novo, mesmo arquivo): união de
-   (a) `listAgents(ctx)` — cada entrada ganha `source: 'prismanage'` e `id: 'agent/<nome>'`;
+   (a) `listAgents(ctx)` — cada entrada ganha `source: 'senescal'` e `id: 'agent/<nome>'`;
    (b) worktrees git reais sob `claudeWorktreesRoot(ctx)` — entrada
    `{ source: 'claude-code', id: 'claude/<nome>', name, branch, path, head,
    base: integrationBranch, task: '', createdAt: null, orphan: false }`, onde `name` =
@@ -148,7 +148,7 @@ checks consumirem esse helper** (padrão a espelhar: a dupla coleta-impura/class
    absorvida na integração, a reason anota "candidata a encerramento manual".
 4. **Consumidores:** `check/list` e `check/status` trocam `listAgents()` por
    `listSessions()`; `check/list` deixa de listar `claude-session` como debris;
-   `check/session` ganha um resumo `sessions: { prismanage, claude }` no payload;
+   `check/session` ganha um resumo `sessions: { senescal, claude }` no payload;
    `sync/remove` recusa nome que resolve para sessão `claude-code` (mensagem explicativa,
    sem tocar nada); `sync/prune` reporta `claude-session` como "intocada" (igual `active`).
 

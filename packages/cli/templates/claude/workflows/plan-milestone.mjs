@@ -73,9 +73,9 @@ log(`Gerando milestone da spec ${feature}/f${fase}…`)
 const gen = await agent(
   `Você é um executor de comandos — NÃO decida nada. Execute e retorne.
 
-1. prismanage github make milestone-from-spec ${feature} --fase ${fase} --create --json
+1. senescal github make milestone-from-spec ${feature} --fase ${fase} --create --json
    (se o milestone da fase JÁ existir com o título "${feature}/f${fase} — …", use
-    --update <numero> em vez de --create; descubra com: prismanage github check milestones)
+    --update <numero> em vez de --create; descubra com: senescal github check milestones)
 2. Retorne { milestone_number, title } de results[0].`,
   { schema: GEN_SCHEMA, label: 'generate', phase: 'Generate' },
 )
@@ -112,13 +112,13 @@ Roteiro:
 1. PARSE REAL: leia docs/especificacoes/${feature}/ (tasks.md da fase ${fase}, ears.md, prd.md)
    e os arquivos de código que a fase toca (Read/Grep — nunca de memória).
 2. Crie a issue GUARDA-CHUVA da fase (tabela de ordem de execução + playbook de orquestração):
-   prismanage github make issue --title "[${feature}][f${fase}] <título>" --milestone ${gen.milestone_number} --body "..."
+   senescal github make issue --title "[${feature}][f${fase}] <título>" --milestone ${gen.milestone_number} --body "..."
 3. Para cada task group da fase, crie a sub-issue playbook (formato acima, linha
    "Depende de: #N" e "EARS: <IDs>"):
-   prismanage github make issue --title "..." --milestone ${gen.milestone_number} --body "..."
-4. Vincule: prismanage github sync subtasks <guarda-chuva> --link <n> (cada uma)
-5. Materialize dependências: prismanage github sync deps --milestone ${gen.milestone_number}
-6. Marque a primeira como pronta: prismanage github sync state <n> ready
+   senescal github make issue --title "..." --milestone ${gen.milestone_number} --body "..."
+4. Vincule: senescal github sync subtasks <guarda-chuva> --link <n> (cada uma)
+5. Materialize dependências: senescal github sync deps --milestone ${gen.milestone_number}
+6. Marque a primeira como pronta: senescal github sync state <n> ready
 
 Retorne { umbrella_issue, issues: [números na ordem], notes }.`
 
@@ -141,9 +141,9 @@ async function verifyPlan(p) {
   return agent(
     `Você é um executor de comandos — NÃO decida nada. Execute e reporte fielmente.
 
-1. prismanage github check ears --milestone ${gen.milestone_number}
-2. Para cada issue em [${p.issues.join(', ')}]: prismanage github check playbook <n>
-3. prismanage github check queue --milestone ${gen.milestone_number}
+1. senescal github check ears --milestone ${gen.milestone_number}
+2. Para cada issue em [${p.issues.join(', ')}]: senescal github check playbook <n>
+3. senescal github check queue --milestone ${gen.milestone_number}
 
 Retorne { ears_ok, playbook_ok (todas passaram), queue_ready (existe issue READY), problems: [mensagens de falha verbatim] }.`,
     { schema: VERIFY_SCHEMA, label: 'verify', phase: 'Verify' },
@@ -172,10 +172,10 @@ system prompt):
   guarda-chuva: #${plan.umbrella_issue}
   sub-issues: ${plan.issues.join(', ')}
 
-Use \`prismanage github sync update-desc --title "<substring do título>" --body-file <arquivo>\`
+Use \`senescal github sync update-desc --title "<substring do título>" --body-file <arquivo>\`
 para reescrever o body de cada issue corrigida. Só feche e recrie uma issue
 específica se ela estiver estruturalmente incorrigível — prefira sempre corrigir.
-Depois de corrigir, garanta as dependências: prismanage github sync deps --milestone ${gen.milestone_number}
+Depois de corrigir, garanta as dependências: senescal github sync deps --milestone ${gen.milestone_number}
 
 Retorne { umbrella_issue: ${plan.umbrella_issue}, issues: [${plan.issues.join(', ')}], notes }.`
 

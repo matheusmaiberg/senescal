@@ -148,7 +148,7 @@ tags: [spec, requirements]
   }
   ```
 
-**CR-041** — QUANDO `prismanage setup run providers --provider <id>` é executado, o sistema deve gerar/atualizar `config.json`.
+**CR-041** — QUANDO `senescal setup run providers --provider <id>` é executado, o sistema deve gerar/atualizar `config.json`.
 
 **CR-042** — O sistema deve watchar `config.json` (hot reload sem restart do router).
 

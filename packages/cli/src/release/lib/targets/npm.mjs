@@ -182,7 +182,7 @@ function build(dir, log) {
  * @returns {{ published: boolean, registryUrl?: string }}
  */
 function publish(dir, { version, channel, npmToken, dryRun, log }) {
-  const tmpConfig = path.join(os.tmpdir(), `.npmrc-prismanage-${Date.now()}`);
+  const tmpConfig = path.join(os.tmpdir(), `.npmrc-senescal-${Date.now()}`);
 
   try {
     // Escreve userconfig temporário com o auth token

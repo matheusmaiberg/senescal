@@ -8,7 +8,7 @@
  * Com --dry-run, descreve o que faria sem executar.
  *
  * Copiar para: scripts/src/<domain>/sync/<nome>.mjs
- * Comando resultante: prismanage <domain> sync <nome>
+ * Comando resultante: senescal <domain> sync <nome>
  *
  * Uso:
  *   cp scripts/src/_templates/sync.mjs scripts/src/github/sync/pr.mjs

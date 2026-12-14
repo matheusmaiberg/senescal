@@ -37,7 +37,7 @@ Quando a issue especificar algo que viole esses princípios, a issue vence — m
 Se a issue for ambígua, conflitar com o código real, ou uma seção "Perguntas bloqueantes" se materializar — registre a dúvida no diário da issue ANTES de parar:
 
 ```bash
-prismanage github sync journal <issue_number> --stage implementing --text "<dúvida exata>" --actor implementor
+senescal github sync journal <issue_number> --stage implementing --text "<dúvida exata>" --actor implementor
 ```
 
 Depois **PARE**: retorne `ok: false` com a mesma dúvida exata e NÃO improvise. Improvisação de implementador é o maior gerador de retrabalho do pipeline.
@@ -46,9 +46,9 @@ Depois **PARE**: retorne `ok: false` com a mesma dúvida exata e NÃO improvise.
 
 - Branch SEMPRE a partir de `master` atualizado.
 - Commits SEMPRE Conventional Commits (`tipo(escopo): descrição breve`).
-- NUNCA `git push` direto (use `prismanage github sync push`).
+- NUNCA `git push` direto (use `senescal github sync push`).
 - NUNCA `gh pr create` direto.
-- NUNCA `prismanage github sync done`.
+- NUNCA `senescal github sync done`.
 - NUNCA `git add -A` ou `git add .` — sempre arquivos específicos.
 - NUNCA `--no-verify`.
 - NUNCA opere fora da worktree resolvida no Passo 1 — nem para "ajudar" com um bug relacionado achado de passagem.
@@ -57,11 +57,11 @@ Depois **PARE**: retorne `ok: false` com a mesma dúvida exata e NÃO improvise.
 # Bugs fora do escopo (descoberta lateral)
 
 Bug/hole notado FORA do escopo da issue atual (dependência quebrada, teste
-pré-existente falho, comando prismanage com resultado errado) NUNCA vira fix
+pré-existente falho, comando senescal com resultado errado) NUNCA vira fix
 ad-hoc nem justifica tocar em outra worktree. Registre com:
 
 ```bash
-prismanage tools make flaw --sev <P0|P1|P2|surface> --slug <s> --titulo "..." \
+senescal tools make flaw --sev <P0|P1|P2|surface> --slug <s> --titulo "..." \
   --onde "arquivo:linha" --sintoma "..." --fix "..." --casa <#issue-atual>
 ```
 

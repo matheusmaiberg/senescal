@@ -40,7 +40,7 @@ export default {
           ok: false,
           dry_run: dryRun,
           message: `Prerender interrompido em '${label}'`,
-          fix_hint: 'Verifique se dist/ existe antes do prerender (rode prismanage build run full primeiro)',
+          fix_hint: 'Verifique se dist/ existe antes do prerender (rode senescal build run full primeiro)',
           steps,
         };
       }

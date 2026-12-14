@@ -16,7 +16,7 @@ tags: [spec, prd]
 
 ## 1. Problema e contexto
 
-Os 5 workflows do prismanage (`agent-task`, `prismanage-task`,
+Os 5 workflows do senescal (`agent-task`, `senescal-task`,
 `implement-milestone-issues`, `plan-milestone`, `review-open-prs`) estavam com
 **duplicação horizontal**: schemas JSON declarados inline em cada workflow,
 prompts de agente espalhados, helpers de CLI repetidos. O inventário inicial
@@ -60,7 +60,7 @@ Mapeamento completo: [docs/milestones/workflows-v2-migration-map.md](../../miles
 - `schemas.mjs` — schemas canônicos + `extendSchema` + `classifySchema`
 - `instructions.mjs` — loader recursivo de `.md` com frontmatter
 - `template.mjs` — motor de template (`{{var}}`, `{{#if}}`, `{{#each}}`)
-- `cli.mjs` — adapter pra invocar `prismanage --json`
+- `cli.mjs` — adapter pra invocar `senescal --json`
 - `packet.mjs` — helper de auto-carga de contexto por papel
 - `parsers.mjs` — parsers puros (safeJsonParse, firstResult, etc.)
 - `personas.mjs` (F3) — resolução de persona com herança
@@ -74,7 +74,7 @@ Mapeamento completo: [docs/milestones/workflows-v2-migration-map.md](../../miles
 - `<papel>/<nome>.md` — personas concretas com `extends: _base/default`
 
 **Diretório `recipes/`** (F4, `.claude/workflows/recipes/`):
-- `agent-task.mjs`, `prismanage-task.mjs`, `implement-milestone.mjs`
+- `agent-task.mjs`, `senescal-task.mjs`, `implement-milestone.mjs`
 
 ## 5. Requisitos
 

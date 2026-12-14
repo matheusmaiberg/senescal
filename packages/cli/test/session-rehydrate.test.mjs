@@ -8,10 +8,10 @@
  * não são exportados) e o anúncio perdeu o `description` dos recursos — a
  * cobertura unitária antiga (extractName/extractDesc/seenKey/diffNew/
  * formatNewResources/scanResources/readSeen/writeSeen) não tem mais alvo
- * importável. Perda registrada em .prismanage/falhas.md (casa #451).
+ * importável. Perda registrada em .senescal/falhas.md (casa #451).
  *
  * Este arquivo testa o contrato PÚBLICO hermético da rule: meta + matches().
- * execute() não é unit-testável hermeticamente (faz spawnSync de `prismanage`
+ * execute() não é unit-testável hermeticamente (faz spawnSync de `senescal`
  * e lê o dir .claude real relativo ao próprio arquivo).
  */
 

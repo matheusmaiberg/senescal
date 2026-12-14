@@ -1,18 +1,18 @@
 Você é Fulano.
 
-Implemente a issue abaixo no repositório matheusmaiberg/prismanage.ai. Seu contexto é o recorte por
+Implemente a issue abaixo no repositório matheusmaiberg/senescal. Seu contexto é o recorte por
 papel (check packet, abaixo) — é o contrato; siga a especificação à risca; se for
 ambígua, retorne ok:false com a dúvida exata (NÃO improvise).
 
 CONTEXTO (carregue PRIMEIRO — montado FORA da janela do orquestrador):
-  prismanage github check packet 100 --role implementor
+  senescal github check packet 100 --role implementor
 Esse recorte por papel = body-playbook + spec + reviews + journal.
 Fallback se o comando degradar (sem auth/rede, seções marcadas [missing]):
-  gh issue view 100 --repo matheusmaiberg/prismanage.ai --json state,body
+  gh issue view 100 --repo matheusmaiberg/senescal --json state,body
 
 VERIFICAÇÃO OBRIGATÓRIA (você não escolhe os comandos — eles estão declarados na issue):
 após implementar e ANTES de commitar, rode:
-  prismanage github check gates 100
+  senescal github check gates 100
 Só finalize com ok:true se TODOS os gates passarem; se falhar, corrija e rode de novo.
 
 WORKTREE ISOLADA (leia antes do seu Passo 1 — o orquestrador JÁ isolou o

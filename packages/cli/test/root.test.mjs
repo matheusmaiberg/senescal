@@ -36,25 +36,25 @@ function writeConfig(dir, obj = {}) {
   fsSync.writeFileSync(nodePath.join(dir, CONFIG_FILENAME), JSON.stringify(obj), 'utf8');
 }
 
-/** Salva/limpa PRISMANAGE_ROOT e o memo ao redor de um caso. */
+/** Salva/limpa SENESCAL_ROOT e o memo ao redor de um caso. */
 function withCleanEnv(fn) {
-  const originalRoot = process.env.PRISMANAGE_ROOT;
-  const originalDebug = process.env.PRISMANAGE_DEBUG;
+  const originalRoot = process.env.SENESCAL_ROOT;
+  const originalDebug = process.env.SENESCAL_DEBUG;
   resetProjectRootCache();
   try {
     return fn();
   } finally {
-    if (originalRoot === undefined) delete process.env.PRISMANAGE_ROOT;
-    else process.env.PRISMANAGE_ROOT = originalRoot;
-    if (originalDebug === undefined) delete process.env.PRISMANAGE_DEBUG;
-    else process.env.PRISMANAGE_DEBUG = originalDebug;
+    if (originalRoot === undefined) delete process.env.SENESCAL_ROOT;
+    else process.env.SENESCAL_ROOT = originalRoot;
+    if (originalDebug === undefined) delete process.env.SENESCAL_DEBUG;
+    else process.env.SENESCAL_DEBUG = originalDebug;
     resetProjectRootCache();
   }
 }
 
-// ─── (a) PRISMANAGE_ROOT: override absoluto vence tudo ──────────────────────────
+// ─── (a) SENESCAL_ROOT: override absoluto vence tudo ──────────────────────────
 
-test('resolveProjectRoot: env PRISMANAGE_ROOT (absoluto e existente) vence', () => {
+test('resolveProjectRoot: env SENESCAL_ROOT (absoluto e existente) vence', () => {
   const root = tmpDir('root-env-');
   const child = nodePath.join(root, 'sub', 'dir');
   fsSync.mkdirSync(child, { recursive: true });
@@ -62,7 +62,7 @@ test('resolveProjectRoot: env PRISMANAGE_ROOT (absoluto e existente) vence', () 
   writeConfig(root, { site: { name: 'x' } });
 
   withCleanEnv(() => {
-    process.env.PRISMANAGE_ROOT = root;
+    process.env.SENESCAL_ROOT = root;
     // Mesmo passando um cwd que acharia config por walk-up, o env vence.
     assert.equal(resolveProjectRoot({ cwd: child, force: true }), root);
   });
@@ -70,18 +70,18 @@ test('resolveProjectRoot: env PRISMANAGE_ROOT (absoluto e existente) vence', () 
   fsSync.rmSync(root, { recursive: true, force: true });
 });
 
-test('resolveProjectRoot: PRISMANAGE_ROOT inexistente/relativo é ignorado (cai para walk-up)', () => {
+test('resolveProjectRoot: SENESCAL_ROOT inexistente/relativo é ignorado (cai para walk-up)', () => {
   const root = tmpDir('root-env-bad-');
   writeConfig(root, {});
 
   withCleanEnv(() => {
     // caminho absoluto porém inexistente → ignorado
-    process.env.PRISMANAGE_ROOT = nodePath.join(root, 'nao-existe-xyz');
+    process.env.SENESCAL_ROOT = nodePath.join(root, 'nao-existe-xyz');
     assert.equal(resolveProjectRoot({ cwd: root, force: true }), root);
 
     // caminho relativo → ignorado (isAbsExisting exige absoluto)
     resetProjectRootCache();
-    process.env.PRISMANAGE_ROOT = 'relativo/nao/absoluto';
+    process.env.SENESCAL_ROOT = 'relativo/nao/absoluto';
     assert.equal(resolveProjectRoot({ cwd: root, force: true }), root);
   });
 
@@ -97,7 +97,7 @@ test('resolveProjectRoot: walk-up acha o config no ancestral a partir de um cwd 
   writeConfig(root, {});
 
   withCleanEnv(() => {
-    delete process.env.PRISMANAGE_ROOT;
+    delete process.env.SENESCAL_ROOT;
     assert.equal(resolveProjectRoot({ cwd: deep, force: true }), root);
   });
 
@@ -113,7 +113,7 @@ test('resolveProjectRoot: closest-wins — config aninhado mais próximo tem pre
   writeConfig(nested, {});  // ancestral MAIS próximo → deve vencer
 
   withCleanEnv(() => {
-    delete process.env.PRISMANAGE_ROOT;
+    delete process.env.SENESCAL_ROOT;
     assert.equal(resolveProjectRoot({ cwd: deep, force: true }), nested);
   });
 
@@ -127,7 +127,7 @@ test('resolveProjectRoot: sem config e fora de git não lança (fallback legado)
   // Sem manage.config.json em lugar nenhum da cadeia e (idealmente) fora de um
   // repo git. O contrato é: NÃO lançar e retornar um caminho absoluto.
   withCleanEnv(() => {
-    delete process.env.PRISMANAGE_ROOT;
+    delete process.env.SENESCAL_ROOT;
     let resolved;
     assert.doesNotThrow(() => {
       resolved = resolveProjectRoot({ cwd: root, force: true });
@@ -145,8 +145,8 @@ test('resolveProjectRoot: fallback legado = um nível acima do PACKAGE_ROOT quan
   // bin/ e src/), que é a base do fallback documentado.
   assert.ok(fsSync.existsSync(nodePath.join(PACKAGE_ROOT, 'src', '_engine', 'root.mjs')),
     'PACKAGE_ROOT deve conter src/_engine/root.mjs');
-  assert.ok(fsSync.existsSync(nodePath.join(PACKAGE_ROOT, 'bin', 'prismanage.mjs')),
-    'PACKAGE_ROOT deve conter bin/prismanage.mjs');
+  assert.ok(fsSync.existsSync(nodePath.join(PACKAGE_ROOT, 'bin', 'senescal.mjs')),
+    'PACKAGE_ROOT deve conter bin/senescal.mjs');
 });
 
 // ─── (d) resolvePaths: DEFAULT_PATHS + overrides do bloco `paths` ───────────────
@@ -221,8 +221,8 @@ test('resolveProjectRoot: guard avisa (stderr) quando config difere do git-tople
     console.error = (...a) => warnings.push(a.join(' '));
 
     withCleanEnv(() => {
-      delete process.env.PRISMANAGE_ROOT;
-      process.env.PRISMANAGE_DEBUG = '1';
+      delete process.env.SENESCAL_ROOT;
+      process.env.SENESCAL_DEBUG = '1';
       try {
         const resolved = resolveProjectRoot({ cwd, force: true });
         // closest-wins: o config aninhado vence, independentemente do git.
@@ -262,8 +262,8 @@ test('resolveProjectRoot: SEM DEBUG o guard não emite ruído em stderr', () => 
     console.error = (...a) => warnings.push(a.join(' '));
 
     withCleanEnv(() => {
-      delete process.env.PRISMANAGE_ROOT;
-      delete process.env.PRISMANAGE_DEBUG; // sem DEBUG → silêncio
+      delete process.env.SENESCAL_ROOT;
+      delete process.env.SENESCAL_DEBUG; // sem DEBUG → silêncio
       try {
         assert.equal(resolveProjectRoot({ cwd, force: true }), nested);
       } finally {
@@ -278,7 +278,7 @@ test('resolveProjectRoot: SEM DEBUG o guard não emite ruído em stderr', () => 
   }
 });
 
-// ─── (f) #336: worktree ignora PRISMANAGE_ROOT contaminado ────────────────────
+// ─── (f) #336: worktree ignora SENESCAL_ROOT contaminado ────────────────────
 
 /** Helper: git disponível? (cache simples) */
 function hasGit() {
@@ -296,7 +296,7 @@ function emptyCommit(repo) {
     'commit', '-q', '--allow-empty', '-m', 'init'], { cwd: repo });
 }
 
-test('resolveProjectRoot: worktree ignora PRISMANAGE_ROOT contaminado do repo principal (#336)', () => {
+test('resolveProjectRoot: worktree ignora SENESCAL_ROOT contaminado do repo principal (#336)', () => {
   if (!hasGit()) return; // skip sem git
 
   // Repo principal com config (é o "projeto")
@@ -315,13 +315,13 @@ test('resolveProjectRoot: worktree ignora PRISMANAGE_ROOT contaminado do repo pr
 
   try {
     withCleanEnv(() => {
-      // PRISMANAGE_ROOT aponta pro repo principal — é isso que acontece quando
+      // SENESCAL_ROOT aponta pro repo principal — é isso que acontece quando
       // um agente herda a env do repo e roda numa worktree.
-      process.env.PRISMANAGE_ROOT = repo;
+      process.env.SENESCAL_ROOT = repo;
       const resolved = resolveProjectRoot({ cwd: wtChild, force: true });
       // Espera: resolve pra worktree (git-toplevel da worktree), NÃO pro repo.
       assert.notEqual(resolved, repo,
-        'PRISMANAGE_ROOT contaminado NÃO deve ser respeitado dentro de worktree');
+        'SENESCAL_ROOT contaminado NÃO deve ser respeitado dentro de worktree');
       assert.equal(resolved, wt,
         'deve usar git-toplevel da worktree (raiz local)');
     });
@@ -332,7 +332,7 @@ test('resolveProjectRoot: worktree ignora PRISMANAGE_ROOT contaminado do repo pr
   }
 });
 
-test('resolveProjectRoot: repo principal com PRISMANAGE_ROOT apontando pra ele mesmo mantém precedência da env', () => {
+test('resolveProjectRoot: repo principal com SENESCAL_ROOT apontando pra ele mesmo mantém precedência da env', () => {
   if (!hasGit()) return;
 
   const repo = tmpDir('root-env-same-');
@@ -344,9 +344,9 @@ test('resolveProjectRoot: repo principal com PRISMANAGE_ROOT apontando pra ele m
 
   try {
     withCleanEnv(() => {
-      // PRISMANAGE_ROOT = git-toplevel (mesmo path) → sem discrepância.
+      // SENESCAL_ROOT = git-toplevel (mesmo path) → sem discrepância.
       // A env vence (precedência 1).
-      process.env.PRISMANAGE_ROOT = repo;
+      process.env.SENESCAL_ROOT = repo;
       const resolved = resolveProjectRoot({ cwd: child, force: true });
       assert.equal(resolved, repo,
         'env alinhada com git-toplevel deve ser respeitada normalmente');
@@ -356,7 +356,7 @@ test('resolveProjectRoot: repo principal com PRISMANAGE_ROOT apontando pra ele m
   }
 });
 
-test('resolveProjectRoot: fora de git, PRISMANAGE_ROOT continua vencendo (sem regressão)', () => {
+test('resolveProjectRoot: fora de git, SENESCAL_ROOT continua vencendo (sem regressão)', () => {
   // Garante que o fix #336 não quebra o comportamento legacy fora de git:
   // sem git repo, não há "git-toplevel" pra comparar, então env vence.
   const root = tmpDir('root-no-git-env-');
@@ -365,7 +365,7 @@ test('resolveProjectRoot: fora de git, PRISMANAGE_ROOT continua vencendo (sem re
   writeConfig(root, {}); // teria walk-up, mas env deve vencer
 
   withCleanEnv(() => {
-    process.env.PRISMANAGE_ROOT = root;
+    process.env.SENESCAL_ROOT = root;
     assert.equal(resolveProjectRoot({ cwd: child, force: true }), root);
   });
 

@@ -41,7 +41,7 @@ atual em `agent/check/roster.mjs:27`.
 
 ## 2. Override por config (sempre expansível)
 
-**AP-011** — QUANDO o bloco `agents.roles` está presente em `.prismanage/config.json`, o
+**AP-011** — QUANDO o bloco `agents.roles` está presente em `.senescal/config.json`, o
 sistema deve mesclá-lo recursivamente sobre `DEFAULT_ROLE_SPECS` em `resolveRoles(cfg)`,
 permitindo **sobrescrever** qualquer campo de um papel existente **e** **adicionar** um
 papel novo (completo: cor + claudeAgent + kind + model + view) **sem diff em código**.
@@ -58,7 +58,7 @@ derivadas do registro unificado via `project(specs, fields)`, produzindo **estri
 mesmo shape e valores** dos frozen objects atuais (`roster.mjs:21-28`, `actors.mjs:21-27`,
 `render.mjs:44-50`), verificável por snapshot.
 
-**AP-014** — ENQUANTO a configuração do projeto é o `.prismanage/config.json` vigente
+**AP-014** — ENQUANTO a configuração do projeto é o `.senescal/config.json` vigente
 (pré-refactor), o sistema deve produzir **output idêntico** em todos os comandos
 consumidores (`agent check persona/roster`, `agent check status`, `sync journal/state/
 comment/review`, `setup check tokens`, `setup run claude`), verificável pela suíte de
@@ -89,7 +89,7 @@ de erro de `github/sync/journal.mjs:65` e `github/sync/state.mjs:82` a partir de
 `"spec-planner, implementor, pr-reviewer, orquestrador, humano"`.
 
 **AP-019** — O sistema deve atualizar os **fix-hints** do instalador (`setup/run/claude.mjs:239`)
-para apontar ao bloco `agents.roles` do `.prismanage/config.json` (em vez de "editar
+para apontar ao bloco `agents.roles` do `.senescal/config.json` (em vez de "editar
 `lib/roster.mjs`"), já que adicionar papel de 1ª classe deixou de ser diff em código.
 
 ---
@@ -100,7 +100,7 @@ para apontar ao bloco `agents.roles` do `.prismanage/config.json` (em vez de "ed
 |---|---|---|
 | AP-009 | Registro | `src/lib/roles.mjs` (novo) |
 | AP-010 | Registro | `src/agent/check/roster.mjs`, `src/lib/roles.mjs` |
-| AP-011 | Override | `src/lib/roles.mjs`, `src/github/lib/github.mjs`, `.prismanage/config.json` |
+| AP-011 | Override | `src/lib/roles.mjs`, `src/github/lib/github.mjs`, `.senescal/config.json` |
 | AP-012 | Override | `src/lib/roles.mjs`, `src/agent/check/roster.mjs` |
 | AP-013 | Projeções | `src/lib/roster.mjs`, `src/github/lib/actors.mjs`, `src/lib/context/render.mjs`, `src/lib/roles.mjs` |
 | AP-014 | Backward-compat | todos os consumidores (≈18) + `packages/cli/test/*` |

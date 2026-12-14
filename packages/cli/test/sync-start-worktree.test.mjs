@@ -31,7 +31,7 @@ let originalCwd = null;
  * Retorna o path do repo criado.
  */
 function createTempRepo() {
-  const tempDir = join(tmpdir(), `prismanage-test-${Date.now()}`);
+  const tempDir = join(tmpdir(), `senescal-test-${Date.now()}`);
   mkdirSync(tempDir, { recursive: true });
 
   // Inicializa repo git

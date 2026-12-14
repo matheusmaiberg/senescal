@@ -1,10 +1,10 @@
 /**
  * setup/check/repos — Lista repos provisionados + staleness.
  *
- * Comando: prismanage setup check repos [--stale-only]
+ * Comando: senescal setup check repos [--stale-only]
  *
- * Lê ~/.prismanage/repos.json (registro global de repos que já rodaram
- * `setup run claude`) e compara a versão do prismanage registrada com a versão
+ * Lê ~/.senescal/repos.json (registro global de repos que já rodaram
+ * `setup run claude`) e compara a versão do senescal registrada com a versão
  * atual do CLI. Reporta quais repos estão desatualizados.
  *
  * Read-only. severity: 'info' — informativo, não bloqueante.
@@ -28,7 +28,7 @@ export default {
     if (!existsSync(registryPath)) {
       return {
         ok: true,
-        message: 'Nenhum repo registrado ainda — rode `prismanage setup run claude` em pelo menos um repo',
+        message: 'Nenhum repo registrado ainda — rode `senescal setup run claude` em pelo menos um repo',
         fix_hint: null,
         details: [`registry: ${registryPath}`],
         open_questions: [],
@@ -59,22 +59,22 @@ export default {
 
     for (const repo of repos) {
       const repoExists = existsSync(repo.path);
-      const isStale = currentVersion && repo.prismanage_version !== currentVersion;
+      const isStale = currentVersion && repo.senescal_version !== currentVersion;
 
       if (!repoExists) {
         missingCount++;
         if (!staleOnly) {
-          details.push(`${repo.name.padEnd(50)} ${repo.prismanage_version.padEnd(12)} ⚠ path não encontrado`);
+          details.push(`${repo.name.padEnd(50)} ${repo.senescal_version.padEnd(12)} ⚠ path não encontrado`);
         }
         continue;
       }
 
       if (isStale) {
         staleCount++;
-        const line = `${repo.name.padEnd(50)} ${repo.prismanage_version.padEnd(12)} ⚠ desatualizado → ${currentVersion}`;
+        const line = `${repo.name.padEnd(50)} ${repo.senescal_version.padEnd(12)} ⚠ desatualizado → ${currentVersion}`;
         details.push(line);
       } else if (!staleOnly) {
-        details.push(`${repo.name.padEnd(50)} ${repo.prismanage_version.padEnd(12)} ✓ atual`);
+        details.push(`${repo.name.padEnd(50)} ${repo.senescal_version.padEnd(12)} ✓ atual`);
       }
     }
 
@@ -84,7 +84,7 @@ export default {
     let message;
     if (staleOnly) {
       message = staleCount > 0
-        ? `${staleCount} repo(s) desatualizado(s) — rode \`prismanage setup update --all\` para atualizar`
+        ? `${staleCount} repo(s) desatualizado(s) — rode \`senescal setup update --all\` para atualizar`
         : 'Todos os repos estão atualizados';
     } else {
       message = `${total} repo(s): ${upToDate} atual(is), ${staleCount} desatualizado(s), ${missingCount} não encontrado(s)`;
@@ -93,7 +93,7 @@ export default {
     return {
       ok: true,
       message,
-      fix_hint: staleCount > 0 ? 'prismanage setup update --all' : null,
+      fix_hint: staleCount > 0 ? 'senescal setup update --all' : null,
       details,
       open_questions: [],
     };

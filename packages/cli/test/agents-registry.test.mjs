@@ -2,8 +2,8 @@
  * test/agents-registry.test.mjs — lib/agents-registry.mjs (TG-02, issue #173)
  *
  * Cobre a precedência de fontes de persona:
- *   1. .prismanage/agents.json (versionado, primário)
- *   2. agents.personas do .prismanage/config.json (legado, warning 1x)
+ *   1. .senescal/agents.json (versionado, primário)
+ *   2. agents.personas do .senescal/config.json (legado, warning 1x)
  *   3. {} (nenhuma fonte)
  *
  * E a integração com resolvePersonas() (github/lib/github.mjs), garantindo
@@ -32,29 +32,29 @@ function tmpDir(prefix) {
 }
 
 function writeCanonical(dir, obj = {}) {
-  const prismanageDir = nodePath.join(dir, '.prismanage');
-  fsSync.mkdirSync(prismanageDir, { recursive: true });
-  fsSync.writeFileSync(nodePath.join(prismanageDir, 'config.json'), JSON.stringify(obj), 'utf8');
+  const senescalDir = nodePath.join(dir, '.senescal');
+  fsSync.mkdirSync(senescalDir, { recursive: true });
+  fsSync.writeFileSync(nodePath.join(senescalDir, 'config.json'), JSON.stringify(obj), 'utf8');
 }
 
 function writeAgentsJson(dir, obj = {}) {
-  const prismanageDir = nodePath.join(dir, '.prismanage');
-  fsSync.mkdirSync(prismanageDir, { recursive: true });
-  fsSync.writeFileSync(nodePath.join(prismanageDir, 'agents.json'), JSON.stringify(obj), 'utf8');
+  const senescalDir = nodePath.join(dir, '.senescal');
+  fsSync.mkdirSync(senescalDir, { recursive: true });
+  fsSync.writeFileSync(nodePath.join(senescalDir, 'agents.json'), JSON.stringify(obj), 'utf8');
 }
 
 function withIsolatedEnv(root, fn) {
-  const originalRoot = process.env.PRISMANAGE_ROOT;
+  const originalRoot = process.env.SENESCAL_ROOT;
   resetProjectRootCache();
   invalidateManageConfig();
   resetAgentsRegistryWarn();
-  if (root !== undefined) process.env.PRISMANAGE_ROOT = root;
-  else delete process.env.PRISMANAGE_ROOT;
+  if (root !== undefined) process.env.SENESCAL_ROOT = root;
+  else delete process.env.SENESCAL_ROOT;
   try {
     return fn();
   } finally {
-    if (originalRoot === undefined) delete process.env.PRISMANAGE_ROOT;
-    else process.env.PRISMANAGE_ROOT = originalRoot;
+    if (originalRoot === undefined) delete process.env.SENESCAL_ROOT;
+    else process.env.SENESCAL_ROOT = originalRoot;
     resetProjectRootCache();
     invalidateManageConfig();
     resetAgentsRegistryWarn();
@@ -91,9 +91,9 @@ test('readAgentsJson: lê e parseia quando o arquivo existe', () => {
 test('readAgentsJson: JSON inválido lança com o caminho do arquivo na mensagem', () => {
   const dir = tmpDir('agents-json-invalid-');
   try {
-    const prismanageDir = nodePath.join(dir, '.prismanage');
-    fsSync.mkdirSync(prismanageDir, { recursive: true });
-    fsSync.writeFileSync(nodePath.join(prismanageDir, 'agents.json'), '{ nao é json', 'utf8');
+    const senescalDir = nodePath.join(dir, '.senescal');
+    fsSync.mkdirSync(senescalDir, { recursive: true });
+    fsSync.writeFileSync(nodePath.join(senescalDir, 'agents.json'), '{ nao é json', 'utf8');
     withIsolatedEnv(dir, () => {
       assert.throws(() => readAgentsJson(), (err) => err instanceof Error && err.message.includes('agents.json'));
     });
@@ -180,7 +180,7 @@ test('resolvePersonasSource: nenhuma fonte configurada -> {} , source="none", se
 
 // ─── Integração: resolvePersonas() (github.mjs) usa agents.json quando presente ──
 
-test('resolvePersonas: com .prismanage/agents.json presente, o shape existente (name/title/voice) é preservado', () => {
+test('resolvePersonas: com .senescal/agents.json presente, o shape existente (name/title/voice) é preservado', () => {
   const dir = tmpDir('agents-registry-integration-');
   try {
     writeCanonical(dir, { repo: { owner: 'a', name: 'b' } });

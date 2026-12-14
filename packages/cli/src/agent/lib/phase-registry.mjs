@@ -3,7 +3,7 @@
  *
  * Módulos novos (registry-*.mjs) substituem antigos (session-registry.mjs,
  * state.mjs, agents-registry.mjs). Esta é a camada de persistência (adapters)
- * para o registry em .prismanage/registry/.
+ * para o registry em .senescal/registry/.
  *
  * Princípios:
  * - ISP: cada função é responsável por UM domínio (sessions, worktrees, agents, milestones)
@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = nodePath.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = nodePath.resolve(__dirname, '../../../../..');
-const REGISTRY_DIR = nodePath.join(REPO_ROOT, '.prismanage', 'registry');
+const REGISTRY_DIR = nodePath.join(REPO_ROOT, '.senescal', 'registry');
 
 /**
  * @typedef {Object} Session
@@ -152,17 +152,17 @@ export function getCurrentSessionId() {
  */
 export function suggestNextCommand(phase) {
   const suggestions = {
-    discover: 'prismanage github check context',
-    context: 'prismanage github check queue',
-    create: 'prismanage github make issue --title "..." --body-file ...',
-    validate: 'prismanage github check playbook <N>',
-    start: 'prismanage github sync start <N>',
+    discover: 'senescal github check context',
+    context: 'senescal github check queue',
+    create: 'senescal github make issue --title "..." --body-file ...',
+    validate: 'senescal github check playbook <N>',
+    start: 'senescal github sync start <N>',
     implement: 'implementador codifica (subagente)',
     gates: 'git add <arquivos> && git commit -m "..."', // após gates passar, próximo passo é commit
-    commit: 'prismanage github sync push',
-    push: 'prismanage github sync pr "<substring>"',
+    commit: 'senescal github sync push',
+    push: 'senescal github sync pr "<substring>"',
     pr: 'pr-reviewer revisa diff',
-    review: 'prismanage github sync done "<substring>"',
+    review: 'senescal github sync done "<substring>"',
   };
   return suggestions[phase] || 'N/A';
 }

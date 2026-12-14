@@ -1,4 +1,4 @@
-# Fronteiras de propriedade: `.claude/` × `.prismanage/` × `worktrees/`
+# Fronteiras de propriedade: `.claude/` × `.senescal/` × `worktrees/`
 
 > Documento explicativo (S4 da issue #182). Sem código — descreve **quem é dono
 > de quê** e **qual gatilho** cria cada coisa, para acabar com a ambiguidade que
@@ -7,7 +7,7 @@
 ## Princípio (D-07: SDK-first)
 
 O motor de execução isolada de agentes de sessão Claude é o **Agent SDK do Claude
-Code** — não o prismanage. O prismanage é a **camada de registro e observação**
+Code** — não o senescal. O senescal é a **camada de registro e observação**
 por cima. A dor de 2026-07-19 nunca foi "existem dois diretórios de worktree";
 foi "é ambíguo qual usar, e os órfãos acumulam". A cura é **desambiguar, não
 unificar**: um dono e um gatilho claros para cada diretório.
@@ -16,13 +16,13 @@ unificar**: um dono e um gatilho claros para cada diretório.
 
 | Diretório | Dono | Gatilho que cria | Versionado? |
 |---|---|---|---|
-| `.claude/` | Harness do Claude Code | Sessão Claude / `prismanage setup run claude` (só templates) | Parcial (templates sim; runtime não) |
-| `.prismanage/` | prismanage | `prismanage setup` / execução dos comandos | Config sim; estado efêmero não |
-| `worktrees/` | prismanage (multi-CLI manual) | `prismanage agent sync start` | Não (gitignored) |
+| `.claude/` | Harness do Claude Code | Sessão Claude / `senescal setup run claude` (só templates) | Parcial (templates sim; runtime não) |
+| `.senescal/` | senescal | `senescal setup` / execução dos comandos | Config sim; estado efêmero não |
+| `worktrees/` | senescal (multi-CLI manual) | `senescal agent sync start` | Não (gitignored) |
 
 ### `.claude/` — harness do Claude Code
 
-Runtime do Claude Code. O prismanage **provisiona templates** aqui via
+Runtime do Claude Code. O senescal **provisiona templates** aqui via
 `setup run claude` (agents, workflows, hooks, settings), mas **nunca gerencia o
 runtime**.
 
@@ -32,21 +32,21 @@ runtime**.
   Claude.
 - `.claude/agents/`, `.claude/workflows/`, `.claude/hooks/` — personas, workflows
   e hooks vivos. Os `.md`/`.mjs` vivos podem ficar gitignored e defasar até um
-  `prismanage setup run claude --overwrite` — a **fonte** deles são os templates
+  `senescal setup run claude --overwrite` — a **fonte** deles são os templates
   em `packages/cli/templates/claude/`.
 - Estado de runtime (checkpoints, mailbox, registry, locks, scheduled tasks) —
   gitignored via `.git/info/exclude` / `.gitignore`.
 
-**Regra:** o prismanage lê `.claude/worktrees/` para **observar** (radar,
+**Regra:** o senescal lê `.claude/worktrees/` para **observar** (radar,
 reconciliação de órfãos), mas quem cria/destrói é o SDK.
 
-### `.prismanage/` — estado do prismanage
+### `.senescal/` — estado do senescal
 
 - `config.json` — configuração **versionada** (blocos `agents`, `issues`,
   `journal`, `git`, `specs`…).
 - `sessions.json`, `agents-state.json`, `.milestone-active.json` — estado
   **efêmero por máquina** (registry de personas por sessão, `active_issue`,
-  milestone ativo). **Gitignored.** São escritos por **código do prismanage**
+  milestone ativo). **Gitignored.** São escritos por **código do senescal**
   (`src/agent/sync/session.mjs`, `src/agent/lib/state.mjs`, `lib/resolver.mjs`),
   não pelo SDK/harness.
 
@@ -56,7 +56,7 @@ commita).
 ### `worktrees/` — worktrees manuais multi-CLI
 
 Reservado ao caso **SEM SDK**: outra janela/CLI (Kimi, Z.AI) que precisa de
-worktree manual com nome legível. Criadas por `prismanage agent sync start
+worktree manual com nome legível. Criadas por `senescal agent sync start
 <nome>` (branch `agent/<nome>`), integradas por `agent sync merge/finish`, merge
 **local** (sem remoto). **Gitignored** (paths locais da máquina).
 
@@ -70,12 +70,12 @@ Sou uma sessão / subagente do Claude Code?
 ├── SIM → worktree SDK (isolation:'worktree'). Nome opaco, ciclo automático.
 │         NUNCA edite/commite no dir principal compartilhado.
 └── NÃO (Kimi / Z.AI / outra CLI sem SDK)
-          → worktrees/<nome> via `prismanage agent sync start`. Nome legível, ciclo manual.
+          → worktrees/<nome> via `senescal agent sync start`. Nome legível, ciclo manual.
 ```
 
 ## O que é ortogonal a tudo isso
 
-O valor único do prismanage **não depende** de onde a worktree mora:
+O valor único do senescal **não depende** de onde a worktree mora:
 
 - **Radar de colisão** — `agent check status` / `detectOverlaps` (arquivos tocados por 2+ agentes).
 - **Merge/ff seguro** — `mergeAgent` (status `conflict` / `pending` / `merged`); `master` só avança quando não está checked-out em nenhuma worktree (modelo master-fixo).

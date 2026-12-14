@@ -40,7 +40,7 @@ const ctx = {
   agent,
   loadInstruction,
   getInstructionMeta,
-  runPrismanage,
+  runSenescal,
   firstResult,
 }
 

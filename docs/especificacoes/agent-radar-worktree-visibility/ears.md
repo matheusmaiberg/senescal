@@ -19,9 +19,9 @@ Caminhos relativos a `packages/cli/`.
 
 **RAD-001** — O sistema deve expor um helper único de descoberta de sessões
 (`listSessions(ctx)` em `src/agent/lib/worktree.mjs`) que enumera tanto os agentes do
-prismanage (branch `agent/*`, hoje via `listAgents`) quanto as sessões do Claude Code
+senescal (branch `agent/*`, hoje via `listAgents`) quanto as sessões do Claude Code
 (worktrees git reais sob `<principal>/.claude/worktrees/`, qualquer branch), cada entrada
-carregando `source: 'prismanage' | 'claude-code'` e um `id` único por source
+carregando `source: 'senescal' | 'claude-code'` e um `id` único por source
 (`agent/<nome>` | `claude/<nome>`); nenhum check reimplementa filtro de branch/path próprio.
 
 **RAD-002** — O sistema deve ancorar toda descoberta de worktrees (`listSessions`,
@@ -66,12 +66,12 @@ sem remover nada automaticamente.
 
 **RAD-009** — QUANDO `agent check session` executa em um repositório git, o sistema deve
 reportar no payload JSON um resumo das sessões ativas por source
-(`sessions: { prismanage: <n>, claude: <n> }`), obtido do MESMO helper `listSessions`
+(`sessions: { senescal: <n>, claude: <n> }`), obtido do MESMO helper `listSessions`
 (fonte única), tanto no caminho `ok: true` quanto no `ok: false`.
 
 ## 3. Fronteira destrutiva
 
-**RAD-010** — SE `agent sync remove <nome>` recebe um nome que não é agente prismanage mas
+**RAD-010** — SE `agent sync remove <nome>` recebe um nome que não é agente senescal mas
 resolve para uma sessão claude-code existente, o sistema deve recusar (`ok: false`) com
 mensagem explicando que a worktree pertence ao Claude Code (encerrar pela própria sessão ou
 `git worktree remove` manual), sem tocar worktree, branch ou registry.

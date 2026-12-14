@@ -151,7 +151,7 @@ Impact
 - Chamado proativamente em decisões críticas
 - Triggera decisor para ADRs se necessário
 - Bloqueia workflow se Critical risks não mitigados
-- Atualiza risk register em `.prismanage/projeto/especificacoes/{feature-name}/risk-register.md`
+- Atualiza risk register em `.senescal/projeto/especificacoes/{feature-name}/risk-register.md`
 
 ## Decision Triggers
 

@@ -15,7 +15,7 @@ const P = resolvePaths(ROOT, loadConfigTolerant(ROOT));
 const APP_DIR = P.app;
 const PROTECTED_BRANCHES = ['master', 'main', 'deploy'];
 
-// Layout-agnóstico: usa <app>/ quando existe (layout app/+prismanage/),
+// Layout-agnóstico: usa <app>/ quando existe (layout app/+senescal/),
 // senão a raiz do projeto (layout src/ na raiz).
 const RUN_DIR = fs.existsSync(APP_DIR) ? APP_DIR : ROOT;
 
@@ -54,8 +54,8 @@ function checkBranchProtection() {
 checkBranchProtection();
 
 // ── Proteção de worktree-owner ────────────────────────────────────────────────
-// Se .agent-owner existir (criado por `prismanage agent sync start`), verifica se
-// esta sessão possui o nonce em ~/.prismanage/sessions/<nonce>.
+// Se .agent-owner existir (criado por `senescal agent sync start`), verifica se
+// esta sessão possui o nonce em ~/.senescal/sessions/<nonce>.
 // Sessão dona → mostra banner informativo e continua.
 // Sessão alheia → BLOQUEIA o commit (saída 1).
 (function enforceWorktreeOwner() {
@@ -79,9 +79,9 @@ checkBranchProtection();
     return;
   }
 
-  // Verifica se esta sessão possui o nonce em ~/.prismanage/sessions/<nonce>
+  // Verifica se esta sessão possui o nonce em ~/.senescal/sessions/<nonce>
   const { homedir } = require('os');
-  const sessionFile = path.join(homedir(), '.prismanage', 'sessions', nonce);
+  const sessionFile = path.join(homedir(), '.senescal', 'sessions', nonce);
   const isOwner = fs.existsSync(sessionFile);
 
   if (isOwner) {
@@ -103,7 +103,7 @@ checkBranchProtection();
   log.error('╠══════════════════════════════════════════════════════════════════╣');
   log.error('║  Esta worktree foi criada por outra sessão do Claude Code.       ║');
   log.error('║  Criar a sua própria:                                            ║');
-  log.error('║    prismanage agent sync start <nome> --task "sua tarefa"        ║');
+  log.error('║    senescal agent sync start <nome> --task "sua tarefa"        ║');
   log.error('╚══════════════════════════════════════════════════════════════════╝');
   log.error('');
   process.exit(1);
@@ -135,11 +135,11 @@ function checkMarkdownLocation() {
     // Arquivos de configuração do Claude Code são permitidos
     if (file.startsWith('.claude/')) continue;
 
-    // Estado de orquestração do prismanage (ex.: .prismanage/falhas.md, gravado
+    // Estado de orquestração do senescal (ex.: .senescal/falhas.md, gravado
     // por `tools make flaw`) não é documentação — fica fora de docs/ por design.
-    if (file.startsWith('.prismanage/')) continue;
+    if (file.startsWith('.senescal/')) continue;
 
-    // Templates versionados (ex.: specs do prismanage) são permitidos
+    // Templates versionados (ex.: specs do senescal) são permitidos
     if (file.includes('/templates/') && file.endsWith('.md')) continue;
 
     // Verifica se está dentro de docs/
@@ -195,7 +195,7 @@ function step(name, fn) {
 // 📋 Convenções de documentos
 // Severity diferenciada: error bloqueia, warn apenas educa.
 step('📋 Convenções de documentos...', () => {
-  const manageScript = path.join(P.scripts, 'bin', 'prismanage.mjs');
+  const manageScript = path.join(P.scripts, 'bin', 'senescal.mjs');
   let output = '';
   let parsed = null;
   try {

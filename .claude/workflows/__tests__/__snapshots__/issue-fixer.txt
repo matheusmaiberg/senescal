@@ -11,5 +11,5 @@ Bugs a corrigir (todos severity=error):
 [{"file":"a.mjs","line":10,"description":"bug","fix":"trocar X por Y"}]
 
 Contrato (carregue PRIMEIRO — recorte por papel, FORA da janela do orquestrador):
-  prismanage github check packet 100 --role implementor
-Fallback se degradar (sem auth/rede): gh issue view 100 --repo matheusmaiberg/prismanage.ai --json state,body
+  senescal github check packet 100 --role implementor
+Fallback se degradar (sem auth/rede): gh issue view 100 --repo matheusmaiberg/senescal --json state,body

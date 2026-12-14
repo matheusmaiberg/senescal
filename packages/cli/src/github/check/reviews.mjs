@@ -1,10 +1,10 @@
 /**
  * github/check/reviews.mjs — Review comments do PR da branch atual ou de um PR específico
  *
- * Comando: prismanage github check reviews
- *          prismanage github check reviews --pr=187
- *          prismanage github check reviews --verbose
- *          prismanage github check reviews --pr=187 --verbose
+ * Comando: senescal github check reviews
+ *          senescal github check reviews --pr=187
+ *          senescal github check reviews --verbose
+ *          senescal github check reviews --pr=187 --verbose
  *
  * --pr=N   busca reviews de um PR específico pelo número (ignora branch atual)
  * --verbose adiciona comentários inline (review threads de código)
@@ -180,7 +180,7 @@ export default {
         `PR: ${pr.url}`,
         ...lines,
         '',
-        ...(!verbose ? ['ℹ Para comentários de código inline: prismanage github check reviews --verbose'] : []),
+        ...(!verbose ? ['ℹ Para comentários de código inline: senescal github check reviews --verbose'] : []),
       ],
     };
   },

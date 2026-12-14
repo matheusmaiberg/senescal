@@ -1,7 +1,7 @@
 /**
  * agent/sync/prune.mjs — GC seguro de worktrees órfãs/dangling.
  *
- * Comando: prismanage agent sync prune [--dry-run]
+ * Comando: senescal agent sync prune [--dry-run]
  *
  * Problema: `git worktree prune` só limpa a metadata do `.git` para worktrees
  * cujo diretório JÁ sumiu do disco — não cobre "diretório existe mas não é
@@ -21,7 +21,7 @@
  *   - Apagar uma worktree git real (ativa, stale/mergeada, ou "untracked" —
  *     ex.: worktree ad hoc de review) ou a branch dela. Mesmo uma branch já
  *     mergeada (`stale`) só é reportada como AVISO — o encerramento é manual
- *     via `prismanage agent sync finish/remove`, que já tem suas próprias
+ *     via `senescal agent sync finish/remove`, que já tem suas próprias
  *     checagens de árvore suja / trabalho não integrado.
  *
  * --dry-run: mostra o que seria feito, sem tocar em nada (nem no disco, nem
@@ -166,7 +166,7 @@ export default {
         i.kind === KIND.ORPHAN_DANGLING_GITLINK ||
         i.kind === KIND.CLAUDE_SESSION_STALE, // #398: SDK morta — avisa, NÃO remove
     );
-    // Sessões vivas — nunca tocadas pelo prune (RAD-007): agentes prismanage
+    // Sessões vivas — nunca tocadas pelo prune (RAD-007): agentes senescal
     // ativos + sessões do Claude Code vivas (processo detectado). Reportadas
     // como "intocadas", não como resíduo nem aviso de limpeza.
     const untouched = items.filter((i) => i.kind === KIND.ACTIVE || i.kind === KIND.CLAUDE_SESSION);

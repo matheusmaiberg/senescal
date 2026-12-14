@@ -1,15 +1,15 @@
 /**
  * setup/run/update-repos — Atualiza repos provisionados.
  *
- * Comando: prismanage setup run update-repos [--all | --stale-only | <repo-path>]
+ * Comando: senescal setup run update-repos [--all | --stale-only | <repo-path>]
  *
- * Lê ~/.prismanage/repos.json e roda `setup run claude --overwrite` em cada repo
+ * Lê ~/.senescal/repos.json e roda `setup run claude --overwrite` em cada repo
  * registrado (ou só nos desatualizados, ou num path específico).
  *
  * Fluxo:
  *   1. Lê o registry global
  *   2. Filtra repos (todos, só stale, ou path específico)
- *   3. Para cada repo: spawn `prismanage setup run claude --overwrite` no path
+ *   3. Para cada repo: spawn `senescal setup run claude --overwrite` no path
  *   4. Reporta resultado: "3 atualizados, 1 falhou"
  *
  * Idempotente: pode rodar múltiplas vezes sem efeito colateral.
@@ -24,7 +24,7 @@ function runSetupClaude(repoPath, dryRun) {
   const args = ['setup', 'run', 'claude', '--overwrite'];
   if (dryRun) args.push('--dry-run');
 
-  const result = spawnSync('prismanage', args, {
+  const result = spawnSync('senescal', args, {
     cwd: repoPath,
     shell: true,
     encoding: 'utf8',
@@ -45,7 +45,7 @@ export default {
   supports_dry_run: true,
 
   async run(ctx) {
-    const { args, log } = ctx;
+    const { args } = ctx;
     const dryRun = !!args.dryRun;
     const all = args.flags?.all === true;
     const staleOnly = args.flags?.['stale-only'] === true;
@@ -79,7 +79,7 @@ export default {
       return {
         ok: false,
         message: 'Especifique --all, --stale-only, ou <repo-path>',
-        fix_hint: 'prismanage setup run update-repos --all',
+        fix_hint: 'senescal setup run update-repos --all',
         details: [],
         steps: [],
         open_questions: [],
@@ -121,7 +121,7 @@ export default {
           registerRepo(repo.path, {
             owner: repo.owner,
             name: repo.name,
-            prismanage_version: currentVersion,
+            senescal_version: currentVersion,
           });
         }
       } else {

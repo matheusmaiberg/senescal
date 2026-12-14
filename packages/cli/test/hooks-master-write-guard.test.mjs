@@ -127,24 +127,24 @@ test('matches: Read → false', () => {
 
 // ── isExempted ──────────────────────────────────────────────────────────────
 
-test('isExempted: .prismanage/work/pb.md → true', () => {
-  assert.equal(isExempted('.prismanage/work/pb.md'), true);
+test('isExempted: .senescal/work/pb.md → true', () => {
+  assert.equal(isExempted('.senescal/work/pb.md'), true);
 });
 
-test('isExempted: .prismanage (prefixo exato) → true', () => {
-  assert.equal(isExempted('.prismanage'), true);
+test('isExempted: .senescal (prefixo exato) → true', () => {
+  assert.equal(isExempted('.senescal'), true);
 });
 
-test('isExempted: .prismanageiro/x.md → false (limite de segmento)', () => {
-  assert.equal(isExempted('.prismanageiro/x.md'), false);
+test('isExempted: .senescaliro/x.md → false (limite de segmento)', () => {
+  assert.equal(isExempted('.senescaliro/x.md'), false);
 });
 
 test('isExempted: docs/x.md → false', () => {
   assert.equal(isExempted('docs/x.md'), false);
 });
 
-test('isExempted: forma com backslash .prismanage\\falhas.md → true', () => {
-  assert.equal(isExempted('.prismanage\\falhas.md'), true);
+test('isExempted: forma com backslash .senescal\\falhas.md → true', () => {
+  assert.equal(isExempted('.senescal\\falhas.md'), true);
 });
 
 // ── findContainingWorktree ──────────────────────────────────────────────────

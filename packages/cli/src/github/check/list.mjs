@@ -1,10 +1,10 @@
 /**
  * github/check/list.mjs — Lista itens do projeto GitHub Projects
  *
- * Comando: prismanage github check list
- *          prismanage github check list --status "In Progress"
- *          prismanage github check list --all
- *          prismanage github check list --json
+ * Comando: senescal github check list
+ *          senescal github check list --status "In Progress"
+ *          senescal github check list --all
+ *          senescal github check list --json
  *
  * Flags:
  *   --status, -s  Filtrar por status (default: "In Progress")

@@ -31,7 +31,7 @@ esquecido" numa dependência cross-spec frágil.
 - `packages/cli/src/release/lib/pipeline.mjs` (`runReleasePipeline`) já orquestra
   prontidão→testes→versão→changelog→commit/tag→publish→push→GitHub Release. **Não
   recriar** — é a camada de execução determinística que o novo workflow (TG-01) invoca via
-  CLI (`prismanage release run publish/pre`), nunca reimplementada.
+  CLI (`senescal release run publish/pre`), nunca reimplementada.
 - `packages/cli/src/release/lib/ready.mjs` (`validateReadiness`) já agrega TODOS os
   problemas de prontidão de uma vez (árvore limpa, branch, ahead/behind, `gh`/npm token,
   descrição do repo, commits releasáveis). TG-05 ACRESCENTA uma checagem, não reescreve as
@@ -47,7 +47,7 @@ esquecido" numa dependência cross-spec frágil.
 - `packages/cli/package.json` `files: ["bin/", "src/", "hooks/", "templates/",
   "scripts/generate-plugin-manifest.mjs"]` — **`CHANGELOG.md` NÃO está incluído** no pacote
   publicado hoje. Achado real desta análise: sem corrigir isso, a mensagem de release (C)
-  NUNCA funcionaria para um consumidor externo que instalou via `npm i -g @prismanage/cli`
+  NUNCA funcionaria para um consumidor externo que instalou via `npm i -g @senescal/cli`
   (só funcionaria em dev, dentro deste monorepo). TG-02 corrige.
 
 ## Objetivo
@@ -88,7 +88,7 @@ esquecido" numa dependência cross-spec frágil.
   consumidores externos (`npm i -g`) tenham o arquivo disponível.
 - **RO-004** — O sistema deve prover um comando read-only (`agent check release-notes`) que
   compara a versão estampada no frontmatter de um agent instalado com a versão do pacote
-  `prismanage` em execução, e — se divergente — retorna a(s) seção(ões) do `CHANGELOG.md`
+  `senescal` em execução, e — se divergente — retorna a(s) seção(ões) do `CHANGELOG.md`
   entre as duas versões. Ausência do `CHANGELOG.md` degrada graciosamente (sem seção, só o
   aviso de versão).
 - **RO-005** — `.claude/hooks/session-guard.mjs` deve, no `SessionStart`, chamar o comando de

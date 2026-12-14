@@ -4,17 +4,17 @@
 > quando é um domínio (`src/github/`, `src/agent/`, etc.)?"
 >
 > **Replicação:** as seções marcadas `[MOLDE]` servem para qualquer repo que
-> adote a convenção de domínios. As `[ESPECÍFICO]` descrevem o prismanage e
+> adote a convenção de domínios. As `[ESPECÍFICO]` descrevem o senescal e
 > devem ser reescritas por outros repos com seus próprios caminhos.
 
 ---
 
 ## 1. O que é `[MOLDE]`
 
-O código do prismanage se divide em duas camadas com regras diferentes:
+O código do senescal se divide em duas camadas com regras diferentes:
 
 - **`src/lib/`** — utilitários **puros e compartilhados**. Não sabem que o
-  prismanage existe; não importam de domínios; não contêm lógica de
+  senescal existe; não importam de domínios; não contêm lógica de
   provider/integração específica.
 - **Domínios (`src/github/`, `src/agent/`, `src/release/`, `src/wrangler/`,
   `src/content/`, `src/setup/`, `src/tools/`, etc.)** — módulos
@@ -52,9 +52,9 @@ Para decidir onde colocar um módulo novo, responda na ordem:
    wrangler, Slack, npm registry…)
    - Sim → domínio próprio, mesmo que só um lugar use hoje
    - Não → provavelmente `lib/`
-3. **É regra de negócio do prismanage?** (fila de issues, pipeline, roster,
+3. **É regra de negócio do senescal?** (fila de issues, pipeline, roster,
    journal, validação de playbook…)
-   - Sim → domínio (faz parte do que o prismanage *é*, não de infraestrutura)
+   - Sim → domínio (faz parte do que o senescal *é*, não de infraestrutura)
    - Não → prossiga
 4. **É utilidade pura?** (fs, yaml, cache, cores, execução de comandos, parsing
    de .env, timezone)
@@ -66,7 +66,7 @@ de domínio num lugar que agora todo mundo importa).
 
 ---
 
-## 4. O que vive em `src/lib/` hoje `[ESPECÍFICO — prismanage]`
+## 4. O que vive em `src/lib/` hoje `[ESPECÍFICO — senescal]`
 
 Utilidades **genéricas** que qualquer domínio pode consumir:
 
@@ -75,7 +75,7 @@ Utilidades **genéricas** que qualquer domínio pode consumir:
 | `cache.mjs` | Memoize in-process com TTL (`memoizeSync`, `memoizeAsync`) |
 | `colors.mjs` | Formatação ANSI (sem ANSI em pipe) |
 | `env-loader.mjs` | Hierarquia de `.env` (process > global > projeto) |
-| `manage-config.mjs` | Carregamento de `.prismanage/config.json` |
+| `manage-config.mjs` | Carregamento de `.senescal/config.json` |
 | `run.mjs` | Execução de subprocessos (`sh`, `shAsync`, `run`) |
 | `validation.mjs` | Schema validation genérica |
 | `yaml.mjs` | Parsing YAML |
@@ -124,7 +124,7 @@ usar `gh`, não lógica de domínio do GitHub.
 
 ---
 
-## 5. O que vive em domínios hoje `[ESPECÍFICO — prismanage]`
+## 5. O que vive em domínios hoje `[ESPECÍFICO — senescal]`
 
 Cada domínio é auto-contido e segue a estrutura `<domain>/<action>/<sub>.mjs`:
 
@@ -173,7 +173,7 @@ algo que vive em `github/`, o caminho correto é:
 
 1. Mover o código compartilhado pra `lib/` (se for realmente genérico).
 2. Usar um contrato/factory em `src/factories/`.
-3. Chamar via CLI (`prismanage github ...`) se for orquestração.
+3. Chamar via CLI (`senescal github ...`) se for orquestração.
 
 ---
 
@@ -203,7 +203,7 @@ algo que vive em `github/`, o caminho correto é:
 ```
 □ Usado por 2+ domínios? → lib/
 □ Tem provider-specific code? → domínio
-□ É regra de negócio do prismanage? → domínio
+□ É regra de negócio do senescal? → domínio
 □ É utilidade pura? → lib/
 □ Na dúvida? → domínio (promover depois é barato)
 ```
@@ -213,7 +213,7 @@ algo que vive em `github/`, o caminho correto é:
 ## 8. Como isso se relaciona com o desacoplamento pragmático `[ESPECÍFICO]`
 
 O plano canônico ([`packages/cli/docs/desacoplamento-pragmatico.md`](../../../packages/cli/docs/desacoplamento-pragmatico.md),
-§2) define que o prismanage caminha pra **ports & adapters**: `src/lib/`
+§2) define que o senescal caminha pra **ports & adapters**: `src/lib/`
 tende a abrigar os **ports** (contratos genéricos) e os domínios os
 **adapters** (implementações específicas por provider). A fronteira
 lib/domínio é a materialização prática dessa separação no layout de
@@ -227,7 +227,7 @@ contratos que os domínios implementam, não atalhos que bypassam a camada.
 
 ## 9. Como isso se replica `[MOLDE]`
 
-Outros repos que adotarem a convenção de domínios do prismanage devem:
+Outros repos que adotarem a convenção de domínios do senescal devem:
 
 1. Manter um diretório `src/lib/` para utilidades puras e compartilhadas.
 2. Criar `src/<domain>/` por provider/integração/conceito de negócio.
