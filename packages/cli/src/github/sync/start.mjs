@@ -36,10 +36,10 @@ import { inferType } from '../lib/text.mjs';
 
 import { STATUS_OPTIONS, START_DATE_FIELD_ID, REQUIRE_MILESTONE, TYPE_OPTIONS, PROJECT_NUMBER } from '../lib/config.mjs';
 import { ghCli, git } from '../lib/sh.mjs';
-import { findWorktreeForBranch, listWorktrees } from '../../lib/git.mjs';
+import { findWorktreeForBranch, listWorktrees, git as sharedGit } from '../../lib/git.mjs';
 import { getActiveMilestone, setIssueMilestone } from '../lib/milestones.mjs';
 import { assertNonEmpty } from '../../lib/validation.mjs';
-import { requireDetachedMain, buildIssueWorktreeName } from '../../agent/lib/worktree.mjs';
+import { requireDetachedMain, buildIssueWorktreeName, parseIssueWorktreeName, worktreePath } from '../../agent/lib/worktree.mjs';
 import { provisionWorktree } from '../../agent/lib/provision.mjs';
 import { detectIssueSwitch, recordActiveIssue } from '../lib/issue-switch.mjs';
 
@@ -69,6 +69,78 @@ export function checkLeaseConflict({ pipelineState, worktree, force }) {
  * @param {{ isMain: boolean, hereFlag: boolean }} args
  * @returns {'worktree'|'in-place'}
  */
+/**
+ * Número da issue a partir de um nome de diretório/branch sob QUALQUER naming
+ * em uso: novo `i<N>[-slug]`, legacy `issue-<N>` (puro ou com sufixo
+ * `issue-<N>-<sufixo>`, com ou sem prefixo `<tipo>/`/`agent/`). Pura.
+ * @param {string|null|undefined} value
+ * @returns {number|null}
+ */
+export function issueNumberFromNameOrBranch(value) {
+  if (!value) return null;
+  const base = String(value).trim().split('/').pop() ?? '';
+  if (!base) return null;
+  const parsed = parseIssueWorktreeName(base) ?? parseIssueWorktreeName(base.toLowerCase());
+  if (parsed !== null) return parsed;
+  const m = base.match(/^issue-(\d+)(?:[-_].+)?$/i);
+  return m ? Number(m[1]) : null;
+}
+
+/**
+ * Uma worktree (real de `git worktree list` ou fake de teste) pertence à
+ * issue? Casa pelo basename do diretório OU pela branch — assim o naming
+ * alternativo (`agent sync start`: worktree `issue-<N>`/branch
+ * `agent/issue-<N>`) e o slug de um título já EDITADO não escapam do lease
+ * nem geram worktree duplicada. Pura.
+ * @param {{ path?: string, branch?: string|null }} wt
+ * @param {number} issueNumber
+ * @returns {boolean}
+ */
+export function worktreeMatchesIssue(wt, issueNumber) {
+  if (!wt || !issueNumber) return false;
+  const dirName = wt.path ? String(wt.path).split(/[\\/]/).pop() : null;
+  if (issueNumberFromNameOrBranch(dirName) === issueNumber) return true;
+  return issueNumberFromNameOrBranch(wt.branch) === issueNumber;
+}
+
+/**
+ * Primeira worktree da lista que pertence à issue (pura sobre a lista).
+ * @param {Array<{ path: string, branch?: string|null }>} worktrees
+ * @param {number} issueNumber
+ * @returns {{ path: string, branch?: string|null }|null}
+ */
+export function findIssueWorktreeIn(worktrees, issueNumber) {
+  for (const wt of worktrees ?? []) {
+    if (worktreeMatchesIssue(wt, issueNumber)) return wt;
+  }
+  return null;
+}
+
+/**
+ * Worktree da issue (qualquer naming) no repo — versão git de
+ * `findIssueWorktreeIn`. Inclui a PRINCIPAL na busca: quem chama decide se
+ * ela conta como candidata (outra sessão) ou como o próprio cwd (resume).
+ * @param {string} repoRoot
+ * @param {number} issueNumber
+ */
+export function findWorktreeForIssue(repoRoot, issueNumber) {
+  return findIssueWorktreeIn(listWorktrees(repoRoot), issueNumber);
+}
+
+/**
+ * Nome de branch/worktree do `sync start`: `buildIssueWorktreeName` sem o
+ * hífen final que a truncagem em 40 chars pode produzir — `i<N>-<slug>-`
+ * NÃO é reconhecido por `parseIssueWorktreeName` (exige algo após o `-`) e
+ * quebraria pr/done/lease. Pura.
+ * @param {number} issueNumber
+ * @param {string} [title]
+ * @returns {string}
+ */
+export function buildStartBranchName(issueNumber, title) {
+  const cleaned = buildIssueWorktreeName(issueNumber, title).replace(/-+$/, '');
+  return cleaned || `i${issueNumber}`;
+}
+
 export function resolveStartMode({ isMain, hereFlag }) {
   return isMain && !hereFlag ? 'worktree' : 'in-place';
 }
@@ -98,14 +170,64 @@ export function issueWorktreeName(issueNumber) {
  */
 export async function establishBranch(ctx, { mode, branch, issueNumber, issueTitle, repoRoot }) {
   const { log } = ctx;
-  const existingWt = findWorktreeForBranch(repoRoot, branch);
-  if (existingWt && resolve(existingWt.path) !== resolve(repoRoot)) {
-    log.info(`Branch ${branch} já está na worktree ${existingWt.path} — reusando (sem novo checkout).`);
-    return { ok: true, worktreePath: existingWt.path };
+  // Candidata a reuso: branch EXATA com checkout ou qualquer worktree da
+  // MESMA issue sob naming alternativo (legacy `issue-<N>`, `agent/issue-<N>`,
+  // slug de título já editado). Sem o 2º casamento, um `agent sync start`
+  // prévio (ou um título editado entre sessões) gerava worktree duplicada.
+  const candidate = findWorktreeForBranch(repoRoot, branch)
+    ?? findWorktreeForIssue(repoRoot, issueNumber);
+  if (candidate && resolve(candidate.path) !== resolve(repoRoot)) {
+    if (mode === 'in-place') {
+      // --here (ou já dentro de outra worktree) NÃO rouba a worktree alheia:
+      // reusar em silêncio deixava o chamador no dir errado, fora da branch.
+      return {
+        ok: false,
+        message: `A issue #${issueNumber} já está com checkout em ${candidate.path} — o modo in-place (--here) não trabalha fora dessa worktree`,
+        fix_hint: `Implemente em ${candidate.path} ou remova aquela worktree antes de usar --here`,
+      };
+    }
+    log.info(`Issue #${issueNumber} já está na worktree ${candidate.path} — reusando (sem novo checkout).`);
+    return { ok: true, worktreePath: candidate.path };
   }
   if (mode === 'worktree') {
+    if (candidate) {
+      // Só a principal (cwd do modo worktree) segura a branch: estado
+      // in-place prévio. Provisionar aqui falharia no `worktree add -b`
+      // (branch já existe) com erro críptico do git.
+      return {
+        ok: false,
+        message: `Branch da issue #${issueNumber} já está com checkout no diretório principal (${candidate.path})`,
+        fix_hint: 'Use --here para continuar in-place, ou saia dessa branch no dir principal e rode de novo',
+      };
+    }
+    const name = buildStartBranchName(issueNumber, issueTitle);
+    // Estado parcial "só a branch": retoma criando a worktree ANEXADA à
+    // branch existente, em vez de deixar o `worktree add -b` do provision
+    // morrer com "branch already exists".
+    const branchExistsLocal = sharedGit(
+      ['show-ref', '--verify', '--quiet', `refs/heads/${branch}`],
+      { cwd: repoRoot, allowFail: true },
+    ).ok;
+    if (branchExistsLocal) {
+      let wtPath;
+      try {
+        wtPath = worktreePath(ctx, name);
+      } catch (err) {
+        return { ok: false, message: err.message, fix_hint: 'Use um título que gere um nome de worktree simples (sem /, .. ou caminho).' };
+      }
+      const add = sharedGit(['worktree', 'add', wtPath, branch], { cwd: repoRoot, allowFail: true });
+      if (!add.ok) {
+        return {
+          ok: false,
+          message: `Falha ao retomar a branch existente ${branch} em ${wtPath}: ${add.stderr || add.stdout}`,
+          fix_hint: 'Confira a branch (git show-ref) ou remova a pasta de destino se ela for resíduo vazio',
+        };
+      }
+      log.warn(`Branch ${branch} já existia sem worktree — worktree retomada em ${wtPath} (sem .agent-owner novo; um commit pode exigir novo claim de sessão)`);
+      return { ok: true, worktreePath: wtPath };
+    }
     const provisionResult = await provisionWorktree(ctx, {
-      name: buildIssueWorktreeName(issueNumber, issueTitle),
+      name,
       branch,
       task: issueTitle,
       noEnv: false,
@@ -122,13 +244,22 @@ export async function establishBranch(ctx, { mode, branch, issueNumber, issueTit
     log.info(`Worktree criada em ${provisionResult.path}`);
     return { ok: true, worktreePath: provisionResult.path };
   }
-  // in-place (comportamento original)
+  // in-place (comportamento original). Falha de checkout vira {ok:false} —
+  // nunca exceção crua fora do shape do plugin.
   log.info(`Criando branch: ${branch}`);
   try {
-    git(['checkout', '-b', branch], { cwd: repoRoot });
-  } catch {
-    log.warn(`Branch ${branch} já existe, fazendo checkout`);
-    git(['checkout', branch], { cwd: repoRoot });
+    try {
+      git(['checkout', '-b', branch], { cwd: repoRoot });
+    } catch {
+      log.warn(`Branch ${branch} já existe, fazendo checkout`);
+      git(['checkout', branch], { cwd: repoRoot });
+    }
+  } catch (err) {
+    return {
+      ok: false,
+      message: `Falha ao criar/fazer checkout da branch ${branch}: ${err.message}`,
+      fix_hint: 'Confira se o nome é válido, se a branch já está checked-out em outra worktree ou se há mudanças não-commitadas conflitantes',
+    };
   }
   return { ok: true, worktreePath: null };
 }
@@ -220,7 +351,12 @@ export default {
       const switchWarning = detectIssueSwitch(ctx, issue.number);
       if (switchWarning) log.warn(switchWarning);
 
-      const meta = findIssueWithMetadata(issue.number);
+      let meta;
+      try {
+        meta = findIssueWithMetadata(issue.number);
+      } catch (err) {
+        return { ok: false, message: err.message, fix_hint: 'Confirme o número da issue no repositório' };
+      }
 
       // Gate de state canônico (SFF-003): não inicia issue CLOSED no modo numérico.
       const closed = requireOpenIssue({ number: issue.number, state: meta.state }, 'sync start');
@@ -237,18 +373,22 @@ export default {
       // #327: branch usa a nomenclatura nova `i<N>-<slug>` (mesmo nome da worktree).
       // O prefixo `feat/`/`refactor/` foi abandonado — o slug do título já identifica
       // o tipo de trabalho e encurta a branch (ex.: `i305-multi-editor`).
-      const branch = buildIssueWorktreeName(issue.number, issue.title);
+      const branch = buildStartBranchName(issue.number, issue.title);
 
       // Lease-aware: recusa iniciar issue que já está em andamento em outra worktree.
+      // A busca é por ISSUE (qualquer naming — legacy/agent/slug antigo), não
+      // só pela branch exata; a worktree do PRÓPRIO cwd (path === repoRoot)
+      // é resume, não outra sessão, e não bloqueia.
       const current = meta.pipelineState;
-      const wt = findWorktreeForBranch(repoRoot, branch);
+      const issueWt = findWorktreeForIssue(repoRoot, issue.number);
+      const wt = issueWt && resolve(issueWt.path) !== resolve(repoRoot) ? issueWt : null;
       const leaseConflict = checkLeaseConflict({ pipelineState: current, worktree: wt, force });
       if (leaseConflict) {
         return leaseConflict;
       }
 
       if (dryRun) {
-        const wtName = buildIssueWorktreeName(issue.number, issue.title);
+        const wtName = branch;
         const modeDetail = mode === 'worktree'
           ? `Worktree: worktrees/${wtName} (criar worktree isolada)`
           : `Branch: ${branch} (criar ou checkout no dir principal)`;
@@ -309,7 +449,7 @@ export default {
           ...(switchWarning ? [switchWarning] : []),
         ],
         next_command: (() => {
-          const wt = findWorktreeForBranch(repoRoot, branch);
+          const wt = findWorktreeForIssue(repoRoot, issue.number);
           const impl = `Agent(github-implementor) com o body da #${issue.number} → senescal github check gates ${issue.number}`;
           return wt && resolve(wt.path) !== resolve(repoRoot)
             ? `A branch ${branch} está com checkout na worktree ${wt.path} — implemente LÁ (cwd nessa worktree), sem git checkout em outro dir. ${impl}`
@@ -390,7 +530,7 @@ export default {
     recordActiveIssue(ctx, Number(issueNumber));
 
     // #327: branch usa a nomenclatura nova `i<N>-<slug>` (mesmo nome da worktree).
-    const branchName = buildIssueWorktreeName(Number(issueNumber), draft.title);
+    const branchName = buildStartBranchName(Number(issueNumber), draft.title);
 
     // 2b. Atribuir milestone ativo se existir
     const activeMilestone = getActiveMilestone();

@@ -4,7 +4,7 @@ type: status
 title: "Context Layer — Status"
 status: in-progress  # draft | not-started | in-progress | blocked | shipped | done
 owner: "Matheus Maiberg"     # quem decide o que está bloqueado por decisão de negócio
-updated: "2026-07-17" # YYYY-MM-DD (última edição)
+updated: \"2026-12-14" # YYYY-MM-DD (última edição)
 created: "2026-07-13" # YYYY-MM-DD (não muda)
 branch: "agent/context-layer"   # branch de trabalho
 prefix: "CTX"   # prefixo EARS
@@ -24,6 +24,7 @@ ponteiros, `upsertContextComment`/`editContext`, `renderForRole` e cache do pack
 por ref. Fase 3 (clientes / dogfood, milestone #9) está **especificada e pronta para
 implementar**: as 4 issues (#55–#58) têm playbook completo (gate `check playbook` ✓)
 e NENHUMA está bloqueada — todas as dependências (#49, #51, #52, #53) fecharam com a f2.
+**Reconciliado em 2026-12-14:** a Fase 3 segue não implementada neste repo — a TG-11 (#56, renderer fino em `check/context.mjs`) está ausente em `origin/master` e o journal da #56 registra apenas `ready` (2026-07-17). O próximo passo continua a fila do milestone #9 (#55–#58). Os checkboxes das Fases 1–2 no `tasks.md` foram atualizados para refletir a entrega.
 
 ## Feito ✅
 ### Fase 1 — Fundação tipada e gates de contrato (milestone #7 — fechado)

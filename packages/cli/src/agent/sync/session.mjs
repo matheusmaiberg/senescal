@@ -37,7 +37,10 @@ export default {
   usage: USAGE,
 
   async run(ctx) {
-    const [verb, sessionId] = ctx.args.positional;
+    const [verb, rawSessionId] = ctx.args.positional;
+    // Trim: id só com espaços é argumento AUSENTE, não sessão válida — sem
+    // isto o hook registrava '   ' como identidade e nunca casava de novo.
+    const sessionId = typeof rawSessionId === 'string' ? rawSessionId.trim() : rawSessionId;
     const registry = createSessionRegistry(mainWorktreePath(ctx), ctx.config);
 
     if (verb === 'list') {
@@ -48,7 +51,9 @@ export default {
           ? `${sessions.length} sessão(ões) ativa(s) no registry`
           : 'Nenhuma sessão ativa no registry',
         details: sessions.map(
-          (s) => `${s.persona_name} (${s.persona}) · provider=${s.provider} · id=${s.id.slice(0, 8)}…`,
+          // Defensivo: registry já sanitiza, mas este comando é consumido por
+          // hook — formatação nunca pode lançar por campo ausente.
+          (s) => `${s.persona_name ?? s.persona ?? '?'} (${s.persona ?? '?'}) · provider=${s.provider ?? 'unknown'} · id=${String(s.id ?? '').slice(0, 8)}…`,
         ),
         sessions,
         fix_hint: null,

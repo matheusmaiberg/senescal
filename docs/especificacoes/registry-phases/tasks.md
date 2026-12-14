@@ -114,9 +114,9 @@ Cada **TG** passa por 3 waves antes do próximo começar:
 
 ### TG-12 — Criar registry-helper.mjs (leitura lazy para hooks)  ·  EARS: RP-015
 **Arquivos:** `packages/cli/src/agent/phase/registry-helper.mjs`
-- [ ] **Test:** leitura lazy de registry, performance < 100ms, fallback se registry não existe
-- [ ] **Impl:** helper lê registry (sessions.json) e retorna fase atual + próximo comando
-- [ ] **Review:** performance ok? Fallback funciona? Hooks podem consumir?
+- [x] **Test:** leitura lazy de registry, performance < 100ms, fallback se registry não existe
+- [x] **Impl:** helper lê registry (sessions.json) e retorna fase atual + próximo comando
+- [x] **Review:** performance ok? Fallback funciona? Hooks podem consumir?
 
 ---
 
@@ -124,15 +124,15 @@ Cada **TG** passa por 3 waves antes do próximo começar:
 
 ### TG-13 — Criar phase.mjs (enum de fases + transições)  ·  EARS: RP-008, RP-020..RP-022
 **Arquivos:** `packages/cli/src/agent/phase/phase.mjs`
-- [ ] **Test:** enum fechado (11 fases), tabela de transições válidas, next sugere próximo comando
-- [ ] **Impl:** criar módulo com enum de fases + tabela de transições + função `next()`
-- [ ] **Review:** 11 fases corretas? "done" não é fase? "current"/"next" são meta-comandos?
+- [x] **Test:** enum fechado (11 fases), tabela de transições válidas, next sugere próximo comando
+- [x] **Impl:** criar módulo com enum de fases + tabela de transições + função `next()`
+- [x] **Review:** 11 fases corretas? "done" não é fase? "current"/"next" são meta-comandos?
 
 ### TG-14 — Criar comando CLI `agent phase <fase>`  ·  EARS: RP-007..RP-010
 **Arquivos:** `packages/cli/src/agent/phase/index.mjs`
-- [ ] **Test:** 11 subcomandos + current + next, integração com registry
-- [ ] **Impl:** criar comando CLI que atualiza fase em sessions.json via registry-sessions.mjs
-- [ ] **Review:** comandos funcionam? Fase atualizada corretamente? Mensagens contextuais?
+- [x] **Test:** 11 subcomandos + current + next, integração com registry
+- [x] **Impl:** criar comando CLI que atualiza fase em sessions.json via registry-sessions.mjs
+- [x] **Review:** comandos funcionam? Fase atualizada corretamente? Mensagens contextuais?
 
 ---
 

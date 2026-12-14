@@ -38,6 +38,7 @@ import { normPath } from '../../agent/lib/paths.mjs';
 import { execRESTAsync } from '../lib/transport/graphql.mjs';
 import { getActiveMilestone, getActiveMilestoneDocPath, listMilestonesAsync, resolveMilestoneDocPath, milestoneSlug } from '../lib/milestones.mjs';
 import { HEADER_RE } from '../sync/review.mjs';
+import { parseIssueNumberFromBranch } from '../sync/pr.mjs';
 import { issueRef, truncTitle, ageLabel } from '../lib/text.mjs';
 import { parseJournalEntries } from '../lib/cycle.mjs';
 
@@ -429,10 +430,8 @@ export default {
         const activeIssue = getAgentState({ paths }, normPath(paths.root))?.active_issue ?? null;
         const activeIssueNumber = activeIssue ? Number(String(activeIssue).replace(/^#+/, '')) : null;
         if (activeIssueNumber) {
-          const candidates = openPRs.filter((p) => {
-            const m = String(p.head ?? '').match(/[/-]issue-(\d+)(?:[-_]|$)/i);
-            return m && Number(m[1]) === activeIssueNumber;
-          });
+          const candidates = openPRs.filter((p) =>
+            parseIssueNumberFromBranch(p.head) === activeIssueNumber);
           if (candidates.length === 1) {
             const c = candidates[0];
             pr = { number: c.number, title: c.title, url: `https://github.com/${repo}/pull/${c.number}`, isDraft: c.draft ?? false };
@@ -508,11 +507,10 @@ export default {
       inProgress = allBoardItems.filter(i => i.status === 'In Progress');
 
       // Tenta associar task à branch pelo número da issue no nome da branch.
-      // Padrao do projeto: <prefix>/issue-<numero>[-descricao]
-      const branchNumMatch = branch.match(/[/-]issue-(\d+)(?:[-_]|$)/i);
-      if (branchNumMatch) {
-        const n = branchNumMatch[1];
-        const linked = inProgress.filter(i => boardIssueNumber(i) === Number(n));
+      // Padrao do projeto: <prefix>/issue-<numero>[-descricao] ou i<numero>[-slug] (#327)
+      const branchIssueNum = parseIssueNumberFromBranch(branch);
+      if (branchIssueNum !== null) {
+        const linked = inProgress.filter(i => boardIssueNumber(i) === branchIssueNum);
         if (linked.length) inProgress = linked; // prioriza task vinculada
       }
     } catch { /* best-effort */ }

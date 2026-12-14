@@ -101,7 +101,7 @@ function isBranchMerged(branch, integrationBranch, repoRoot) {
   const tip = git(['rev-parse', branch], { cwd: repoRoot, allowFail: true });
   if (!tip.ok) return false;
   const fp = git(['rev-list', '--first-parent', integrationBranch], { cwd: repoRoot, allowFail: true });
-  if (!fp.ok) return true; // fail-open: se não conseguiu, assume mergeada
+  if (!fp.ok) return false; // fail-closed: sem a first-parent line não dá pra confirmar absorção — nunca apagar por dúvida
   const firstParents = new Set(fp.stdout.split('\n').map((s) => s.trim()).filter(Boolean));
   return !firstParents.has(tip.stdout.trim());
 }
@@ -277,9 +277,10 @@ export default {
         removed.push(`issue #${wt.issueNumber}: worktree removida (${wt.path})`);
         // Deleta a branch local (se existir)
         if (wt.branch) {
-          const branchBase = wt.branch.split('/').pop();
-          const brRm = git(['branch', '-d', branchBase], { cwd: ctx.paths.root, allowFail: true });
-          if (brRm.ok) removed.push(`issue #${wt.issueNumber}: branch apagada (${branchBase})`);
+          // Branch COMPLETA (ex.: feat/issue-42) — basename apagaria a branch
+          // homônima curta (issue-42), que é OUTRA branch.
+          const brRm = git(['branch', '-d', wt.branch], { cwd: ctx.paths.root, allowFail: true });
+          if (brRm.ok) removed.push(`issue #${wt.issueNumber}: branch apagada (${wt.branch})`);
         }
       } catch (err) {
         failed.push(`${wt.path}: ${err.message}`);
@@ -297,8 +298,7 @@ export default {
           }
           removed.push(`issue #${wt.issueNumber}: worktree removida com --force (${wt.path})`);
           if (wt.branch) {
-            const branchBase = wt.branch.split('/').pop();
-            git(['branch', '-D', branchBase], { cwd: ctx.paths.root, allowFail: true });
+            git(['branch', '-D', wt.branch], { cwd: ctx.paths.root, allowFail: true });
           }
         } catch (err) {
           failed.push(`${wt.path}: ${err.message}`);
@@ -328,8 +328,7 @@ export default {
         }
         removed.push(`nested-worktree: worktree aninhada removida (${item.path})`);
         if (item.branch) {
-          const branchBase = item.branch.split('/').pop();
-          git(['branch', '-d', branchBase], { cwd: ctx.paths.root, allowFail: true });
+          git(['branch', '-d', item.branch], { cwd: ctx.paths.root, allowFail: true });
         }
       } catch (err) {
         failed.push(`${item.path}: ${err.message}`);
@@ -352,8 +351,7 @@ export default {
           }
           removed.push(`nested-worktree: worktree aninhada removida com --force (${item.path})`);
           if (item.branch) {
-            const branchBase = item.branch.split('/').pop();
-            git(['branch', '-D', branchBase], { cwd: ctx.paths.root, allowFail: true });
+            git(['branch', '-D', item.branch], { cwd: ctx.paths.root, allowFail: true });
           }
         } catch (err) {
           failed.push(`${item.path}: ${err.message}`);

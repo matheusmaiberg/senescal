@@ -36,8 +36,24 @@ export const INTEGRATION_NAME = '_integration';
 
 const NAME_RE = /^[a-z0-9][a-z0-9-]*$/;
 
+/**
+ * Nomes de dispositivo reservados do Windows (case-insensitive no FS):
+ * `worktrees/con` (e afins) falha de forma críptica no `git worktree add`.
+ */
+const WINDOWS_RESERVED_RE = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/;
+
+/** Teto generoso: acima disto o path completo estoura ENAMETOOLONG no Windows. */
+const NAME_MAX_LEN = 128;
+
 export function agentConfig(ctx) {
   return { ...DEFAULTS, ...(ctx?.config?.agents ?? {}) };
+}
+
+/** Mesmo diretório? No Windows o FS é case-insensitive — `C:\Repo` ≡ `c:\repo`. */
+export function sameDir(a, b) {
+  const ra = path.resolve(String(a));
+  const rb = path.resolve(String(b));
+  return process.platform === 'win32' ? ra.toLowerCase() === rb.toLowerCase() : ra === rb;
 }
 
 /** Valida o nome do agente. Retorna mensagem de erro, ou null se válido. */
@@ -46,6 +62,12 @@ export function validateName(name) {
   if (name === INTEGRATION_NAME) return `Nome reservado: "${INTEGRATION_NAME}".`;
   if (!NAME_RE.test(name)) {
     return 'Nome inválido. Use só letras minúsculas, números e hífen (ex.: dashboard, login-fix).';
+  }
+  if (WINDOWS_RESERVED_RE.test(name)) {
+    return `Nome inválido: "${name}" é reservado no Windows (dispositivo).`;
+  }
+  if (name.length > NAME_MAX_LEN) {
+    return `Nome inválido: máximo de ${NAME_MAX_LEN} caracteres.`;
   }
   return null;
 }
@@ -61,7 +83,11 @@ export function validateName(name) {
  */
 export function canonicalAgentName(name) {
   const s = String(name ?? '').trim();
-  return /^\d+$/.test(s) ? `issue-${s}` : name;
+  // Zeros à esquerda preservados ("042" → "issue-042"): o contrato é só o
+  // prefixo literal — parseIssueNumberFromBranch faz Number() e volta 42.
+  // (Normalizar "042"→"issue-42" quebraria o naming já codificado em
+  // test/agent-start-naming.test.mjs, frente paralela.)
+  return /^\d+$/.test(s) ? `issue-${s}` : s;
 }
 
 // ── Nomenclatura de worktree de issue (#327) ───────────────────────────────────
@@ -194,7 +220,24 @@ export function worktreesRoot(ctx) {
   return path.join(mainWorktreePath(ctx), safeWorktreesDir(agentConfig(ctx).worktreesDir));
 }
 export function worktreePath(ctx, name) {
-  return path.join(worktreesRoot(ctx), name);
+  const root = worktreesRoot(ctx);
+  const raw = String(name ?? '');
+  // Rejeita ANTES do join: no POSIX, path.join(root, '/abs') vira filho da
+  // raiz (o rel-check abaixo não dispararia); no Windows, absoluto ou com
+  // separadores escaparia. Nome de agente é sempre simples (validateName).
+  if (!raw || path.isAbsolute(raw) || raw.includes('/') || raw.includes('\\')) {
+    throw new Error(`worktreePath: nome "${name}" inválido — esperado nome simples dentro de worktrees/`);
+  }
+  const target = path.join(root, raw);
+  // Defesa em profundidade: validateName já roda nos plugins, mas esta função
+  // é a âncora de TODOS os paths de worktree (remove/finish/provision) — um
+  // nome com `..`, absoluto ou vazio NUNCA pode apontar para fora (ou para a
+  // própria raiz, que um remove apagaria).
+  const rel = path.relative(root, target);
+  if (!rel || rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) {
+    throw new Error(`worktreePath: nome "${name}" escapa de ${root} — esperado nome simples dentro de worktrees/`);
+  }
+  return target;
 }
 export function integrationPath(ctx) {
   return path.join(worktreesRoot(ctx), INTEGRATION_NAME);
@@ -314,7 +357,10 @@ export function requireDetachedMain(ctx, { force = false } = {}) {
   const root = ctx.paths.root;
 
   const wts = listWorktrees(ctx);
-  const isMain = wts.length > 0 && path.resolve(wts[0].path) === path.resolve(root);
+  // sameDir: no Windows, ctx.paths.root pode vir com case diferente do
+  // `git worktree list` (ex.: digitado minúsculo) — `resolve(x) === resolve(y)`
+  // case-sensitive marcaria a principal como "isolada" e liberaria attached.
+  const isMain = wts.length > 0 && sameDir(wts[0].path, root);
 
   // Worktree isolada: o agente é dono da própria árvore.
   if (!isMain) return null;
@@ -457,9 +503,15 @@ export function listSessions(ctx) {
   const ci = process.platform === 'win32';
   const norm = (p) => (ci ? path.resolve(p).toLowerCase() : path.resolve(p));
   const claudeRootKey = norm(claudeWorktreesRoot(ctx));
+  // Path já representado como agente senescal (ex.: worktree agent/* criada sob
+  // .claude/worktrees/) NÃO entra de novo como claude-code — duplicaria o path
+  // no radar e criaria overlap falso da sessão consigo mesma em detectOverlaps.
+  const seenPaths = new Set(sessions.filter((s) => s.path).map((s) => norm(s.path)));
+  const usedIds = new Set(sessions.map((s) => s.id));
   for (const wt of listWorktrees(ctx)) {
     if (!wt.path) continue;
     const key = norm(wt.path);
+    if (seenPaths.has(key)) continue;
     // só worktrees ESTRITAMENTE dentro de .claude/worktrees/ (a raiz em si não é worktree)
     if (!key.startsWith(claudeRootKey + path.sep)) continue;
     const branch = wt.branch ?? null;
@@ -468,9 +520,20 @@ export function listSessions(ctx) {
     const name = branch && branch.startsWith('worktree-')
       ? branch.slice('worktree-'.length)
       : path.basename(wt.path);
+    // id ÚNICO por contrato: duas sessões podem derivar o mesmo nome (dir
+    // `same` na branch feat/x × dir `other` na branch worktree-same) — nesse
+    // caso desambigua com o basename do dir e, persistindo, sufixo numérico.
+    let id = `claude/${name}`;
+    if (usedIds.has(id)) {
+      const byDir = `claude/${path.basename(wt.path)}`;
+      id = byDir;
+      for (let n = 2; usedIds.has(id); n++) id = `${byDir}-${n}`;
+    }
+    usedIds.add(id);
+    seenPaths.add(key);
     sessions.push({
       source: 'claude-code',
-      id: `claude/${name}`,
+      id,
       name,
       branch,
       path: wt.path,
@@ -490,7 +553,11 @@ export function worktreeStatus(ctx, wtPath) {
   if (!wtPath || !fs.existsSync(wtPath)) {
     return { exists: false, clean: true, staged: 0, modified: 0, untracked: 0 };
   }
-  const lines = git(['status', '--porcelain'], { cwd: wtPath, allowFail: true }).stdout.split('\n').filter(Boolean);
+  const res = git(['status', '--porcelain'], { cwd: wtPath, allowFail: true });
+  // Fail-closed: `git status` falhando (dir não-git, .git corrompido, safe.directory)
+  // NÃO é árvore limpa — stdout vazio nesse caso apagaria trabalho via prune.
+  if (!res.ok) return { exists: true, clean: false, staged: 0, modified: 0, untracked: 0 };
+  const lines = res.stdout.split('\n').filter(Boolean);
   let staged = 0, modified = 0, untracked = 0;
   for (const l of lines) {
     if (l.startsWith('??')) { untracked++; continue; }
@@ -688,6 +755,47 @@ export function unlinkNodeModulesLinks(wtPath) {
   return unlinked;
 }
 
+/**
+ * [data-loss guard] Desvincula TODO symlink de diretório (junction de
+ * node_modules em qualquer profundidade) da worktree. `unlinkNodeModulesLinks`
+ * só alcança raiz/1º nível/globs de workspace — um junction mais fundo
+ * (ex.: `packages/cli/node_modules` sem pnpm-workspace.yaml) é SEGUIDO pelo
+ * `git worktree remove`, que apaga o ALVO (o node_modules do principal).
+ * Nunca desce por symlink; não desce por `node_modules` real (caro e o
+ * guard de symlink de dir cobre o caso do próprio node_modules linkado).
+ * Devolve os que não conseguiu desvincular em `remaining` — o chamador deve
+ * ABORTAR a remoção em vez de prosseguir.
+ * @param {string} wtPath
+ * @returns {{ unlinked: string[], remaining: string[] }}
+ */
+export function unlinkDeepDirLinks(wtPath) {
+  const unlinked = [];
+  const remaining = [];
+  const walk = (dir) => {
+    let entries;
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const e of entries) {
+      if (e.name === '.git') continue;
+      const p = path.join(dir, e.name);
+      let lst;
+      try { lst = fs.lstatSync(p); } catch { continue; }
+      if (lst.isSymbolicLink()) {
+        let targetIsDir = false;
+        try { targetIsDir = fs.statSync(p).isDirectory(); } catch { /* alvo sumiu: o link não arrasta nada */ }
+        if (!targetIsDir) continue;
+        try { fs.unlinkSync(p); } catch {
+          try { fs.rmdirSync(p); } catch { remaining.push(p); continue; }
+        }
+        unlinked.push(p);
+        continue;
+      }
+      if (lst.isDirectory() && e.name !== 'node_modules') walk(p);
+    }
+  };
+  if (wtPath && fs.existsSync(wtPath)) walk(wtPath);
+  return { unlinked, remaining };
+}
+
 export function teardownAgent(ctx, name, { deleteBranch = true, force = false } = {}) {
   const done = [];
   const wtPath = worktreePath(ctx, name);
@@ -698,6 +806,19 @@ export function teardownAgent(ctx, name, { deleteBranch = true, force = false } 
   const unlinked = unlinkNodeModulesLinks(wtPath);
   if (unlinked.length) {
     done.push(`node_modules desvinculado (junction) antes de remover: ${unlinked.map((r) => r || '.').join(', ')}`);
+  }
+
+  // [data-loss guard] Junction profunda fora do alcance de
+  // unlinkNodeModulesLinks seria seguida pelo git worktree remove e
+  // apagaria o alvo no principal. Desvincula tudo; se sobrar link
+  // conhecido, ABORTA sem remover nada (nem worktree, nem branch, nem registry).
+  const deep = unlinkDeepDirLinks(wtPath);
+  if (deep.unlinked.length) {
+    done.push(`symlink(s) de diretorio desvinculado(s) antes de remover: ${deep.unlinked.length}`);
+  }
+  if (deep.remaining.length) {
+    done.push(`ABORTADO: symlink(s) de diretorio nao desvinculado(s): ${deep.remaining.join(', ')} — remova os links manualmente (unlink do junction, nunca recursivo) e rode de novo`);
+    return done;
   }
 
   const rmArgs = ['worktree', 'remove', ...(force ? ['--force'] : []), wtPath];
@@ -788,7 +909,9 @@ export function gatherGcInput(ctx) {
   const mergedBranches = new Set();
   const firstParents = (() => {
     const r = git(['rev-list', '--first-parent', cfg.integrationBranch], { cwd: root, allowFail: true });
-    return new Set(r.ok ? r.stdout.split('\n').map((s) => s.trim()).filter(Boolean) : []);
+    // Fail-closed: sem a linha first-parent não há como distinguir branch fresca
+    // de mergeada — conjunto vazio marcaria TODA branch ancestral como absorvida.
+    return r.ok ? new Set(r.stdout.split('\n').map((s) => s.trim()).filter(Boolean)) : null;
   })();
   // Considera as branches das worktrees reais (exceto a principal, sem branch).
   // Inclui branches NÃO-agent/* (sessões do Claude Code) para o RAD-008: uma
@@ -802,7 +925,7 @@ export function gatherGcInput(ctx) {
     }).ok;
     if (!isAncestor) continue;
     const tip = git(['rev-parse', wt.branch], { cwd: root, allowFail: true });
-    if (tip.ok && !firstParents.has(tip.stdout.trim())) mergedBranches.add(wt.branch);
+    if (firstParents && tip.ok && !firstParents.has(tip.stdout.trim())) mergedBranches.add(wt.branch);
   }
 
   return {

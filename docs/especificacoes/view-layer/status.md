@@ -4,7 +4,7 @@ type: status
 title: "View Layer — Status"
 status: not-started  # draft | not-started | in-progress | blocked | shipped | done
 owner: "Matheus Maiberg"     # quem decide o que está bloqueado por decisão de negócio
-updated: "2026-07-15" # YYYY-MM-DD (última edição)
+updated: \"2026-12-14" # YYYY-MM-DD (última edição)
 created: "2026-07-13" # YYYY-MM-DD (não muda)
 branch: "agent/view-layer"   # branch de trabalho
 prefix: "VIEW"   # prefixo EARS
@@ -17,32 +17,30 @@ tags: [spec, status]
 
 # View Layer — STATUS (estado vivo)
 
-> **Template.** Arquivo que um agente lê **PRIMEIRO** para saber **onde as coisas estão**
-> sem reconstruir do `git log`. **Atualize a cada wave/commit.** Modelo: `prerender/STATUS.md`.
-> `status`/`owner`/`branch`/dependências vivem no frontmatter. Apague esta citação ao preencher.
 
 ## TL;DR
-<!-- 2-4 frases: o que está pronto, o que falta, o maior bloqueador. -->
+Camada de apresentação reutilizável (`#lib/view`: `table/group/tree/badges/kv/progress` + tom semântico sobre `colors.mjs`) para os ~99 plugins pararem de reinventar formatação de output — desenho completo no `prd.md`. Spec completa (VIEW-001..008, TG-01..TG-08) e **nenhum código implementado**: o milestone `view-layer/f1` (#6) está 0/9. Sem decisão bloqueante (prd §6). Status preenchido na reconciliação de 2026-12-14 (o arquivo era o template do scaffold).
 
 ## Feito ✅
-- [x] <item> — `<hash>` (`<conventional commit>`)
+- [x] Spec completa (prd/ears/tasks/tests/decisions/context/status) — VIEW-001..008, TG-01..TG-08
+- [x] Milestone `view-layer/f1` (#6) criado (9 issues, 0/9)
 
 ## Em progresso 🔄
-- [~] <item> — <quem/qual wave> · <próximo passo imediato>
+- [~] Nada em andamento — próximo passo é a TG-01 (camada de tom semântico, VIEW-001).
 
 ## Falta ⏳
-- [ ] <item> — <TG do tasks.md> · <additivo | afeta prod | bloqueado>
+- [ ] TG-01..TG-08 — kit básico + 2 pilotos + testes de render TTY/pipe + doc · aditivo (detalhe no `tasks.md`)
 
 ## Bloqueado 🚫
-- 🚫 <item> — bloqueado por <decisão D-NN | token | dependência>
+- (nada)
 
 ## Dependências
-<!-- Narrativa humana; o frontmatter depends_on/required_by alimenta o graph do Obsidian. -->
-- **Depende de (upstream):** <feature/TG que precisa estar pronta antes>
-- **É dependência de (downstream):** <quem espera por esta feature>
+- **Depende de (upstream):** nenhuma — consome o `colors.mjs` existente.
+- **É dependência de (downstream):** plugins com output tabular/árvore (pilotos TG-05/TG-06); a Fase 2 (descritor declarativo + renderer central) depende desta fase.
 
 ## Como retomar (próximo passo concreto)
-<!-- Instrução literal para o próximo agente. -->
+Pegar a fila do milestone #6 (`senescal github check queue`) e implementar a TG-01 em worktree isolada (`senescal agent sync start`).
 
 ## Verificação
-<!-- Estado dos testes/build. Ex.: "tsc -b limpo · 109 testes verdes". -->
+`lib/view.mjs` ausente em `origin/master` (conferido em 2026-12-14) — `not-started` confirmado. `senescal docs check conventions` e `docs check prds` verdes após a reconciliação.
+

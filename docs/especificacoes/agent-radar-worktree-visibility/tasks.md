@@ -43,53 +43,53 @@ global (memória do repo: o global não vê a worktree).
 
 ### TG-01 — Ancoragem na worktree principal  ·  EARS: RAD-002
 **Arquivos:** `src/agent/lib/worktree.mjs`, novo `test/agent-sessions.test.mjs`
-- [ ] **Test:** repo temp com worktree vinculada; `worktreesRoot`/`claudeWorktreesRoot`/`gatherGcInput` com `ctx.paths.root` apontando para a VINCULADA devolvem os mesmos paths/inventário que da principal; fallback: dir sem repo git → `ctx.paths.root` (comportamento atual preservado)
-- [ ] **Impl:** `mainWorktreePath(ctx)` = `listWorktrees(ctx)[0]?.path ?? ctx.paths.root`; `worktreesRoot()` e `claudeWorktreesRoot()` passam a ancorar nele (registry e guarda de escopo do prune herdam de graça)
-- [ ] **Review:** nenhum caminho de descoberta restante ancorado em `ctx.paths.root` direto; testes existentes (`agent-sync-prune`, `detach`, `session`) continuam verdes (neles principal == cwd)
+- [x] **Test:** repo temp com worktree vinculada; `worktreesRoot`/`claudeWorktreesRoot`/`gatherGcInput` com `ctx.paths.root` apontando para a VINCULADA devolvem os mesmos paths/inventário que da principal; fallback: dir sem repo git → `ctx.paths.root` (comportamento atual preservado)
+- [x] **Impl:** `mainWorktreePath(ctx)` = `listWorktrees(ctx)[0]?.path ?? ctx.paths.root`; `worktreesRoot()` e `claudeWorktreesRoot()` passam a ancorar nele (registry e guarda de escopo do prune herdam de graça)
+- [x] **Review:** nenhum caminho de descoberta restante ancorado em `ctx.paths.root` direto; testes existentes (`agent-sync-prune`, `detach`, `session`) continuam verdes (neles principal == cwd)
 
 ### TG-02 — KIND `claude-session` na reconciliação pura  ·  EARS: RAD-007, RAD-008
 **Arquivos:** `src/agent/lib/worktrees.mjs`, `src/agent/lib/worktree.mjs` (`gatherGcInput`), `test/agent-worktrees-reconcile.test.mjs`
-- [ ] **Test:** worktree real com `root: 'claude'` e branch `worktree-x` → kind `claude-session` (não `orphan-untracked-worktree`); `claude-session` ∉ `PRUNABLE_KINDS`; branch em `mergedBranches` → reason contém anotação de encerramento manual; worktree sob `worktrees/` com branch fora de `agent/*` PERMANECE `orphan-untracked-worktree`
-- [ ] **Impl:** `KIND.CLAUDE_SESSION = 'claude-session'`; regra na etapa 1 de `reconcileWorktrees` (root claude + branch não-`agent/*`); `gatherGcInput` calcula merged também para branches não-`agent/*` das worktrees reais
-- [ ] **Review:** função permanece PURA (zero fs/git); `PRUNABLE_KINDS` inalterado
+- [x] **Test:** worktree real com `root: 'claude'` e branch `worktree-x` → kind `claude-session` (não `orphan-untracked-worktree`); `claude-session` ∉ `PRUNABLE_KINDS`; branch em `mergedBranches` → reason contém anotação de encerramento manual; worktree sob `worktrees/` com branch fora de `agent/*` PERMANECE `orphan-untracked-worktree`
+- [x] **Impl:** `KIND.CLAUDE_SESSION = 'claude-session'`; regra na etapa 1 de `reconcileWorktrees` (root claude + branch não-`agent/*`); `gatherGcInput` calcula merged também para branches não-`agent/*` das worktrees reais
+- [x] **Review:** função permanece PURA (zero fs/git); `PRUNABLE_KINDS` inalterado
 
 ## FASE 2 — Helper unificado
 
 ### TG-03 — `listSessions(ctx)` (fonte única)  ·  EARS: RAD-001, RAD-006
 **Arquivos:** `src/agent/lib/worktree.mjs`, `test/agent-sessions.test.mjs`
-- [ ] **Test:** repo temp com 1 agente `agent/a` + 1 worktree em `.claude/worktrees/b` (branch `worktree-b`) → 2 entradas com `source`/`id` corretos; nome = branch sem prefixo `worktree-` (fallback basename); claude session detached (branch null) → entra sem lançar e `agentFiles` devolve só não-commitados; colisão de nome `agent/x` vs `worktree-x` → dois `id` distintos
-- [ ] **Impl:** `listSessions(ctx)` = `listAgents(ctx)` estampado `source:'senescal'`/`id:'agent/<n>'` + worktrees reais sob `claudeWorktreesRoot(ctx)` como `source:'claude-code'`/`id:'claude/<n>'` (`base` = branch de integração, `orphan:false`); guard em `agentFiles` para `branch` nula; `detectOverlaps` chaveia por `id` (exibe `name`)
-- [ ] **Review:** `listAgents` intocado em contrato (RAD-011); nenhuma chamada de rede; claude sessions NUNCA entram no registry
+- [x] **Test:** repo temp com 1 agente `agent/a` + 1 worktree em `.claude/worktrees/b` (branch `worktree-b`) → 2 entradas com `source`/`id` corretos; nome = branch sem prefixo `worktree-` (fallback basename); claude session detached (branch null) → entra sem lançar e `agentFiles` devolve só não-commitados; colisão de nome `agent/x` vs `worktree-x` → dois `id` distintos
+- [x] **Impl:** `listSessions(ctx)` = `listAgents(ctx)` estampado `source:'senescal'`/`id:'agent/<n>'` + worktrees reais sob `claudeWorktreesRoot(ctx)` como `source:'claude-code'`/`id:'claude/<n>'` (`base` = branch de integração, `orphan:false`); guard em `agentFiles` para `branch` nula; `detectOverlaps` chaveia por `id` (exibe `name`)
+- [x] **Review:** `listAgents` intocado em contrato (RAD-011); nenhuma chamada de rede; claude sessions NUNCA entram no registry
 Depende de: TG-01
 
 ## FASE 3 — Consumidores (radar + fronteira destrutiva)
 
 ### TG-04 — `check list` + `prune`: sessão ativa, não debris  ·  EARS: RAD-003, RAD-011
 **Arquivos:** `src/agent/check/list.mjs`, `src/agent/sync/prune.mjs`, `test/agent-sync-prune.test.mjs`
-- [ ] **Test:** com worktree em `.claude/worktrees/`, `check list` lista a sessão (tag `claude-code`) no array `agents` e NÃO na seção debris; `message` contém `agente(s) ativo`; `sync prune` reporta claude-session como intocada e não a remove (nem com `--dry-run` sugerindo)
-- [ ] **Impl:** `check list` consome `listSessions()`; debris = kinds ∉ {`active`, `claude-session`}; prune agrupa `claude-session` com `active` no relato
-- [ ] **Review:** JSON aditivo (campo `source`); os 3 testes pré-existentes de `check list` no `agent-sync-prune.test.mjs` continuam verdes
+- [x] **Test:** com worktree em `.claude/worktrees/`, `check list` lista a sessão (tag `claude-code`) no array `agents` e NÃO na seção debris; `message` contém `agente(s) ativo`; `sync prune` reporta claude-session como intocada e não a remove (nem com `--dry-run` sugerindo)
+- [x] **Impl:** `check list` consome `listSessions()`; debris = kinds ∉ {`active`, `claude-session`}; prune agrupa `claude-session` com `active` no relato
+- [x] **Review:** JSON aditivo (campo `source`); os 3 testes pré-existentes de `check list` no `agent-sync-prune.test.mjs` continuam verdes
 Depende de: TG-02, TG-03
 
 ### TG-05 — `check status`: radar unificado + resolução de alvo  ·  EARS: RAD-004, RAD-005
 **Arquivos:** `src/agent/check/status.mjs`, `test/agent-sessions.test.mjs`
-- [ ] **Test:** arquivo tocado por `agent/a` e por `worktree-b` → aparece em `overlaps` com os dois; `check status <name>` resolve claude session; `check status agent/x` e `claude/x` resolvem qualificado; nome ambíguo → `ok:false` com candidatos no `fix_hint`
-- [ ] **Impl:** trocar `listAgents()` por `listSessions()`; lookup por `name` OU `id` com detecção de ambiguidade
-- [ ] **Review:** zero filtro de branch/path reimplementado no check (tudo vem do helper)
+- [x] **Test:** arquivo tocado por `agent/a` e por `worktree-b` → aparece em `overlaps` com os dois; `check status <name>` resolve claude session; `check status agent/x` e `claude/x` resolvem qualificado; nome ambíguo → `ok:false` com candidatos no `fix_hint`
+- [x] **Impl:** trocar `listAgents()` por `listSessions()`; lookup por `name` OU `id` com detecção de ambiguidade
+- [x] **Review:** zero filtro de branch/path reimplementado no check (tudo vem do helper)
 Depende de: TG-03
 
 ### TG-06 — `check session`: resumo de sessões  ·  EARS: RAD-009
 **Arquivos:** `src/agent/check/session.mjs`, `test/session.test.mjs`
-- [ ] **Test:** payload contém `sessions: { senescal, claude }` nos caminhos ok e não-ok; contagens batem com o fixture
-- [ ] **Impl:** somar por `source` a partir de `listSessions()`; campo aditivo no retorno
-- [ ] **Review:** degradação graciosa preservada (não-repo → ok sem `sessions` ou zeros; nunca lança)
+- [x] **Test:** payload contém `sessions: { senescal, claude }` nos caminhos ok e não-ok; contagens batem com o fixture
+- [x] **Impl:** somar por `source` a partir de `listSessions()`; campo aditivo no retorno
+- [x] **Review:** degradação graciosa preservada (não-repo → ok sem `sessions` ou zeros; nunca lança)
 Depende de: TG-03
 
 ### TG-07 — `sync remove`: recusa sessão claude-code  ·  EARS: RAD-010, RAD-011
 **Arquivos:** `src/agent/sync/remove.mjs`, `test/agent-sessions.test.mjs`
-- [ ] **Test:** `remove <nome-de-claude-session>` → `ok:false`, mensagem cita Claude Code e `git worktree remove`; worktree/branch/registry intactos; `remove <agente>` segue funcionando
-- [ ] **Impl:** manter `listAgents()` como fonte do teardown; quando não achar, consultar `listSessions()` só para diagnosticar e recusar com mensagem específica
-- [ ] **Review:** nenhum caminho destrutivo alcança worktree fora de `worktrees/`
+- [x] **Test:** `remove <nome-de-claude-session>` → `ok:false`, mensagem cita Claude Code e `git worktree remove`; worktree/branch/registry intactos; `remove <agente>` segue funcionando
+- [x] **Impl:** manter `listAgents()` como fonte do teardown; quando não achar, consultar `listSessions()` só para diagnosticar e recusar com mensagem específica
+- [x] **Review:** nenhum caminho destrutivo alcança worktree fora de `worktrees/`
 Depende de: TG-03
 
 ---
