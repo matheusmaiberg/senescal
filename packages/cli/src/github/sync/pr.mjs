@@ -34,17 +34,29 @@ import { resolveFeatureDir } from '#lib/specs';
 import { getActiveMilestone, setMilestone } from '../lib/milestones.mjs';
 import { parsePrNumber, parseTasksForPR, choosePRMilestone } from '../lib/sync-helpers.mjs';
 import { buildSpecChecklist } from '../../lib/spec-to-pr.mjs';
+import { parseIssueWorktreeName } from '../../agent/lib/worktree.mjs';
 
 /**
- * Extrai o número da issue do nome da branch, seguindo o padrão do projeto
- * `<tipo>/issue-<N>[-descrição]`. Retorna null se a branch não casar.
+ * Extrai o número da issue do nome da branch. Aceita os dois namings em uso:
+ *   - novo (#327, `github sync start`): `i<N>[-slug]`, com ou sem prefixo
+ *     `<tipo>/` — delega ao parser de nome de worktree (basename, via
+ *     parseIssueWorktreeName, case-insensitive pela lowercased aqui);
+ *   - legacy: `issue-<N>` puro como segmento `[/-]issue-<N>[-/_sufixo]`
+ *     (ex.: `feat/issue-42-fix`, `agent/issue-42`, `issue-42` puro).
+ * Retorna null se a branch não casar (ex.: `i18n-fix`, `idea-42`, `issue-x`,
+ * `agent/42` — número cru sem marcador NÃO é issue).
  * Fonte de verdade da resolução de issue no sync pr — evita match por título.
  *
  * @param {string} branch
  * @returns {number|null}
  */
 export function parseIssueNumberFromBranch(branch) {
-  const m = String(branch ?? '').match(/[/-]issue-(\d+)(?:[-_]|$)/i);
+  const s = String(branch ?? '').trim();
+  if (!s) return null;
+  const base = s.split('/').pop() ?? '';
+  const fromWorktreeName = parseIssueWorktreeName(base.toLowerCase());
+  if (fromWorktreeName !== null) return fromWorktreeName;
+  const m = s.match(/[/-]issue-(\d+)(?:[-_]|$)/i) ?? s.match(/^issue-(\d+)(?:[-_]|$)/i);
   return m ? Number(m[1]) : null;
 }
 

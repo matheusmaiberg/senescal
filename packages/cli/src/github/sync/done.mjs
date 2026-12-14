@@ -415,21 +415,22 @@ export function buildDeleteRefArgs(owner, name, branch) {
 
 /**
  * Extrai o número da issue a partir do nome da branch do PR.
- * Aceita: iN-slug (novo), issue-N (legacy), prefixo/issue-N (prefixo antigo).
+ * Aceita (no basename, com ou sem prefixo `<tipo>/`): i<N>-<slug> e i<N>
+ * (novo, via parseIssueWorktreeName), issue-<N> puro e issue-<N>-<sufixo>/
+ * issue-<N>_<sufixo> (legacy, ex.: feat/issue-42-fix — antes só o puro casava).
  * Pura — zero I/O, 100% testável.
  * @param {string} branchName
  * @returns {number|null}
  */
 export function extractIssueNumberFromBranch(branchName) {
   if (!branchName) return null;
-  // Padrão novo: i<N>-*
-  const newMatch = branchName.match(/^i(\d+)(?:-.+)?$/);
-  if (newMatch) return Number(newMatch[1]);
-  // Padrão legacy com prefixo: feat/issue-<N>, refactor/issue-<N>, etc.
-  const base = branchName.split('/').pop();
-  const legacyMatch = base.match(/^issue-(\d+)$/);
-  if (legacyMatch) return Number(legacyMatch[1]);
-  return null;
+  const base = String(branchName).split('/').pop() ?? '';
+  // Novo (i<N>[-slug]) e legacy puro (issue-<N>): parser único de worktree.
+  const parsed = parseIssueWorktreeName(base);
+  if (parsed !== null) return parsed;
+  // Legacy com sufixo descritivo no basename: issue-<N>-<sufixo> / _<sufixo>.
+  const legacyMatch = base.match(/^issue-(\d+)(?:[-_].+)?$/i);
+  return legacyMatch ? Number(legacyMatch[1]) : null;
 }
 
 // ── Cleanup automático de worktree de issue (#327) ────────────────────────────

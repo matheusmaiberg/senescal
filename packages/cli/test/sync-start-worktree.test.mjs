@@ -19,6 +19,14 @@ import { spawnSync } from 'node:child_process';
 
 import { resolveStartMode, issueWorktreeName, establishBranch } from '../src/github/sync/start.mjs';
 import { provisionWorktree } from '../src/agent/lib/provision.mjs';
+import {
+  buildIssueWorktreeName,
+  parseIssueWorktreeName,
+  canonicalAgentName,
+  branchName as agentBranchName,
+  worktreePath as agentWorktreePath,
+} from '../src/agent/lib/worktree.mjs';
+import { basename, dirname } from 'node:path';
 import { git } from '../src/lib/git.mjs';
 
 // ─── fixtures ─────────────────────────────────────────────────────────────────
@@ -132,6 +140,57 @@ describe('github/sync/start — worktree-first mode (issue #164)', () => {
       assert.strictEqual(issueWorktreeName(95), 'i95');
       assert.strictEqual(issueWorktreeName(164), 'i164');
       assert.strictEqual(issueWorktreeName(1), 'i1');
+    });
+
+    it('é exatamente buildIssueWorktreeName(N) sem título e faz round-trip no parser', () => {
+      for (const n of [1, 42, 164]) {
+        assert.strictEqual(issueWorktreeName(n), buildIssueWorktreeName(n));
+        assert.strictEqual(issueWorktreeName(n), buildIssueWorktreeName(n, ''));
+        assert.strictEqual(parseIssueWorktreeName(issueWorktreeName(n)), n);
+      }
+      // com slug: branch e nome da worktree usam a MESMA string no fluxo github
+      const comSlug = buildIssueWorktreeName(305, 'multi editor melhoria');
+      assert.strictEqual(comSlug, 'i305-multi-editor-melhoria');
+      assert.strictEqual(parseIssueWorktreeName(comSlug), 305);
+    });
+  });
+
+  describe('resolveStartMode (combos restantes)', () => {
+    it('retorna in-place fora do dir principal mesmo com --here', () => {
+      assert.strictEqual(resolveStartMode({ isMain: false, hereFlag: true }), 'in-place');
+    });
+  });
+
+  // Divergência de naming entre os dois pontos de entrada (documentada, não
+  // ratificada): para a MESMA issue, `agent sync start 42` cria branch
+  // agent/issue-42 + worktree issue-42, enquanto `github sync start 42` cria
+  // branch i42-<slug> + worktree i42-<slug> (start.mjs:240,393 / :108) — nenhum
+  // dos dois reusa a worktree/branch do outro (findWorktreeForBranch só casa a
+  // branch exata). Os parsers atuais aceitam os dois formatos em pontos
+  // diferentes: parseIssueWorktreeName/extract*(done) aceitam ambos;
+  // parseIssueNumberFromBranch (sync pr) aceita só o do agente — o contrato
+  // quebrado está coberto pelo teste VERMELHO em agent-start-naming.test.mjs
+  // ("contrato cruzado github sync start → sync pr").
+  describe('divergência de naming agent × github (mesma issue)', () => {
+    it('agent sync start e github sync start derivam nomes DIFERENTES para a issue 42', () => {
+      const ctx = createMockContext(tempRepoRoot);
+      const agentName = canonicalAgentName('42');
+      const agentBranch = agentBranchName(ctx, agentName);
+      const agentWt = basename(agentWorktreePath(ctx, agentName));
+
+      const githubBranch = buildIssueWorktreeName(42, 'fix login flow');
+      const githubWt = githubBranch; // start.mjs usa a mesma string p/ branch e worktree
+
+      assert.strictEqual(agentBranch, 'agent/issue-42');
+      assert.strictEqual(agentWt, 'issue-42');
+      assert.strictEqual(githubBranch, 'i42-fix-login-flow');
+      assert.strictEqual(githubWt, 'i42-fix-login-flow');
+      assert.notStrictEqual(agentBranch, githubBranch);
+      assert.notStrictEqual(agentWt, githubWt);
+      // ambos os nomes de worktree são reconhecidos como issue pelo parser_canônico
+      assert.strictEqual(parseIssueWorktreeName(agentWt), 42);
+      assert.strictEqual(parseIssueWorktreeName(githubWt), 42);
+      assert.strictEqual(dirname(agentWorktreePath(ctx, agentName)).endsWith('worktrees'), true);
     });
   });
 

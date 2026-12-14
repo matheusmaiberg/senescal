@@ -11,7 +11,7 @@
  * Nunca toca o working dir principal nem a worktree de outro agente.
  */
 
-import { validateName, branchExists, branchName, previewMerge, mergeAgent, agentConfig } from '../lib/worktree.mjs';
+import { validateName, canonicalAgentName, branchExists, branchName, previewMerge, mergeAgent, agentConfig } from '../lib/worktree.mjs';
 
 export default {
   name: 'agent-sync-merge',
@@ -20,12 +20,16 @@ export default {
   supports_dry_run: true,
 
   async run(ctx) {
-    const name = ctx.args.positional[0];
+    const rawName = ctx.args.positional[0];
     const { dryRun } = ctx.args;
     const cfg = agentConfig(ctx);
 
-    const nameErr = validateName(name);
+    const nameErr = validateName(rawName);
     if (nameErr) return { ok: false, message: nameErr, fix_hint: 'Uso: senescal agent sync merge <nome> [--dry-run]' };
+
+    // Canonicaliza na entrada ("42" → "issue-42", como o start) ANTES de derivar
+    // a branch — senão `merge 42` procura a branch inexistente agent/42.
+    const name = canonicalAgentName(rawName);
 
     const branch = branchName(ctx, name);
     if (!branchExists(ctx, branch)) {

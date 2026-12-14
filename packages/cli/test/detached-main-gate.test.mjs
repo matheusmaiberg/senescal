@@ -203,6 +203,150 @@ test('github sync start: bloqueia quando dir principal attached em master', asyn
   }
 });
 
+// ─── Lacunas de contrato: --force, commit aleatório, árvore suja ─────────────
+// Contrato em src/agent/lib/worktree.mjs:312-359 (requireDetachedMain):
+// attached em QUALQUER branch bloqueia; detached fora do topo bloqueia;
+// --force é o escape hatch (warn) nos dois casos; o gate NÃO inspeciona
+// sujeira da working tree (o docblock :297-310 só promete attachment+topo).
+
+function repoAttachedOnFeature(prefix) {
+  const root = repoOnMaster(prefix);
+  git(['checkout', '-q', '-b', 'feature-x'], { cwd: root });
+  return root;
+}
+
+/** Repo em que master avança e o HEAD fica detached num commit de branch lateral. */
+function repoDetachedAtRandomCommit(prefix) {
+  const root = repoOnMaster(prefix);
+  git(['checkout', '-q', '-b', 'side'], { cwd: root });
+  fsSync.writeFileSync(nodePath.join(root, 'side.txt'), 'side', 'utf8');
+  git(['add', 'side.txt'], { cwd: root });
+  git(['commit', '-q', '-m', 'side commit'], { cwd: root });
+  const sideSha = git(['rev-parse', 'HEAD'], { cwd: root }).stdout.trim();
+  git(['checkout', '--detach', sideSha], { cwd: root });
+  git(['checkout', '-q', 'master'], { cwd: root });
+  git(['checkout', '--detach', sideSha], { cwd: root });
+  return { root, sideSha };
+}
+
+test('requireDetachedMain: attached em branch que NÃO é master também bloqueia', () => {
+  const root = repoAttachedOnFeature('detached-attached-feature-');
+  try {
+    assert.equal(isDetached(root), false);
+    const res = requireDetachedMain(makeCtx({ root }));
+    assert.equal(res?.ok, false);
+    assert.match(res?.message, /está na branch "feature-x"/i);
+    assert.match(res?.fix_hint, /sync detach/i);
+  } finally {
+    fsSync.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('requireDetachedMain: --force com dir principal EM branch (feature-x) permite e avisa', () => {
+  const root = repoAttachedOnFeature('detached-force-feature-');
+  const warnings = [];
+  const log = { ...noopLog, warn(msg) { warnings.push(msg); } };
+  try {
+    assert.equal(isDetached(root), false);
+    assert.equal(requireDetachedMain({ ...makeCtx({ root }), log }, { force: true }), null);
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0], /ignorado via --force/i);
+    assert.match(warnings[0], /feature-x/);
+  } finally {
+    fsSync.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('requireDetachedMain: HEAD detached em commit aleatório (fora de master) bloqueia', () => {
+  const { root, sideSha } = repoDetachedAtRandomCommit('detached-random-');
+  try {
+    assert.equal(isDetached(root), true);
+    assert.equal(git(['rev-parse', 'HEAD'], { cwd: root }).stdout.trim(), sideSha);
+    // sanity: o commit nem é ancestral de master (não é só "atrás", é divergente)
+    assert.equal(git(['merge-base', '--is-ancestor', sideSha, 'master'], { cwd: root, allowFail: true }).ok, false);
+    const res = requireDetachedMain(makeCtx({ root }));
+    assert.equal(res?.ok, false);
+    assert.match(res?.message, /não no topo de master/i);
+    assert.match(res?.fix_hint, /sync detach/i);
+  } finally {
+    fsSync.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('requireDetachedMain: --force permite detached fora do topo (commit aleatório) e avisa', () => {
+  const { root } = repoDetachedAtRandomCommit('detached-force-random-');
+  const warnings = [];
+  const log = { ...noopLog, warn(msg) { warnings.push(msg); } };
+  try {
+    assert.equal(requireDetachedMain({ ...makeCtx({ root }), log }, { force: true }), null);
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0], /ignorado via --force/i);
+  } finally {
+    fsSync.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('requireDetachedMain: --force NÃO avisa quando o gate já permite (detached no topo)', () => {
+  const root = repoOnMaster('detached-force-attop-');
+  const warnings = [];
+  const log = { ...noopLog, warn(msg) { warnings.push(msg); } };
+  try {
+    git(['checkout', '--detach', 'master'], { cwd: root });
+    assert.equal(requireDetachedMain({ ...makeCtx({ root }), log }, { force: true }), null);
+    assert.equal(warnings.length, 0);
+  } finally {
+    fsSync.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('requireDetachedMain: árvore suja NÃO bloqueia (gate só olha attachment+topo)', () => {
+  const root = repoOnMaster('detached-dirty-');
+  try {
+    git(['checkout', '--detach', 'master'], { cwd: root });
+    fsSync.writeFileSync(nodePath.join(root, 'a.txt'), 'modified-dirty', 'utf8');
+    fsSync.writeFileSync(nodePath.join(root, 'untracked.txt'), 'new', 'utf8');
+    assert.notEqual(git(['status', '--porcelain'], { cwd: root }).stdout.trim(), '');
+    assert.equal(requireDetachedMain(makeCtx({ root })), null);
+  } finally {
+    fsSync.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('agent sync start: --force com dir principal EM branch permite criar o agente', async () => {
+  const root = repoAttachedOnFeature('agent-start-force-');
+  try {
+    assert.equal(isDetached(root), false);
+    const ctx = makeCtx({ root, positional: ['forcebar'], flags: { force: true, 'no-sync': true } });
+    const res = await agentSyncStart.run(ctx);
+    assert.equal(res.ok, true, res.message);
+    assert.equal(res.agent.branch, 'agent/forcebar');
+  } finally {
+    git(['worktree', 'remove', '--force', nodePath.join(root, 'worktrees', 'forcebar')], { cwd: root, allowFail: true });
+    fsSync.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('github sync start: --here --force com dir principal EM branch passa pelo gate', async () => {
+  const root = repoAttachedOnFeature('github-start-force-');
+  try {
+    assert.equal(isDetached(root), false);
+    const prevToken = process.env.GH_TOKEN;
+    process.env.GH_TOKEN = 'dummy';
+    try {
+      const ctx = makeCtx({ root, positional: ['999'], flags: { here: true, force: true } });
+      const res = await githubSyncStart.run(ctx);
+      // A issue #999 não existe, então falha depois do gate — igual ao caso detached.
+      assert.equal(res.ok, false);
+      assert.doesNotMatch(res.message, /está na branch/i);
+    } finally {
+      if (prevToken === undefined) delete process.env.GH_TOKEN;
+      else process.env.GH_TOKEN = prevToken;
+    }
+  } finally {
+    fsSync.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('github sync start: permite quando dir principal detached em master', async () => {
   const root = repoOnMaster('github-start-detached-');
   try {

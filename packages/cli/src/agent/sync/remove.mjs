@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { rmSync, existsSync } from 'node:fs';
 import {
   validateName,
+  canonicalAgentName,
   branchExists,
   branchName,
   worktreePath,
@@ -31,13 +32,18 @@ export default {
   supports_dry_run: true,
 
   async run(ctx) {
-    const name = ctx.args.positional[0];
+    const rawName = ctx.args.positional[0];
     const { dryRun, flags } = ctx.args;
     const force = flags.force === true;
     const cfg = agentConfig(ctx);
 
-    const nameErr = validateName(name);
+    const nameErr = validateName(rawName);
     if (nameErr) return { ok: false, message: nameErr, fix_hint: 'Uso: senescal agent sync remove <nome> [--force]' };
+
+    // Canonicaliza na entrada ("42" → "issue-42", como o start) ANTES de derivar
+    // branch/worktreePath e de buscar em listAgents — senão `remove 42` não acha
+    // o agente criado como agent/issue-42.
+    const name = canonicalAgentName(rawName);
 
     // Fonte do teardown é SÓ listAgents (fronteira de segurança D-01): remove
     // nunca alcança uma worktree fora de worktrees/.

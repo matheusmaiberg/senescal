@@ -36,8 +36,24 @@ export const INTEGRATION_NAME = '_integration';
 
 const NAME_RE = /^[a-z0-9][a-z0-9-]*$/;
 
+/**
+ * Nomes de dispositivo reservados do Windows (case-insensitive no FS):
+ * `worktrees/con` (e afins) falha de forma críptica no `git worktree add`.
+ */
+const WINDOWS_RESERVED_RE = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/;
+
+/** Teto generoso: acima disto o path completo estoura ENAMETOOLONG no Windows. */
+const NAME_MAX_LEN = 128;
+
 export function agentConfig(ctx) {
   return { ...DEFAULTS, ...(ctx?.config?.agents ?? {}) };
+}
+
+/** Mesmo diretório? No Windows o FS é case-insensitive — `C:\Repo` ≡ `c:\repo`. */
+export function sameDir(a, b) {
+  const ra = path.resolve(String(a));
+  const rb = path.resolve(String(b));
+  return process.platform === 'win32' ? ra.toLowerCase() === rb.toLowerCase() : ra === rb;
 }
 
 /** Valida o nome do agente. Retorna mensagem de erro, ou null se válido. */
@@ -46,6 +62,12 @@ export function validateName(name) {
   if (name === INTEGRATION_NAME) return `Nome reservado: "${INTEGRATION_NAME}".`;
   if (!NAME_RE.test(name)) {
     return 'Nome inválido. Use só letras minúsculas, números e hífen (ex.: dashboard, login-fix).';
+  }
+  if (WINDOWS_RESERVED_RE.test(name)) {
+    return `Nome inválido: "${name}" é reservado no Windows (dispositivo).`;
+  }
+  if (name.length > NAME_MAX_LEN) {
+    return `Nome inválido: máximo de ${NAME_MAX_LEN} caracteres.`;
   }
   return null;
 }
@@ -61,7 +83,11 @@ export function validateName(name) {
  */
 export function canonicalAgentName(name) {
   const s = String(name ?? '').trim();
-  return /^\d+$/.test(s) ? `issue-${s}` : name;
+  // Zeros à esquerda preservados ("042" → "issue-042"): o contrato é só o
+  // prefixo literal — parseIssueNumberFromBranch faz Number() e volta 42.
+  // (Normalizar "042"→"issue-42" quebraria o naming já codificado em
+  // test/agent-start-naming.test.mjs, frente paralela.)
+  return /^\d+$/.test(s) ? `issue-${s}` : s;
 }
 
 // ── Nomenclatura de worktree de issue (#327) ───────────────────────────────────
@@ -194,7 +220,17 @@ export function worktreesRoot(ctx) {
   return path.join(mainWorktreePath(ctx), safeWorktreesDir(agentConfig(ctx).worktreesDir));
 }
 export function worktreePath(ctx, name) {
-  return path.join(worktreesRoot(ctx), name);
+  const root = worktreesRoot(ctx);
+  const target = path.join(root, String(name ?? ''));
+  // Defesa em profundidade: validateName já roda nos plugins, mas esta função
+  // é a âncora de TODOS os paths de worktree (remove/finish/provision) — um
+  // nome com `..`, absoluto ou vazio NUNCA pode apontar para fora (ou para a
+  // própria raiz, que um remove apagaria).
+  const rel = path.relative(root, target);
+  if (!rel || rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) {
+    throw new Error(`worktreePath: nome "${name}" escapa de ${root} — esperado nome simples dentro de worktrees/`);
+  }
+  return target;
 }
 export function integrationPath(ctx) {
   return path.join(worktreesRoot(ctx), INTEGRATION_NAME);
@@ -314,7 +350,10 @@ export function requireDetachedMain(ctx, { force = false } = {}) {
   const root = ctx.paths.root;
 
   const wts = listWorktrees(ctx);
-  const isMain = wts.length > 0 && path.resolve(wts[0].path) === path.resolve(root);
+  // sameDir: no Windows, ctx.paths.root pode vir com case diferente do
+  // `git worktree list` (ex.: digitado minúsculo) — `resolve(x) === resolve(y)`
+  // case-sensitive marcaria a principal como "isolada" e liberaria attached.
+  const isMain = wts.length > 0 && sameDir(wts[0].path, root);
 
   // Worktree isolada: o agente é dono da própria árvore.
   if (!isMain) return null;
