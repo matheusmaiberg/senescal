@@ -8,6 +8,7 @@
 import { discoverPlugin } from './discover.mjs';
 import { buildContext } from './context.mjs';
 import { validatePlugin, validateResultItem } from './validate.mjs';
+import { ConfigError } from '../lib/errors.mjs';
 
 // ─── runPlugin ────────────────────────────────────────────────────────────────
 
@@ -82,13 +83,7 @@ export async function runPlugin(domain, action, subcommand, args = [], opts = {}
   try {
     pluginResult = await plugin.run(ctx);
   } catch (err) {
-    return makeErrorResponse({
-      domain, action, subcommand, retryCommand,
-      startMs, dryRun: ctx.args.dryRun, unexpected: true,
-      message: 'Erro não mapeado no plugin',
-      rawError: err.message,
-      fixHint: `Erro inesperado dentro do plugin ${domain}/${action}/${subcommand} — veja rawError para o stack. Se persistir, é bug do senescal; abra uma issue.`,
-    });
+    return makePluginErrorResponse(err, { domain, action, subcommand, retryCommand, startMs, dryRun: ctx.args.dryRun });
   }
 
   // Normaliza resultado do plugin
@@ -177,6 +172,32 @@ function computeStatus(results, severity) {
   if (hasWarn) return 'warn';
 
   return 'ok';
+}
+
+/**
+ * Monta a resposta de erro de um throw em plugin.run(ctx).
+ * ConfigError (config/env ausente — o operador conserta) → unexpected:false,
+ * message real e fixHint do erro. Qualquer outro throw → comportamento
+ * histórico inalterado (unexpected:true + 'Erro não mapeado no plugin').
+ */
+export function makePluginErrorResponse(err, meta) {
+  const { domain, action, subcommand, retryCommand, startMs, dryRun } = meta;
+  if (err instanceof ConfigError) {
+    return makeErrorResponse({
+      domain, action, subcommand, retryCommand,
+      startMs, dryRun, unexpected: false,
+      message: err.message,
+      rawError: err.message,
+      fixHint: err.fixHint ? err.fixHint : null,
+    });
+  }
+  return makeErrorResponse({
+    domain, action, subcommand, retryCommand,
+    startMs, dryRun, unexpected: true,
+    message: 'Erro não mapeado no plugin',
+    rawError: err instanceof Error ? err.message : String(err),
+    fixHint: `Erro inesperado dentro do plugin ${domain}/${action}/${subcommand} — veja rawError para o stack. Se persistir, é bug do senescal; abra uma issue.`,
+  });
 }
 
 function makeErrorResponse({ domain, action, subcommand, retryCommand, startMs, dryRun, unexpected, message, rawError, fixHint }) {
