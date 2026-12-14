@@ -1,5 +1,5 @@
 {
-  "name": "prumo",
+  "name": "@matheusmaiberg/prumo",
   "version": "0.9.0",
   "description": "Senescal CLI — deterministic AI-agent development pipeline: issues-playbook, declared gates, dependency queues and multi-target releases (GitHub as the single source of truth)",
   "type": "module",
