@@ -25,7 +25,7 @@ Status key: ✅ done in this change set · 🟡 to do · ⛔ blocker.
 - [x] ✅ Add `CODEOWNERS` naming the maintainer as owner of `/`
 - [ ] 🟡 Confirm `SECURITY.md` private reporting is enabled (Settings → Security)
 - [ ] 🟡 Cut a tagged release and write the release notes
-- [ ] 🟡 Publish `@matheusmaiberg/prumo` to npm and `npm deprecate prismanage` (needs 2FA — human)
+- [ ] 🟡 Publish `@matheusmaiberg/senescal` to npm and `npm deprecate prismanage` (needs 2FA — human)
 - [ ] 🟡 Enable GitHub Discussions (SUPPORT.md points there)
 
 ---
@@ -95,7 +95,7 @@ Code) [P].
       Impact Track [P/S] — the realistic route for Senescal
 
 ### Before submitting (if going the A8/A9 route)
-- [ ] 🟡 Publish `@matheusmaiberg/prumo` to npm so "monthly downloads" can be reported truthfully
+- [ ] 🟡 Publish `@matheusmaiberg/senescal` to npm so "monthly downloads" can be reported truthfully
 - [ ] 🟡 Document at least one downstream/user dependency or integration
 - [ ] 🟡 Recruit ≥ 1 external contributor with a merged PR
 - [ ] 🟡 Prepare the ecosystem-impact narrative (prd §6.3)
