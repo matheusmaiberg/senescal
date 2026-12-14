@@ -20,6 +20,9 @@
     "directory": "packages/cli"
   },
   "homepage": "https://github.com/matheusmaiberg/senescal",
+  "bugs": {
+    "url": "https://github.com/matheusmaiberg/senescal/issues"
+  },
   "files": [
     "bin/",
     "src/",

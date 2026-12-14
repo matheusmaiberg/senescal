@@ -9,6 +9,18 @@
     "type": "git",
     "url": "https://github.com/matheusmaiberg/senescal"
   },
+  "homepage": "https://github.com/matheusmaiberg/senescal#readme",
+  "bugs": {
+    "url": "https://github.com/matheusmaiberg/senescal/issues"
+  },
+  "license": "MIT",
+  "keywords": [
+    "ai-agents",
+    "claude-code",
+    "github",
+    "workflow",
+    "vscode-extension"
+  ],
   "engines": {
     "vscode": "^1.84.0"
   },
@@ -414,6 +426,5 @@
     "vsce": "^2.15.0",
     "webpack": "^5.100.2",
     "webpack-cli": "^6.0.1"
-  },
-  "license": "MIT"
+  }
 }
