@@ -80,11 +80,11 @@ async function withRoot(root, fn) {
     else process.env.SENESCAL_ROOT = prev;
   }
 }
-function ctx(root, { dryRun = false, overwrite = false, vscode = false } = {}) {
+function ctx(root, { dryRun = false, overwrite = false, vscode = false, preserveExisting = false } = {}) {
   return {
     log: { info() {}, warn() {}, success() {}, error() {} },
     paths: { root },
-    args: { dryRun, flags: { overwrite, vscode } },
+    args: { dryRun, flags: { overwrite, vscode, ...(preserveExisting ? { 'preserve-existing': true } : {}) } },
   };
 }
 function readJson(p) { return JSON.parse(fsSync.readFileSync(p, 'utf8')); }
@@ -190,6 +190,35 @@ test('(d) dry-run não escreve nada', async () => {
       assert.equal(r.ok, true);
       assert.equal(r.dry_run, true);
       assert.ok(!fsSync.existsSync(nodePath.join(dir, '.claude')), 'nenhum arquivo escrito');
+    });
+  } finally { fsSync.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('(k) default sobrescreve arquivo adulterado; --preserve-existing pula e reporta (#289)', async () => {
+  const dir = tmpDir('src-default-overwrite-');
+  try {
+    writeCanonical(dir, { repo: { owner: 'a', name: 'b' } });
+    await withRoot(dir, async () => {
+      const r1 = await claudePlugin.run(ctx(dir));
+      assert.equal(r1.ok, true);
+      // Arquivo do loop principal (não settings.json — merge não é governado pela flag).
+      const target = nodePath.join(dir, '.claude', 'hooks', 'config.json');
+      const provisioned = fsSync.readFileSync(target, 'utf8');
+      const sentinel = 'SENTINELA-289-nao-sobrescrever';
+
+      // Sem flag: overwrite é o DEFAULT — o arquivo adulterado é restaurado.
+      fsSync.writeFileSync(target, sentinel, 'utf8');
+      const r2 = await claudePlugin.run(ctx(dir));
+      assert.equal(r2.ok, true);
+      assert.equal(fsSync.readFileSync(target, 'utf8'), provisioned, 'sem flag, arquivo existente deve ser sobrescrito (default #289)');
+      assert.ok(!r2.details.some(d => d.startsWith('pulados') && d.includes('hooks/config.json')), 'sem flag, hooks/config.json não pode constar como pulado');
+
+      // Com --preserve-existing: sentinela mantida e arquivo reportado como pulado.
+      fsSync.writeFileSync(target, sentinel, 'utf8');
+      const r3 = await claudePlugin.run(ctx(dir, { preserveExisting: true }));
+      assert.equal(r3.ok, true);
+      assert.equal(fsSync.readFileSync(target, 'utf8'), sentinel, 'com --preserve-existing, arquivo existente deve ser mantido');
+      assert.ok(r3.details.some(d => d.startsWith('pulados') && d.includes('hooks/config.json')), 'com --preserve-existing, hooks/config.json deve constar como pulado');
     });
   } finally { fsSync.rmSync(dir, { recursive: true, force: true }); }
 });

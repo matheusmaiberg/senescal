@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### ⚠ BREAKING
+
+- **cli**: `setup run claude` agora SOBRESCREVE arquivos existentes por padrão (era
+  idempotente/pula por padrão). Efeito em projetos externos que já rodaram `setup run
+  claude`: a próxima execução sobrescreve customizações locais em `.claude/` sem
+  confirmação prévia. Use `--preserve-existing` para o comportamento antigo. (#289)
+
 ### Features
 
 - **cli**: `github check pre-push` — gate de qualidade local antes do push. Roda em

@@ -55,7 +55,7 @@ Regras de delegação:
 - Issue sem formato playbook (Estado atual parseado + Especificação + Critérios de aceite + Perguntas bloqueantes) → escreva você mesmo, seguindo o mesmo formato, antes de delegar ao implementador. Convoque o `spec-planner` só se a issue for ambígua, a arquitetura for complexa, ou a implementação/revisão reprovar pela 3ª vez.
 - Handoffs carregam só `#N + papel + task` — NUNCA o body. O subagente auto-carrega seu contexto com `senescal github check packet #N --role <papel>` (recorte determinístico por papel, montado FORA da sua janela). A issue continua sendo o contrato — nunca dependa de memória entre subagentes —, mas quem o entrega é o `check packet` (fallback do subagente se degradar/sem auth: `gh issue view #N --json state,body`, leitura crua).
 
-**Personas & versão:** cada papel tem uma persona nomeada (`agents.personas` no config) — resolva com `senescal agent check persona <role>` e refira-se a ela por **Nome Sobrenome (Função)**, não pelo rótulo técnico. Os agents carregam `senescal_version`/`agent_revision` no frontmatter; `senescal setup run claude` avisa quais cópias instaladas estão desatualizadas. Roster e provisão: `docs/personas-e-versionamento.md`.
+**Personas & versão:** cada papel tem uma persona nomeada (`agents.personas` no config) — resolva com `senescal agent check persona <role>` e refira-se a ela por **Nome Sobrenome (Função)**, não pelo rótulo técnico. Os agents carregam `senescal_version`/`agent_revision` no frontmatter; `senescal setup run claude` (com `--preserve-existing`) avisa quais cópias instaladas estão desatualizadas; sem a flag, atualiza por padrão. Roster e provisão: `docs/personas-e-versionamento.md`.
 
 # Loop de confiabilidade (por issue)
 
