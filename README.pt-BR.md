@@ -132,7 +132,7 @@ Senescal foi feito para **desenvolvedores solo ou pequenos times** que:
 ## Instalação
 
 ```bash
-pnpm add -g prumo   # ou: npm install -g prumo (o pacote no npm chama `prumo`; o comando continua `senescal`)
+pnpm add -g @matheusmaiberg/prumo   # ou: npm install -g @matheusmaiberg/prumo (o pacote no npm chama `@matheusmaiberg/prumo`; o comando continua `senescal`)
 ```
 
 Ou, para desenvolvimento (o monorepo usa **pnpm**):

@@ -22,9 +22,9 @@ project as a whole.
 - The state directory moved from `.prismanage/` to `.senescal/`. This is a
   breaking change for existing checkouts — see the migration note below.
 - The repository is now open source under the MIT license.
-- The npm package is published as **`prumo`**: npm rejected the unscoped name
-  `senescal` as too similar to the existing `seneca` package. The installed
-  command remains `senescal`.
+- The npm package is published as **`@matheusmaiberg/prumo`**: npm rejected the
+  unscoped names `senescal` (too similar to `seneca`) and `prumo` (too similar
+  to `pump`). The installed command remains `senescal`.
 
 ### Added
 
