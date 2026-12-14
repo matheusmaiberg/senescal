@@ -14,6 +14,7 @@
  */
 
 import { loadManageConfig } from '#lib/manage-config';
+import { ConfigError } from '#lib/errors';
 
 const cfg  = loadManageConfig();
 const repo = cfg.repo ?? {};
@@ -47,9 +48,10 @@ export function repoConfigMissing(owner, name) {
  */
 export function requireConfig(key, value) {
   if (isMissing(value)) {
-    throw new Error(
+    throw new ConfigError(
       `Configuracao GitHub ausente em .senescal/config.json: githubProject.${key}. ` +
-      `Rode: senescal setup check github`
+      `Rode: senescal setup check github`,
+      { fixHint: 'senescal setup check github' }
     );
   }
   return value;
@@ -63,9 +65,10 @@ export function requireConfig(key, value) {
  */
 export function requireRepo(key, value) {
   if (isMissing(value)) {
-    throw new Error(
+    throw new ConfigError(
       `Configuracao GitHub ausente em .senescal/config.json: repo.${key}. ` +
-      `Rode: senescal setup check github`
+      `Rode: senescal setup check github`,
+      { fixHint: 'senescal setup check github' }
     );
   }
   return value;
