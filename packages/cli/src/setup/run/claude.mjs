@@ -39,6 +39,7 @@ import { generateClaudeIndices } from '../lib/claude-index.mjs';
 import { loadManageConfig } from '#lib/manage-config';
 import { getRosterEntry, findRoleByClaudeAgent } from '#lib/roster';
 import { provisionTimezone } from '#lib/timezone';
+import { frontmatterVersion } from '#lib/agent-versioning';
 import { renderPersonas } from '../lib/personas-renderer.mjs';
 import { _clearCache as _clearPersonasCache } from '#lib/personas-loader';
 
@@ -68,15 +69,6 @@ function applyTokens(content, subs) {
     .replace(/\{\{OWNER\}\}/g, subs.OWNER)
     .replace(/\{\{REPO_NAME\}\}/g, subs.REPO_NAME)
     .replace(/\{\{SENESCAL_VERSION\}\}/g, subs.SENESCAL_VERSION);
-}
-
-/** Extrai {version, revision} do frontmatter de um recurso versionado (agent).
- *  `null` se o recurso não declara versão. */
-function frontmatterVersion(content) {
-  const version = content.match(/^senescal_version:\s*(.+)$/m)?.[1]?.trim();
-  if (!version) return null;
-  const rev = content.match(/^agent_revision:\s*(\d+)/m)?.[1];
-  return { version, revision: rev ? Number(rev) : 1 };
 }
 
 /** Papel dono de agents/<claudeAgent>.md; null = rel não é um agent mapeado no roster. */

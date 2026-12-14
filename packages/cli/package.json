@@ -28,7 +28,8 @@
     "src/",
     "hooks/",
     "templates/",
-    "scripts/generate-plugin-manifest.mjs"
+    "scripts/generate-plugin-manifest.mjs",
+    "CHANGELOG.md"
   ],
   "publishConfig": {
     "access": "public"
