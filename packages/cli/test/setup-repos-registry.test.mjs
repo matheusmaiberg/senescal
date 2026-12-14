@@ -1,6 +1,6 @@
 /**
  * Testes do módulo `setup/lib/repos-registry.mjs` — registro global de repos
- * provisionados (~/.prismanage/repos.json).
+ * provisionados (~/.senescal/repos.json).
  *
  * Fluxos cobertos:
  *   1. readReposRegistry: retorna estrutura vazia se arquivo não existe
@@ -20,7 +20,7 @@ import nodePath from 'node:path';
 
 // Cria diretório temporário para isolar os testes do registry real.
 const tmpHome = fsSync.mkdtempSync(nodePath.join(os.tmpdir(), 'repos-registry-test-'));
-process.env.PRISMANAGE_HOME = tmpHome;
+process.env.SENESCAL_HOME = tmpHome;
 
 import {
   readReposRegistry,
@@ -46,7 +46,7 @@ test('writeReposRegistry + readReposRegistry: round-trip', () => {
       '/tmp/test-repo': {
         owner: 'test',
         name: 'test-repo',
-        prismanage_version: '0.9.0',
+        senescal_version: '0.9.0',
         last_setup: '2026-08-06T10:00:00Z',
       },
     },
@@ -58,7 +58,7 @@ test('writeReposRegistry + readReposRegistry: round-trip', () => {
   assert.equal(loaded.version, 1);
   assert.equal(loaded.repos['/tmp/test-repo'].owner, 'test');
   assert.equal(loaded.repos['/tmp/test-repo'].name, 'test-repo');
-  assert.equal(loaded.repos['/tmp/test-repo'].prismanage_version, '0.9.0');
+  assert.equal(loaded.repos['/tmp/test-repo'].senescal_version, '0.9.0');
 });
 
 test('registerRepo: upsert (cria + atualiza)', () => {
@@ -66,34 +66,34 @@ test('registerRepo: upsert (cria + atualiza)', () => {
   registerRepo('/tmp/repo1', {
     owner: 'user1',
     name: 'repo1',
-    prismanage_version: '0.8.0',
+    senescal_version: '0.8.0',
   });
 
   let data = readReposRegistry();
   assert.equal(data.repos['/tmp/repo1'].owner, 'user1');
-  assert.equal(data.repos['/tmp/repo1'].prismanage_version, '0.8.0');
+  assert.equal(data.repos['/tmp/repo1'].senescal_version, '0.8.0');
 
   // Atualiza.
   registerRepo('/tmp/repo1', {
     owner: 'user1',
     name: 'repo1',
-    prismanage_version: '0.9.0',
+    senescal_version: '0.9.0',
   });
 
   data = readReposRegistry();
-  assert.equal(data.repos['/tmp/repo1'].prismanage_version, '0.9.0');
+  assert.equal(data.repos['/tmp/repo1'].senescal_version, '0.9.0');
 });
 
 test('listRegisteredRepos: lista todos os repos', () => {
   registerRepo('/tmp/repo-a', {
     owner: 'user',
     name: 'repo-a',
-    prismanage_version: '0.9.0',
+    senescal_version: '0.9.0',
   });
   registerRepo('/tmp/repo-b', {
     owner: 'user',
     name: 'repo-b',
-    prismanage_version: '0.8.5',
+    senescal_version: '0.8.5',
   });
 
   const repos = listRegisteredRepos();
@@ -108,12 +108,12 @@ test('getStaleRepos: filtra por versão', () => {
   registerRepo('/tmp/stale-repo', {
     owner: 'user',
     name: 'stale-repo',
-    prismanage_version: '0.7.0',
+    senescal_version: '0.7.0',
   });
   registerRepo('/tmp/up-to-date-repo', {
     owner: 'user',
     name: 'up-to-date-repo',
-    prismanage_version: '0.9.0',
+    senescal_version: '0.9.0',
   });
 
   const stale = getStaleRepos('0.9.0');
@@ -126,6 +126,6 @@ test('getStaleRepos: filtra por versão', () => {
 
 test('reposRegistryPath: retorna path correto', () => {
   const path = reposRegistryPath();
-  assert.ok(path.includes('.prismanage'));
+  assert.ok(path.includes('.senescal'));
   assert.ok(path.endsWith('repos.json'));
 });

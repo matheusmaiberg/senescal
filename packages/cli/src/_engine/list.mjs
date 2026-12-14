@@ -1,7 +1,7 @@
 /**
  * _engine/list.mjs — Lista todos os plugins disponíveis.
  *
- * Usado por `prismanage list [domain] [--names] [--verbose]` (alias: --list).
+ * Usado por `senescal list [domain] [--names] [--verbose]` (alias: --list).
  */
 
 import { discoverAll } from './discover.mjs';

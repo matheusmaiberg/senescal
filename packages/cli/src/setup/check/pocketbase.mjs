@@ -1,11 +1,11 @@
 /**
  * setup/check/pocketbase — Diagnostica o PocketBase (motor de reservas/dados).
  *
- * Comando: prismanage setup check pocketbase
+ * Comando: senescal setup check pocketbase
  *
  * Read-only (só sondagem). severity: 'error' — sem PB o site não roda.
  * PB_URL: env (PB_URL/VITE_PB_URL) → app/wrangler.toml → infra.pocketbase.url
- * (.prismanage/config.json). Sem host hardcoded — vazio = não configurado.
+ * (.senescal/config.json). Sem host hardcoded — vazio = não configurado.
  * Auth de superuser (PB_SUPERUSER_*) é opcional aqui; se ausente, pula.
  */
 
@@ -57,7 +57,7 @@ export default {
     const skip = (m) => details.push(`• ${m}`);
 
     if (!pbUrl) {
-      bad('PB_URL não configurado', 'defina PB_URL/VITE_PB_URL no env, PB_URL em app/wrangler.toml, ou infra.pocketbase.url no .prismanage/config.json');
+      bad('PB_URL não configurado', 'defina PB_URL/VITE_PB_URL no env, PB_URL em app/wrangler.toml, ou infra.pocketbase.url no .senescal/config.json');
       return {
         ok: false,
         message: 'PB_URL não configurado',

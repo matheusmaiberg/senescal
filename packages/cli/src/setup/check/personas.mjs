@@ -1,7 +1,7 @@
 /**
  * setup/check/personas — Diagnóstico dedicado das personas configuradas.
  *
- * Comando: prismanage setup check personas [--json]
+ * Comando: senescal setup check personas [--json]
  *
  * Além de validar os tokens (checkPersonaTokens, já incluído no preflight
  * geral de `setup check tokens`), confirma best-effort que cada `githubLogin`

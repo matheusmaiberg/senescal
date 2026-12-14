@@ -45,10 +45,10 @@ FASE 0 (6 CASOS do fluxo sync) shipped em 2026-07-15. Spec reestruturada em
 - **É dependência de (downstream):** todo o fluxo de orquestração multi-agente (a confiabilidade do pipeline é pré-condição dos demais milestones abertos)
 
 ## Como retomar (próximo passo concreto)
-`prismanage github check queue --milestone <n do f1>` e seguir o `→ próximo:`.
+`senescal github check queue --milestone <n do f1>` e seguir o `→ próximo:`.
 Ordem: TG-06 ∥ TG-07 ∥ TG-08 em paralelo (worktrees isoladas); TG-09 após TG-06.
 Hooks (TG-08): corrigir SEMPRE no template `packages/cli/templates/claude/hooks/`.
 
 ## Verificação
 Suíte: `cd packages/cli && node --test` (verde na base). Gates por issue no
-bloco ```gates de cada uma (`prismanage github check gates <n>`).
+bloco ```gates de cada uma (`senescal github check gates <n>`).

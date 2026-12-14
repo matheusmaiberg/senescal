@@ -15,17 +15,17 @@ import path from 'node:path';
 import { sh, shAsync, isTransientError } from '../src/github/lib/sh.mjs';
 
 test('sh: sem opts.env não altera process.env do pai', () => {
-  const before = process.env.PRISMANAGE_TEST_MARKER;
+  const before = process.env.SENESCAL_TEST_MARKER;
   sh('node', ['-e', 'process.exit(0)']);
-  assert.equal(process.env.PRISMANAGE_TEST_MARKER, before);
+  assert.equal(process.env.SENESCAL_TEST_MARKER, before);
 });
 
 test('sh: opts.env injeta variável extra só no processo filho', () => {
-  const out = sh('node', ['-e', 'process.stdout.write(process.env.PRISMANAGE_TEST_MARKER || "")'], {
-    env: { PRISMANAGE_TEST_MARKER: 'from-opts' },
+  const out = sh('node', ['-e', 'process.stdout.write(process.env.SENESCAL_TEST_MARKER || "")'], {
+    env: { SENESCAL_TEST_MARKER: 'from-opts' },
   });
   assert.equal(out, 'from-opts');
-  assert.notEqual(process.env.PRISMANAGE_TEST_MARKER, 'from-opts');
+  assert.notEqual(process.env.SENESCAL_TEST_MARKER, 'from-opts');
 });
 
 test('sh: opts.env sobrescreve uma var já presente no ambiente herdado', () => {
@@ -41,11 +41,11 @@ test('sh: sem opts.env mantém o default LC_ALL=C (comportamento anterior)', () 
 });
 
 test('shAsync: opts.env injeta variável extra só no processo filho', async () => {
-  const out = await shAsync('node', ['-e', 'process.stdout.write(process.env.PRISMANAGE_TEST_MARKER || "")'], {
-    env: { PRISMANAGE_TEST_MARKER: 'from-opts-async' },
+  const out = await shAsync('node', ['-e', 'process.stdout.write(process.env.SENESCAL_TEST_MARKER || "")'], {
+    env: { SENESCAL_TEST_MARKER: 'from-opts-async' },
   });
   assert.equal(out, 'from-opts-async');
-  assert.notEqual(process.env.PRISMANAGE_TEST_MARKER, 'from-opts-async');
+  assert.notEqual(process.env.SENESCAL_TEST_MARKER, 'from-opts-async');
 });
 
 test('shAsync: sem opts.env mantém o default LC_ALL=C (comportamento anterior)', async () => {

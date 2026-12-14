@@ -18,7 +18,7 @@
  *   - wikilinks depends_on/required_by resolvem (Obsidian-aware)
  *   - staleness (updated há > 60 dias)
  *
- * Comando: prismanage docs check prds [--verbose]
+ * Comando: senescal docs check prds [--verbose]
  * (A validação de "arquivos obrigatórios" canônica é o docs check conventions.)
  *
  * severity: 'warn'
@@ -231,7 +231,7 @@ export default {
       fix_hint: ok ? null
         : [brokenLinks.length && 'Conserte os wikilinks (Obsidian graph)',
            invalidStatus.length && `status válido: ${[...VALID_STATUS].join(' | ')}`,
-           semNucleo && 'complete o núcleo (prismanage docs check conventions detalha)'].filter(Boolean).join(' | '),
+           semNucleo && 'complete o núcleo (senescal docs check conventions detalha)'].filter(Boolean).join(' | '),
       details: [
         ...lines,
         ...(brokenLinks.length ? ['', '✗ wikilinks quebrados:', ...brokenLinks.map((b) => `  ${b}`)] : []),

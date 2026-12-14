@@ -6,7 +6,7 @@
  *   1. loadPersona (frontmatter parseado) — via personas-loader
  *   2. resolvePersona (merge de extends, se houver) — via personas-resolver
  *   3. Serializa pra markdown (frontmatter + body)
- *   4. Aplica tokens ({{REPO}}, {{AGENT_COLOR}}, {{PRISMANAGE_VERSION}})
+ *   4. Aplica tokens ({{REPO}}, {{AGENT_COLOR}}, {{SENESCAL_VERSION}})
  *   5. Aplica cor do roster (substitui {{AGENT_COLOR}} pelo valor do papel)
  *   6. Grava em `<outputDir>/<name>.md`
  *
@@ -28,7 +28,7 @@ import {
 
 /**
  * Serializa um persona resolvida ({ meta, body }) de volta pra markdown.
- * Frontmatter com tokens {{AGENT_COLOR}}/{{PRISMANAGE_VERSION}} ainda presentes
+ * Frontmatter com tokens {{AGENT_COLOR}}/{{SENESCAL_VERSION}} ainda presentes
  * — o renderer aplica tokens DEPOIS de serializar.
  *
  * Formato gerado:
@@ -37,7 +37,7 @@ import {
  *   description: |\n    <line1>\n    <line2>
  *   color: {{AGENT_COLOR}}
  *   tools: ["a", "b", "c"]
- *   prismanage_version: {{PRISMANAGE_VERSION}}
+ *   senescal_version: {{SENESCAL_VERSION}}
  *   agent_revision: <N>
  *   ---
  *   <body>
@@ -45,7 +45,7 @@ import {
 export function serializePersona({ meta, body }) {
   const lines = ['---'];
   // Ordem canônica do frontmatter
-  const orderedKeys = ['name', 'description', 'color', 'tools', 'prismanage_version', 'agent_revision'];
+  const orderedKeys = ['name', 'description', 'color', 'tools', 'senescal_version', 'agent_revision'];
   const emitted = new Set();
   for (const key of orderedKeys) {
     if (!(key in meta)) continue;
@@ -85,7 +85,7 @@ function serializeField(key, value) {
 }
 
 /**
- * Substitui os tokens {{REPO}}/{{OWNER}}/{{REPO_NAME}}/{{PRISMANAGE_VERSION}}.
+ * Substitui os tokens {{REPO}}/{{OWNER}}/{{REPO_NAME}}/{{SENESCAL_VERSION}}.
  * Idêntica à applyTokens de claude.mjs, exposta aqui pra evitar dependência
  * circular (claude.mjs → renderer → claude.mjs).
  */
@@ -94,7 +94,7 @@ function applyTokens(content, subs) {
     .replace(/\{\{REPO\}\}/g, subs.REPO)
     .replace(/\{\{OWNER\}\}/g, subs.OWNER)
     .replace(/\{\{REPO_NAME\}\}/g, subs.REPO_NAME)
-    .replace(/\{\{PRISMANAGE_VERSION\}\}/g, subs.PRISMANAGE_VERSION);
+    .replace(/\{\{SENESCAL_VERSION\}\}/g, subs.SENESCAL_VERSION);
 }
 
 /**
@@ -103,13 +103,13 @@ function applyTokens(content, subs) {
  * @param {object} opts
  * @param {string} opts.personasDir — diretório fonte (templates/claude/personas)
  * @param {string} opts.outputDir — diretório destino (.claude/agents)
- * @param {object} opts.subs — substituições de token (REPO, OWNER, REPO_NAME, PRISMANAGE_VERSION)
+ * @param {object} opts.subs — substituições de token (REPO, OWNER, REPO_NAME, SENESCAL_VERSION)
  * @param {object} [opts.cfg] — manage config (pra model pin)
  * @param {boolean} [opts.dryRun=false]
  * @param {boolean} [opts.overwrite=false]
  * @returns {{ created: string[], skipped: string[], errors: Array<{persona: string, message: string}> }}
  */
-export async function renderPersonas({ personasDir, outputDir, subs, cfg, dryRun = false, overwrite = false }) {
+export async function renderPersonas({ personasDir, outputDir, subs, _cfg, dryRun = false, overwrite = false }) {
   const created = [];
   const skipped = [];
   const errors = [];

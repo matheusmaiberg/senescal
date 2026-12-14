@@ -31,7 +31,7 @@ describe('YamlConfigLoader - Performance Benchmarks', () => {
   prompts: .claude/system-prompts
   commands: .claude/commands/prisma
   templates: .claude/templates
-  specs: .prismanage/projeto/especificacoes
+  specs: .senescal/projeto/especificacoes
   steering: .claude/steering
   settings: .claude/settings`, 'utf8'));
                     } else if (filePath.includes('integracoes.yaml')) {
@@ -98,7 +98,7 @@ describe('YamlConfigLoader - Performance Benchmarks', () => {
   prompts: .claude/system-prompts
   commands: .claude/commands/prisma
   templates: .claude/templates
-  specs: .prismanage/projeto/especificacoes
+  specs: .senescal/projeto/especificacoes
   steering: .claude/steering
   settings: .claude/settings
   custom1: .custom/path1
@@ -229,7 +229,7 @@ describe('YamlConfigLoader - Performance Benchmarks', () => {
                     prompts: '.claude/system-prompts',
                     commands: '.claude/commands/prisma',
                     templates: '.claude/templates',
-                    specs: '.prismanage/projeto/especificacoes',
+                    specs: '.senescal/projeto/especificacoes',
                     steering: '.claude/steering',
                     settings: '.claude/settings'
                 },
@@ -342,7 +342,7 @@ describe('YamlConfigLoader - Performance Benchmarks', () => {
                     prompts: './claude/prompts',
                     commands: 'claude/commands/',
                     templates: '.\\claude\\templates',
-                    specs: '.prismanage/specs',
+                    specs: '.senescal/specs',
                     steering: './claude/steering',
                     settings: 'claude/settings'
                 },

@@ -1,4 +1,4 @@
-# Prismanage
+# Senescal
 
 > A camada de controle que falta entre você, sua IA e o GitHub.
 
@@ -6,7 +6,7 @@
 
 ## Em uma frase
 
-**Prismanage é uma secretária particular para quem programa com ajuda de inteligência artificial.**
+**Senescal é uma secretária particular para quem programa com ajuda de inteligência artificial.**
 
 Ele organiza o contexto do seu projeto, previne erros da IA e automatiza o fluxo de trabalho — para que você programe mais e corrija menos.
 
@@ -41,7 +41,7 @@ Issues sem ordem, branches esquecidas, PRs sem revisão, milestones abandonados.
 
 ## A solução
 
-Prismanage cria **documentos de contexto** (specs, regras, configurações) que a IA lê automaticamente. É como dar um manual da empresa para a funcionária nova — ela acerta de primeira.
+Senescal cria **documentos de contexto** (specs, regras, configurações) que a IA lê automaticamente. É como dar um manual da empresa para a funcionária nova — ela acerta de primeira.
 
 Além disso, ele:
 
@@ -55,7 +55,7 @@ Além disso, ele:
 
 ## Quanto tempo economiza
 
-| Situação do dia a dia | Sem Prismanage | Com Prismanage | Economia |
+| Situação do dia a dia | Sem Senescal | Com Senescal | Economia |
 |---|---|---|---|
 | Passar contexto do projeto para a IA | 15-20 minutos | 0 (lê automaticamente) | **15-20 min** |
 | Corrigir código que a IA fez errado | 30-60 minutos | Quase zero | **30-60 min** |
@@ -72,29 +72,29 @@ Além disso, ele:
 
 ## Como funciona
 
-Prismanage é um **assistente de linha de comando** com 102 comandos organizados em 9 áreas. Tudo funciona com 3 palavras:
+Senescal é um **assistente de linha de comando** com 102 comandos organizados em 9 áreas. Tudo funciona com 3 palavras:
 
 ```
-prismanage <área> <ação> <tarefa>
+senescal <área> <ação> <tarefa>
 ```
 
 | Área | O que cuida | Exemplo de comando |
 |---|---|---|
-| **agent** | Suas sessões de IA (as 3 janelas) | `prismanage agent sync start` — cria espaço isolado para uma nova sessão |
-| **github** | Issues, branches, PRs, milestones | `prismanage github sync pr` — cria PR e move card no board |
-| **content** | Textos, posts, imagens, links | `prismanage content check frontmatter` — verifica se posts estão completos |
-| **build** | Construção do site/blog | `prismanage build run full` — constrói tudo de uma vez |
-| **docs** | Documentação e especificações | `prismanage docs make spec` — cria esqueleto de nova especificação |
-| **setup** | Configuração e diagnósticos | `prismanage setup check env` — verifica se tudo está configurado |
-| **release** | Lançar novas versões | `prismanage release run publish` — testa, gera changelog e publica |
-| **wrangler** | Publicação na nuvem (Cloudflare) | `prismanage wrangler sync deploy` — sobe site para produção |
-| **tools** | Ferramentas diversas | `prismanage tools check plugins` — verifica se tudo funciona |
+| **agent** | Suas sessões de IA (as 3 janelas) | `senescal agent sync start` — cria espaço isolado para uma nova sessão |
+| **github** | Issues, branches, PRs, milestones | `senescal github sync pr` — cria PR e move card no board |
+| **content** | Textos, posts, imagens, links | `senescal content check frontmatter` — verifica se posts estão completos |
+| **build** | Construção do site/blog | `senescal build run full` — constrói tudo de uma vez |
+| **docs** | Documentação e especificações | `senescal docs make spec` — cria esqueleto de nova especificação |
+| **setup** | Configuração e diagnósticos | `senescal setup check env` — verifica se tudo está configurado |
+| **release** | Lançar novas versões | `senescal release run publish` — testa, gera changelog e publica |
+| **wrangler** | Publicação na nuvem (Cloudflare) | `senescal wrangler sync deploy` — sobe site para produção |
+| **tools** | Ferramentas diversas | `senescal tools check plugins` — verifica se tudo funciona |
 
 ---
 
 ## Exemplo real: o fluxo de uma feature
 
-### Antes (sem Prismanage)
+### Antes (sem Senescal)
 
 1. Abre GitHub, procura a tarefa → **5 min**
 2. Cria branch manualmente → **3 min**
@@ -106,13 +106,13 @@ prismanage <área> <ação> <tarefa>
 
 **Total: 1h15min** — e ainda pode ter bugs escondidos.
 
-### Depois (com Prismanage)
+### Depois (com Senescal)
 
-1. `prismanage github sync start "feat: minha feature"` → cria issue, branch e espaço isolado → **1 min**
+1. `senescal github sync start "feat: minha feature"` → cria issue, branch e espaço isolado → **1 min**
 2. Programa... a IA acerta de primeira porque leu as specs → **0 min de correção**
-3. `prismanage github sync pr "feat: minha feature"` → cria PR e move card → **1 min**
-4. `prismanage content check images-size` → valida antes de publicar → **1 min**
-5. `prismanage github sync done` → merge, deleta branch, move para Done → **1 min**
+3. `senescal github sync pr "feat: minha feature"` → cria PR e move card → **1 min**
+4. `senescal content check images-size` → valida antes de publicar → **1 min**
+5. `senescal github sync done` → merge, deleta branch, move para Done → **1 min**
 
 **Total: 5 minutos de comandos + tempo de programação.**
 
@@ -120,7 +120,7 @@ prismanage <área> <ação> <tarefa>
 
 ## Para quem é
 
-Prismanage foi feito para **desenvolvedores solo ou pequenos times** que:
+Senescal foi feito para **desenvolvedores solo ou pequenos times** que:
 
 - Usam IA (Claude, GPT, etc.) para programar
 - Gerenciam múltiplos repositórios no GitHub
@@ -132,14 +132,14 @@ Prismanage foi feito para **desenvolvedores solo ou pequenos times** que:
 ## Instalação
 
 ```bash
-pnpm add -g prismanage   # ou: npm install -g prismanage
+pnpm add -g senescal   # ou: npm install -g senescal
 ```
 
 Ou, para desenvolvimento (o monorepo usa **pnpm**):
 
 ```bash
-git clone https://github.com/matheusmaiberg/prismanage.ai.git
-cd prismanage.ai && pnpm install
+git clone https://github.com/matheusmaiberg/senescal.git
+cd senescal && pnpm install
 cd packages/cli && pnpm link --global
 ```
 
@@ -149,8 +149,8 @@ cd packages/cli && pnpm link --global
 
 Também disponível como extensão visual para o VS Code e Cursor:
 
-- [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=matheusmaiberg.prismanage)
-- [OpenVSX Registry](https://open-vsx.org/extension/matheusmaiberg/prismanage) (para Cursor)
+- [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=matheusmaiberg.senescal)
+- [OpenVSX Registry](https://open-vsx.org/extension/matheusmaiberg/senescal) (para Cursor)
 
 ---
 
@@ -168,4 +168,4 @@ MIT — veja [LICENSE](LICENSE) para detalhes.
 
 ---
 
-> **Prismanage** — menos tempo organizando, mais tempo criando.
+> **Senescal** — menos tempo organizando, mais tempo criando.

@@ -3,7 +3,7 @@
  *
  * TG-16 (spec agent-comms, decisão D-06): cada janela/sessão do Claude assume
  * automaticamente uma persona via round-robin, registrada num arquivo local
- * (`.prismanage/sessions.json`, gitignored) compartilhado por todas as
+ * (`.senescal/sessions.json`, gitignored) compartilhado por todas as
  * worktrees do repositório.
  *
  * Arquitetura — ports & adapters (ISP):
@@ -186,7 +186,7 @@ export class JsonFileSessionRegistry {
    * sumiu do config" não pode reentrar no mesmo lock (deadlock).
    *
    * `withFileLock` só cria o arquivo `.lock`, não o diretório pai — no first-run
-   * (`.prismanage/` ainda não existe) o `fs.openSync(lockPath, 'wx')` lançaria
+   * (`.senescal/` ainda não existe) o `fs.openSync(lockPath, 'wx')` lançaria
    * ENOENT antes mesmo de tentar o lock. Garante o diretório ANTES de adquirir
    * o lock (mesma responsabilidade que `_write()` já tinha).
    *
@@ -325,14 +325,14 @@ export class JsonFileSessionRegistry {
 
 // ─── Factory (wiring padrão para plugins do CLI) ─────────────────────────────
 
-/** Caminho canônico do registry: `<worktree principal>/.prismanage/sessions.json`. */
+/** Caminho canônico do registry: `<worktree principal>/.senescal/sessions.json`. */
 export function sessionsFilePath(rootPath) {
-  return path.join(rootPath, '.prismanage', 'sessions.json');
+  return path.join(rootPath, '.senescal', 'sessions.json');
 }
 
 /**
  * Cria o registry padrão do projeto: personas de `config.agents.personas`,
- * arquivo em `<rootPath>/.prismanage/sessions.json`.
+ * arquivo em `<rootPath>/.senescal/sessions.json`.
  *
  * `rootPath` deve ser a worktree PRINCIPAL (decisão D-02: um repo, um registry —
  * todas as sessões/worktrees compartilham o mesmo arquivo). Os plugins resolvem

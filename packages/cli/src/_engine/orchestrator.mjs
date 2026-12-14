@@ -1,7 +1,7 @@
 /**
  * _engine/orchestrator.mjs — Orquestrador de checks por domain
  *
- * prismanage check <domain> -> descobre todos os plugins check/ do domain,
+ * senescal check <domain> -> descobre todos os plugins check/ do domain,
  * executa em sequencia, e retorna resultado agregado.
  *
  * Falha fast: para no primeiro check com severity 'error' que retorna ok: false.

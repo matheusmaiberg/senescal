@@ -27,7 +27,9 @@ function createTempRulesDir(rules) {
 function cleanupTempDir(dir) {
   try {
     fs.rmSync(dir, { recursive: true, force: true });
-  } catch {}
+  } catch {
+    /* diretório já removido — ignora */
+  }
 }
 
 // Mock de rule simples

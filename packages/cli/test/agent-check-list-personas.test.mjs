@@ -55,16 +55,16 @@ function addAgent(ctx, root, name) {
 }
 
 function withIsolatedRoot(root, fn) {
-  const originalRoot = process.env.PRISMANAGE_ROOT;
+  const originalRoot = process.env.SENESCAL_ROOT;
   resetProjectRootCache();
   invalidateManageConfig();
   resetAgentsRegistryWarn();
-  process.env.PRISMANAGE_ROOT = root;
+  process.env.SENESCAL_ROOT = root;
   try {
     return fn();
   } finally {
-    if (originalRoot === undefined) delete process.env.PRISMANAGE_ROOT;
-    else process.env.PRISMANAGE_ROOT = originalRoot;
+    if (originalRoot === undefined) delete process.env.SENESCAL_ROOT;
+    else process.env.SENESCAL_ROOT = originalRoot;
     resetProjectRootCache();
     invalidateManageConfig();
     resetAgentsRegistryWarn();
@@ -89,10 +89,10 @@ test('agent check list: sem agentes — comportamento baseline preservado (sem c
 test('agent check list: 1 agente com persona atribuída — sem colisão, persona populada', async () => {
   const root = repoOnMaster('checklist-persona-');
   try {
-    const prismanageDir = nodePath.join(root, '.prismanage');
-    fsSync.mkdirSync(prismanageDir, { recursive: true });
+    const senescalDir = nodePath.join(root, '.senescal');
+    fsSync.mkdirSync(senescalDir, { recursive: true });
     fsSync.writeFileSync(
-      nodePath.join(prismanageDir, 'agents.json'),
+      nodePath.join(senescalDir, 'agents.json'),
       JSON.stringify({ personas: { implementor: { name: 'Bruno Teixeira', title: 'Implementação' } } }),
       'utf8',
     );

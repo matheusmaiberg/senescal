@@ -94,19 +94,19 @@ export function createAgentStep(instructionName, schema, extraOpts) {
  *
  * commandBuilder: (vars) => string[] | { args: string[], parser?: fn }
  * Retorna factory: (ctx) => run(vars) => { ok, outputs }
- * ctx = { runPrismanage, firstResult }
+ * ctx = { runSenescal, firstResult }
  *
- * O array retornado é passado como args pro runPrismanage. O parser default
+ * O array retornado é passado como args pro runSenescal. O parser default
  * é firstResult (extrai results[0] ou o próprio payload). Override via
  * { args, parser } quando o comando tem formato diferente.
  */
 export function createCliStep(commandBuilder) {
   return (ctx) => async (vars) => {
-    const { runPrismanage, firstResult } = ctx
+    const { runSenescal, firstResult } = ctx
     const cmd = commandBuilder(vars)
     const cliArgs = Array.isArray(cmd) ? cmd : cmd.args
     const parser = Array.isArray(cmd) ? firstResult : (cmd.parser || firstResult)
-    const result = await runPrismanage(cliArgs)
+    const result = await runSenescal(cliArgs)
     const data = parser(result)
     return data?.ok !== false
       ? { ok: true, outputs: data || {} }
@@ -121,7 +121,7 @@ export function createCliStep(commandBuilder) {
  * Retorna factory: (ctx) => run(vars) => { ok, true, outputs: { raw } }
  * ctx = { sh }
  *
- * Para comandos shell crus (gh, git) que não passam pelo prismanage.
+ * Para comandos shell crus (gh, git) que não passam pelo senescal.
  */
 export function createShStep(commandBuilder) {
   return (ctx) => async (vars) => {

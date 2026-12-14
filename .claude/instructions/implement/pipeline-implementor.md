@@ -13,14 +13,14 @@ papel (check packet, abaixo) — é o contrato; siga a especificação à risca;
 ambígua, retorne ok:false com a dúvida exata (NÃO improvise).
 
 CONTEXTO (carregue PRIMEIRO — montado FORA da janela do orquestrador):
-  prismanage github check packet {{issueNumber}} --role implementor
+  senescal github check packet {{issueNumber}} --role implementor
 Esse recorte por papel = body-playbook + spec + reviews + journal.
 Fallback se o comando degradar (sem auth/rede, seções marcadas [missing]):
   gh issue view {{issueNumber}} --repo {{repo}} --json state,body
 
 VERIFICAÇÃO OBRIGATÓRIA (você não escolhe os comandos — eles estão declarados na issue):
 após implementar e ANTES de commitar, rode:
-  prismanage github check gates {{issueNumber}}
+  senescal github check gates {{issueNumber}}
 Só finalize com ok:true se TODOS os gates passarem; se falhar, corrija e rode de novo.
 
 WORKTREE ISOLADA (leia antes do seu Passo 1 — o orquestrador JÁ isolou o

@@ -8,7 +8,7 @@
  * mailbox.mjs para isso), é um SNAPSHOT: cada `writeCheckpoint` substitui o
  * arquivo inteiro.
  *
- * Arquivo: `.prismanage/agent-comms/<spoke>-context-<issue>.md` — MESMO
+ * Arquivo: `.senescal/agent-comms/<spoke>-context-<issue>.md` — MESMO
  * diretório gitignorado dos mailboxes (`agent-comms/`, já ignorado pela
  * #173), âncora SEMPRE a worktree PRINCIPAL (`mainWorktreePath`) — mesmo
  * raciocínio de ./mailbox.mjs e ./state.mjs: hub e spokes rodam em worktrees
@@ -90,9 +90,9 @@ const HEADING_LINE_RE = new RegExp(
   'gm',
 );
 
-/** Diretório raiz dos checkpoints (mesmo dir dos mailboxes): `<worktree-principal>/.prismanage/agent-comms/`. */
+/** Diretório raiz dos checkpoints (mesmo dir dos mailboxes): `<worktree-principal>/.senescal/agent-comms/`. */
 export function checkpointsDir(ctx) {
-  return path.join(mainWorktreePath(ctx), '.prismanage', COMMS_DIRNAME);
+  return path.join(mainWorktreePath(ctx), '.senescal', COMMS_DIRNAME);
 }
 
 /**
@@ -120,7 +120,7 @@ function sectionBody(value) {
 
 /**
  * Grava (SUBSTITUI) o checkpoint inteiro de um spoke/issue — snapshot, não
- * log. Cria `.prismanage/agent-comms/` se faltar. Escrita atômica (tmp+rename),
+ * log. Cria `.senescal/agent-comms/` se faltar. Escrita atômica (tmp+rename),
  * mesmo padrão de agent/lib/state.mjs.
  *
  * @param {object} ctx

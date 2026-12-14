@@ -30,7 +30,7 @@ Isso faz com que a documentação fique obsoleta, incompleta ou inconsistente co
 
 **Objetivos:**
 - Tornar docs checks gates reais no ciclo de vida local (pre-commit/pre-push) e remoto (CI/PR).
-- Fazer specs nascerem no momento correto: `prismanage agent sync start`.
+- Fazer specs nascerem no momento correto: `senescal agent sync start`.
 - Integrar specs ↔ GitHub (issue/milestone/dependências) de forma determinística.
 - Garantir que merge só aconteça com docs íntegras.
 - Reduzir acoplamento: parsers de frontmatter, spec-reader e hooks devem ser componentes separados.
@@ -48,7 +48,7 @@ Isso faz com que a documentação fique obsoleta, incompleta ou inconsistente co
 - `packages/cli/src/agent/sync/start.mjs` e `finish.mjs`: não tocam em docs.
 - `packages/cli/src/github/sync/done.mjs`: valida PR/build, mas não docs.
 - `packages/cli/hooks/pre-commit.cjs`: roda `docs check conventions` dentro de `try/catch`.
-- `.prismanage/config.json`: bloco `specs` é fonte única de root/anchor/required_files/status_enum/stale_days.
+- `.senescal/config.json`: bloco `specs` é fonte única de root/anchor/required_files/status_enum/stale_days.
 
 ## 4. Solução proposta
 

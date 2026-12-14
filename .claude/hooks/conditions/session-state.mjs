@@ -1,7 +1,7 @@
 /**
- * conditions/session-state.mjs — Estado da sessão via `prismanage agent check session`.
+ * conditions/session-state.mjs — Estado da sessão via `senescal agent check session`.
  *
- * Wrapper em volta do CLI prismanage. Fail-open: CLI ausente, timeout, JSON
+ * Wrapper em volta do CLI senescal. Fail-open: CLI ausente, timeout, JSON
  * inválido → retorna null (caller decide se permite ou não).
  *
  * Duas variantes:
@@ -15,13 +15,13 @@
 import { spawnSync } from 'node:child_process';
 
 /**
- * Invoca `prismanage agent check session --json [flags]`.
+ * Invoca `senescal agent check session --json [flags]`.
  * @param {boolean} fast — se true, passa --fast (sem rede)
  * @returns {object|null}
  */
 function checkSession(fast) {
   const sub = 'agent check session --json' + (fast ? ' --fast' : '');
-  const r = spawnSync('prismanage ' + sub, { shell: true, encoding: 'utf8', timeout: 15000 });
+  const r = spawnSync('senescal ' + sub, { shell: true, encoding: 'utf8', timeout: 15000 });
   try {
     return JSON.parse(r.stdout).results[0];
   } catch {
@@ -105,7 +105,7 @@ export function getBranch(session) {
 }
 
 /**
- * Fix hint retornado pelo prismanage (sugestão de correção).
+ * Fix hint retornado pelo senescal (sugestão de correção).
  * @param {object|null} session
  * @returns {string}
  */

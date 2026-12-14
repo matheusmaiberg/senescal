@@ -2,7 +2,7 @@
  * agent/sync/checkpoint.mjs — Grava o checkpoint estruturado de uma issue (TG-02, issue #175).
  *
  * Comando:
- *   prismanage agent sync checkpoint <issue> [--stage <estado>]
+ *   senescal agent sync checkpoint <issue> [--stage <estado>]
  *     [--files "a.mjs,b.mjs"] [--next "texto"] [--note "decisões"] [--spoke <nome>]
  *
  * Compõe agent/lib/checkpoint.mjs (TG-01, snapshot em disco) com
@@ -31,7 +31,7 @@ import { normPath } from '../lib/paths.mjs';
 import { parseIssueNumber } from '#lib/issue-ref';
 
 const USAGE = [
-  'prismanage agent sync checkpoint <issue> [--stage <estado>] [--files "a.mjs,b.mjs"] [--next "texto"] [--note "decisões"] [--spoke <nome>]',
+  'senescal agent sync checkpoint <issue> [--stage <estado>] [--files "a.mjs,b.mjs"] [--next "texto"] [--note "decisões"] [--spoke <nome>]',
 ];
 
 /**

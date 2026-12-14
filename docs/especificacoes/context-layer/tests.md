@@ -46,9 +46,9 @@ Predominam **unitários de função pura** (o padrão do repo: exports puros tes
 
 ```bash
 # Toda a suíte do CLI
-pnpm --filter prismanage test
+pnpm --filter senescal test
 # Lint (flat config — gate real)
-pnpm --filter prismanage lint
+pnpm --filter senescal lint
 # Um arquivo
 node --test packages/cli/test/packet.test.mjs
 # Invariante de camada CTX-017 (deve retornar 0)

@@ -5,7 +5,7 @@
  * label `pipeline:<estado>` no GitHub — não na memória do workflow. Se o
  * workflow morrer, `check queue` mostra onde parou e o pipeline é retomável.
  *
- * Comando: prismanage github sync state <#issue> <estado>
+ * Comando: senescal github sync state <#issue> <estado>
  * Estados: spec | ready | implementing | fix-1 | fix-2 | review | escalated
  * (issue fechada = done implícito — não há label para isso)
  */
@@ -34,10 +34,10 @@ const BOARD_STATUS_MAP = {
 };
 
 const NEXT_BY_STATE = {
-  spec: 'spec-planner completa a issue → prismanage github sync state <n> ready',
-  ready: 'prismanage github check playbook <n>',
-  implementing: 'Agent(github-implementor) → prismanage github check gates <n>',
-  'fix-1': 'github-implementor corrige os bugs do review → prismanage github check gates <n>',
+  spec: 'spec-planner completa a issue → senescal github sync state <n> ready',
+  ready: 'senescal github check playbook <n>',
+  implementing: 'Agent(github-implementor) → senescal github check gates <n>',
+  'fix-1': 'github-implementor corrige os bugs do review → senescal github check gates <n>',
   'fix-2': 'github-implementor corrige (ÚLTIMO ciclo) → próxima falha escala',
   review: 'Agent(pr-reviewer) no diff da branch',
   escalated: 'spec-planner re-especifica a issue',
@@ -49,8 +49,8 @@ export default {
   when: ['manual'],
   supports_dry_run: true,
   usage: [
-    `prismanage github sync state 15 implementing   # estados: ${PIPELINE_STATES.join(' | ')}`,
-    `prismanage github sync state 15 review --note "gates verdes; desvios: nenhum"`,
+    `senescal github sync state 15 implementing   # estados: ${PIPELINE_STATES.join(' | ')}`,
+    `senescal github sync state 15 review --note "gates verdes; desvios: nenhum"`,
   ],
 
   async run(ctx) {
@@ -63,7 +63,7 @@ export default {
     if (!state || !PIPELINE_STATES.includes(String(state))) {
       return fail(
         `Estado inválido: "${state ?? ''}"`,
-        `Uso: prismanage github sync state <#issue> <${PIPELINE_STATES.join('|')}>`,
+        `Uso: senescal github sync state <#issue> <${PIPELINE_STATES.join('|')}>`,
       );
     }
 

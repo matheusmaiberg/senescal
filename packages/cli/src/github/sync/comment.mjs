@@ -1,7 +1,7 @@
 /**
  * github/sync/comment.mjs — Comentário assinado genérico, idempotente por marker opcional
  *
- * Comando: prismanage github sync comment <#issue>
+ * Comando: senescal github sync comment <#issue>
  *            --role <role>
  *            --body-file <caminho>
  *            [--title <texto>]
@@ -48,8 +48,8 @@ export default {
   when: ['manual'],
   supports_dry_run: true,
   usage: [
-    'prismanage github sync comment 42 --role orquestrador --body-file status.md',
-    'prismanage github sync comment 42 --role orquestrador --body-file status.md --title "Status" --marker "prismanage:status" --append',
+    'senescal github sync comment 42 --role orquestrador --body-file status.md',
+    'senescal github sync comment 42 --role orquestrador --body-file status.md --title "Status" --marker "senescal:status" --append',
   ],
 
   async run(ctx) {
@@ -66,7 +66,7 @@ export default {
     if (!role) {
       return fail(
         'Flag obrigatória: --role',
-        'Uso: prismanage github sync comment <#issue> --role <role> --body-file <arquivo>',
+        'Uso: senescal github sync comment <#issue> --role <role> --body-file <arquivo>',
       );
     }
     const bodyFile = args.flags['body-file'];
@@ -81,7 +81,7 @@ export default {
     if (appendMode && !marker) {
       return fail(
         '--append requer --marker (idempotência precisa de um marcador pra achar o comentário existente)',
-        'Exemplo: --marker "prismanage:status" --append',
+        'Exemplo: --marker "senescal:status" --append',
       );
     }
 

@@ -60,7 +60,7 @@ function isPushDeletionOnly() {
   }
 }
 
-const prismanage = path.join(__dirname, "../bin/prismanage.mjs");
+const senescal = path.join(__dirname, "../bin/senescal.mjs");
 
 // FONTE ÚNICA: lê owner/repo do manage.config.json (bloco `repo`). env > config.
 // Sem fallback mágico de projeto antigo — se ausente, falha cedo e claro.
@@ -70,7 +70,7 @@ const OWNER = process.env.GITHUB_REPO_OWNER ?? _cfg.repo?.owner;
 const REPO = process.env.GITHUB_REPO_NAME ?? _cfg.repo?.name;
 
 if (!OWNER || !REPO) {
-  log.error("repo.owner/name ausente em manage.config.json — rode: prismanage setup check github");
+  log.error("repo.owner/name ausente em manage.config.json — rode: senescal setup check github");
   process.exit(1);
 }
 
@@ -188,7 +188,7 @@ async function runPrePushPlugins() {
   try {
     // Descobrir plugins com when: ["pre-push"] — usa listPlugins() direto
     // (função interna do engine, estável para consumo programático) em vez
-    // do CLI, já que `prismanage list` não expõe mais --json.
+    // do CLI, já que `senescal list` não expõe mais --json.
     const listMjsUrl = pathToFileURL(path.join(__dirname, "../src/_engine/list.mjs")).href;
     const { listPlugins } = await import(listMjsUrl);
     const { commands } = await listPlugins();
@@ -200,7 +200,7 @@ async function runPrePushPlugins() {
       // (#180 — gate de qualidade pré-push)
       const result = spawnSync(
         "node",
-        [prismanage, domain, action, subcommand, "--json"],
+        [senescal, domain, action, subcommand, "--json"],
         { encoding: "utf-8", timeout: 300000 }
       );
       if (result.status !== 0 || !result.stdout.trim()) {
@@ -239,7 +239,7 @@ function showReviews() {
   try {
     const result = spawnSync(
       "node",
-      [prismanage, "github", "check", "reviews", "--json"],
+      [senescal, "github", "check", "reviews", "--json"],
       { encoding: "utf-8", timeout: 12000 }
     );
     if (result.status !== 0 || !result.stdout.trim()) return;
@@ -257,7 +257,7 @@ function showReviews() {
     for (const line of lines) {
       log.info(line ? `  ${line}` : "");
     }
-    log.info("  ℹ prismanage github check reviews --verbose para inline comments");
+    log.info("  ℹ senescal github check reviews --verbose para inline comments");
     log.info("");
   } catch {
     // best-effort — não bloqueia o push

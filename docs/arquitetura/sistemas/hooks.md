@@ -3,7 +3,7 @@
 > **Pergunta canônica:** "Como hooks são registrados, disparados e como o
 > fail-open funciona?"
 >
-> Hooks do prismanage são scripts `.mjs` que o Claude Code executa em eventos
+> Hooks do senescal são scripts `.mjs` que o Claude Code executa em eventos
 > específicos da sessão (SessionStart, PreToolUse, PostToolUse, SessionEnd).
 > Eles são provisionados pelo CLI a partir de templates versionados e seguem a
 > invariante **fail-open**: um hook com bug nunca pode bloquear trabalho
@@ -15,7 +15,7 @@
 > Adicionar uma regra nova não exige tocar na engine nem no entry-point.
 >
 > **Replicação:** as seções `[MOLDE]` são reutilizáveis por outros repos que
-> adotarem a convenção. As `[ESPECÍFICO]` descrevem o prismanage — outros
+> adotarem a convenção. As `[ESPECÍFICO]` descrevem o senescal — outros
 > repos as reescrevem com os próprios hooks/caminhos.
 
 ---
@@ -49,17 +49,17 @@ Dois diretórios, cada um com dono claro:
 
 ### Como a instalação funciona
 
-O comando `prismanage setup run claude` (plugin em
+O comando `senescal setup run claude` (plugin em
 `packages/cli/src/setup/run/claude.mjs`):
 
 1. **Copia** cada `.mjs` de `templates/claude/hooks/` para `.claude/hooks/`,
    substituindo tokens `{{REPO}}`, `{{OWNER}}`, `{{REPO_NAME}}`,
-   `{{PRISMANAGE_VERSION}}`.
+   `{{SENESCAL_VERSION}}`.
 2. **Mergeia** o fragmento `templates/claude/settings.snippet.json` no
    `.claude/settings.json` do projeto — só adiciona blocos cujo `command`
    ainda não exista naquele evento (idempotente, sem clobberar hooks
    existentes).
-3. **Avisa** se o `prismanage` não está no PATH (hooks invocam o CLI via
+3. **Avisa** se o `senescal` não está no PATH (hooks invocam o CLI via
    `spawnSync` com `shell: true` — sem isso, rodam mudos em fail-open).
 
 Com `--overwrite`, força a substituição de hooks já instalados (útil após
@@ -117,12 +117,12 @@ Condições externas (spawns, leituras de arquivo) usam fail-open interno.
    persona errada + comando sensível, manager proibido. Nunca heurística.
 3. **Timeout do harness** — se o hook trava, o Claude Code segue (fail-open
    por timeout).
-4. **Degrade gracioso de spawns** — `prismanage agent check session --json`
+4. **Degrade gracioso de spawns** — `senescal agent check session --json`
    falhou? `null` → permite. Sem fetch, sem bloqueio.
 
 ---
 
-## 5. Arquitetura modular `[ESPECÍFICO — prismanage]`
+## 5. Arquitetura modular `[ESPECÍFICO — senescal]`
 
 > Introduzida no PR #400 (`refactor/issue-hooks-modular`), substituindo os
 > hooks monolíticos (`pretool-guard.mjs`, `session-guard.mjs`, etc.) por um
@@ -140,7 +140,7 @@ Condições externas (spawns, leituras de arquivo) usam fail-open interno.
 ├── config.json                 # Declaração de rules (enabled, priority, params)
 ├── rules/                      # Cada rule é um arquivo isolado
 │   ├── persona-guard.mjs
-│   ├── prismanage-lock.mjs
+│   ├── senescal-lock.mjs
 │   ├── package-manager.mjs
 │   ├── dirty-tree.mjs
 │   ├── protected-branch.mjs
@@ -199,10 +199,10 @@ Declaração central das rules. Cada rule tem:
   "version": 1,
   "defaults": { "failOpen": true, "timeout": 15000 },
   "rules": {
-    "prismanage-lock": {
+    "senescal-lock": {
       "enabled": true,
       "priority": 100,
-      "message": "Fluxo travado no prismanage: ..."
+      "message": "Fluxo travado no senescal: ..."
     },
     "package-manager": {
       "enabled": true,
@@ -215,7 +215,7 @@ Declaração central das rules. Cada rule tem:
 }
 ```
 
-**Overrides por máquina:** `.prismanage/hooks-overrides.json` (fora do git) é
+**Overrides por máquina:** `.senescal/hooks-overrides.json` (fora do git) é
 mergeado por cima do config canônico — útil para ajustes locais sem tocar no
 arquivo commitado. Fonte: `engine/config-loader.mjs` → `mergeConfigs()`.
 
@@ -246,9 +246,9 @@ são best-effort (fail-open interno).
 
 | Arquivo | Responsabilidade |
 |---|---|
-| `command-matches.mjs` | Tokenização, detecção de comandos (`isPrismanageInvocation`, `parseCommand`, `isGitSubcommand`, `isGhSubcommand`, `shortFlagChars`, `isGitTargetingOtherTree`) |
+| `command-matches.mjs` | Tokenização, detecção de comandos (`isSenescalInvocation`, `parseCommand`, `isGitSubcommand`, `isGhSubcommand`, `shortFlagChars`, `isGitTargetingOtherTree`) |
 | `git-state.mjs` | Estado git local (`currentBranch`, `mainWorktreePath`, etc.) |
-| `session-state.mjs` | Estado da sessão via `prismanage agent check session` (`checkSessionFast`, `checkSessionFull`, `isMainWorktree`, `isDirty`, `isOnProtected`, `isBehind`) |
+| `session-state.mjs` | Estado da sessão via `senescal agent check session` (`checkSessionFast`, `checkSessionFull`, `isMainWorktree`, `isDirty`, `isOnProtected`, `isBehind`) |
 | `session-identity.mjs` | Identidade da sessão (`resolveSessionPersona`) |
 | `work-pending.mjs` | Trabalho pendente (`hasPendingWork` — PRs abertos + branches ahead) |
 
@@ -261,7 +261,7 @@ quando dirty-tree e protected-branch disparam no mesmo PreToolUse.
 |---|---|
 | `deny.mjs` | `{ permissionDecision: 'deny', permissionDecisionReason }` (PreToolUse) |
 | `hint.mjs` | `{ additionalContext }` (SessionStart/PostToolUse) |
-| `log.mjs` | Append best-effort em arquivo (ex.: `.prismanage/git-gh-cru.log`) |
+| `log.mjs` | Append best-effort em arquivo (ex.: `.senescal/git-gh-cru.log`) |
 | `terminal-title.mjs` | Escape OSC 0 (título da tab) |
 
 Actions são puras e isoladas — `log.mjs` em particular engole qualquer erro
@@ -269,14 +269,14 @@ para não transformar um deny em allow acidental.
 
 ---
 
-## 6. Rules canônicas `[ESPECÍFICO — prismanage]`
+## 6. Rules canônicas `[ESPECÍFICO — senescal]`
 
 Tabela das rules atuais, ordenadas por prioridade:
 
 | Rule | Evento | Priority | Responsabilidade |
 |---|---|---|---|
 | `persona-guard` | PreToolUse | 200 | Bloqueia comandos sensíveis (sync done, agent finish/merge, gh pr merge) quando persona ≠ orquestrador |
-| `prismanage-lock` | PreToolUse | 100 | Trava 5 verbos cru (`pr create`, `pr merge`, `issue create`, `push`, `worktree add`) + log determinístico |
+| `senescal-lock` | PreToolUse | 100 | Trava 5 verbos cru (`pr create`, `pr merge`, `issue create`, `push`, `worktree add`) + log determinístico |
 | `package-manager` | PreToolUse | 90 | Bloqueia npm/yarn/bun/npx (repo usa pnpm); exceções: `-g`, `publish`, `npm view` |
 | `dirty-tree` | PreToolUse | 80 | Bloqueia sync/reescrita (stash/pull/merge/rebase/checkout/switch) em árvore suja no dir principal |
 | `protected-branch` | PreToolUse | 70 | Bloqueia início de trabalho (commit, checkout -b, switch -c) em branch protegida / behind / não detached |
@@ -302,7 +302,7 @@ dono é outro agente. Implementado em `isGitTargetingOtherTree()` (condition).
 
 ---
 
-## 7. Lib interna `[ESPECÍFICO — prismanage]`
+## 7. Lib interna `[ESPECÍFICO — senescal]`
 
 ### 7.1 `lib/command-verbs.mjs`
 
@@ -317,9 +317,9 @@ porque aspas são mascaradas ANTES de segmentar.
 | `maskQuotes(cmd)` | string cru | string com conteúdo entre aspas substituído por espaços (preserva índices) |
 | `commandSegments(cmd)` | string cru | `string[]` — segmentos divididos por `;`, `|`, `&`, `()`, newline |
 | `parseCommand(cmd)` | string cru | `{ cmd, sub, gitDirTarget, words, raw }[]` |
-| `invokesPrismanage(cmd)` | string cru | `boolean` — detecta `prismanage`, `node …/prismanage.mjs`, `pnpm exec/dlx prismanage` |
+| `invokesSenescal(cmd)` | string cru | `boolean` — detecta `senescal`, `node …/senescal.mjs`, `pnpm exec/dlx senescal` |
 | `observesRawGitGh(cmd)` | string cru | `boolean` — detecta `git` ou `gh` real (fora de aspas) |
-| `isPrismanageInvocation(cmd, req, opts)` | string + args | `boolean` — detecta `prismanage <args>` real (sem `--help`/`--dry-run`) |
+| `isSenescalInvocation(cmd, req, opts)` | string + args | `boolean` — detecta `senescal <args>` real (sem `--help`/`--dry-run`) |
 | `nextWordAfterSub(seg)` | segmento | token após o subcomando (ex.: `add` em `git worktree add`) |
 
 **Heredocs:** `heredocSpans(cmd)` detecta `<<EOF`, `<<-EOF`, `<<'EOF'`,
@@ -336,9 +336,9 @@ Tabela canônica de comandos sensíveis × persona-exigida:
 
 ```javascript
 export const RULES_PERSONA = {
-  githubSyncDone:  { command: 'prismanage github sync done',  requiredPersona: 'orquestrador' },
-  agentSyncFinish: { command: 'prismanage agent sync finish', requiredPersona: 'orquestrador' },
-  agentSyncMerge:  { command: 'prismanage agent sync merge',  requiredPersona: 'orquestrador' },
+  githubSyncDone:  { command: 'senescal github sync done',  requiredPersona: 'orquestrador' },
+  agentSyncFinish: { command: 'senescal agent sync finish', requiredPersona: 'orquestrador' },
+  agentSyncMerge:  { command: 'senescal agent sync merge',  requiredPersona: 'orquestrador' },
   ghPrMerge:       { command: 'gh pr merge',                  requiredPersona: 'orquestrador' },
 };
 
@@ -351,7 +351,7 @@ tokenizador compartilhado — literais entre aspas nunca disparam. Para
 cobrindo flags globais antes do subcomando (`gh -R owner/repo pr merge`).
 
 **Bypasses conhecidos e aceitos:** `sh -c "…"`, `eval …`, prefixo de env
-(`FOO=1 prismanage …`), `command prismanage`, caminho absoluto do binário.
+(`FOO=1 senescal …`), `command senescal`, caminho absoluto do binário.
 Todos derivam da decisão de design do tokenizador ("não reinventamos um
 shell completo"). O guard bloqueia o caminho óbvio; a autoridade real é o
 review + registry auditável.
@@ -362,22 +362,22 @@ review + registry auditável.
 
 Hooks e plugins `when:` são coisas diferentes, embora ambos sejam gatilhos:
 
-| | Hooks do Claude Code | Plugins `when:` do prismanage |
+| | Hooks do Claude Code | Plugins `when:` do senescal |
 |---|---|---|
-| **Quem dispara** | Harness do Claude Code (eventos de sessão) | CLI `prismanage` (comandos manuais ou automáticos) |
+| **Quem dispara** | Harness do Claude Code (eventos de sessão) | CLI `senescal` (comandos manuais ou automáticos) |
 | **Onde vivem** | `.claude/hooks/` (provisionados) | `src/<domain>/<action>/<subcommand>.mjs` |
 | **Formato** | Rules modulares (engine config-driven) | Plugin com `export default { run(ctx) }` |
 | **Gatilhos** | `SessionStart`, `PreToolUse`, `PostToolUse`, `SessionEnd` | `['manual']`, `['pre-commit']`, `['pre-push']`, `['post-build']` |
 | **Efeito** | Bloqueio/injeção de contexto no harness | Check/validation no pipeline do CLI |
 
-**Integração:** rules podem **invocar** plugins `when:` via `prismanage`.
-Exemplo: `session-rehydrate` chama `prismanage github check context --json`,
+**Integração:** rules podem **invocar** plugins `when:` via `senescal`.
+Exemplo: `session-rehydrate` chama `senescal github check context --json`,
 que por sua vez roda plugins internos. O plugin é read-only; a rule decide
 bloquear ou não.
 
 **Gatilhos automáticos:** plugins com `when: ['pre-commit']`, `when: ['pre-push']`
 ou `when: ['post-build']` são executados pelos **git hooks** (`.git/hooks/`),
-não pelo Claude Code. São camadas independentes: git hooks → plugins prismanage;
+não pelo Claude Code. São camadas independentes: git hooks → plugins senescal;
 Claude Code → hooks `.claude/hooks/`.
 
 ---
@@ -399,7 +399,7 @@ Crie `packages/cli/templates/claude/hooks/rules/<nome>.mjs`:
 
 import { deny } from '../actions/deny.mjs';
 // ou: import { hint } from '../actions/hint.mjs';
-// import { isPrismanageInvocation } from '../conditions/command-matches.mjs';
+// import { isSenescalInvocation } from '../conditions/command-matches.mjs';
 
 export const meta = {
   name: '<nome>',
@@ -453,8 +453,8 @@ válido é candidate).
 
 ### 9.3 Re-provisione
 
-Rode `prismanage setup run claude --overwrite` para copiar a rule nova e o
-config atualizado para os projetos que usam o prismanage.
+Rode `senescal setup run claude --overwrite` para copiar a rule nova e o
+config atualizado para os projetos que usam o senescal.
 
 ### 9.4 Teste
 
@@ -481,9 +481,9 @@ Rode com `cd packages/cli && node --test test/hooks-<nome>.test.mjs`.
 O sistema de hooks suporta customização por projeto consumidor sem fork do
 template. Dois mecanismos:
 
-**1. Overrides via `.prismanage/hooks-overrides.json` (gitignored)**
+**1. Overrides via `.senescal/hooks-overrides.json` (gitignored)**
 
-O `config-loader.mjs` carrega overrides de `.prismanage/hooks-overrides.json`
+O `config-loader.mjs` carrega overrides de `.senescal/hooks-overrides.json`
 (não commitado) se existir. Este arquivo tem prioridade sobre `config.json`
 provisionado. Use para:
 
@@ -495,12 +495,12 @@ provisionado. Use para:
 Exemplo:
 
 ```json
-// .prismanage/hooks-overrides.json (não commitado)
+// .senescal/hooks-overrides.json (não commitado)
 {
   "rules": {
     "issue-state-check": { "enabled": false },
     "protected-branch": { "branches": ["main", "production"] },
-    "prismanage-lock": { "priority": 150 }
+    "senescal-lock": { "priority": 150 }
   }
 }
 ```
@@ -517,13 +517,13 @@ sobrescreve a de `rules/`. Se `rules-custom/` não existe, ignora silenciosament
 (fail-open).
 
 Use `rules-custom/` para rules específicas do projeto que não devem ser
-sobrescritas no próximo `prismanage setup run claude --overwrite`. Exemplos:
+sobrescritas no próximo `senescal setup run claude --overwrite`. Exemplos:
 
 - Validar padrões de branch específicos do projeto
 - Bloquear comandos específicos do domínio (ex.: `rm -rf /data`)
 - Injetar contexto adicional (ex.: variáveis de ambiente do projeto)
 
-**Importante**: `rules-custom/` não é provisionado pelo `prismanage setup run claude`
+**Importante**: `rules-custom/` não é provisionado pelo `senescal setup run claude`
 — é responsabilidade do projeto consumidor criar e manter.
 
 ### 9.6 Como criar uma rule customizada `[MOLDE]`
@@ -643,7 +643,7 @@ Para adaptar o sistema de hooks a outro repositório:
 6. **Use conditions/actions reutilizáveis** — não reimplemente tokenização
    ou decisões em cada rule.
 
-**Fonte canônica do prismanage:**
+**Fonte canônica do senescal:**
 
 - Templates: `packages/cli/templates/claude/hooks/`
 - Engine: `packages/cli/templates/claude/hooks/engine/`

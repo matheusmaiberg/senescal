@@ -1,10 +1,10 @@
 /**
  * github/check/milestones.mjs — Lista milestones com % de progresso
  *
- * Comando: prismanage github check milestones
- *          prismanage github check milestones --all
- *          prismanage github check milestones --verbose
- *          prismanage github check milestones --json
+ * Comando: senescal github check milestones
+ *          senescal github check milestones --all
+ *          senescal github check milestones --verbose
+ *          senescal github check milestones --json
  *
  * Flags:
  *   --all       Inclui milestones fechados (default: só abertos)
@@ -91,7 +91,7 @@ export default {
       return {
         ok: true,
         message: showAll ? 'Nenhum milestone encontrado' : 'Nenhum milestone aberto',
-        details: ['Use: prismanage github sync milestone <nome> para criar um'],
+        details: ['Use: senescal github sync milestone <nome> para criar um'],
       };
     }
 

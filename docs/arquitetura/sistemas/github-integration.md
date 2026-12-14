@@ -1,11 +1,11 @@
 # Integração com GitHub
 
-> **Pergunta canônica:** "Como o prismanage fala com GitHub — transport, queries,
+> **Pergunta canônica:** "Como o senescal fala com GitHub — transport, queries,
 > mutations, ciclo?"
 >
 > **Replicação:** este documento é **molde + valores específicos**. Seções
 > `[MOLDE]` são reutilizáveis por outros repositórios que adotarem a convenção;
-> seções `[ESPECÍFICO]` descrevem o prismanage. A fonte canônica do plano de
+> seções `[ESPECÍFICO]` descrevem o senescal. A fonte canônica do plano de
 > desacoplamento é `packages/cli/docs/desacoplamento-pragmatico.md`.
 
 ---
@@ -13,7 +13,7 @@
 ## 1. O que é `[MOLDE]`
 
 A integração com GitHub é o **domínio `src/github/`** — a camada que traduz
-comandos do prismanage (`check`, `sync`, `make`) em chamadas GraphQL/REST ao
+comandos do senescal (`check`, `sync`, `make`) em chamadas GraphQL/REST ao
 GitHub. Não usa `fetch` direto com API token exportado: usa `gh` (credential
 helper) como transporte primário, com fetch nativo como otimização assíncrona.
 
@@ -23,7 +23,7 @@ concorrência sem CAS atômico.**
 
 ---
 
-## 2. Estrutura do domínio `[ESPECÍFICO — prismanage]`
+## 2. Estrutura do domínio `[ESPECÍFICO — senescal]`
 
 O domínio segue file-system routing (`_engine/discover.mjs`): o path do arquivo
 **é** o comando CLI. Quatro pastas, cada uma com responsabilidade clara:
@@ -84,7 +84,7 @@ export async function execGraphQLAsync(query, variables = {}, opts = {}) {
 ```
 
 **Por que não usar API token direto?** O `gh auth` gerencia o token (keyring,
-socket OAuth, `GH_TOKEN`/`GITHUB_TOKEN` do ambiente). O prismanage **nunca**
+socket OAuth, `GH_TOKEN`/`GITHUB_TOKEN` do ambiente). O senescal **nunca**
 pede token ao usuário — resolve via `requireToken()` (env primeiro, fallback
 `gh auth token`). Isto elimina ~143ms de spawn por processo quando a env está
 setada, e preserva compatibilidade com auth via socket sem token exportável.
@@ -160,7 +160,7 @@ export async function withRetry(fn, opts = {}) {
 
 ---
 
-## 5. Facade `github.mjs` — o hotspot de 723 linhas `[ESPECÍFICO — prismanage]`
+## 5. Facade `github.mjs` — o hotspot de 723 linhas `[ESPECÍFICO — senescal]`
 
 `lib/github.mjs` é a **Camada 3** — um barril que re-exporta as funções de
 Camada 2 com os IDs de config já preenchidos (`projectId`, `fieldId`,
@@ -205,7 +205,7 @@ inferiores.** A facade é o ponto único de mudança quando o GitHub muda a API.
 
 ---
 
-## 6. Cycle — estados da issue via labels `pipeline:*` `[ESPECÍFICO — prismanage]`
+## 6. Cycle — estados da issue via labels `pipeline:*` `[ESPECÍFICO — senescal]`
 
 O ciclo de vida de uma issue é rastreado por **labels exclusivas** no formato
 `pipeline:<estado>`. O estado é mutado via `github sync state <N> <estado>`:
@@ -243,7 +243,7 @@ total). **Funções puras, testáveis via fixture.**
 
 ---
 
-## 7. Journal e markers — diário da issue `[ESPECÍFICO — prismanage]`
+## 7. Journal e markers — diário da issue `[ESPECÍFICO — senescal]`
 
 ### 7.1 Markers HTML invisíveis
 
@@ -251,22 +251,22 @@ Todo estado idempotente do domínio `github/` é ancorado num **comentário HTML
 invisível** no formato:
 
 ```html
-<!-- prismanage:<namespace>[ <token>][ <chave>=<valor> ...] -->
+<!-- senescal:<namespace>[ <token>][ <chave>=<valor> ...] -->
 ```
 
 `lib/markers.mjs` é o **único** lugar que sabe construir/reconhecer/parsear
 esse formato. Exemplos reais em produção:
 
 ```html
-<!-- prismanage:journal -->
-<!-- prismanage:review c1 -->
-<!-- prismanage:spec spec=view-layer role=parent -->
+<!-- senescal:journal -->
+<!-- senescal:review c1 -->
+<!-- senescal:spec spec=view-layer role=parent -->
 ```
 
 ```javascript
 // lib/markers.mjs — construção e parse
 export function buildMarker(namespace, { token, attrs } = {}) {
-  const segments = [`prismanage:${namespace}`];
+  const segments = [`senescal:${namespace}`];
   if (token !== undefined) segments.push(String(token));
   if (attrs) {
     for (const [key, value] of Object.entries(attrs)) {
@@ -287,7 +287,7 @@ export function parseMarker(namespace, text) {
 ### 7.2 Journal — contrato de concorrência sem CAS atômico
 
 `lib/journal.mjs` mantém um **comentário-diário** por issue, identificado pelo
-marker `<!-- prismanage:journal -->`. Entradas são acrescentadas via **append**
+marker `<!-- senescal:journal -->`. Entradas são acrescentadas via **append**
 (PATCH no body do comentário), nunca recriadas.
 
 **O problema:** GitHub não expõe `If-Match`/CAS atômico em PATCH de comentário.
@@ -380,7 +380,7 @@ list` com aviso orientando a gravar o valor no config.
 
 ---
 
-## 9. Packet — recorte determinístico por papel `[ESPECÍFICO — prismanage]`
+## 9. Packet — recorte determinístico por papel `[ESPECÍFICO — senescal]`
 
 `check/packet.mjs` é o primitivo do **handoff determinístico** (#196): o
 orquestrador passa só `#N + --role <papel>`; o contexto é **expandido** pelo
@@ -401,7 +401,7 @@ O packet resolve a issue (`<ref>` posicional ou `--issue <n>`), monta o
 **Princípio:** o agente nunca precisa saber "o que o GitHub expõe" — ele recebe
 o recorte exato pro papel dele. O orquestrador não cola o body da issue na
 janela do subagente; o subagente auto-carrega o contexto via
-`prismanage github check packet #N --role <papel>`.
+`senescal github check packet #N --role <papel>`.
 
 ---
 
@@ -421,7 +421,7 @@ Azure DevOps):
 4. **Auth** (`auth.mjs`): adaptar `requireToken()` à estratégia do provider
    (GitLab usa `GITLAB_TOKEN`; Bitbucket usa app passwords).
 5. **Cycle/Journal** (`cycle.mjs`, `journal.mjs`, `markers.mjs`): são **puros**
-   — não tocam rede. O formato do marker HTML (`<!-- prismanage:journal -->`)
+   — não tocam rede. O formato do marker HTML (`<!-- senescal:journal -->`)
    é agnóstico de provider; a única mudança é o endpoint REST para
    criar/atualizar comentários.
 6. **Packet** (`check/packet.mjs`): `readContext()` precisa de adapter para

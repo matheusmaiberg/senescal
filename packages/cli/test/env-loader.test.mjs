@@ -35,7 +35,7 @@ function writeDotEnv(dir, content) {
 
 const MISSING = '\x00__missing__\x00';
 
-/** Roda fn isolando process.env, PRISMANAGE_ROOT e PRISMANAGE_CLI_ROOT. */
+/** Roda fn isolando process.env, SENESCAL_ROOT e SENESCAL_CLI_ROOT. */
 function withIsolatedEnv(keys, fn) {
   const prev = {};
   for (const k of keys) {
@@ -44,8 +44,8 @@ function withIsolatedEnv(keys, fn) {
       : MISSING;
     delete process.env[k];
   }
-  const prevRoot = process.env.PRISMANAGE_ROOT;
-  const prevCliRoot = process.env.PRISMANAGE_CLI_ROOT;
+  const prevRoot = process.env.SENESCAL_ROOT;
+  const prevCliRoot = process.env.SENESCAL_CLI_ROOT;
   resetLoadedEnvCache();
   try {
     return fn();
@@ -54,10 +54,10 @@ function withIsolatedEnv(keys, fn) {
       if (prev[k] === MISSING) delete process.env[k];
       else process.env[k] = prev[k];
     }
-    if (prevRoot === undefined) delete process.env.PRISMANAGE_ROOT;
-    else process.env.PRISMANAGE_ROOT = prevRoot;
-    if (prevCliRoot === undefined) delete process.env.PRISMANAGE_CLI_ROOT;
-    else process.env.PRISMANAGE_CLI_ROOT = prevCliRoot;
+    if (prevRoot === undefined) delete process.env.SENESCAL_ROOT;
+    else process.env.SENESCAL_ROOT = prevRoot;
+    if (prevCliRoot === undefined) delete process.env.SENESCAL_CLI_ROOT;
+    else process.env.SENESCAL_CLI_ROOT = prevCliRoot;
     resetLoadedEnvCache();
   }
 }
@@ -190,8 +190,8 @@ test('loadEnvHierarchy: shell vence cli-global e projeto', () => {
     writeDotEnv(projectDir, 'ZAI_API_KEY=project-value\n');
 
     withIsolatedEnv(['ZAI_API_KEY'], () => {
-      process.env.PRISMANAGE_CLI_ROOT = globalDir;
-      process.env.PRISMANAGE_ROOT = projectDir;
+      process.env.SENESCAL_CLI_ROOT = globalDir;
+      process.env.SENESCAL_ROOT = projectDir;
       process.env.ZAI_API_KEY = 'shell-value';
 
       const { env, sources } = loadEnvHierarchy(projectDir);
@@ -213,8 +213,8 @@ test('loadEnvHierarchy: cli-global vence projeto', () => {
     writeDotEnv(projectDir, 'ZAI_API_KEY=project-value\n');
 
     withIsolatedEnv(['ZAI_API_KEY'], () => {
-      process.env.PRISMANAGE_CLI_ROOT = globalDir;
-      process.env.PRISMANAGE_ROOT = projectDir;
+      process.env.SENESCAL_CLI_ROOT = globalDir;
+      process.env.SENESCAL_ROOT = projectDir;
 
       const { env, sources } = loadEnvHierarchy(projectDir);
       assert.equal(env.ZAI_API_KEY, 'global-value');
@@ -235,8 +235,8 @@ test('loadEnvHierarchy: projeto é fallback quando não há global', () => {
     writeDotEnv(projectDir, 'ZAI_API_KEY=project-value\n');
 
     withIsolatedEnv(['ZAI_API_KEY'], () => {
-      process.env.PRISMANAGE_CLI_ROOT = globalDir;
-      process.env.PRISMANAGE_ROOT = projectDir;
+      process.env.SENESCAL_CLI_ROOT = globalDir;
+      process.env.SENESCAL_ROOT = projectDir;
 
       const { env, sources } = loadEnvHierarchy(projectDir);
       assert.equal(env.ZAI_API_KEY, 'project-value');
@@ -257,8 +257,8 @@ test('loadEnvHierarchy: camadas preenchem chaves distintas', () => {
     writeDotEnv(projectDir, 'OPENAI_API_KEY=project-openai\n');
 
     withIsolatedEnv(['KIMI_API_KEY', 'OPENAI_API_KEY'], () => {
-      process.env.PRISMANAGE_CLI_ROOT = globalDir;
-      process.env.PRISMANAGE_ROOT = projectDir;
+      process.env.SENESCAL_CLI_ROOT = globalDir;
+      process.env.SENESCAL_ROOT = projectDir;
 
       const { env, sources } = loadEnvHierarchy(projectDir);
       assert.equal(env.KIMI_API_KEY, 'global-kimi');
@@ -279,10 +279,10 @@ test('loadEnvHierarchy: process.env vazio não quebra', () => {
     writeDotEnv(globalDir, '# vazio\n');
     writeDotEnv(projectDir, 'ZAI_API_KEY=project-value\n');
 
-    const keysToIsolate = Object.keys(process.env).filter((k) => !/^PRISMANAGE_/.test(k));
+    const keysToIsolate = Object.keys(process.env).filter((k) => !/^SENESCAL_/.test(k));
     withIsolatedEnv(keysToIsolate, () => {
-      process.env.PRISMANAGE_CLI_ROOT = globalDir;
-      process.env.PRISMANAGE_ROOT = projectDir;
+      process.env.SENESCAL_CLI_ROOT = globalDir;
+      process.env.SENESCAL_ROOT = projectDir;
 
       const { env, sources } = loadEnvHierarchy(projectDir);
       assert.equal(env.ZAI_API_KEY, 'project-value');
@@ -304,8 +304,8 @@ test('getLoadedSources/getLoadedFiles refletem a última carga', () => {
     writeDotEnv(projectDir, 'OPENAI_API_KEY=project-openai\n');
 
     withIsolatedEnv(['ZAI_API_KEY', 'OPENAI_API_KEY'], () => {
-      process.env.PRISMANAGE_CLI_ROOT = globalDir;
-      process.env.PRISMANAGE_ROOT = projectDir;
+      process.env.SENESCAL_CLI_ROOT = globalDir;
+      process.env.SENESCAL_ROOT = projectDir;
 
       loadEnvHierarchy(projectDir);
       assert.equal(getLoadedSources().ZAI_API_KEY, ENV_SOURCES.CLI_GLOBAL);
@@ -321,7 +321,7 @@ test('getLoadedSources/getLoadedFiles refletem a última carga', () => {
 
 test('formatEnvSource traduz códigos para rótulos amigáveis', () => {
   assert.equal(formatEnvSource(ENV_SOURCES.PROCESS), 'shell/env');
-  assert.equal(formatEnvSource(ENV_SOURCES.CLI_GLOBAL), '.env global do prismanage');
+  assert.equal(formatEnvSource(ENV_SOURCES.CLI_GLOBAL), '.env global do senescal');
   assert.equal(formatEnvSource(ENV_SOURCES.PROJECT), '.env do projeto');
   assert.equal(formatEnvSource(null), 'ausente');
   assert.equal(formatEnvSource('desconhecido'), 'ausente');
@@ -330,7 +330,7 @@ test('formatEnvSource traduz códigos para rótulos amigáveis', () => {
 test('describeEnvKey retorna present/source sem expor valor', () => {
   assert.deepEqual(describeEnvKey('ZAI_API_KEY', { ZAI_API_KEY: ENV_SOURCES.CLI_GLOBAL }), {
     present: true,
-    source: '.env global do prismanage',
+    source: '.env global do senescal',
   });
   assert.deepEqual(describeEnvKey('FALTANTE', {}), {
     present: false,

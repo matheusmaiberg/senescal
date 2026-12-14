@@ -11,7 +11,7 @@ export const meta = {
 //
 // Handoff determinístico (#199): quando `issue` (ref: número ou owner/repo#N) é
 // passado, o SUBAGENTE auto-carrega seu recorte de contexto POR PAPEL via
-// `prismanage github check packet <issue> --role <role>` — o body NÃO trafega
+// `senescal github check packet <issue> --role <role>` — o body NÃO trafega
 // pela janela de quem delega. `context` (livre) é preservado como COMPLEMENTO.
 // Sem `issue`, o workflow segue funcionando só com `task`/`context` (compat).
 
@@ -67,7 +67,7 @@ const packetBlock = issueRef
 
 Antes de qualquer coisa, rode para carregar o recorte determinístico do seu papel:
 \`\`\`
-prismanage github check packet ${issueRef} --role ${role}
+senescal github check packet ${issueRef} --role ${role}
 \`\`\`
 Esse recorte (body-playbook + spec + reviews + journal) é o contrato — implemente à risca.
 Fallback se o comando degradar (sem auth/rede, seções marcadas \`[missing]\`): \`gh issue view ${issueRef} --json state,body\`.
@@ -135,7 +135,7 @@ phase('Review')
 log('Bug hunter revisando implementação…')
 
 const reviewPacketBlock = issueRef
-  ? `\n**Contrato (carregue PRIMEIRO):** rode \`prismanage github check packet ${issueRef} --role pr-reviewer\` para o recorte de aceite/contexto do seu papel. Fallback se degradar: \`gh issue view ${issueRef} --json state,body\`.\n`
+  ? `\n**Contrato (carregue PRIMEIRO):** rode \`senescal github check packet ${issueRef} --role pr-reviewer\` para o recorte de aceite/contexto do seu papel. Fallback se degradar: \`gh issue view ${issueRef} --json state,body\`.\n`
   : ''
 
 const review = await agent(

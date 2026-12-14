@@ -1,5 +1,5 @@
 /**
- * lib/args.mjs — Parser deterministico de argv para o prismanage.
+ * lib/args.mjs — Parser deterministico de argv para o senescal.
  *
  * Regras:
  *   - `--` termina o parsing de flags; tudo depois vai para positional.

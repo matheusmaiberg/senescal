@@ -30,10 +30,10 @@ export const REVIEW_SCHEMA = {
       },
     },
     summary: { type: 'string' },
-    // `message` é opcional — o prismanage-task (review com publicação) pede um
+    // `message` é opcional — o senescal-task (review com publicação) pede um
     // recado livre ao orquestrador além do summary estruturado; os demais
     // workflows ignoram. Promovido a canônico (antes só na cópia do
-    // prismanage-task) para não bifurcar o schema de review.
+    // senescal-task) para não bifurcar o schema de review.
     message: { type: 'string' },
   },
 }
@@ -52,10 +52,10 @@ export const EXECUTION_SCHEMA = {
   },
 }
 
-// implement-milestone-issues e prismanage-task (implementor retorna essa estrutura).
+// implement-milestone-issues e senescal-task (implementor retorna essa estrutura).
 // issue_number NÃO está em `required` — o implement-milestone-issues pede como
 // checagem de sanidade contra cross-talk entre issues da série, mas é opcional
-// pro prismanage-task (que já sabe o número).
+// pro senescal-task (que já sabe o número).
 export const IMPL_SCHEMA = {
   type: 'object',
   required: ['ok', 'branch', 'commits', 'files_changed'],
@@ -134,7 +134,7 @@ export const DISCOVERY_SCHEMA = {
 //
 // Dois workflows precisam de variações de um schema canônico (ex.: IMPL com
 // `issue_number` obrigatório no implement-milestone, opcional no
-// prismanage-task). Em vez de duplicar o schema inteiro, compõe-se a variação
+// senescal-task). Em vez de duplicar o schema inteiro, compõe-se a variação
 // sobre o canônico — a fonte única continua sendo o schema base.
 
 /**

@@ -6,7 +6,7 @@
  * regra ativa). O engine permite tudo nesse caso (fail-open global).
  *
  * Resolve overrides: config pode vir de 2 fontes (a canônica é
- * .claude/hooks/config.json; se o projeto tiver .prismanage/hooks-overrides.json
+ * .claude/hooks/config.json; se o projeto tiver .senescal/hooks-overrides.json
  * os valores são mergeados por cima — útil para máquinas/ambientes específicos
  * sem tocar no config commitado).
  */
@@ -60,12 +60,12 @@ export function mergeConfigs(base, override) {
 
 /**
  * Carrega o config canônico (.claude/hooks/config.json) + overrides opcionais
- * (.prismanage/hooks-overrides.json) e mergeia. Fail-open em cada leitura.
+ * (.senescal/hooks-overrides.json) e mergeia. Fail-open em cada leitura.
  * @returns {object}
  */
 export function loadConfig() {
   const canonical = safeReadJson(path.join(HOOKS_DIR, 'config.json'));
-  const overridesPath = path.join(HOOKS_DIR, '..', '..', '.prismanage', 'hooks-overrides.json');
+  const overridesPath = path.join(HOOKS_DIR, '..', '..', '.senescal', 'hooks-overrides.json');
   const overrides = safeReadJson(overridesPath);
   return mergeConfigs(canonical || DEFAULT_CONFIG, overrides);
 }

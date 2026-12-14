@@ -82,7 +82,7 @@ let _projectIdCache = null;
  *   1. Cache de processo (evita I/O repetido na mesma invocação)
  *   2. `githubProject.projectId` do manage.config.json — retorna direto (zero spawn/fetch)
  *   3. Lookup via `gh project list` — necessário apenas quando o config não tem o ID;
- *      nesse caso emite fix_hint orientando a gravar o valor com `prismanage setup check github`.
+ *      nesse caso emite fix_hint orientando a gravar o valor com `senescal setup check github`.
  *
  * @param {string} owner    — login/org dona do projeto (ex.: 'my-org')
  * @param {string} title    — título exato do projeto (ex.: 'My Project')
@@ -112,7 +112,7 @@ export function getProjectId(owner, title, fallback) {
       console.warn(
         `[auth] projectId "${_projectIdCache}" descoberto via gh project list. ` +
           'Grave em manage.config.json (githubProject.projectId) para eliminar este spawn:\n' +
-          '  prismanage setup check github',
+          '  senescal setup check github',
       );
       return _projectIdCache;
     }
@@ -172,7 +172,7 @@ export async function getProjectIdAsync(owner, title, fallback) {
       console.warn(
         `[auth] projectId "${_projectIdCache}" descoberto via gh project list. ` +
           'Grave em manage.config.json (githubProject.projectId) para eliminar este spawn:\n' +
-          '  prismanage setup check github',
+          '  senescal setup check github',
       );
       return _projectIdCache;
     }

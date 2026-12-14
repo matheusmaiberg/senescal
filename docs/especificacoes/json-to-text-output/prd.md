@@ -6,7 +6,7 @@ status: draft        # draft | not-started | in-progress | blocked | shipped | d
 owner: "Matheus Maiberg"     # decisor de produto/negócio
 updated: "2026-07-04" # YYYY-MM-DD (última edição)
 created: "2026-07-04" # YYYY-MM-DD (não muda; idade real da spec p/ Dataview)
-scope: "packages/cli/bin/prismanage.mjs + packages/cli/src/_engine/* + packages/cli/templates/claude/*"
+scope: "packages/cli/bin/senescal.mjs + packages/cli/src/_engine/* + packages/cli/templates/claude/*"
 aliases: ["json-to-text-output-prd"]
 cssclasses: [spec, spec-prd]
 tags: [spec, prd]
@@ -16,7 +16,7 @@ tags: [spec, prd]
 
 ## 1. Problema e contexto
 
-O `prismanage` expõe uma flag global `--json` que serializa um **envelope**
+O `senescal` expõe uma flag global `--json` que serializa um **envelope**
 (`schema_version`, `status`, `results[]`, `duration_ms`, `retry_command`,
 `unexpected`, `open_questions`, …) para todos os comandos de `check/sync/run/make`.
 Esse envelope foi desenhado para dois consumidores ao mesmo tempo: **(a)** a IA
@@ -27,10 +27,10 @@ Servir os dois com o mesmo JSON custa caro para o consumidor mais frequente — 
 IA. O envelope carrega ruído que a IA nunca usa (`schema_version`,
 `duration_ms`, `retry_command`, aspas, chaves, escapes) e força o modelo a
 parsear JSON quando o que ela precisa é **status + mensagem + dica**. O próprio
-projeto já reconheceu isso: `templates/claude/commands/prismanage.md` diz, hoje,
+projeto já reconheceu isso: `templates/claude/commands/senescal.md` diz, hoje,
 "**Economia de contexto — NÃO use `--json`**".
 
-O piloto já validou o caminho: `prismanage list` (ver
+O piloto já validou o caminho: `senescal list` (ver
 `packages/cli/src/_engine/list.mjs`, commit `4625b95`) **perdeu o `--json`** e
 virou texto compacto, agrupado por domínio, sem ANSI quando em pipe, com um modo
 `--names` para roteamento. Este PRD generaliza esse piloto para o CLI inteiro.
@@ -39,11 +39,11 @@ virou texto compacto, agrupado por domínio, sem ANSI quando em pipe, com um mod
 **não** é emitido por cada plugin. Os plugins retornam objetos estruturados
 (`{ ok, message, fix_hint, details }`); quem serializa é o **engine/bin**, em
 apenas 3 pontos de `console.log(JSON.stringify(...))`
-(`bin/prismanage.mjs:209` status, `:258` orquestrador de check, `:320`
+(`bin/senescal.mjs:209` status, `:258` orquestrador de check, `:320`
 dispatch domain-first). Os "~79 arquivos com `--json`" são, na esmagadora
 maioria, **falsos positivos**: `gh ... --json` (GitHub CLI), `wrangler ...
 --json`, leitura de `package.json`, checagem do artefato `api.json`,
-`schemas-jsonld`, etc. — nada disso é o contrato de saída do prismanage. O
+`schemas-jsonld`, etc. — nada disso é o contrato de saída do senescal. O
 rip-out real é **centralizado**, não distribuído em 79 pontos.
 
 ## 2. Objetivos e não-objetivos
@@ -77,7 +77,7 @@ rip-out real é **centralizado**, não distribuído em 79 pontos.
 ## 3. Estado atual (factual, com base no código)
 
 **Onde o `--json` é emitido (o alvo real):**
-- `packages/cli/bin/prismanage.mjs`
+- `packages/cli/bin/senescal.mjs`
   - `:209` — `status` → `console.log(JSON.stringify(result, …))`
   - `:258` — `check <domain>` (orquestrador) → idem
   - `:320` — `<domain> <action> <sub>` (runner) → idem
@@ -102,11 +102,11 @@ Campos que os plugins às vezes anexam por fora do contrato base (`extras`):
 `signals{isMain,dirty}` (agent check session), `pr_number`, `issue_number`,
 `branch`, `next_command`, `result`, `path`.
 
-**Quem consome o JSON hoje (`JSON.parse` sobre a saída do prismanage):**
+**Quem consome o JSON hoje (`JSON.parse` sobre a saída do senescal):**
 - `templates/claude/hooks/pretool-guard.mjs:30-34` — `agent check session --json`
   → lê `results[0].signals.isMain` / `.dirty` / `.fix_hint`.
 - `templates/claude/hooks/session-guard.mjs:23-27` — idem.
-- `templates/claude/workflows/prismanage-task.mjs:117-122` — roda vários
+- `templates/claude/workflows/senescal-task.mjs:117-122` — roda vários
   `github sync …/check … --json` e **lança erro** se a saída não for JSON; lê
   `results[0].ok`, `details` (regex `PR:.*/pull/(\d+)`), `branch`, `issue_number`.
 - `templates/claude/workflows/plan-milestone.mjs:62`,
@@ -116,9 +116,9 @@ Campos que os plugins às vezes anexam por fora do contrato base (`extras`):
   (`:209,234`) para plugins `when:['pre-push']` e `github check reviews`.
 
 **Quem instrui a IA a usar `--json` (prompts):**
-- `templates/claude/skills/prismanage.md:36,194,199` — recomenda `--json` para pipe.
-- `templates/claude/commands/prismanage.md:3-9` — **já** desaconselha (direção certa).
-- `templates/claude/agents/prismanage-orchestrator.md:80,92,113,114,131` — usa
+- `templates/claude/skills/senescal.md:36,194,199` — recomenda `--json` para pipe.
+- `templates/claude/commands/senescal.md:3-9` — **já** desaconselha (direção certa).
+- `templates/claude/agents/senescal-orchestrator.md:80,92,113,114,131` — usa
   `--json` nos comandos do loop.
 
 **O piloto de referência (`list`):** `printList()` em `list.mjs` — ordenação
@@ -170,7 +170,7 @@ fix: <fix_hint>
 - `— <message>` só aparece se houver mensagem. Um `—` (em dash) separa.
 - `[dry-run]` é uma tag literal quando `dry_run:true`.
 - `(<ms>ms)` é o único campo não-determinístico; fica **no fim** da 1ª linha
-  para não atrapalhar o parse do começo. (Suprimível via `PRISMANAGE_NO_TIMING=1`
+  para não atrapalhar o parse do começo. (Suprimível via `SENESCAL_NO_TIMING=1`
   em testes/snapshots.)
 - Linhas de detalhe: prefixo `· ` (U+00B7 + espaço). `details[]` vazio → linha
   em branco preservada (comportamento atual).
@@ -207,7 +207,7 @@ devolvem string; ou escrevem em `stream = process.stdout`):
 - `renderCheck(result, …)` — orquestrador.
 - `renderStatus(result, …)` — meta status.
 
-O `bin/prismanage.mjs` deixa de ter os 3 `JSON.stringify` **e** os 3 ramos
+O `bin/senescal.mjs` deixa de ter os 3 `JSON.stringify` **e** os 3 ramos
 human-readable divergentes: passa a chamar `render*()`. O `printList` do piloto
 é o precedente; `render.mjs` é a generalização. **Um lugar** define o contrato.
 
@@ -233,7 +233,7 @@ para import direto; prompts sem `--json`.
 
 **Não-funcionais**
 - **Token-eficiência:** saída de sucesso típica ≤ 1 linha; erro típico ≤ 5 linhas.
-- **Determinismo:** snapshot-testável (com `PRISMANAGE_NO_TIMING`).
+- **Determinismo:** snapshot-testável (com `SENESCAL_NO_TIMING`).
 - **Compat:** nenhuma quebra de consumidor entre fases (additivo até a Fase 4).
 - **i18n:** rótulos em pt-BR (`AVISO`/`ERRO`) — alinhado ao resto do CLI.
 - **Perf:** render é string-building puro; sem custo mensurável.
@@ -243,7 +243,7 @@ para import direto; prompts sem `--json`.
 - 💬 **D-01** Tokens de status: `OK/AVISO/ERRO` (pt-BR) vs `OK/WARN/ERR` (ASCII
   neutro, ~1 token). Proposta: `OK/AVISO/ERRO`. → [decisions.md](decisions.md)
 - 💬 **D-02** Manter `(<ms>ms)` na saída de agente? (Ruído para IA.) Proposta:
-  manter, mas no fim da linha + `PRISMANAGE_NO_TIMING` para snapshots.
+  manter, mas no fim da linha + `SENESCAL_NO_TIMING` para snapshots.
 - 💬 **D-03** Fase 5 (remoção dura de `--json` do parser) sai em minor ou fica
   para o próximo major? Proposta: no-op em minor; remoção dura no próximo major.
 - 💬 **D-04** Prefixo de detalhe `· ` (U+00B7) vs `- ` (ASCII puro). `·` já é o
@@ -255,7 +255,7 @@ para import direto; prompts sem `--json`.
 |---|---|---|---|
 | **0** | Piloto `list` (feito — `list.mjs`, commit `4625b95`) | — | — |
 | **1** | `_engine/render.mjs` + contrato + logs→stderr + testes de snapshot. `--json` intacto. | Additivo | Baixo |
-| **2** | Domínio `github` (maior + tem consumidor `prismanage-task`) adota o helper; migra `prismanage-task.mjs` e a parte de reviews do `pre-push.cjs` para import direto. | Additivo | Médio |
+| **2** | Domínio `github` (maior + tem consumidor `senescal-task`) adota o helper; migra `senescal-task.mjs` e a parte de reviews do `pre-push.cjs` para import direto. | Additivo | Médio |
 | **2b** | `agent check session` + `pretool-guard.mjs`/`session-guard.mjs` migram para import direto (`signals`). | Additivo | Médio |
 | **3** | Demais domínios (content, build, docs, setup, release, wrangler, functions, tools) via helper; snapshot por domínio. | Additivo | Baixo |
 | **4** | `--json` vira no-op + aviso stderr; remove `--json` dos prompts (skill/commands/agents) e workflows; guia de migração p/ repos consumidores; re-materializar templates. | Comportamental | Médio |
@@ -273,9 +273,9 @@ real de edição é ~20-25 arquivos, **não 79**.
 | IA perde capacidade de parsear status/erro/dica | Contrato rígido e documentado (§4.2) + **testes de parsing** (regex de referência extrai status/message/fix_hint) + snapshots por domínio. |
 | Consumidores programáticos quebram (`JSON.parse`) | Migrar para **import direto** ANTES de tocar no `--json` (Fases 2/2b). `--json` fica additivo até a Fase 4 e no-op (não "flag desconhecida") na 4. |
 | `signals`/extras aninhados somem do texto | Render serializa escalares como `· chave: valor` (`signal.isMain: true`); consumidor tipado usa import direto. |
-| Repos consumidores (ex.: fimdatrilha `.claude/skills/prismanage.md`) ficam desatualizados | Guia de migração + re-materializar via `prismanage setup run claude`; templates são a fonte. |
+| Repos consumidores (ex.: fimdatrilha `.claude/skills/senescal.md`) ficam desatualizados | Guia de migração + re-materializar via `senescal setup run claude`; templates são a fonte. |
 | Log interleaving quebra snapshot | Logs vão para **stderr**; stdout carrega só o contrato. |
-| Timing não-determinístico falha testes | `(<ms>ms)` no fim da linha + `PRISMANAGE_NO_TIMING=1`. |
+| Timing não-determinístico falha testes | `(<ms>ms)` no fim da linha + `SENESCAL_NO_TIMING=1`. |
 | Ordem de migração errada expõe janela de quebra | Consumidor sempre migra na mesma fase (ou antes) do domínio que ele consome. |
 
 ---

@@ -5,16 +5,16 @@ Este arquivo (`config.json`) define as rules habilitadas, prioridades e parâmet
 ## Overrides locais
 
 Para customizar sem tocar neste arquivo (que pode ser sobrescrito no próximo
-`prismanage setup run claude --overwrite`), crie `.prismanage/hooks-overrides.json`
+`senescal setup run claude --overwrite`), crie `.senescal/hooks-overrides.json`
 (não commitado) no seu projeto:
 
 ```json
-// .prismanage/hooks-overrides.json
+// .senescal/hooks-overrides.json
 {
   "rules": {
     "issue-state-check": { "enabled": false },
     "protected-branch": { "branches": ["main", "production"] },
-    "prismanage-lock": { "priority": 150 }
+    "senescal-lock": { "priority": 150 }
   }
 }
 ```

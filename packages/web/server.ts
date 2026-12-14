@@ -63,7 +63,7 @@ async function startServer() {
     return nodes;
   }
 
-  // API endpoints to serve Prismanage documentation
+  // API endpoints to serve Senescal documentation
   app.get("/api/docs/tree", async (req, res) => {
     try {
       const workspaceRoot = path.join(process.cwd(), "..", "..");
@@ -124,7 +124,7 @@ async function startServer() {
     }
 
     try {
-      const fullPrompt = `Você é o Prismanage AI, um assistente especialista em especificações técnicas e regras de negócios para desenvolvimento orientado a agentes.
+      const fullPrompt = `Você é o Senescal AI, um assistente especialista em especificações técnicas e regras de negócios para desenvolvimento orientado a agentes.
 Analise o seguinte documento:
 
 Título: ${docTitle}

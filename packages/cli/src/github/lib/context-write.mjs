@@ -2,7 +2,7 @@
  * github/lib/context-write.mjs — escrita idempotente de comentários de contexto (TG-06/CTX-009)
  *
  * Ancora cada seção de contexto (ex.: "briefing", "handoff") num comentário HTML
- * marcado por `<!-- prismanage:ctx section=<section> -->` (D-02 — 4º namespace de
+ * marcado por `<!-- senescal:ctx section=<section> -->` (D-02 — 4º namespace de
  * marcador, emitido/reconhecido EXCLUSIVAMENTE via markers.mjs — CTX-002). Diferente
  * do diário (journal.mjs), que é por-autor, o comentário de contexto é POR SEÇÃO —
  * sem filtro de autor: qualquer escritor que faça upsert da mesma seção atualiza o
@@ -75,7 +75,7 @@ export function assertValidSection(section) {
 /**
  * Constrói o marcador canônico de uma seção de contexto — via markers.mjs (CTX-002).
  * @param {string} section
- * @returns {string} ex.: '<!-- prismanage:ctx section=briefing -->'
+ * @returns {string} ex.: '<!-- senescal:ctx section=briefing -->'
  */
 export function buildContextMarker(section) {
   assertValidSection(section);

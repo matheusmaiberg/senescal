@@ -1,7 +1,7 @@
 ---
 feature: "sync-fluxo-fixes"
 type: prd
-title: "Eliminar as categorias de falha do fluxo prismanage (TEMAS 1-9 + L1-L7)"
+title: "Eliminar as categorias de falha do fluxo senescal (TEMAS 1-9 + L1-L7)"
 status: in-progress
 owner: "Matheus Maiberg"
 updated: "2026-07-17"
@@ -14,7 +14,7 @@ tags: [spec, prd]
 
 # PRD — Sync Fluxo Fixes
 
-O prismanage promete um pipeline determinístico (issue → branch → implementação → PR → review → merge) sem que o usuário precise lembrar de nada — mas um inventário consolidado (handoff 2026-07-17, TEMAS 1-9 + lacunas L1-L7) mostra categorias inteiras de atrito chegando ao orquestrador: estado zombie de issues fechadas, fechamento de sub-issues por fuzzy-match, hooks com falso positivo diário, deadlock do fluxo canônico de start, e a falta de paridade com `gh` que empurra agentes para comandos crus bloqueados. Esta feature corrige a CAUSA-RAIZ de cada categoria para que nenhum desses casos volte a chegar ao usuário.
+O senescal promete um pipeline determinístico (issue → branch → implementação → PR → review → merge) sem que o usuário precise lembrar de nada — mas um inventário consolidado (handoff 2026-07-17, TEMAS 1-9 + lacunas L1-L7) mostra categorias inteiras de atrito chegando ao orquestrador: estado zombie de issues fechadas, fechamento de sub-issues por fuzzy-match, hooks com falso positivo diário, deadlock do fluxo canônico de start, e a falta de paridade com `gh` que empurra agentes para comandos crus bloqueados. Esta feature corrige a CAUSA-RAIZ de cada categoria para que nenhum desses casos volte a chegar ao usuário.
 
 ## 1. Problema e contexto
 
@@ -64,7 +64,7 @@ o modelo de labels `pipeline:*` (só transição terminal).
 - `check/playbook.mjs:24-64` — valida formato do body, nunca o state.
 - `lib/reconcile.mjs:48-56` — 3º fallback fuzzy `findIssue(prTitle)`;
   `:95-127` — fecha TODAS as sub-issues OPEN da primeira issue.
-- `templates/claude/hooks/` — `pretool-prismanage-lock.mjs:21-39` e
+- `templates/claude/hooks/` — `pretool-senescal-lock.mjs:21-39` e
   `pretool-guard.mjs:28-34` casam regex no comando cru;
   `pretool-package-manager.mjs:40` já é token-based mas o split ignora aspas;
   `posttool-clear-hint.mjs:23` não exclui `--help`/`--dry-run`.

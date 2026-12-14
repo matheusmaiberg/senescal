@@ -3,7 +3,7 @@
  * GitHub (repository environments) e Coolify (resource env vars).
  *
  * Comando:
- *   prismanage setup run sync-secrets [--from env|github] [--target all|wrangler|github|coolify]
+ *   senescal setup run sync-secrets [--from env|github] [--target all|wrangler|github|coolify]
  *                                     [--env <producao|encenacao|desenvolvimento>] [--apply]
  *
  * Modo plano por padrao. Com --apply executa as operacoes.

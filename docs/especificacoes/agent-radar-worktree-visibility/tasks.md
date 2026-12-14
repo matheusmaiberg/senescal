@@ -36,7 +36,7 @@ Ao final: **Wave final — dois checkers em paralelo:** anti-pattern + bugs.
 
 ## Pré-requisitos / correções de spec
 <!-- Nenhum bloqueador externo: mudança 100% local ao pacote CLI, sem rede, sem token. -->
-Nenhum. Validar sempre com o bin LOCAL (`node packages/cli/bin/prismanage.mjs ...`), nunca o
+Nenhum. Validar sempre com o bin LOCAL (`node packages/cli/bin/senescal.mjs ...`), nunca o
 global (memória do repo: o global não vê a worktree).
 
 ## FASE 1 — Fundação (ancoragem + classificação pura)
@@ -58,7 +58,7 @@ global (memória do repo: o global não vê a worktree).
 ### TG-03 — `listSessions(ctx)` (fonte única)  ·  EARS: RAD-001, RAD-006
 **Arquivos:** `src/agent/lib/worktree.mjs`, `test/agent-sessions.test.mjs`
 - [ ] **Test:** repo temp com 1 agente `agent/a` + 1 worktree em `.claude/worktrees/b` (branch `worktree-b`) → 2 entradas com `source`/`id` corretos; nome = branch sem prefixo `worktree-` (fallback basename); claude session detached (branch null) → entra sem lançar e `agentFiles` devolve só não-commitados; colisão de nome `agent/x` vs `worktree-x` → dois `id` distintos
-- [ ] **Impl:** `listSessions(ctx)` = `listAgents(ctx)` estampado `source:'prismanage'`/`id:'agent/<n>'` + worktrees reais sob `claudeWorktreesRoot(ctx)` como `source:'claude-code'`/`id:'claude/<n>'` (`base` = branch de integração, `orphan:false`); guard em `agentFiles` para `branch` nula; `detectOverlaps` chaveia por `id` (exibe `name`)
+- [ ] **Impl:** `listSessions(ctx)` = `listAgents(ctx)` estampado `source:'senescal'`/`id:'agent/<n>'` + worktrees reais sob `claudeWorktreesRoot(ctx)` como `source:'claude-code'`/`id:'claude/<n>'` (`base` = branch de integração, `orphan:false`); guard em `agentFiles` para `branch` nula; `detectOverlaps` chaveia por `id` (exibe `name`)
 - [ ] **Review:** `listAgents` intocado em contrato (RAD-011); nenhuma chamada de rede; claude sessions NUNCA entram no registry
 Depende de: TG-01
 
@@ -80,7 +80,7 @@ Depende de: TG-03
 
 ### TG-06 — `check session`: resumo de sessões  ·  EARS: RAD-009
 **Arquivos:** `src/agent/check/session.mjs`, `test/session.test.mjs`
-- [ ] **Test:** payload contém `sessions: { prismanage, claude }` nos caminhos ok e não-ok; contagens batem com o fixture
+- [ ] **Test:** payload contém `sessions: { senescal, claude }` nos caminhos ok e não-ok; contagens batem com o fixture
 - [ ] **Impl:** somar por `source` a partir de `listSessions()`; campo aditivo no retorno
 - [ ] **Review:** degradação graciosa preservada (não-repo → ok sem `sessions` ou zeros; nunca lança)
 Depende de: TG-03
@@ -101,8 +101,8 @@ Depende de: TG-03
 ## Definition of Done (feature)
 - [ ] Todo requisito `RAD-NNN` do ears.md coberto por teste
 - [ ] `cd packages/cli && node --test` verde · sem regressão
-- [ ] Teste de **integração** ponta-a-ponta: repo temp com worktree prismanage + worktree Claude Code tocando o mesmo arquivo → `check status` acusa a colisão (RAD-004 é o coração da feature)
-- [ ] Validação manual com o bin local: `node packages/cli/bin/prismanage.mjs agent check list --json` de DENTRO de uma worktree `.claude/worktrees/` mostra as duas famílias de sessão
+- [ ] Teste de **integração** ponta-a-ponta: repo temp com worktree senescal + worktree Claude Code tocando o mesmo arquivo → `check status` acusa a colisão (RAD-004 é o coração da feature)
+- [ ] Validação manual com o bin local: `node packages/cli/bin/senescal.mjs agent check list --json` de DENTRO de uma worktree `.claude/worktrees/` mostra as duas famílias de sessão
 - [ ] `status.md` atualizado e `decisions.md` registra as decisões tomadas
 
 ## Rastreabilidade TG → EARS → arquivos

@@ -9,7 +9,7 @@
 // (--path, --target, --version, --skip-tests) — confirmado leitura direta
 // de src/release/run/publish.mjs e src/release/run/pre.mjs.
 
-import { runPrismanage } from '../lib/cli.mjs'
+import { runSenescal } from '../lib/cli.mjs'
 import { firstResult } from '../lib/parsers.mjs'
 
 export const meta = {
@@ -45,7 +45,7 @@ function optionalFlags() {
 phase('Ready')
 
 const readyArgs = ['release', 'check', 'ready', '--path', relPath, '--channel', channel, ...(target ? ['--target', target] : [])]
-const readyResult = await runPrismanage(readyArgs)
+const readyResult = await runSenescal(readyArgs)
 const readyData = firstResult(readyResult)
 
 if (!readyData?.ok) {
@@ -61,7 +61,7 @@ phase('Plan')
 
 const runCmd = channel === 'pre' ? 'pre' : 'publish'
 const planArgs = ['release', 'run', runCmd, '--path', relPath, '--dry-run', ...optionalFlags()]
-const planResult = await runPrismanage(planArgs)
+const planResult = await runSenescal(planArgs)
 const planData = firstResult(planResult)
 
 if (!planData?.ok) {
@@ -92,7 +92,7 @@ const publishArgs = [
   ...optionalFlags(),
   ...(skipTests ? ['--skip-tests'] : []),
 ]
-const publishResult = await runPrismanage(publishArgs)
+const publishResult = await runSenescal(publishArgs)
 const publishData = firstResult(publishResult)
 
 if (!publishData?.ok) {

@@ -8,13 +8,13 @@
  *   - OU a sessão NÃO está detached no topo da branch
  *
  * Os 3 sinais de que 2 sessões vão se atropelar no mesmo HEAD.
- * Redireciona para `prismanage agent sync start <issue>`.
+ * Redireciona para `senescal agent sync start <issue>`.
  *
  * ═══════════════════════════════════════════════════════════════════════════
  * PARA AGENTES — COMO SE PORTAR:
  * ═══════════════════════════════════════════════════════════════════════════
  *
- * ✅ Comandos `prismanage` NÃO são bloqueados por este hook — passam livremente.
+ * ✅ Comandos `senescal` NÃO são bloqueados por este hook — passam livremente.
  *
  * ❌ Este hook bloqueia APENAS git cru de "início de trabalho" no dir principal em master:
  *    - git commit (qualquer commit em master no dir principal)
@@ -22,19 +22,19 @@
  *    - git switch -c / -C / --create (criar branch em master no dir principal)
  *
  * ✅ Exemplos PERMITIDOS (passam por este hook sem bloqueio):
- *    - prismanage github sync push / sync pr / sync done
- *    - prismanage github check context / queue / etc.
- *    - prismanage agent sync start <issue>
- *    - prismanage list
+ *    - senescal github sync push / sync pr / sync done
+ *    - senescal github check context / queue / etc.
+ *    - senescal agent sync start <issue>
+ *    - senescal list
  *    - git status / git log / git diff / git show (read-only)
  *    - git add <arquivo> (stage específico, não é "início de trabalho")
  *    - git checkout -b <branch> em worktree isolada (não é dir principal)
  *    - git commit em worktree isolada (não é dir principal)
  *
  * 💡 Se você recebeu deny deste hook:
- *    - Use worktree isolada: `prismanage agent sync start <issue>`
- *    - Ou detacha o dir principal: `prismanage agent sync detach`
- *    - Comandos prismanage passam livremente — use-os
+ *    - Use worktree isolada: `senescal agent sync start <issue>`
+ *    - Ou detacha o dir principal: `senescal agent sync detach`
+ *    - Comandos senescal passam livremente — use-os
  *
  * ⚠️ Este hook SÓ dispara no dir principal (isMainWorktree) em master/atrás/não-detached.
  *    Em worktree isolada, este hook não dispara.
@@ -101,9 +101,9 @@ export function execute(input, { cwd }) {
   const fixHint = getFixHint(session) || '';
 
   return deny(
-    `prismanage: iniciar trabalho (branch/commit) no working dir PRINCIPAL com ` +
+    `senescal: iniciar trabalho (branch/commit) no working dir PRINCIPAL com ` +
     `${reason}. Comece isolado: ` +
-    `prismanage agent sync start <issue> (worktree própria + registro no radar). ` +
+    `senescal agent sync start <issue> (worktree própria + registro no radar). ` +
     `Numa worktree isolada este gate não dispara. ${fixHint}`
   );
 }

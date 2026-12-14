@@ -9,7 +9,7 @@
  *   3. Refresh (worktree já existe em master mas está atrás)
  *   4. Reposicionamento (worktree em outra branch → volta para master)
  *   5. Flag --dry-run (preview sem efeitos)
- *   6. Marker .prismanage/ide-worktree.json (escrita, leitura, recusa de árvore suja)
+ *   6. Marker .senescal/ide-worktree.json (escrita, leitura, recusa de árvore suja)
  *   7. Flag --ide no `agent sync detach` (detach da worktree IDE)
  *
  * Usa repositórios git TEMPORÁRIOS reais (offline, sem rede).

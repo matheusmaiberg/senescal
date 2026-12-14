@@ -19,7 +19,7 @@
  *
  * Fail-open absoluto: erro/ausência de git → permite. Somente leitura de
  * estado git ('git worktree list --porcelain'); nunca escreve nada.
- * Sem rede, sem spawn do CLI prismanage (rule git-only, hot path).
+ * Sem rede, sem spawn do CLI senescal (rule git-only, hot path).
  *
  * ──────────────────────────────────────────────────────────────────────────
  * PARA AGENTES — COMO SE PORTAR
@@ -27,7 +27,7 @@
  * ✅ PERMITIDOS:
  *   - Write/Edit em path de worktree isolada (o agente é dono da árvore)
  *   - Write/Edit em path fora de qualquer worktree do repo (scratchpad, tmp)
- *   - Write/Edit em '.prismanage/**' do dir principal (estado de orquestração)
+ *   - Write/Edit em '.senescal/**' do dir principal (estado de orquestração)
  *
  * ❌ BLOQUEADOS:
  *   - Write/Edit/MultiEdit/NotebookEdit em path do dir PRINCIPAL, SEMPRE —
@@ -35,9 +35,9 @@
  *     arquivo já existente, não só criação)
  *
  * 💡 SE RECEBEU DENY:
- *   Trabalhe isolado: 'prismanage github sync start <issue>' (ou
- *   'prismanage agent sync start <nome>') cria worktree própria. Artefatos
- *   de orquestração em .prismanage/ continuam permitidos no dir principal.
+ *   Trabalhe isolado: 'senescal github sync start <issue>' (ou
+ *   'senescal agent sync start <nome>') cria worktree própria. Artefatos
+ *   de orquestração em .senescal/ continuam permitidos no dir principal.
  *
  * Ver: .claude/hooks/HOOKS-CHEATSHEET.md
  * ──────────────────────────────────────────────────────────────────────────
@@ -62,7 +62,7 @@ const FILE_TOOL_FIELDS = {
 };
 
 const DEFAULT_BRANCHES = ['master', 'main'];
-const DEFAULT_EXEMPT_PREFIXES = ['.prismanage/'];
+const DEFAULT_EXEMPT_PREFIXES = ['.senescal/'];
 
 /**
  * Extrai o caminho-alvo do tool_input (ou '' se não é ferramenta de escrita).
@@ -86,8 +86,8 @@ function normPath(p) {
 
 /**
  * Caminho relativo isento por prefixo (estado de orquestração)?
- * Comparação por segmento: '.prismanage/' isenta '.prismanage/x' mas
- * NÃO isenta '.prismanageiro/x'.
+ * Comparação por segmento: '.senescal/' isenta '.senescal/x' mas
+ * NÃO isenta '.senescaliro/x'.
  * @param {string} relPath — relativo à raiz da worktree, slashes
  * @param {string[]} [prefixes]
  * @returns {boolean}
@@ -156,9 +156,9 @@ export function execute(input, { rule } = {}) {
       ? `está na branch protegida '${branch}'`
       : `está na branch '${branch}' — isolamento por padrão: o dir PRINCIPAL nunca é lugar de trabalho, mesmo fora de master/main`;
   return deny(
-    `prismanage: o arquivo '${filePath}' fica no working dir PRINCIPAL, que ${motivo} — ` +
+    `senescal: o arquivo '${filePath}' fica no working dir PRINCIPAL, que ${motivo} — ` +
     `criar/editar arquivos aí é bloqueado (master-write-guard). ` +
-    `Trabalhe isolado: 'prismanage github sync start <issue>' (ou 'prismanage agent sync start <nome>') ` +
-    `cria worktree própria. Artefatos de orquestração em .prismanage/ continuam permitidos.`
+    `Trabalhe isolado: 'senescal github sync start <issue>' (ou 'senescal agent sync start <nome>') ` +
+    `cria worktree própria. Artefatos de orquestração em .senescal/ continuam permitidos.`
   );
 }

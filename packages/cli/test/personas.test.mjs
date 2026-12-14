@@ -42,22 +42,22 @@ function tmpDir(prefix) {
 }
 
 function writeCanonical(dir, obj = {}) {
-  const prismanageDir = nodePath.join(dir, '.prismanage');
-  fsSync.mkdirSync(prismanageDir, { recursive: true });
-  fsSync.writeFileSync(nodePath.join(prismanageDir, 'config.json'), JSON.stringify(obj), 'utf8');
+  const senescalDir = nodePath.join(dir, '.senescal');
+  fsSync.mkdirSync(senescalDir, { recursive: true });
+  fsSync.writeFileSync(nodePath.join(senescalDir, 'config.json'), JSON.stringify(obj), 'utf8');
 }
 
 function withIsolatedEnv(root, fn) {
-  const originalRoot = process.env.PRISMANAGE_ROOT;
+  const originalRoot = process.env.SENESCAL_ROOT;
   resetProjectRootCache();
   invalidateManageConfig();
-  if (root !== undefined) process.env.PRISMANAGE_ROOT = root;
-  else delete process.env.PRISMANAGE_ROOT;
+  if (root !== undefined) process.env.SENESCAL_ROOT = root;
+  else delete process.env.SENESCAL_ROOT;
   try {
     return fn();
   } finally {
-    if (originalRoot === undefined) delete process.env.PRISMANAGE_ROOT;
-    else process.env.PRISMANAGE_ROOT = originalRoot;
+    if (originalRoot === undefined) delete process.env.SENESCAL_ROOT;
+    else process.env.SENESCAL_ROOT = originalRoot;
     resetProjectRootCache();
     invalidateManageConfig();
   }
@@ -245,13 +245,13 @@ test('resolvePersonaToken: lança fail-loud quando persona existe mas a env var 
   try {
     writeCanonical(dir, {
       repo: { owner: 'a', name: 'b' },
-      agents: { personas: { 'pr-reviewer': { name: 'Beatriz', githubLogin: 'x', tokenEnv: 'PRISMANAGE_TEST_MISSING_TOKEN_XYZ' } } },
+      agents: { personas: { 'pr-reviewer': { name: 'Beatriz', githubLogin: 'x', tokenEnv: 'SENESCAL_TEST_MISSING_TOKEN_XYZ' } } },
     });
     withIsolatedEnv(dir, () => {
-      withEnvVar('PRISMANAGE_TEST_MISSING_TOKEN_XYZ', undefined, () => {
+      withEnvVar('SENESCAL_TEST_MISSING_TOKEN_XYZ', undefined, () => {
         assert.throws(
           () => resolvePersonaToken('pr-reviewer'),
-          (err) => err instanceof Error && err.message.includes('PRISMANAGE_TEST_MISSING_TOKEN_XYZ'),
+          (err) => err instanceof Error && err.message.includes('SENESCAL_TEST_MISSING_TOKEN_XYZ'),
         );
       });
     });
@@ -265,10 +265,10 @@ test('resolvePersonaToken: retorna o valor da env var quando presente', () => {
   try {
     writeCanonical(dir, {
       repo: { owner: 'a', name: 'b' },
-      agents: { personas: { 'pr-reviewer': { name: 'Beatriz', githubLogin: 'x', tokenEnv: 'PRISMANAGE_TEST_TOKEN_ABC' } } },
+      agents: { personas: { 'pr-reviewer': { name: 'Beatriz', githubLogin: 'x', tokenEnv: 'SENESCAL_TEST_TOKEN_ABC' } } },
     });
     withIsolatedEnv(dir, () => {
-      withEnvVar('PRISMANAGE_TEST_TOKEN_ABC', 'ghp_fake_token_value', () => {
+      withEnvVar('SENESCAL_TEST_TOKEN_ABC', 'ghp_fake_token_value', () => {
         assert.equal(resolvePersonaToken('pr-reviewer'), 'ghp_fake_token_value');
       });
     });
@@ -296,10 +296,10 @@ test('resolveCommentIdentity: com persona+token — signature="Nome (Cargo)", sh
   try {
     writeCanonical(dir, {
       repo: { owner: 'a', name: 'b' },
-      agents: { personas: { 'pr-reviewer': { name: 'Beatriz', title: 'Revisora', githubLogin: 'x', tokenEnv: 'PRISMANAGE_TEST_TOKEN_DEF' } } },
+      agents: { personas: { 'pr-reviewer': { name: 'Beatriz', title: 'Revisora', githubLogin: 'x', tokenEnv: 'SENESCAL_TEST_TOKEN_DEF' } } },
     });
     withIsolatedEnv(dir, () => {
-      withEnvVar('PRISMANAGE_TEST_TOKEN_DEF', 'ghp_outro_fake', () => {
+      withEnvVar('SENESCAL_TEST_TOKEN_DEF', 'ghp_outro_fake', () => {
         const { signature, shOpts } = resolveCommentIdentity('pr-reviewer');
         assert.equal(signature, 'Beatriz (Revisora)');
         assert.deepEqual(shOpts, { env: { GH_TOKEN: 'ghp_outro_fake' } });

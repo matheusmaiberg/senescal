@@ -21,14 +21,14 @@ tags: [spec, prd]
 Três sistemas paralelos tentam resolver multi-provider mas NÃO se conversam:
 
 1. **Sistema A (scripts shell):** `~/.claude/bin/claude-pick`, `claude-use`, `~/.claude/providers/*.sh`
-   - Funciona, mas é standalone (não integrado com prismanage)
+   - Funciona, mas é standalone (não integrado com senescal)
    - Definições de provider duplicadas (`.sh` vs `providers.mjs`)
 
 2. **Sistema B (VS Code profiles):** `packages/cli/src/lib/vscode-profiles.mjs`
    - Gera perfis que chamam `claude-claude`, `claude-kimi`, `claude-qwen` (NÃO EXISTEM)
    - Perfis quebrados → "Model not exist." em outros repos
 
-3. **Sistema C (Prismanage registry):** `packages/cli/src/lib/providers.mjs`, `models.mjs`
+3. **Sistema C (Senescal registry):** `packages/cli/src/lib/providers.mjs`, `models.mjs`
    - Registry JavaScript canônico
    - `setup run providers` escreve `active.json` + `settings.json` env
    - Não gera scripts shell nem corrige VS Code profiles
@@ -43,7 +43,7 @@ Três sistemas paralelos tentam resolver multi-provider mas NÃO se conversam:
 
 - PR #400 merged (hooks modulares) — infraestrutura estável para adicionar router
 - Milestone `providers/f1` (#28) existe mas está 0% completo
-- Erros multi-repo estão bloqueando adoção do prismanage em outros projetos
+- Erros multi-repo estão bloqueando adoção do senescal em outros projetos
 
 ## 2. Objetivos e não-objetivos
 
@@ -84,7 +84,7 @@ Três sistemas paralelos tentam resolver multi-provider mas NÃO se conversam:
 # Sistema B (VS Code profiles)
 packages/cli/src/lib/vscode-profiles.mjs  # Gera perfis quebrados (FUNÇÕES INEXISTENTES)
 
-# Sistema C (Prismanage registry)
+# Sistema C (Senescal registry)
 packages/cli/src/lib/providers.mjs        # Registry canônico (FUNCIONA)
 packages/cli/src/lib/models.mjs           # Resolver de modelos (FUNCIONA)
 packages/cli/src/lib/provider-probe.mjs   # Probe de conectividade (FUNCIONA)
@@ -95,7 +95,7 @@ packages/cli/src/setup/run/providers.mjs  # Gera active.json + settings.json env
 ### Gaps
 
 1. **VS Code profiles chamam funções inexistentes** (`claude-claude`, `claude-kimi`, `claude-qwen`)
-2. **Scripts shell `.sh` não são gerados pelo prismanage** (são mantidos manualmente)
+2. **Scripts shell `.sh` não são gerados pelo senescal** (são mantidos manualmente)
 3. **Config duplicada** (`providers.mjs` vs `~/.claude/providers/*.sh`)
 4. **Sem fallback automático** entre providers
 5. **Sem circuit breaker** para providers indisponíveis
@@ -242,7 +242,7 @@ packages/cli/src/setup/run/providers.mjs  # Gera active.json + settings.json env
 - Persistência
 - **Additivo**
 
-### Fase 5 — Integração Prismanage (1 semana)
+### Fase 5 — Integração Senescal (1 semana)
 
 - `setup run providers` gera config do router
 - Watch de config (hot reload)
@@ -270,7 +270,7 @@ packages/cli/src/setup/run/providers.mjs  # Gera active.json + settings.json env
 | Rate limits muito restritivos | Média | Médio | Fallback chain + caching |
 | Router vira single point of failure | Média | Alto | Circuit breaker + fallback para modo antigo |
 | Performance degradation | Baixa | Médio | Profiling contínuo, streaming nativo |
-| Config drift (config.json vs .sh) | Alta | Médio | Prismanage gera ambos a partir de fonte única |
+| Config drift (config.json vs .sh) | Alta | Médio | Senescal gera ambos a partir de fonte única |
 | Migração lenta (usuários não atualizam) | Alta | Médio | Feature flag + docs claros + backward compat |
 
 ---

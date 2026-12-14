@@ -6,7 +6,7 @@
  * de fail-open do engine.
  *
  * Caso de uso principal: log determinístico de git/gh cru
- * (.prismanage/git-gh-cru.log). Formato: 1 linha por observação,
+ * (.senescal/git-gh-cru.log). Formato: 1 linha por observação,
  * `<ts> | <blocked|allowed> | <comando>` (comando achatado: newlines → espaço).
  */
 
@@ -52,7 +52,7 @@ export function logCruObservation(cmd, blocked) {
   try {
     const mainPath = mainWorktreePath();
     if (!mainPath) return;
-    const filePath = path.join(mainPath, '.prismanage', 'git-gh-cru.log');
+    const filePath = path.join(mainPath, '.senescal', 'git-gh-cru.log');
     const line = formatLogLine({ ts: new Date().toISOString(), blocked, cmd });
     appendLog(filePath, line);
   } catch {

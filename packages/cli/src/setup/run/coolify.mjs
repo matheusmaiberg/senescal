@@ -1,7 +1,7 @@
 /**
  * setup/run/coolify — Valida o acesso e detecta/atualiza recursos no Coolify.
  *
- * Comando: prismanage setup run coolify [--dry-run]
+ * Comando: senescal setup run coolify [--dry-run]
  *
  * Valida o token, lista os recursos e detecta o do PocketBase (reservas).
  * Se o recurso EXISTE: dispara um redeploy (efeito real). --dry-run só reporta.
@@ -51,7 +51,7 @@ export default {
     const steps = [];
 
     if (!base) {
-      return { ok: false, message: 'COOLIFY_BASE_URL não configurado', fix_hint: 'defina COOLIFY_BASE_URL no .env ou infra.coolify.baseUrl no .prismanage/config.json', steps };
+      return { ok: false, message: 'COOLIFY_BASE_URL não configurado', fix_hint: 'defina COOLIFY_BASE_URL no .env ou infra.coolify.baseUrl no .senescal/config.json', steps };
     }
 
     if (!token) {

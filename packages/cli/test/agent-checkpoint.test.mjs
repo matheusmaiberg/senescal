@@ -180,7 +180,7 @@ test('writeCheckpoint: devolve caminho absoluto igual a checkpointPath', () => {
   }
 });
 
-test('writeCheckpoint: cria o diretório .prismanage/agent-comms/ se faltar', () => {
+test('writeCheckpoint: cria o diretório .senescal/agent-comms/ se faltar', () => {
   const root = repoOnMaster('ckpt-mkdir-');
   try {
     const ctx = makeCtx({ root });

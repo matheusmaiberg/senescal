@@ -27,7 +27,7 @@ export function packetBlock(issueRef, role, { repo } = {}) {
 
 Antes de qualquer coisa, rode para carregar o recorte determinístico do seu papel:
 \`\`\`
-prismanage github check packet ${issueRef} --role ${role}
+senescal github check packet ${issueRef} --role ${role}
 \`\`\`
 Esse recorte (body-playbook + spec + reviews + journal) é o contrato — implemente à risca.
 Fallback se o comando degradar (sem auth/rede, seções marcadas \`[missing]\`): \`${fallback}\`.

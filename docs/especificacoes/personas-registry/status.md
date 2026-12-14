@@ -30,7 +30,7 @@ registrada. Continua a numeração EARS de f1 (AP-001..008).
 
 - [x] Verificação in-locu da análise (ROSTER/ACTORS/ROLE_VIEWS/personas.mjs/journal.mjs/
       state.mjs/setup-run-claude.mjs/agent-check-roster.mjs) — análise confirmada 100%
-- [x] Scaffold `prismanage docs make spec personas-registry --prefix AP` (7 arquivos)
+- [x] Scaffold `senescal docs make spec personas-registry --prefix AP` (7 arquivos)
 - [x] Preenchimento completo do núcleo (prd/ears/tasks/tests/decisions/context/status)
 - [x] `docs check conventions` verde
 
@@ -68,7 +68,7 @@ registrada. Continua a numeração EARS de f1 (AP-001..008).
 
 1. Decisão humana: esta spec vira **feature própria** (D-05) ou fase formal de
    agent-pipeline? Recomendação: feature própria.
-2. `prismanage github make milestone-from-spec personas-registry --fase 1 --dry-run` para
+2. `senescal github make milestone-from-spec personas-registry --fase 1 --dry-run` para
    gerar o milestone a partir desta spec (parsing puro), ou criar sub-issues direto a
    partir dos TG-01..TG-08 de [tasks.md](tasks.md).
 3. Seguir `tasks.md` na ordem (TG-01 não tem dependência); primeiro commit lógico:
@@ -77,6 +77,6 @@ registrada. Continua a numeração EARS de f1 (AP-001..008).
 ## Verificação
 
 Baseline pré-implementação: `cd packages/cli && node --test` verde (suíte atual);
-`node packages/cli/bin/prismanage.mjs docs check conventions` verde para esta spec.
+`node packages/cli/bin/senescal.mjs docs check conventions` verde para esta spec.
 Snapshot de `agent check roster --json` (baseline p/ backward-compat em TG-07) ainda não
 colhido — fazer antes do TG-01.

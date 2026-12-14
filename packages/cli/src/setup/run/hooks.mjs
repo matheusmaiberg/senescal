@@ -1,10 +1,10 @@
 /**
  * setup/run/hooks — Wira (ativa) os git hooks do projeto.
  *
- * Comando: prismanage setup run hooks [--dry-run]
+ * Comando: senescal setup run hooks [--dry-run]
  *
  * Aponta o `core.hooksPath` local deste repo para o diretório `hooks/` do
- * próprio pacote prismanage instalado (caminho absoluto, derivado de
+ * próprio pacote senescal instalado (caminho absoluto, derivado de
  * import.meta.url). Isso garante que o git encontre os hooks independentemente
  * do diretório de trabalho ou de como o pacote foi instalado.
  *
@@ -55,7 +55,7 @@ export default {
       return {
         ok: false,
         message: `Diretório de hooks não encontrado: ${HOOKS_PATH}`,
-        fix_hint: 'Reinstale o pacote prismanage (pnpm install) ou reporte como bug.',
+        fix_hint: 'Reinstale o pacote senescal (pnpm install) ou reporte como bug.',
         details: [`path testado: ${HOOKS_PATH}`],
         steps: [],
         open_questions: [],

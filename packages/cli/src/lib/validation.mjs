@@ -1,4 +1,4 @@
-// Utilitários de validação reutilizáveis para campos de entrada do prismanage.
+// Utilitários de validação reutilizáveis para campos de entrada do senescal.
 
 const BLANK_STRINGS = new Set([
   '',

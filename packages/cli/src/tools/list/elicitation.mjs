@@ -3,9 +3,9 @@
  *
  * Lista métodos de elicitação disponíveis no catálogo.
  *
- * Comando: prismanage tools list elicitation
- *          prismanage tools list elicitation --category <cat>
- *          prismanage tools list elicitation --context <ctx>
+ * Comando: senescal tools list elicitation
+ *          senescal tools list elicitation --category <cat>
+ *          senescal tools list elicitation --context <ctx>
  *
  * severity: 'info'
  * when: ['manual']

@@ -119,10 +119,10 @@ interface E2ETestTemplate {
 ```yaml
 outputs:
   primary:
-    - .prismanage/projeto/especificacoes/{feature}/tests.md
-    - .prismanage/projeto/especificacoes/{feature}/tests/ (código)
-    - .prismanage/projeto/test-standards.yaml
-    - .prismanage/projeto/environment.json
+    - .senescal/projeto/especificacoes/{feature}/tests.md
+    - .senescal/projeto/especificacoes/{feature}/tests/ (código)
+    - .senescal/projeto/test-standards.yaml
+    - .senescal/projeto/environment.json
 
 structure: tests/
   ├── unit/{domain}.test.ts
@@ -180,13 +180,13 @@ thresholds:
 
 - **Trigger 1**: decisor aprova tasks técnicas
   - Exemplo: "Quando decisor valida tasks.md e aprova para setup de testes"
-  - Detecção: Arquivo `.prismanage/projeto/especificacoes/{feature}/tasks.md` existe E não existe `.prismanage/projeto/especificacoes/{feature}/tests.md`
+  - Detecção: Arquivo `.senescal/projeto/especificacoes/{feature}/tasks.md` existe E não existe `.senescal/projeto/especificacoes/{feature}/tests.md`
 - **Trigger 2**: Usuário solicita TDD setup explicitamente
   - Exemplo: "Quando usuário diz 'setup TDD para {feature}' ou 'create test structure'"
   - Detecção: Comando contém palavras-chave "TDD", "test setup", "test structure"
 - **Trigger 3**: ANTES da implementação começar (timing crítico)
   - Exemplo: "Quando implementador ainda não foi invocado"
-  - Detecção: Arquivos de implementação em `.prismanage/projeto/especificacoes/{feature}/` não existem OU são vazios
+  - Detecção: Arquivos de implementação em `.senescal/projeto/especificacoes/{feature}/` não existem OU são vazios
 
 **User Requests** (usuário solicita explicitamente):
 
@@ -200,7 +200,7 @@ thresholds:
 
 - `tasks.md` existe E foi aprovado por decisor
 - `tests.md` NÃO existe
-- Nenhum arquivo `*.test.ts` existe em `.prismanage/projeto/especificacoes/{feature}/tests/`
+- Nenhum arquivo `*.test.ts` existe em `.senescal/projeto/especificacoes/{feature}/tests/`
 - implementador ainda NÃO foi invocado
 
 ---
@@ -326,8 +326,8 @@ Antes de invocar este agente, verificar:
 
 **Resultado esperado**:
 
-- `.prismanage/projeto/especificacoes/authentication/tests.md` criado
-- `.prismanage/projeto/especificacoes/authentication/tests/` com estrutura Test Trophy
+- `.senescal/projeto/especificacoes/authentication/tests.md` criado
+- `.senescal/projeto/especificacoes/authentication/tests/` com estrutura Test Trophy
 - Mocks, fixtures, test data builders configurados
 - test-standards.yaml atualizado
 
@@ -393,10 +393,10 @@ Antes de invocar este agente, verificar:
 
 ## 📚 Referências
 
-- **Spec Base**: `.prismanage/projeto/especificacoes/meta-agent-improvement/requirements.md` → FR14
-- **Design Doc**: `.prismanage/projeto/especificacoes/meta-agent-improvement/design.md` → Section 17 (Activation Context)
+- **Spec Base**: `.senescal/projeto/especificacoes/meta-agent-improvement/requirements.md` → FR14
+- **Design Doc**: `.senescal/projeto/especificacoes/meta-agent-improvement/design.md` → Section 17 (Activation Context)
 - **Related ADRs**: Test Trophy Architecture, TDD Workflow
-- **Overlap Guide**: `.prismanage/docs/agent-overlap-guide.md`
+- **Overlap Guide**: `.senescal/docs/agent-overlap-guide.md`
 
 ---
 

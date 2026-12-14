@@ -1,4 +1,4 @@
-# AGENTS.md — prismanage.ai · manual operacional para agentes
+# AGENTS.md — senescal · manual operacional para agentes
 
 > Leia UMA vez por sessão; depois opere só com os comandos daqui.
 > **Regra nº 0: o CLI decide, o agente executa.** Todo comando emite `→ próximo:` — siga-o em vez de redescobrir o pipeline.
@@ -13,50 +13,50 @@
 
 ## Início de sessão (sempre, nesta ordem — 3 comandos e nada mais)
 ```bash
-prismanage setup check tokens
-prismanage github check context
-prismanage github check queue
+senescal setup check tokens
+senescal github check context
+senescal github check queue
 ```
 
 ## Regras de ouro (nunca → use)
 | Nunca | Use |
 |---|---|
-| `git push` | `prismanage github sync push` |
-| criar PR na mão | `prismanage github sync pr` (issue) · `sync spec-pr` (spec sem issue) |
-| listar PR/review na mão | `prismanage github check reviews` |
-| criar issue na mão | `prismanage github make issue --body-file <tmp> [--milestone N] [--depends-on "#N"]` |
+| `git push` | `senescal github sync push` |
+| criar PR na mão | `senescal github sync pr` (issue) · `sync spec-pr` (spec sem issue) |
+| listar PR/review na mão | `senescal github check reviews` |
+| criar issue na mão | `senescal github make issue --body-file <tmp> [--milestone N] [--depends-on "#N"]` |
 | `git add -A` / `git add .` | `git add <arquivo1> <arquivo2>` (por arquivo, sempre) |
 | `--no-verify` | investigar o hook que falhou |
 | merge squash | merge normal (o `sync done` já faz certo) |
 | `--json` | saída plana (já é feita p/ IA; `--json` só em pipe de script) |
 | trabalhar no dir principal | worktree isolada (`agent sync start`) |
-| `rm -rf` em worktree | `prismanage agent sync remove <nome>` (node_modules é junction — rm -rf apaga o real) |
-| criar branch/worktree de issue na mão | `prismanage github sync start N` — worktree-first: no dir principal ele já provisiona a worktree isolada sozinho e não deadlocka mais (D-06/TG-09, #164 SHIPPED). `--here` força o modo in-place antigo |
-| editar `.claude/` direto (é **gerado + gitignored** — edição some no próximo sync / `git clean`) | editar o TEMPLATE em `packages/cli/templates/claude/` → `prismanage setup run claude --overwrite` (o sync é que materializa a pasta) |
+| `rm -rf` em worktree | `senescal agent sync remove <nome>` (node_modules é junction — rm -rf apaga o real) |
+| criar branch/worktree de issue na mão | `senescal github sync start N` — worktree-first: no dir principal ele já provisiona a worktree isolada sozinho e não deadlocka mais (D-06/TG-09, #164 SHIPPED). `--here` força o modo in-place antigo |
+| editar `.claude/` direto (é **gerado + gitignored** — edição some no próximo sync / `git clean`) | editar o TEMPLATE em `packages/cli/templates/claude/` → `senescal setup run claude --overwrite` (o sync é que materializa a pasta) |
 
 ## Arquitetura: onde olhar (mapa de camadas — pare de rastrear imports no escuro)
 | Camada | Path | O que faz |
 |---|---|---|
-| Runner/dispatch/help | `packages/cli/bin/prismanage.mjs` | resolve `<domain> <action> <sub>`, help, flags globais |
+| Runner/dispatch/help | `packages/cli/bin/senescal.mjs` | resolve `<domain> <action> <sub>`, help, flags globais |
 | Plugins | `packages/cli/src/<domain>/<action>/<sub>.mjs` | um arquivo por subcommand (github, agent, docs, wrangler, setup) |
 | Facade GitHub | `packages/cli/src/github/lib/github.mjs` | wrappers de 1-arg (resolvem owner/repo) que re-exportam a fonte |
 | Fonte GitHub | `packages/cli/src/github/lib/queries.mjs` · `mutations.mjs` | GraphQL/REST multi-arg — a implementação real |
 | Kit transversal | `packages/cli/src/lib/` | sh/transport, cache, context packet, render, personas |
-| Templates Claude | `packages/cli/templates/claude/` | hooks/agents/settings — **fix de hook = editar o TEMPLATE** + `prismanage setup run claude --overwrite` |
+| Templates Claude | `packages/cli/templates/claude/` | hooks/agents/settings — **fix de hook = editar o TEMPLATE** + `senescal setup run claude --overwrite` |
 
 **Regra wrapper→fonte:** toda leitura/escrita GitHub tem facade 1-arg em `lib/github.mjs` delegando à fonte multi-arg em `queries.mjs`/`mutations.mjs`. **Edite a FONTE — os wrappers propagam aos callers.** Os playbooks citam `arquivo:linha`; leia só o trecho citado, não o arquivo inteiro.
 
 ## Ciclo por issue
 `queue → playbook → worktree → implementar → gates → commit → push → pr → review → done → análise (fim-de-issue)`
-1. `prismanage github check queue` — pegue SÓ a issue do `→ próximo:`.
-2. `prismanage github check packet N --role <seu-papel>` — carrega o recorte de contexto POR PAPEL (a view do implementor já inclui body-playbook + spec + reviews + journal), montado FORA da janela de quem delega. O body-playbook continua sendo O contrato — tudo que você precisa está nele —, mas quem o ENTREGA é o `check packet` (papéis: `spec-planner|implementor|pr-reviewer|orquestrador|humano`). **Fallback** (degradado/sem auth/rede — o comando marca as seções faltantes com `[missing]`): `gh issue view N --repo matheusmaiberg/prismanage.ai --json state,body` (leitura crua do body). (O CLI recusa issue CLOSED em `check playbook`/`sync start` desde o fix #161.)
-3. `prismanage agent sync start issue-N --task "..."` → `cd worktrees/issue-N` → `git checkout -b <tipo>/issue-N`.
-4. `prismanage github sync state N implementing --note "..." --actor implementor`
-5. Implemente SÓ o que o playbook manda. Ambiguidade → `prismanage github sync journal N --stage implementing --text "<dúvida>" --actor implementor` e **PARE** (re-especificar é papel do planejador).
-6. `prismanage github check gates N` — tudo verde ANTES do commit.
+1. `senescal github check queue` — pegue SÓ a issue do `→ próximo:`.
+2. `senescal github check packet N --role <seu-papel>` — carrega o recorte de contexto POR PAPEL (a view do implementor já inclui body-playbook + spec + reviews + journal), montado FORA da janela de quem delega. O body-playbook continua sendo O contrato — tudo que você precisa está nele —, mas quem o ENTREGA é o `check packet` (papéis: `spec-planner|implementor|pr-reviewer|orquestrador|humano`). **Fallback** (degradado/sem auth/rede — o comando marca as seções faltantes com `[missing]`): `gh issue view N --repo matheusmaiberg/senescal --json state,body` (leitura crua do body). (O CLI recusa issue CLOSED em `check playbook`/`sync start` desde o fix #161.)
+3. `senescal agent sync start issue-N --task "..."` → `cd worktrees/issue-N` → `git checkout -b <tipo>/issue-N`.
+4. `senescal github sync state N implementing --note "..." --actor implementor`
+5. Implemente SÓ o que o playbook manda. Ambiguidade → `senescal github sync journal N --stage implementing --text "<dúvida>" --actor implementor` e **PARE** (re-especificar é papel do planejador).
+6. `senescal github check gates N` — tudo verde ANTES do commit.
 7. Commit Conventional (`fix(escopo): ...`, stage por arquivo) → **com cwd = worktree** (a detecção de branch é pelo cwd): `sync push` → `sync pr` → `sync state N review --note "desvios: <lista|nenhum>" --actor implementor`. Board-status e label `pipeline:*` são fontes DISTINTAS: `sync pr` move o board, mas quem sela o estado canônico é o `sync state` — rode ambos.
 8. **Merge/done: nunca você.** Exige revisor + confirmação humana.
-9. **Análise de falhas (fim-de-issue, ANTES de limpar o contexto):** revise a sessão — todo `git`/`gh` cru que você teve de rodar por falta de equivalente prismanage é um buraco na application layer. Registre cada hole novo com `prismanage tools make flaw --sev <P0|P1|P2> --slug <slug> --titulo "..." --onde "arquivo:linha" --sintoma "..." --fix "..." --casa app-layer/f1` (dedup por slug em `.prismanage/falhas.md`). Nada novo → siga. Métrica: **zero git/gh cru**.
+9. **Análise de falhas (fim-de-issue, ANTES de limpar o contexto):** revise a sessão — todo `git`/`gh` cru que você teve de rodar por falta de equivalente senescal é um buraco na application layer. Registre cada hole novo com `senescal tools make flaw --sev <P0|P1|P2> --slug <slug> --titulo "..." --onde "arquivo:linha" --sintoma "..." --fix "..." --casa app-layer/f1` (dedup por slug em `.senescal/falhas.md`). Nada novo → siga. Métrica: **zero git/gh cru**.
 
 ## Papéis (assine tudo com `--actor`)
 | Papel | Faz | Nunca faz |
@@ -68,8 +68,8 @@ prismanage github check queue
 
 ## Notas operacionais
 > Milestone #18 (sync-fluxo-fixes/f1) mergeado — as armadilhas #161/#162/#163/#164 foram resolvidas e removidas. O fuzzy-close do `done` (#162) foi eliminado: o reconcile agora fecha só as issues explicitamente referenciadas no PR (D-07 em `docs/especificacoes/sync-fluxo-fixes/decisions.md`).
-- **Bin local vs global:** para testar plugin ALTERADO: `node packages/cli/bin/prismanage.mjs ...`; o global serve para operações GitHub.
-- **`--help` fraco:** por plugin mostra description + `usage` + flags globais, sem enumerar as flags específicas — na dúvida, `prismanage list <domain>` e os exemplos deste arquivo; não invente flags.
+- **Bin local vs global:** para testar plugin ALTERADO: `node packages/cli/bin/senescal.mjs ...`; o global serve para operações GitHub.
+- **`--help` fraco:** por plugin mostra description + `usage` + flags globais, sem enumerar as flags específicas — na dúvida, `senescal list <domain>` e os exemplos deste arquivo; não invente flags.
 
 ## Economia de tokens
 - Handoff por **ponteiro**, nunca colando conteúdo ("leia o comentário review c1 da issue #N").
@@ -89,4 +89,4 @@ prismanage github check queue
   - **desperdício** — tokens/tempo que um artefato melhor teria evitado
 - **Voto de replanejamento:** acione quando o playbook não cobre a realidade encontrada OU quando um trade-off novo entraria no sistema sem decisão registrada. Máx. **2 ciclos** por issue; no 3º impasse, escala ao humano.
 - **Loop:** executa → falha? classifica + reporta → planejador vota (`mantém` | `replaneja`) → executor retoma. Falha nova do CLI/fluxo NÃO se conserta inline: registre no journal da issue (`--actor implementor`) e reporte.
-- **Inventário canônico de falhas:** `docs/especificacoes/sync-fluxo-fixes/inventario.md` (versionado no repo). Holes de **application layer** (git/gh cru sem equivalente prismanage) vão para `.prismanage/falhas.md` via `prismanage tools make flaw` (métrica app-layer/f1: zero git/gh cru).
+- **Inventário canônico de falhas:** `docs/especificacoes/sync-fluxo-fixes/inventario.md` (versionado no repo). Holes de **application layer** (git/gh cru sem equivalente senescal) vão para `.senescal/falhas.md` via `senescal tools make flaw` (métrica app-layer/f1: zero git/gh cru).

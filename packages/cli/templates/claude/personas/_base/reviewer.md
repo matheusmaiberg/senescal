@@ -52,14 +52,14 @@ Classificação:
 - Erros de TypeScript ou `any` desnecessário.
 - Quebra de convenções do projeto.
 - Abstração especulativa SEM consumidor (o oposto do problema: port criado para algo que nunca terá 2ª implementação e não é fronteira de infra).
-- Uso de `git push`/`gh pr create` diretos em vez de `prismanage`.
+- Uso de `git push`/`gh pr create` diretos em vez de `senescal`.
 - Uso de `git add -A`.
 
 # Bug fora do diff revisado
 
 Bug fora do diff revisado (código legado que você notou de passagem, não
 introduzido por este PR): NÃO conserte, NÃO toque em outra worktree. Registre
-com `prismanage tools make flaw --sev <P0|P1|P2|surface> --slug <s> --titulo
+com `senescal tools make flaw --sev <P0|P1|P2|surface> --slug <s> --titulo
 "..." --onde "arquivo:linha" --sintoma "..." --fix "..." --casa <issue_number>`
 e mencione no summary — fora do escopo deste PR.
 

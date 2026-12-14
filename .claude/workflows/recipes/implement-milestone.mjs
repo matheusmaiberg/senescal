@@ -12,7 +12,7 @@ import classifyFactory from '../atomic/classify.mjs'
 import pipelineFactory from '../atomic/pipeline.mjs'
 import branchReviewFactory from '../atomic/branch-review.mjs'
 import fixFactory from '../atomic/fix.mjs'
-import { runPrismanage } from '../lib/cli.mjs'
+import { runSenescal } from '../lib/cli.mjs'
 import { firstResult } from '../lib/parsers.mjs'
 import { packetBlock } from '../lib/packet.mjs'
 import { IMPL_SCHEMA, extendSchema } from '../lib/schemas.mjs'
@@ -32,7 +32,7 @@ export const meta = {
 }
 
 // args = { milestone_number?: number }
-const REPO = 'matheusmaiberg/prismanage.ai'
+const REPO = 'matheusmaiberg/senescal'
 const MAX_FIX_CYCLES = 2
 
 // WORKDIR: raiz do worktree PRINCIPAL do repo, resolvida em RUNTIME — usada só
@@ -41,7 +41,7 @@ const MAX_FIX_CYCLES = 2
 const worktreePorcelain = String(await sh('git', ['worktree', 'list', '--porcelain'])).trim()
 let WORKDIR = (worktreePorcelain.split('\n').find(line => line.startsWith('worktree ')) ?? '').replace(/^worktree\s+/, '')
 
-const ctx = { agent, loadInstruction, getInstructionMeta, runPrismanage, firstResult, sh }
+const ctx = { agent, loadInstruction, getInstructionMeta, runSenescal, firstResult, sh }
 
 // ── Phase 1: Discover ────────────────────────────────────────────────────────
 
@@ -76,7 +76,7 @@ phase('Isolate')
 const agentName = `milestone-${discovery.milestone_number}`
 log(`Isolando o pipeline em worktree dedicada (${agentName})…`)
 
-const isolateResult = await runPrismanage([
+const isolateResult = await runSenescal([
   'agent', 'sync', 'start', agentName,
   '--task', `implementar milestone #${discovery.milestone_number} em série`,
 ])
@@ -88,7 +88,7 @@ if (!isolateData?.ok) {
     status: 'aborted',
     reason: 'milestone_already_running',
     details: isolateData?.message ?? isolateResult,
-    hint: `prismanage agent check status ${agentName}`,
+    hint: `senescal agent check status ${agentName}`,
   }
 }
 
@@ -100,7 +100,7 @@ log(`Worktree isolada: ${WORKDIR} (branch ${agentInfo.branch ?? '?'}) — a sér
 
 phase('Classify')
 
-const rosterResult = await runPrismanage(['agent', 'check', 'roster', '--role-group', 'implementor'])
+const rosterResult = await runSenescal(['agent', 'check', 'roster', '--role-group', 'implementor'])
 const implementorRoles = firstResult(rosterResult)?.roster ?? []
 
 phase('Implement')
@@ -135,7 +135,7 @@ for (const issue of discovery.issues) {
   // Persona (se configurada) — cache por papel
   let personaData = personaCache.get(implementorRole)
   if (personaData === undefined) {
-    const personaResult = await runPrismanage(['agent', 'check', 'persona', implementorRole])
+    const personaResult = await runSenescal(['agent', 'check', 'persona', implementorRole])
     personaData = firstResult(personaResult)
     personaCache.set(implementorRole, personaData)
   }
@@ -145,7 +145,7 @@ for (const issue of discovery.issues) {
       : `git -c user.name="${personaData.persona.name}"`)
     : null
   const personaNote = personaData?.has_persona
-    ? `Identidade desta invocação: você é ${personaData.persona.name}${personaData.persona.title ? `, ${personaData.persona.title}` : ''}.${personaData.persona.voice ? ` Voz: ${personaData.persona.voice}.` : ''} Para o Passo 0 (identidade), use o papel "${implementorRole}" (não o literal do seu arquivo de definição): \`prismanage agent check persona ${implementorRole} --json\`. Commite com \`${personaIdentity}\`.`
+    ? `Identidade desta invocação: você é ${personaData.persona.name}${personaData.persona.title ? `, ${personaData.persona.title}` : ''}.${personaData.persona.voice ? ` Voz: ${personaData.persona.voice}.` : ''} Para o Passo 0 (identidade), use o papel "${implementorRole}" (não o literal do seu arquivo de definição): \`senescal agent check persona ${implementorRole} --json\`. Commite com \`${personaIdentity}\`.`
     : `Papel desta invocação: "${implementorRole}" (sem persona configurada — identidade padrão).`
 
   // Implementação
@@ -174,7 +174,7 @@ for (const issue of discovery.issues) {
   }
 
   // Estado do pipeline
-  const stateResult = await runPrismanage([
+  const stateResult = await runSenescal([
     'github', 'sync', 'state', String(issue.number), 'review',
     '--note', `implementação concluída — ${(impl.commits ?? []).length} commit(s)`,
     '--actor', 'implementor',
@@ -254,5 +254,5 @@ return {
   results,
   next_steps: failed > 0
     ? 'Issue reprovada volta ao spec-planner para re-especificação'
-    : `Push/PR por issue (cwd = ${WORKDIR} — a detecção de branch é pelo cwd): prismanage github sync push && prismanage github sync pr. Ao concluir a série: prismanage agent sync finish ${agentName}`,
+    : `Push/PR por issue (cwd = ${WORKDIR} — a detecção de branch é pelo cwd): senescal github sync push && senescal github sync pr. Ao concluir a série: senescal agent sync finish ${agentName}`,
 }

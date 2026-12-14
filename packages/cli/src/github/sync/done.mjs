@@ -1,7 +1,7 @@
 /**
  * github/sync/done.mjs — Merge do PR e finalização da task
  *
- * Comando: prismanage github sync done <#PR | #issue | substring>
+ * Comando: senescal github sync done <#PR | #issue | substring>
  *
  * Fluxo:
  *   1. Resolve o PR alvo: número de PR direto, número de ISSUE (resolve issue→PR
@@ -100,7 +100,7 @@ export function validatePR(pr, status, opts = {}) {
         return {
           ok: false,
           message: `PR #${pr.number}: CI indisponível (infra/billing) — checks presos: ${cls.offenders.join(', ')}`,
-          fix_hint: `CI indisponível: rode prismanage github sync done ${pr.number} --admin (override manual)`,
+          fix_hint: `CI indisponível: rode senescal github sync done ${pr.number} --admin (override manual)`,
         };
       }
       return { ok: true, action: action.action, admin: true };
@@ -111,7 +111,7 @@ export function validatePR(pr, status, opts = {}) {
         return {
           ok: false,
           message: `PR #${pr.number}: nenhum check reportado (rollup vazio) — "sem check" não é "aprovado"`,
-          fix_hint: `Sem sinal de CI: rode prismanage github sync done ${pr.number} --admin (merge sob sua responsabilidade)`,
+          fix_hint: `Sem sinal de CI: rode senescal github sync done ${pr.number} --admin (merge sob sua responsabilidade)`,
         };
       }
       return { ok: true, action: action.action, admin: true };
@@ -585,7 +585,7 @@ export default {
         return {
           ok: false,
           message: `#${n} é uma issue vinculada a ${resolution.candidates.length} PRs (${list}) — ambíguo`,
-          fix_hint: `Rode com o número do PR: prismanage github sync done ${resolution.candidates[0].number}`,
+          fix_hint: `Rode com o número do PR: senescal github sync done ${resolution.candidates[0].number}`,
         };
       } else {
         // not-found: N não é PR e nenhum PR vinculado à issue #N foi encontrado.
@@ -632,7 +632,7 @@ export default {
       return {
         ok: false,
         message: titleQuery ? `PR não encontrado (open nem merged): ${searchHint}` : 'Nenhum PR para a branch atual',
-        fix_hint: 'Uso: prismanage github sync done <#PR | #issue | substring>  — resolve issue→PR pelo vínculo (Closes #N / branch issue-N); aceita PR já merged',
+        fix_hint: 'Uso: senescal github sync done <#PR | #issue | substring>  — resolve issue→PR pelo vínculo (Closes #N / branch issue-N); aceita PR já merged',
       };
     }
 
@@ -717,7 +717,7 @@ export default {
 
       // PRs-filho abertos que usam esta branch como base (stacked). Deletar o
       // remoto com filhos vivos os órfã/fecha — nesse caso preservamos e mandamos
-      // retargetar antes (prismanage github sync retarget).
+      // retargetar antes (senescal github sync retarget).
       let openChildPRs = [];
       if (headBranchCheckedOut) {
         try {
@@ -759,8 +759,8 @@ export default {
       branchNote = plan.useGhDeleteFlag
         ? 'merged (--merge, delete-branch)'
         : plan.deleteRemoteViaRest
-          ? `merged (--merge); branch remoto deletado via REST; branch local '${status.headRefName}' preservada (em uso por worktree) — rode: prismanage agent sync prune`
-          : `merged (--merge); branch remoto '${status.headRefName}' PRESERVADO (${plan.childCount} PR(s)-filho o usam como base) — retargete antes: prismanage github sync retarget <#PR-filho> --base <nova-base>`;
+          ? `merged (--merge); branch remoto deletado via REST; branch local '${status.headRefName}' preservada (em uso por worktree) — rode: senescal agent sync prune`
+          : `merged (--merge); branch remoto '${status.headRefName}' PRESERVADO (${plan.childCount} PR(s)-filho o usam como base) — retargete antes: senescal github sync retarget <#PR-filho> --base <nova-base>`;
     } else {
       // CASO 4: PR já MERGED (ex.: auto-merge por workflow/app). Pula o
       // gh pr merge e o checkout pré-merge; só faz sync + reconcile.

@@ -37,7 +37,7 @@ import sessionCmd from '../src/agent/check/session.mjs';
 import removeCmd from '../src/agent/sync/remove.mjs';
 import { git } from '../src/lib/git.mjs';
 
-/** Cria um agente prismanage (worktrees/<name> na branch agent/<name>). */
+/** Cria um agente senescal (worktrees/<name> na branch agent/<name>). */
 function addAgent(ctx, root, name) {
   git(['branch', '-q', `agent/${name}`], { cwd: root });
   git(['worktree', 'add', '-q', worktreePath(ctx, name), `agent/${name}`], { cwd: root });
@@ -97,7 +97,7 @@ test('RAD-002: descoberta de dentro de worktree vinculada == da principal', () =
   const root = repoOnMaster('rad-anchor-linked-');
   const mainCtx = makeCtx({ root });
 
-  // Cria um agente prismanage (worktrees/alive) e uma sessão claude-code (.claude/worktrees/sess).
+  // Cria um agente senescal (worktrees/alive) e uma sessão claude-code (.claude/worktrees/sess).
   git(['branch', '-q', 'agent/alive'], { cwd: root });
   git(['worktree', 'add', '-q', worktreePath(mainCtx, 'alive'), 'agent/alive'], { cwd: root });
   registrySet(mainCtx, 'alive', { path: worktreePath(mainCtx, 'alive'), branch: 'agent/alive', base: 'master' });
@@ -148,7 +148,7 @@ test('RAD-007: worktree em .claude/worktrees/ (branch worktree-*) -> claude-sess
 
 // ─── TG-03 / RAD-001, RAD-006: listSessions (fonte única) ────────────────────
 
-test('RAD-001: listSessions une agente prismanage + sessão claude-code com source/id', () => {
+test('RAD-001: listSessions une agente senescal + sessão claude-code com source/id', () => {
   const root = repoOnMaster('rad-listsessions-');
   const ctx = makeCtx({ root });
   addAgent(ctx, root, 'alive');
@@ -158,8 +158,8 @@ test('RAD-001: listSessions une agente prismanage + sessão claude-code com sour
   const byId = new Map(sessions.map((s) => [s.id, s]));
 
   const ag = byId.get('agent/alive');
-  assert.ok(ag, 'agente prismanage presente');
-  assert.equal(ag.source, 'prismanage');
+  assert.ok(ag, 'agente senescal presente');
+  assert.equal(ag.source, 'senescal');
   assert.equal(ag.name, 'alive');
 
   const cl = byId.get('claude/featx');
@@ -202,7 +202,7 @@ test('RAD-006: sessão claude detached (branch null) entra sem lançar; agentFil
   assert.ok(files.includes('touched.txt'), 'capta arquivo não-commitado da sessão');
 });
 
-test('RAD-004: detectOverlaps cruza agente prismanage e sessão claude tocando o mesmo arquivo', () => {
+test('RAD-004: detectOverlaps cruza agente senescal e sessão claude tocando o mesmo arquivo', () => {
   const root = repoOnMaster('rad-overlap-');
   const ctx = makeCtx({ root });
   addAgent(ctx, root, 'a');
@@ -245,7 +245,7 @@ test('RAD-003: check list lista sessão claude-code no array agents (tag), não 
 
   const r = await listCmd.run(ctx);
   assert.equal(r.ok, true);
-  // duas sessões no array agents: o agente prismanage + a sessão claude.
+  // duas sessões no array agents: o agente senescal + a sessão claude.
   const claudeEntry = r.agents.find((a) => a.source === 'claude-code');
   assert.ok(claudeEntry, 'sessão claude deve estar em agents');
   assert.equal(claudeEntry.id, 'claude/sess');
@@ -270,7 +270,7 @@ test('RAD-007: sync prune não remove sessão claude-code (intocada, nem em warn
 
 // ─── TG-05 / RAD-004, RAD-005: check status (radar + resolução de alvo) ───────
 
-test('RAD-004: check status acusa colisão entre agente prismanage e sessão claude (integração e2e)', async () => {
+test('RAD-004: check status acusa colisão entre agente senescal e sessão claude (integração e2e)', async () => {
   const root = repoOnMaster('rad-status-overlap-');
   const ctx = makeCtx({ root });
   addAgent(ctx, root, 'a');
@@ -281,7 +281,7 @@ test('RAD-004: check status acusa colisão entre agente prismanage e sessão cla
   const r = await statusCmd.run(ctx);
   assert.equal(r.ok, true);
   const shared = r.overlaps.find((o) => o.file === 'shared.txt');
-  assert.ok(shared, 'colisão prismanage×claude deve aparecer');
+  assert.ok(shared, 'colisão senescal×claude deve aparecer');
   assert.equal(shared.agents.length, 2);
 });
 
@@ -323,7 +323,7 @@ test('RAD-005: nome único resolve sem ambiguidade', async () => {
   assert.equal(r.id, 'agent/solo');
 });
 
-// ─── TG-06 / RAD-009: check session expõe sessions:{prismanage,claude} ───────
+// ─── TG-06 / RAD-009: check session expõe sessions:{senescal,claude} ───────
 
 test('RAD-009: check session inclui resumo sessions por source (caminho ok)', async () => {
   const root = repoOnMaster('rad-session-summary-');
@@ -333,7 +333,7 @@ test('RAD-009: check session inclui resumo sessions por source (caminho ok)', as
 
   const r = await sessionCmd.run(makeCtx({ root, flags: { fast: true } }));
   assert.ok(r.sessions, 'payload deve conter sessions');
-  assert.equal(r.sessions.prismanage, 1);
+  assert.equal(r.sessions.senescal, 1);
   assert.equal(r.sessions.claude, 1);
 });
 
@@ -341,7 +341,7 @@ test('RAD-009: check session em não-repo degrada com sessions zerado (nunca lan
   const root = tmpDir('rad-session-nogit-');
   const r = await sessionCmd.run(makeCtx({ root, flags: { fast: true } }));
   assert.equal(r.ok, true);
-  assert.deepEqual(r.sessions, { prismanage: 0, claude: 0 });
+  assert.deepEqual(r.sessions, { senescal: 0, claude: 0 });
 });
 
 // ─── TG-07 / RAD-010: sync remove recusa sessão claude-code ──────────────────
@@ -361,7 +361,7 @@ test('RAD-010: sync remove recusa sessão claude-code sem tocar worktree/branch'
   assert.match(branches, /worktree-sess/);
 });
 
-test('RAD-010: sync remove segue removendo agente prismanage normal', async () => {
+test('RAD-010: sync remove segue removendo agente senescal normal', async () => {
   const root = repoOnMaster('rad-remove-agent-');
   const ctx = makeCtx({ root });
   addAgent(ctx, root, 'gone');

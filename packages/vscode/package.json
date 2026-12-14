@@ -1,5 +1,5 @@
 {
-  "name": "prismanage-vscode",
+  "name": "senescal-vscode",
   "displayName": "%displayName%",
   "description": "%description%",
   "version": "0.0.1",
@@ -7,7 +7,7 @@
   "icon": "icon.png",
   "repository": {
     "type": "git",
-    "url": "https://github.com/matheusmaiberg/prismanage.ai"
+    "url": "https://github.com/matheusmaiberg/senescal"
   },
   "engines": {
     "vscode": "^1.84.0"
@@ -22,334 +22,334 @@
   ],
   "main": "./dist/extension.js",
   "bin": {
-    "prismanage-vscode": "./dist/cli/index.js"
+    "senescal-vscode": "./dist/cli/index.js"
   },
   "contributes": {
     "viewsContainers": {
       "activitybar": [
         {
-          "id": "prismanage",
+          "id": "senescal",
           "title": "Prisma",
-          "icon": "./icons/prismanage.svg"
+          "icon": "./icons/senescal.svg"
         }
       ]
     },
     "views": {
-      "prismanage": [
+      "senescal": [
         {
-          "id": "prismanage.views.specExplorer",
+          "id": "senescal.views.specExplorer",
           "name": "%views.specs%",
-          "when": "!(workbenchState == empty || workspaceFolderCount == 0) && config.prismanage.views.specs.visible"
+          "when": "!(workbenchState == empty || workspaceFolderCount == 0) && config.senescal.views.specs.visible"
         },
         {
-          "id": "prismanage.views.agentsExplorer",
+          "id": "senescal.views.agentsExplorer",
           "name": "%views.agents%",
-          "when": "!(workbenchState == empty || workspaceFolderCount == 0) && config.prismanage.views.agents.visible"
+          "when": "!(workbenchState == empty || workspaceFolderCount == 0) && config.senescal.views.agents.visible"
         },
         {
-          "id": "prismanage.views.steeringExplorer",
+          "id": "senescal.views.steeringExplorer",
           "name": "%views.steering%",
-          "when": "!(workbenchState == empty || workspaceFolderCount == 0) && config.prismanage.views.steering.visible"
+          "when": "!(workbenchState == empty || workspaceFolderCount == 0) && config.senescal.views.steering.visible"
         },
         {
-          "id": "prismanage.views.mcpServerStatus",
+          "id": "senescal.views.mcpServerStatus",
           "name": "%views.mcpServers%",
-          "when": "!(workbenchState == empty || workspaceFolderCount == 0) && config.prismanage.views.mcp.visible"
+          "when": "!(workbenchState == empty || workspaceFolderCount == 0) && config.senescal.views.mcp.visible"
         },
         {
-          "id": "prismanage.views.hooksStatus",
+          "id": "senescal.views.hooksStatus",
           "name": "%views.hooks%",
-          "when": "!(workbenchState == empty || workspaceFolderCount == 0) && config.prismanage.views.hooks.visible"
+          "when": "!(workbenchState == empty || workspaceFolderCount == 0) && config.senescal.views.hooks.visible"
         },
         {
-          "id": "prismanage.views.overview",
+          "id": "senescal.views.overview",
           "name": "%views.settings%",
           "visibility": "collapsed",
-          "when": "!(workbenchState == empty || workspaceFolderCount == 0) && config.prismanage.views.settings.visible"
+          "when": "!(workbenchState == empty || workspaceFolderCount == 0) && config.senescal.views.settings.visible"
         }
       ]
     },
     "viewsWelcome": [
       {
-        "view": "prismanage.views.overview",
+        "view": "senescal.views.overview",
         "contents": "%welcome.overview%"
       },
       {
-        "view": "prismanage.views.specExplorer",
+        "view": "senescal.views.specExplorer",
         "contents": "%welcome.specs%"
       },
       {
-        "view": "prismanage.views.hooksStatus",
+        "view": "senescal.views.hooksStatus",
         "contents": "%welcome.hooks%"
       },
       {
-        "view": "prismanage.views.steeringExplorer",
+        "view": "senescal.views.steeringExplorer",
         "contents": "%welcome.steering%"
       },
       {
-        "view": "prismanage.views.mcpServerStatus",
+        "view": "senescal.views.mcpServerStatus",
         "contents": "%welcome.mcp%"
       }
     ],
     "commands": [
       {
-        "command": "prismanage.spec.create",
+        "command": "senescal.spec.create",
         "title": "%cmd.spec.create%",
-        "category": "Prismanage",
+        "category": "Senescal",
         "icon": "$(plus)"
       },
       {
-        "command": "prismanage.spec.createWithAgents",
+        "command": "senescal.spec.createWithAgents",
         "title": "%cmd.spec.createWithAgents%",
-        "category": "Prismanage",
+        "category": "Senescal",
         "icon": "$(sparkle)"
       },
       {
-        "command": "prismanage.steering.create",
+        "command": "senescal.steering.create",
         "title": "%cmd.steering.create%",
-        "category": "Prismanage",
+        "category": "Senescal",
         "icon": "$(plus)"
       },
       {
-        "command": "prismanage.steering.generateInitial",
+        "command": "senescal.steering.generateInitial",
         "title": "%cmd.steering.init%",
-        "category": "Prismanage",
+        "category": "Senescal",
         "icon": "$(sparkle)"
       },
       {
-        "command": "prismanage.steering.refine",
+        "command": "senescal.steering.refine",
         "title": "%cmd.steering.refine%",
-        "category": "Prismanage",
+        "category": "Senescal",
         "icon": "$(sparkle)"
       },
       {
-        "command": "prismanage.spec.delete",
+        "command": "senescal.spec.delete",
         "title": "%cmd.spec.delete%",
-        "category": "Prismanage",
+        "category": "Senescal",
         "icon": "$(trash)"
       },
       {
-        "command": "prismanage.steering.delete",
+        "command": "senescal.steering.delete",
         "title": "%cmd.steering.delete%",
-        "category": "Prismanage",
+        "category": "Senescal",
         "icon": "$(trash)"
       },
       {
-        "command": "prismanage.steering.createUserRule",
+        "command": "senescal.steering.createUserRule",
         "title": "%cmd.steering.createUserRule%",
-        "category": "Prismanage",
+        "category": "Senescal",
         "icon": "$(globe)"
       },
       {
-        "command": "prismanage.steering.createProjectRule",
+        "command": "senescal.steering.createProjectRule",
         "title": "%cmd.steering.createProjectRule%",
-        "category": "Prismanage",
+        "category": "Senescal",
         "icon": "$(root-folder)"
       },
       {
-        "command": "prismanage.hooks.refresh",
+        "command": "senescal.hooks.refresh",
         "title": "%cmd.hooks.refresh%",
-        "category": "Prismanage",
+        "category": "Senescal",
         "icon": "$(refresh)"
       },
       {
-        "command": "prismanage.mcp.refresh",
+        "command": "senescal.mcp.refresh",
         "title": "%cmd.mcp.refresh%",
-        "category": "Prismanage",
+        "category": "Senescal",
         "icon": "$(refresh)"
       },
       {
-        "command": "prismanage.settings.open",
+        "command": "senescal.settings.open",
         "title": "%cmd.settings.open%",
-        "category": "Prismanage",
+        "category": "Senescal",
         "icon": "$(gear)"
       },
       {
-        "command": "prismanage.checkForUpdates",
+        "command": "senescal.checkForUpdates",
         "title": "%cmd.checkForUpdates%",
-        "category": "Prismanage",
+        "category": "Senescal",
         "icon": "$(sync)"
       },
       {
-        "command": "prismanage.spec.refresh",
+        "command": "senescal.spec.refresh",
         "title": "%cmd.spec.refresh%",
-        "category": "Prismanage",
+        "category": "Senescal",
         "icon": "$(refresh)"
       },
       {
-        "command": "prismanage.steering.refresh",
+        "command": "senescal.steering.refresh",
         "title": "%cmd.steering.refresh%",
-        "category": "Prismanage",
+        "category": "Senescal",
         "icon": "$(refresh)"
       },
       {
-        "command": "prismanage.agents.refresh",
+        "command": "senescal.agents.refresh",
         "title": "%cmd.agents.refresh%",
-        "category": "Prismanage",
+        "category": "Senescal",
         "icon": "$(refresh)"
       },
       {
-        "command": "prismanage.help.open",
+        "command": "senescal.help.open",
         "title": "%cmd.help.open%",
-        "category": "Prismanage",
+        "category": "Senescal",
         "icon": "$(question)"
       },
       {
-        "command": "prismanage.menu.open",
+        "command": "senescal.menu.open",
         "title": "%cmd.menu.open%",
-        "category": "Prismanage",
+        "category": "Senescal",
         "icon": "$(ellipsis)"
       },
       {
-        "command": "prismanage.permission.check",
+        "command": "senescal.permission.check",
         "title": "%cmd.permission.check%",
-        "category": "Prismanage",
+        "category": "Senescal",
         "icon": "$(info)"
       },
       {
-        "command": "prismanage.permission.reset",
+        "command": "senescal.permission.reset",
         "title": "%cmd.permission.reset%",
-        "category": "Prismanage",
+        "category": "Senescal",
         "icon": "$(debug-restart)"
       },
       {
-        "command": "prismanage.spec.implTask",
+        "command": "senescal.spec.implTask",
         "title": "%cmd.spec.implTask%",
-        "category": "Prismanage"
+        "category": "Senescal"
       }
     ],
     "menus": {
       "view/title": [
         {
-          "command": "prismanage.menu.open",
-          "when": "view == prismanage.views.overview",
+          "command": "senescal.menu.open",
+          "when": "view == senescal.views.overview",
           "group": "navigation"
         },
         {
-          "command": "prismanage.spec.create",
-          "when": "view == prismanage.views.specExplorer",
+          "command": "senescal.spec.create",
+          "when": "view == senescal.views.specExplorer",
           "group": "navigation@1"
         },
         {
-          "command": "prismanage.spec.createWithAgents",
-          "when": "view == prismanage.views.specExplorer",
+          "command": "senescal.spec.createWithAgents",
+          "when": "view == senescal.views.specExplorer",
           "group": "navigation@2"
         },
         {
-          "command": "prismanage.spec.refresh",
-          "when": "view == prismanage.views.specExplorer",
+          "command": "senescal.spec.refresh",
+          "when": "view == senescal.views.specExplorer",
           "group": "navigation@3"
         },
         {
-          "command": "prismanage.steering.generateInitial",
-          "when": "view == prismanage.views.steeringExplorer",
+          "command": "senescal.steering.generateInitial",
+          "when": "view == senescal.views.steeringExplorer",
           "group": "navigation@2"
         },
         {
-          "command": "prismanage.steering.create",
-          "when": "view == prismanage.views.steeringExplorer",
+          "command": "senescal.steering.create",
+          "when": "view == senescal.views.steeringExplorer",
           "group": "navigation@1"
         },
         {
-          "command": "prismanage.steering.refresh",
-          "when": "view == prismanage.views.steeringExplorer",
+          "command": "senescal.steering.refresh",
+          "when": "view == senescal.views.steeringExplorer",
           "group": "navigation@3"
         },
         {
-          "command": "prismanage.mcp.refresh",
-          "when": "view == prismanage.views.mcpServerStatus",
+          "command": "senescal.mcp.refresh",
+          "when": "view == senescal.views.mcpServerStatus",
           "group": "navigation"
         },
         {
-          "command": "prismanage.hooks.refresh",
-          "when": "view == prismanage.views.hooksStatus",
+          "command": "senescal.hooks.refresh",
+          "when": "view == senescal.views.hooksStatus",
           "group": "navigation"
         },
         {
-          "command": "prismanage.agents.refresh",
-          "when": "view == prismanage.views.agentsExplorer",
+          "command": "senescal.agents.refresh",
+          "when": "view == senescal.views.agentsExplorer",
           "group": "navigation"
         }
       ],
       "view/item/context": [
         {
-          "command": "prismanage.spec.delete",
-          "when": "view == prismanage.views.specExplorer && viewItem == spec",
+          "command": "senescal.spec.delete",
+          "when": "view == senescal.views.specExplorer && viewItem == spec",
           "group": "7_modification"
         },
         {
-          "command": "prismanage.steering.refine",
-          "when": "view == prismanage.views.steeringExplorer && viewItem == steering-document",
+          "command": "senescal.steering.refine",
+          "when": "view == senescal.views.steeringExplorer && viewItem == steering-document",
           "group": "inline"
         },
         {
-          "command": "prismanage.steering.delete",
-          "when": "view == prismanage.views.steeringExplorer && viewItem == steering-document",
+          "command": "senescal.steering.delete",
+          "when": "view == senescal.views.steeringExplorer && viewItem == steering-document",
           "group": "7_modification"
         }
       ],
       "commandPalette": [
         {
-          "command": "prismanage.spec.create"
+          "command": "senescal.spec.create"
         },
         {
-          "command": "prismanage.steering.create",
+          "command": "senescal.steering.create",
           "when": "workspaceFolderCount > 0"
         },
         {
-          "command": "prismanage.checkForUpdates"
+          "command": "senescal.checkForUpdates"
         }
       ]
     },
     "configuration": {
       "title": "%displayName%",
       "properties": {
-        "prismanage.claudePath": {
+        "senescal.claudePath": {
           "type": "string",
           "default": "claude",
           "description": "%config.claudePath%"
         },
-        "prismanage.autoRefreshSpecs": {
+        "senescal.autoRefreshSpecs": {
           "type": "boolean",
           "default": true,
           "description": "%config.autoRefreshSpecs%"
         },
-        "prismanage.showWelcomeMessage": {
+        "senescal.showWelcomeMessage": {
           "type": "boolean",
           "default": true,
           "description": "%config.showWelcomeMessage%"
         },
-        "prismanage.views.specs.visible": {
+        "senescal.views.specs.visible": {
           "type": "boolean",
           "default": true,
           "description": "%config.views.specs.visible%"
         },
-        "prismanage.views.agents.visible": {
+        "senescal.views.agents.visible": {
           "type": "boolean",
           "default": true,
           "description": "%config.views.agents.visible%"
         },
-        "prismanage.views.hooks.visible": {
+        "senescal.views.hooks.visible": {
           "type": "boolean",
           "default": true,
           "description": "%config.views.hooks.visible%"
         },
-        "prismanage.views.steering.visible": {
+        "senescal.views.steering.visible": {
           "type": "boolean",
           "default": true,
           "description": "%config.views.steering.visible%"
         },
-        "prismanage.views.mcp.visible": {
+        "senescal.views.mcp.visible": {
           "type": "boolean",
           "default": true,
           "description": "%config.views.mcp.visible%"
         },
-        "prismanage.views.settings.visible": {
+        "senescal.views.settings.visible": {
           "type": "boolean",
           "default": false,
           "description": "%config.views.settings.visible%"
         },
-        "prismanage.claude.invocationMode": {
+        "senescal.claude.invocationMode": {
           "type": "string",
           "enum": [
             "cli",
@@ -363,7 +363,7 @@
           "description": "%config.claude.invocationMode.description%",
           "order": 1
         },
-        "prismanage.claude.cliPath": {
+        "senescal.claude.cliPath": {
           "type": "string",
           "default": "claude",
           "description": "%config.claude.cliPath.description%",
@@ -384,9 +384,9 @@
     "test": "jest",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
-    "prismanage:init": "node dist/cli/index.js init",
-    "prismanage:sync": "node dist/cli/index.js sync",
-    "prismanage:cleanup": "node dist/cli/index.js cleanup",
+    "senescal:init": "node dist/cli/index.js init",
+    "senescal:sync": "node dist/cli/index.js sync",
+    "senescal:cleanup": "node dist/cli/index.js cleanup",
     "changelog:update": "node scripts/update-changelog.js",
     "hooks:install": "node scripts/install-hooks.js",
     "postinstall": "npm run hooks:install"

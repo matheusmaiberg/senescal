@@ -1,12 +1,12 @@
 /**
  * wrangler/run/dev — Inicia wrangler pages dev de forma padronizada.
  *
- * Comando: prismanage wrangler run dev [--env <env>] [--port <port>] [--local] [--dry-run]
+ * Comando: senescal wrangler run dev [--env <env>] [--port <port>] [--local] [--dry-run]
  *
  * Espelha o comportamento do wrangler CLI puro, mas garante:
  *   - executa de app/
  *   - usa o environment correto do wrangler.toml
- *   - compatível entre VSCode terminal, wrangler puro e prismanage
+ *   - compatível entre VSCode terminal, wrangler puro e senescal
  */
 
 import nodePath from 'node:path';

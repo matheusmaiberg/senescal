@@ -29,7 +29,7 @@ concreto pra atacar.
 
 Depois do fechamento, o padrão normal de implementação (`github-implementor` sonnet →
 gates → `pr-reviewer` → merge com aprovação humana) segue como já documentado em
-`.claude/skills/prismanage-orchestrator.md` — este doc cobre só a parte que vem
+`.claude/skills/senescal-orchestrator.md` — este doc cobre só a parte que vem
 **antes** da primeira issue existir.
 
 ## 3. Por que a ordem importa
@@ -101,7 +101,7 @@ dois Artifacts (auditoria da data layer + proposta de arquitetura) foram o que p
 o dono revisar e responder com precisão ("acho que diferente...") em vez de só
 concordar por cansaço de ler texto denso.
 
-## 8. Estado atual da integração no prismanage
+## 8. Estado atual da integração no senescal
 
 Hoje isto é 100% orquestração manual — o orquestrador monta cada `Agent()` na mão,
 escolhendo modelo e escrevendo o prompt denso de handoff. Não existe comando/workflow

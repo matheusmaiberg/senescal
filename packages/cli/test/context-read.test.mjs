@@ -25,7 +25,7 @@ const REF = 'acme/repo#49';
 // ─── Fixtures ───────────────────────────────────────────────────────────────
 
 const RICH_BODY = [
-  '<!-- prismanage:spec spec=context-layer tg=TG-04 -->',
+  '<!-- senescal:spec spec=context-layer tg=TG-04 -->',
   'Sub-issue de #45 para a feature `context-layer`.',
   '',
   '**Tarefa:** TG-04 — readContext',
@@ -94,7 +94,7 @@ test('extractJournalItems: ignora comentários sem marker de diário', () => {
 test('extractJournalItems: extrai entradas com url do comentário de origem', () => {
   const journalBody = [
     '## 📓 Diário de implementação',
-    '<!-- prismanage:journal -->',
+    '<!-- senescal:journal -->',
     '',
     '### 2026-07-14 10:00 · implementing · implementor · sonnet',
     'fez algo',
@@ -110,7 +110,7 @@ test('extractJournalItems: extrai entradas com url do comentário de origem', ()
 // ─── extractReviewItems ──────────────────────────────────────────────────────
 
 test('extractReviewItems: extrai cycle/verdict/signature de review assinado', () => {
-  const body = '## 🔍 Review c1 — pr-reviewer · opus — needs_fixes\n<!-- prismanage:review c1 -->\n\nachados';
+  const body = '## 🔍 Review c1 — pr-reviewer · opus — needs_fixes\n<!-- senescal:review c1 -->\n\nachados';
   assert.deepEqual(
     extractReviewItems([{ body, html_url: 'https://x/2' }]),
     [{ cycle: 1, verdict: 'needs_fixes', signature: 'pr-reviewer · opus', url: 'https://x/2' }],
@@ -119,14 +119,14 @@ test('extractReviewItems: extrai cycle/verdict/signature de review assinado', ()
 
 test('extractReviewItems: marker presente mas header não-parseável é descartado (conservador)', () => {
   assert.deepEqual(
-    extractReviewItems([{ body: 'texto qualquer sem header\n<!-- prismanage:review c1 -->' }]),
+    extractReviewItems([{ body: 'texto qualquer sem header\n<!-- senescal:review c1 -->' }]),
     [],
   );
 });
 
 test('extractReviewItems: ordena por ciclo', () => {
-  const c2 = '## 🔍 Review c2 — pr-reviewer · opus — approve\n<!-- prismanage:review c2 -->';
-  const c1 = '## 🔍 Review c1 — pr-reviewer · opus — needs_fixes\n<!-- prismanage:review c1 -->';
+  const c2 = '## 🔍 Review c2 — pr-reviewer · opus — approve\n<!-- senescal:review c2 -->';
+  const c1 = '## 🔍 Review c1 — pr-reviewer · opus — needs_fixes\n<!-- senescal:review c1 -->';
   const items = extractReviewItems([{ body: c2 }, { body: c1 }]);
   assert.deepEqual(items.map((i) => i.cycle), [1, 2]);
 });
@@ -251,7 +251,7 @@ test('readContext: fonte "reviews" falha → packet.verdicts fica vazio (não in
 // — um dado corrompido degrada SÓ essa seção, nunca o packet inteiro.
 
 test('extractReviewItems: descarta ciclo < 1 (alinhado ao contrato de makeVerdict)', () => {
-  const c0 = '## 🔍 Review c0 — pr-reviewer · opus — approve\n<!-- prismanage:review c0 -->';
+  const c0 = '## 🔍 Review c0 — pr-reviewer · opus — approve\n<!-- senescal:review c0 -->';
   assert.deepEqual(extractReviewItems([{ body: c0 }]), []);
 });
 
@@ -363,13 +363,13 @@ async function withMockedFetch(fetchImpl, fn) {
 test('defaultGateway (execRESTAsync mockado): body/spec vêm da ISSUE; journal/reviews vêm dos COMENTÁRIOS', async () => {
   const journalCommentBody = [
     '## 📓 Diário de implementação',
-    '<!-- prismanage:journal -->',
+    '<!-- senescal:journal -->',
     '',
     '### 2026-07-14 10:00 · implementing · implementor · sonnet',
     'fez algo',
     '',
   ].join('\n');
-  const reviewCommentBody = '## 🔍 Review c1 — pr-reviewer · opus — approve\n<!-- prismanage:review c1 -->\n\nok';
+  const reviewCommentBody = '## 🔍 Review c1 — pr-reviewer · opus — approve\n<!-- senescal:review c1 -->\n\nok';
 
   await withMockedFetch(
     async (url) => {

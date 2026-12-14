@@ -5,7 +5,7 @@
  * specs-as-milestones: a descrição do milestone vira o contrato executável da
  * fase (objetivo + EARS + DoD), permitindo eliminar tasks/status/context.md.
  *
- * Comando: prismanage github make milestone-from-spec <feature> --fase <N> [--create | --update <n>] [--dry-run]
+ * Comando: senescal github make milestone-from-spec <feature> --fase <N> [--create | --update <n>] [--dry-run]
  *
  * Fontes parseadas:
  *   docs/especificacoes/<feature>/tasks.md  → título da fase (## FASE N — …) e refs EARS dos TGs
@@ -84,13 +84,13 @@ function buildDescription({ feature, fase, faseTitle, objective, earsIds, earsMa
     }
     lines.push('');
   } else {
-    lines.push('## Sub-issues', `(criar com: \`prismanage github make issue --milestone <n>\` + \`sync subtasks\`)`, '');
+    lines.push('## Sub-issues', `(criar com: \`senescal github make issue --milestone <n>\` + \`sync subtasks\`)`, '');
   }
 
   lines.push(
     '## Definition of Done',
-    '- Todas as sub-issues mergeadas (gates verdes: `prismanage github check gates <n>`)',
-    '- `prismanage github check ears --milestone <n>` ✓ (todo requisito coberto)',
+    '- Todas as sub-issues mergeadas (gates verdes: `senescal github check gates <n>`)',
+    '- `senescal github check ears --milestone <n>` ✓ (todo requisito coberto)',
     '- `decisions.md` da spec atualizado',
   );
   return lines.join('\n');
@@ -104,9 +104,9 @@ export default {
   when: ['manual'],
   supports_dry_run: true,
   usage: [
-    'prismanage github make milestone-from-spec pms-ota --fase 2 --create',
-    'prismanage github make milestone-from-spec pms-ota --fase 1 --update 2   # regenera a descrição do milestone #2',
-    'prismanage github make milestone-from-spec pms-ota --fase 1 --dry-run',
+    'senescal github make milestone-from-spec pms-ota --fase 2 --create',
+    'senescal github make milestone-from-spec pms-ota --fase 1 --update 2   # regenera a descrição do milestone #2',
+    'senescal github make milestone-from-spec pms-ota --fase 1 --dry-run',
   ],
 
   async run(ctx) {
@@ -118,8 +118,8 @@ export default {
 
     if (!feature || fase == null || fase === true) {
       return fail(
-        'Uso: prismanage github make milestone-from-spec <feature> --fase <N> [--create | --update <n>]',
-        'Ex.: prismanage github make milestone-from-spec pms-ota --fase 2 --create',
+        'Uso: senescal github make milestone-from-spec <feature> --fase <N> [--create | --update <n>]',
+        'Ex.: senescal github make milestone-from-spec pms-ota --fase 2 --create',
       );
     }
 
@@ -128,7 +128,7 @@ export default {
 
     const specDir = resolveFeatureDir(ctx, { featureName: feature });
     if (!specDir) {
-      return fail(`Spec não encontrada: "${feature}"`, `Crie com: prismanage docs make spec ${feature}`);
+      return fail(`Spec não encontrada: "${feature}"`, `Crie com: senescal docs make spec ${feature}`);
     }
     const tasksPath = join(specDir, 'tasks.md');
     const earsPath = join(specDir, 'ears.md');
@@ -156,7 +156,7 @@ export default {
         result: 'dry-run',
         title,
         details: [title, '', ...description.split('\n')],
-        next_command: `prismanage github make milestone-from-spec ${feature} --fase ${fase} ${updateNumber ? `--update ${updateNumber}` : '--create'}`,
+        next_command: `senescal github make milestone-from-spec ${feature} --fase ${fase} ${updateNumber ? `--update ${updateNumber}` : '--create'}`,
       });
     }
 
@@ -168,7 +168,7 @@ export default {
       ]);
       return succeed(`Milestone #${updateNumber} atualizado: "${title}" (${earsIds.length} EARS)`, {
         milestone_number: updateNumber,
-        next_command: `prismanage github check ears --milestone ${updateNumber}`,
+        next_command: `senescal github check ears --milestone ${updateNumber}`,
       });
     }
 
@@ -176,7 +176,7 @@ export default {
     const created = createMilestone({ title, description });
     return succeed(`Milestone #${created.number} criado: "${title}" (${earsIds.length} EARS)`, {
       milestone_number: created.number,
-      next_command: `prismanage github make issue --milestone ${created.number} --title "..." (issues-playbook da fase)`,
+      next_command: `senescal github make issue --milestone ${created.number} --title "..." (issues-playbook da fase)`,
     });
   },
 };

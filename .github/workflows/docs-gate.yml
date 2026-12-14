@@ -37,7 +37,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: docs check conventions
-        run: node packages/cli/bin/prismanage.mjs docs check conventions
+        run: node packages/cli/bin/senescal.mjs docs check conventions
 
       - name: docs check prds
-        run: node packages/cli/bin/prismanage.mjs docs check prds
+        run: node packages/cli/bin/senescal.mjs docs check prds

@@ -1,7 +1,7 @@
 /**
  * setup/run/github — Provisiona/sincroniza o GitHub deste repo.
  *
- * Comando: prismanage setup run github [--dry-run]
+ * Comando: senescal setup run github [--dry-run]
  *
  * Resolve o GitHub Project pelo título (= nome do repo); cria se não existir;
  * descobre os IDs reais (project node-id, repo node-id, field IDs, option IDs)
@@ -73,8 +73,8 @@ export default {
     if (!owner || !name) {
       return {
         ok: false,
-        message: 'repo.owner/name ausente em .prismanage/config.json',
-        fix_hint: 'preencha o bloco repo e rode prismanage setup check github',
+        message: 'repo.owner/name ausente em .senescal/config.json',
+        fix_hint: 'preencha o bloco repo e rode senescal setup check github',
         steps,
       };
     }
@@ -170,9 +170,9 @@ export default {
       typeOptions: optionsMap(typeField),
     };
 
-    // 3. Gravar em .prismanage/config.json
+    // 3. Gravar em .senescal/config.json
     updateManageConfig({ githubProject });
-    steps.push('.prismanage/config.json atualizado (bloco githubProject)');
+    steps.push('.senescal/config.json atualizado (bloco githubProject)');
 
     // 4. Merge settings + branch protection (via lib compartilhada)
     steps.push(applyMergeSettings(owner, name).message);

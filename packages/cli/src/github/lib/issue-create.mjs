@@ -20,7 +20,7 @@ import { sh as defaultSh } from './sh.mjs';
  * @throws {Error} se `gh issue create` falhar
  */
 export function createSimpleIssue({ title, body, labels = [], assignee = null, cwd, _sh = defaultSh }) {
-  const tmpPath = join(tmpdir(), `prismanage-issue-${Date.now()}-${Math.random().toString(36).slice(2)}.md`);
+  const tmpPath = join(tmpdir(), `senescal-issue-${Date.now()}-${Math.random().toString(36).slice(2)}.md`);
   try {
     writeFileSync(tmpPath, body, 'utf-8');
     const labelArgs = labels.flatMap((l) => ['--label', l]);

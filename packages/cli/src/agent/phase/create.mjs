@@ -1,10 +1,10 @@
 /**
  * agent/phase/create.mjs — Fase 3: criar issue/playbook.
  *
- * Comando: prismanage agent phase create
+ * Comando: senescal agent phase create
  *
  * Avança a fase de context → create.
- * O orquestrador então usa `prismanage github make issue` normalmente,
+ * O orquestrador então usa `senescal github make issue` normalmente,
  * mas o registry sabe que estamos na fase de criação.
  */
 
@@ -24,8 +24,8 @@ export default {
         ok: false,
         message: 'Nenhuma fase ativa',
         details: [
-          'Use `prismanage agent phase discover` para iniciar',
-          'Depois `prismanage agent phase context` para gathering contexto',
+          'Use `senescal agent phase discover` para iniciar',
+          'Depois `senescal agent phase context` para gathering contexto',
         ],
         fix_hint: 'Siga a ordem: discover → context → create',
       };
@@ -36,7 +36,7 @@ export default {
         ok: false,
         message: `Fase atual (${currentPhase}) já passou de create`,
         details: ['O create só pode ser executado após context'],
-        fix_hint: 'Use `prismanage agent phase current` para verificar o estado',
+        fix_hint: 'Use `senescal agent phase current` para verificar o estado',
       };
     }
 
@@ -46,7 +46,7 @@ export default {
         message: `Fase atual (${currentPhase}) não é context`,
         details: [
           'O create requer contexto gathering',
-          'Use `prismanage agent phase context` primeiro',
+          'Use `senescal agent phase context` primeiro',
         ],
         fix_hint: 'Complete o context antes de criar a issue',
       };
@@ -60,7 +60,7 @@ export default {
       ok: true,
       message: `Fase: create (${idx + 1}/${total})`,
       details: [
-        'Agora crie a issue com: prismanage github make issue --title "..." --body "..."',
+        'Agora crie a issue com: senescal github make issue --title "..." --body "..."',
         `Próximo comando sugerido: ${suggestNextCommand('create')}`,
       ],
     };

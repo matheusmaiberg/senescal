@@ -10,7 +10,7 @@
  * D-01 (docs/especificacoes/personas-registry/decisions.md): schema hand-rolled,
  * sem dependência nova (`zod`/`ajv`/`joi`) — `packages/cli` tem zero deps de
  * validação hoje e o domínio é 2 tipos/~10 campos; o peso de uma lib externa
- * (`zod` ~50kb min+gzip) não se paga e incharia o `@prismanage/cli` publicado
+ * (`zod` ~50kb min+gzip) não se paga e incharia o `@senescal/cli` publicado
  * globalmente. Confirmado nesta implementação (TG-02).
  *
  * Camada 0: sem dependências internas (importável sem config carregado).

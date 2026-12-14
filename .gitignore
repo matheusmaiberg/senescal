@@ -20,44 +20,44 @@ yarn.lock
 # .claude/ agora é versionado (compartilhado entre worktrees).
 # Arquivos locais são ignorados via .claude/.gitignore interno.
 
-# Worktrees de agentes (prismanage agent sync start) — paths locais da máquina
+# Worktrees de agentes (senescal agent sync start) — paths locais da máquina
 worktrees/
 
-# Estado local do milestone ativo (novo layout .prismanage/)
-# Nota: .prismanage/config.json é VERSIONADO — NÃO adicione .prismanage/ aqui.
-.prismanage/milestone-active.json
+# Estado local do milestone ativo (novo layout .senescal/)
+# Nota: .senescal/config.json é VERSIONADO — NÃO adicione .senescal/ aqui.
+.senescal/milestone-active.json
 
 # Registry de sessões ativas (personas por round-robin — TG-16 agent-comms).
 # Estado de sessão por máquina, nunca histórico do produto.
-.prismanage/sessions.json
+.senescal/sessions.json
 
 # Legado — estado local do milestone ativo (antigo layout na raiz)
 .milestone-active.json
 
 # agent-comms (agent-comms/f1, issue #173): mailboxes por spoke — estado
 # ephemeral de coordenação hub-and-spoke, 1 escritor por arquivo, nunca versionado.
-# Nota: .prismanage/agents.json (personas) É VERSIONADO — não confundir com este dir.
-.prismanage/agent-comms/
+# Nota: .senescal/agents.json (personas) É VERSIONADO — não confundir com este dir.
+.senescal/agent-comms/
 
 # agents-state.json (agent-comms/f1, issue #173): assignments efêmeros
 # (session_id/persona/worktree_path/active_issue/last_heartbeat), derivados em
 # runtime pelo AssignmentResolver — nunca a fonte da verdade, nunca versionado.
-.prismanage/agents-state.json
+.senescal/agents-state.json
 
 # git-gh-cru.log (#189): log determinístico que o lock hook appenda com todo
 # git/gh CRU observado (bloqueado ou permitido) na sessão — fonte da análise de
 # holes do passo 9. State efêmero por sessão/máquina, nunca versionado.
 # (Já casaria com `*.log`; explícito aqui para intenção e simetria com os demais.)
-.prismanage/git-gh-cru.log
+.senescal/git-gh-cru.log
 
 # ide-worktree.json (#300): marker runtime da worktree IDE (worktrees/ide).
 # Puro state local (path/branch da worktree que o VS Code abre); nunca versionado.
-.prismanage/ide-worktree.json
+.senescal/ide-worktree.json
 
 # Registry consolidado (#436): sessões, worktrees, agents, milestones em runtime.
-# Estado local por máquina, sincronizado via comandos prismanage (não via git).
+# Estado local por máquina, sincronizado via comandos senescal (não via git).
 # Schema versionado (version: 1) — módulos registry-*.mjs leem/escrevem.
-.prismanage/registry/
+.senescal/registry/
 
 # Secrets locais (nunca commitar)
 .env

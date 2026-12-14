@@ -1,7 +1,7 @@
 /**
  * github/sync/milestone-close.mjs — Fecha milestone no GitHub
  *
- * Comando: prismanage github sync milestone-close <query> [--force]
+ * Comando: senescal github sync milestone-close <query> [--force]
  *
  * Flags:
  *   --force  Fecha mesmo com issues abertas no milestone
@@ -38,7 +38,7 @@ export default {
       return {
         ok: false,
         message: 'Argumento obrigatório: substring do título do milestone',
-        fix_hint: 'Uso: prismanage github sync milestone-close <query> [--force]',
+        fix_hint: 'Uso: senescal github sync milestone-close <query> [--force]',
       };
     }
 
@@ -58,7 +58,7 @@ export default {
       return {
         ok: false,
         message: err.message,
-        fix_hint: 'Use: prismanage github check milestones para listar os milestones',
+        fix_hint: 'Use: senescal github check milestones para listar os milestones',
       };
     }
 

@@ -60,7 +60,7 @@ Depende de: TG-01
 - [ ] **Review:** `--json` continua retornando o dado estruturado
 Depende de: TG-02, TG-04
 
-### TG-06 — Piloto: prismanage list → group() + tree()  ·  EARS: VIEW-008
+### TG-06 — Piloto: senescal list → group() + tree()  ·  EARS: VIEW-008
 **Arquivos:** `src/_engine/list.mjs`
 - [ ] **Test:** snapshot plano do agrupamento por namespace
 - [ ] **Impl:** migrar o agrupamento por categoria para `group()` + `tree()`

@@ -1,7 +1,7 @@
 /**
  * github/check/pr-issues.mjs — Pré-PR: cross-check issues vs branch
  *
- * Comando: prismanage github check pr-issues
+ * Comando: senescal github check pr-issues
  *
  * Antes de criar um PR, mostra quais issues abertas esta branch resolve
  * ou pode estar em conflito. Informativo — não bloqueia por si só.

@@ -22,22 +22,22 @@ function tmpDir(prefix) {
 }
 
 function writeCanonical(dir, obj = {}) {
-  const prismanageDir = nodePath.join(dir, '.prismanage');
-  fsSync.mkdirSync(prismanageDir, { recursive: true });
-  fsSync.writeFileSync(nodePath.join(prismanageDir, 'config.json'), JSON.stringify(obj), 'utf8');
+  const senescalDir = nodePath.join(dir, '.senescal');
+  fsSync.mkdirSync(senescalDir, { recursive: true });
+  fsSync.writeFileSync(nodePath.join(senescalDir, 'config.json'), JSON.stringify(obj), 'utf8');
 }
 
 async function withIsolatedEnv(root, fn) {
-  const originalRoot = process.env.PRISMANAGE_ROOT;
+  const originalRoot = process.env.SENESCAL_ROOT;
   resetProjectRootCache();
   invalidateManageConfig();
-  if (root !== undefined) process.env.PRISMANAGE_ROOT = root;
-  else delete process.env.PRISMANAGE_ROOT;
+  if (root !== undefined) process.env.SENESCAL_ROOT = root;
+  else delete process.env.SENESCAL_ROOT;
   try {
     return await fn();
   } finally {
-    if (originalRoot === undefined) delete process.env.PRISMANAGE_ROOT;
-    else process.env.PRISMANAGE_ROOT = originalRoot;
+    if (originalRoot === undefined) delete process.env.SENESCAL_ROOT;
+    else process.env.SENESCAL_ROOT = originalRoot;
     resetProjectRootCache();
     invalidateManageConfig();
   }
@@ -89,10 +89,10 @@ test('setup check personas: token ausente — ok:false (não depende de rede)', 
   try {
     writeCanonical(dir, {
       repo: { owner: 'a', name: 'b' },
-      agents: { personas: { 'pr-reviewer': { name: 'Beatriz', githubLogin: 'conta-fake-inexistente-xyz', tokenEnv: 'PRISMANAGE_TEST_SCP_MISSING' } } },
+      agents: { personas: { 'pr-reviewer': { name: 'Beatriz', githubLogin: 'conta-fake-inexistente-xyz', tokenEnv: 'SENESCAL_TEST_SCP_MISSING' } } },
     });
     await withIsolatedEnv(dir, async () => {
-      await withEnvVar('PRISMANAGE_TEST_SCP_MISSING', undefined, async () => {
+      await withEnvVar('SENESCAL_TEST_SCP_MISSING', undefined, async () => {
         const result = await personasCheckPlugin.run();
         assert.equal(result.ok, false);
       });
@@ -109,10 +109,10 @@ test('setup check personas: token presente — a checagem de rede (login) nunca 
       repo: { owner: 'a', name: 'b' },
       // login propositalmente inválido/inexistente — a chamada gh api vai falhar
       // (404 ou erro de rede/auth); o plugin deve tratar como warn, não bad.
-      agents: { personas: { 'pr-reviewer': { name: 'Beatriz', githubLogin: 'conta-fake-inexistente-xyz-123', tokenEnv: 'PRISMANAGE_TEST_SCP_PRESENT' } } },
+      agents: { personas: { 'pr-reviewer': { name: 'Beatriz', githubLogin: 'conta-fake-inexistente-xyz-123', tokenEnv: 'SENESCAL_TEST_SCP_PRESENT' } } },
     });
     await withIsolatedEnv(dir, async () => {
-      await withEnvVar('PRISMANAGE_TEST_SCP_PRESENT', 'ghp_fake', async () => {
+      await withEnvVar('SENESCAL_TEST_SCP_PRESENT', 'ghp_fake', async () => {
         const result = await personasCheckPlugin.run();
         // Token está presente → nenhum "bad" de token. A falha da checagem de
         // login (rede) é warn — não deve derrubar ok para false.

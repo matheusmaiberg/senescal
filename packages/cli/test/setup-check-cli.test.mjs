@@ -3,7 +3,7 @@
  *
  * Foco: o check só se aplica quando o projeto provisionou os hooks do Claude
  * Code (senão é no-op ok:true) — e reporta ok:false com fix_hint acionável
- * quando `prismanage` de fato não resolve no PATH.
+ * quando `senescal` de fato não resolve no PATH.
  */
 
 import { test } from 'node:test';
@@ -36,7 +36,7 @@ test('setup check cli: hooks presentes + PATH quebrado — ok:false com fix_hint
     fsSync.mkdirSync(hooksDir, { recursive: true });
     fsSync.writeFileSync(nodePath.join(hooksDir, 'session-guard.mjs'), '// stub', 'utf8');
 
-    // Isola do PATH real da máquina de dev (onde `prismanage` está linkado)
+    // Isola do PATH real da máquina de dev (onde `senescal` está linkado)
     // pra exercitar deterministicamente o ramo "não resolve".
     const originalPath = process.env.PATH;
     const originalPathWin = process.env.Path;
@@ -46,7 +46,7 @@ test('setup check cli: hooks presentes + PATH quebrado — ok:false com fix_hint
       const result = await cliCheckPlugin.run({ paths: { root: dir } });
       assert.equal(result.ok, false);
       assert.match(result.message, /não resolve no PATH/);
-      assert.match(result.fix_hint, /npm install -g prismanage|npm link/);
+      assert.match(result.fix_hint, /npm install -g senescal|npm link/);
     } finally {
       process.env.PATH = originalPath;
       process.env.Path = originalPathWin;
@@ -57,7 +57,7 @@ test('setup check cli: hooks presentes + PATH quebrado — ok:false com fix_hint
 });
 
 // Nota: não há teste para "hooks presentes + PATH ok" — dependeria do estado
-// ambiente real da máquina (prismanage linkado globalmente), o que sob carga
+// ambiente real da máquina (senescal linkado globalmente), o que sob carga
 // (suíte inteira rodando em paralelo) pode falhar por contenção ao criar
 // processos no Windows, não por bug de lógica. Mesma disciplina de
 // setup-check-personas.test.mjs: nunca assertar sucesso de uma chamada

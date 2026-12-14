@@ -7,7 +7,7 @@
  *   1. `git worktree list` (via listSessions, fonte da verdade de QUAIS
  *      worktrees/sessões existem — ./worktree.mjs, já usado por
  *      `agent check list/status`). Path dinâmico, nunca hardcode (AC-015).
- *   2. `.prismanage/agents-state.json` (via ./state.mjs) — metadados que o
+ *   2. `.senescal/agents-state.json` (via ./state.mjs) — metadados que o
  *      git não sabe responder: qual persona a sessão assumiu, issue ativa,
  *      último heartbeat.
  *   3. Mailboxes (via ./mailbox.mjs) — sinal SUPLEMENTAR de atividade
@@ -37,7 +37,7 @@ import { resolvePersonasSource } from '#lib/agents-registry';
  * @typedef {object} Assignment
  * @property {string} id — id qualificado da sessão (`agent/<n>` | `claude/<n>`)
  * @property {string} name
- * @property {'prismanage'|'claude-code'} source
+ * @property {'senescal'|'claude-code'} source
  * @property {string|null} path — worktree path (git worktree list)
  * @property {string|null} branch
  * @property {boolean} orphan

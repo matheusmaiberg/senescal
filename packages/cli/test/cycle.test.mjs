@@ -18,7 +18,7 @@ import {
 
 // ─── Fixtures de diário ───────────────────────────────────────────────────────
 
-const JOURNAL_MARKER = '<!-- prismanage:journal -->';
+const JOURNAL_MARKER = '<!-- senescal:journal -->';
 
 // Formato v0.2.0: sem hora, sem ator
 const BODY_NO_TIME_NO_ACTOR = [
@@ -175,11 +175,11 @@ test('parseJournalEntries: date e stage corretos em todos os formatos', () => {
 // ─── parseReviewCycles ────────────────────────────────────────────────────────
 
 const REVIEW_C1 = {
-  body: '## 🔍 Review c1 — pr-reviewer · opus — needs_fixes\n<!-- prismanage:review c1 -->\n\nfindings...',
+  body: '## 🔍 Review c1 — pr-reviewer · opus — needs_fixes\n<!-- senescal:review c1 -->\n\nfindings...',
 };
 
 const REVIEW_C2 = {
-  body: '## 🔍 Review c2 — pr-reviewer · opus — approve\n<!-- prismanage:review c2 -->\n\nfindings...',
+  body: '## 🔍 Review c2 — pr-reviewer · opus — approve\n<!-- senescal:review c2 -->\n\nfindings...',
 };
 
 const JOURNAL_COMMENT = {
@@ -201,7 +201,7 @@ test('parseReviewCycles: ignora comentários sem marker de review', () => {
 });
 
 test('parseReviewCycles: verdict unknown quando header não bate', () => {
-  const weird = { body: '<!-- prismanage:review c3 -->\nsem header canônico' };
+  const weird = { body: '<!-- senescal:review c3 -->\nsem header canônico' };
   const cycles = parseReviewCycles([weird]);
   assert.equal(cycles.length, 1);
   assert.equal(cycles[0].verdict, 'unknown');

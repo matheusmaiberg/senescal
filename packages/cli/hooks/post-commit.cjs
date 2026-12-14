@@ -3,8 +3,8 @@
  * Post-commit hook — verifica builds afetados pelos arquivos do commit
  *
  * Regras:
- *   - Se .mdx ou .tsx mudaram → prismanage build check schemas-jsonld
- *   - Se content/entities mudou → prismanage build check api-json
+ *   - Se .mdx ou .tsx mudaram → senescal build check schemas-jsonld
+ *   - Se content/entities mudou → senescal build check api-json
  *   - Se dist/ não existe → skip silencioso (build desatualizado é esperado)
  *   - Nunca bloqueia — sempre exit 0 (informativo apenas)
  */
@@ -14,7 +14,7 @@ const fs = require("fs");
 const path = require("path");
 const { defaultLogger: log } = require("./lib/logger.cjs");
 
-const prismanage = path.join(__dirname, "../bin/prismanage.mjs");
+const senescal = path.join(__dirname, "../bin/senescal.mjs");
 const REPO_ROOT = path.resolve(__dirname, "../..");
 const DIST_DIR = path.join(REPO_ROOT, "app", "dist");
 
@@ -45,7 +45,7 @@ function distExists() {
 function runCheck(domain, action, subcommand) {
   const result = spawnSync(
     "node",
-    [prismanage, domain, action, subcommand, "--json"],
+    [senescal, domain, action, subcommand, "--json"],
     { encoding: "utf-8", timeout: 20000 }
   );
 
@@ -84,7 +84,7 @@ function main() {
   if (hasMdxOrTsx) runCheck("build", "check", "schemas-jsonld");
   if (hasEntities) runCheck("build", "check", "api-json");
 
-  log.info("  ℹ dist/ pode estar desatualizado — rode prismanage build run full se necessário");
+  log.info("  ℹ dist/ pode estar desatualizado — rode senescal build run full se necessário");
   log.info("");
 }
 

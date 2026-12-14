@@ -4,7 +4,7 @@
 > targets, registry)?"
 >
 > O domínio de release vive em `src/release/` e segue a mesma filosofia do
-> resto do prismanage: **funcional, sem classes, port & adapter**. O pipeline
+> resto do senescal: **funcional, sem classes, port & adapter**. O pipeline
 > não sabe se está publicando no npm, no wrangler ou em qualquer outro lugar —
 > ele só sabe que cada target implementa um contrato (`ReleaseTarget`), e
 > delega. Adicionar um target novo é implementar o contrato e registrar — zero
@@ -12,7 +12,7 @@
 >
 > **Replicação:** seções `[MOLDE]` são reutilizáveis por qualquer CLI que
 > adota port-adapter funcional para targets de release. Seções `[ESPECÍFICO]`
-> descrevem o prismanage.ai.
+> descrevem o senescal.
 >
 > **Relação com outros docs:** os princípios de arquitetura estão em
 > [`principios/funcional-sem-classes.md`](../principios/funcional-sem-classes.md)
@@ -113,13 +113,13 @@ export function assertTarget(obj) {
 }
 ```
 
-Esse padrão (typedef + assert) é o molde canônico de **port** do prismanage —
+Esse padrão (typedef + assert) é o molde canônico de **port** do senescal —
 detalhes em
 [`principios/funcional-sem-classes.md`](../principios/funcional-sem-classes.md).
 
 ---
 
-## 3. Adapter npm `[ESPECÍFICO — prismanage]`
+## 3. Adapter npm `[ESPECÍFICO — senescal]`
 
 O adapter npm vive em
 [`release/lib/targets/npm.mjs`](../../../packages/cli/src/release/lib/targets/npm.mjs)
@@ -346,7 +346,7 @@ agrega **todos** os problemas de uma vez:
 | Manifesto (adapter) | Problemas retornados por `validateManifest` |
 | Commits releasáveis | "nenhum commit desde a última tag" |
 
-O gate é acionado por `prismanage release check ready` e também consumido
+O gate é acionado por `senescal release check ready` e também consumido
 internamente pelo pipeline (passo 2).
 
 Comando exposto em
@@ -411,21 +411,21 @@ zero mudança em `ready.mjs`, zero mudança nos plugins de `run/`.
 Comandos disponíveis automaticamente:
 
 ```bash
-prismanage release check ready --target wrangler
-prismanage release run publish --target wrangler
-prismanage release run pre --target wrangler
+senescal release check ready --target wrangler
+senescal release run publish --target wrangler
+senescal release run pre --target wrangler
 ```
 
 ---
 
-## 9. Exemplo real: trecho do publish npm `[ESPECÍFICO — prismanage]`
+## 9. Exemplo real: trecho do publish npm `[ESPECÍFICO — senescal]`
 
 O publish npm ilustra dois padrões importantes: **userconfig temporário**
 (não toca no `~/.npmrc` do usuário) e **cleanup no `finally`**:
 
 ```javascript
 function publish(dir, { version, channel, npmToken, dryRun, log }) {
-  const tmpConfig = path.join(os.tmpdir(), `.npmrc-prismanage-${Date.now()}`);
+  const tmpConfig = path.join(os.tmpdir(), `.npmrc-senescal-${Date.now()}`);
 
   try {
     writeFileSync(

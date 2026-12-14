@@ -21,41 +21,41 @@ import { buildMarker, markerRegex, parseMarker, hasMarker } from '../src/github/
 // ─── buildMarker ──────────────────────────────────────────────────────────────
 
 test('buildMarker: journal — sem token, sem attrs', () => {
-  assert.equal(buildMarker('journal'), '<!-- prismanage:journal -->');
+  assert.equal(buildMarker('journal'), '<!-- senescal:journal -->');
 });
 
 test('buildMarker: journal — objeto de opts vazio produz o mesmo literal', () => {
-  assert.equal(buildMarker('journal', {}), '<!-- prismanage:journal -->');
+  assert.equal(buildMarker('journal', {}), '<!-- senescal:journal -->');
 });
 
 test('buildMarker: review — token cru "c<N>" preservado', () => {
-  assert.equal(buildMarker('review', { token: 'c1' }), '<!-- prismanage:review c1 -->');
-  assert.equal(buildMarker('review', { token: 'c42' }), '<!-- prismanage:review c42 -->');
+  assert.equal(buildMarker('review', { token: 'c1' }), '<!-- senescal:review c1 -->');
+  assert.equal(buildMarker('review', { token: 'c42' }), '<!-- senescal:review c42 -->');
 });
 
 test('buildMarker: review — token pode ser construído via template (uso real do chamador)', () => {
   const cycle = 3;
-  assert.equal(buildMarker('review', { token: `c${cycle}` }), '<!-- prismanage:review c3 -->');
+  assert.equal(buildMarker('review', { token: `c${cycle}` }), '<!-- senescal:review c3 -->');
 });
 
 test('buildMarker: spec — role=parent (issue pai)', () => {
   assert.equal(
     buildMarker('spec', { attrs: { spec: 'view-layer', role: 'parent' } }),
-    '<!-- prismanage:spec spec=view-layer role=parent -->',
+    '<!-- senescal:spec spec=view-layer role=parent -->',
   );
 });
 
 test('buildMarker: spec — tg=TG-NN (sub-issue de grupo)', () => {
   assert.equal(
     buildMarker('spec', { attrs: { spec: 'view-layer', tg: 'TG-01' } }),
-    '<!-- prismanage:spec spec=view-layer tg=TG-01 -->',
+    '<!-- senescal:spec spec=view-layer tg=TG-01 -->',
   );
 });
 
 test('buildMarker: spec — role=sub (sub-issue genérica)', () => {
   assert.equal(
     buildMarker('spec', { attrs: { spec: 'view-layer', role: 'sub' } }),
-    '<!-- prismanage:spec spec=view-layer role=sub -->',
+    '<!-- senescal:spec spec=view-layer role=sub -->',
   );
 });
 
@@ -66,7 +66,7 @@ test('buildMarker: attrs preserva a ORDEM de inserção (spec= sempre primeiro)'
   const attrs = {};
   attrs.spec = 'foo';
   attrs.role = 'parent';
-  assert.equal(buildMarker('spec', { attrs }), '<!-- prismanage:spec spec=foo role=parent -->');
+  assert.equal(buildMarker('spec', { attrs }), '<!-- senescal:spec spec=foo role=parent -->');
 });
 
 test('buildMarker: determinístico (mesmo input → mesmo output)', () => {
@@ -78,34 +78,34 @@ test('buildMarker: determinístico (mesmo input → mesmo output)', () => {
 
 test('markerRegex: sem token casa qualquer marcador do namespace', () => {
   const re = markerRegex('spec');
-  assert.ok(re.test('<!-- prismanage:spec spec=foo role=parent -->'));
-  assert.ok(re.test('<!-- prismanage:spec spec=foo tg=TG-01 -->'));
+  assert.ok(re.test('<!-- senescal:spec spec=foo role=parent -->'));
+  assert.ok(re.test('<!-- senescal:spec spec=foo tg=TG-01 -->'));
 });
 
 test('markerRegex: com token casa SOMENTE o token exato', () => {
   const re = markerRegex('review', { token: 'c1' });
-  assert.ok(re.test('<!-- prismanage:review c1 -->'));
-  assert.ok(!re.test('<!-- prismanage:review c10 -->'));
-  assert.ok(!re.test('<!-- prismanage:review c1x -->'));
-  assert.ok(!re.test('<!-- prismanage:review c2 -->'));
+  assert.ok(re.test('<!-- senescal:review c1 -->'));
+  assert.ok(!re.test('<!-- senescal:review c10 -->'));
+  assert.ok(!re.test('<!-- senescal:review c1x -->'));
+  assert.ok(!re.test('<!-- senescal:review c2 -->'));
 });
 
 test('markerRegex: namespace não casa por prefixo (review vs reviewer)', () => {
   const re = markerRegex('review');
-  assert.ok(!re.test('<!-- prismanage:reviewer c1 -->'));
+  assert.ok(!re.test('<!-- senescal:reviewer c1 -->'));
 });
 
 test('markerRegex: token com metacaractere de regex é escapado (não crasha, casa literal)', () => {
   const re = markerRegex('review', { token: 'c1)' });
   assert.doesNotThrow(() => re.test('qualquer coisa'));
-  assert.ok(re.test('<!-- prismanage:review c1) -->'));
-  assert.ok(!re.test('<!-- prismanage:review c11 -->'));
+  assert.ok(re.test('<!-- senescal:review c1) -->'));
+  assert.ok(!re.test('<!-- senescal:review c11 -->'));
 });
 
 // ─── parseMarker ──────────────────────────────────────────────────────────────
 
 test('parseMarker: journal — sem token/attrs', () => {
-  const parsed = parseMarker('journal', '<!-- prismanage:journal -->');
+  const parsed = parseMarker('journal', '<!-- senescal:journal -->');
   assert.ok(parsed);
   assert.equal(parsed.namespace, 'journal');
   assert.equal(parsed.token, null);
@@ -115,7 +115,7 @@ test('parseMarker: journal — sem token/attrs', () => {
 });
 
 test('parseMarker: review — token cru extraído', () => {
-  const parsed = parseMarker('review', '<!-- prismanage:review c7 -->');
+  const parsed = parseMarker('review', '<!-- senescal:review c7 -->');
   assert.ok(parsed);
   assert.equal(parsed.token, 'c7');
   assert.deepEqual(parsed.tokens, ['c7']);
@@ -123,25 +123,25 @@ test('parseMarker: review — token cru extraído', () => {
 });
 
 test('parseMarker: spec — role=parent extraído em attrs', () => {
-  const parsed = parseMarker('spec', '<!-- prismanage:spec spec=view-layer role=parent -->');
+  const parsed = parseMarker('spec', '<!-- senescal:spec spec=view-layer role=parent -->');
   assert.ok(parsed);
   assert.deepEqual(parsed.attrs, { spec: 'view-layer', role: 'parent' });
 });
 
 test('parseMarker: spec — tg=TG-01 extraído em attrs', () => {
-  const parsed = parseMarker('spec', '<!-- prismanage:spec spec=view-layer tg=TG-01 -->');
+  const parsed = parseMarker('spec', '<!-- senescal:spec spec=view-layer tg=TG-01 -->');
   assert.ok(parsed);
   assert.deepEqual(parsed.attrs, { spec: 'view-layer', tg: 'TG-01' });
 });
 
 test('parseMarker: spec — role=sub extraído em attrs', () => {
-  const parsed = parseMarker('spec', '<!-- prismanage:spec spec=view-layer role=sub -->');
+  const parsed = parseMarker('spec', '<!-- senescal:spec spec=view-layer role=sub -->');
   assert.ok(parsed);
   assert.deepEqual(parsed.attrs, { spec: 'view-layer', role: 'sub' });
 });
 
 test('parseMarker: acha o marcador em qualquer posição do body', () => {
-  const body = `## Header\n\nTexto antes.\n<!-- prismanage:spec spec=foo role=parent -->\n\nTexto depois.`;
+  const body = `## Header\n\nTexto antes.\n<!-- senescal:spec spec=foo role=parent -->\n\nTexto depois.`;
   const parsed = parseMarker('spec', body);
   assert.ok(parsed);
   assert.equal(parsed.attrs.spec, 'foo');
@@ -159,8 +159,8 @@ test('parseMarker: retorna null para body undefined/null (fail-safe, sem crash)'
 
 test('parseMarker: não confunde namespaces diferentes no mesmo body', () => {
   const body = [
-    '<!-- prismanage:journal -->',
-    '<!-- prismanage:spec spec=foo role=parent -->',
+    '<!-- senescal:journal -->',
+    '<!-- senescal:spec spec=foo role=parent -->',
   ].join('\n');
   const journal = parseMarker('journal', body);
   const spec = parseMarker('spec', body);
@@ -173,8 +173,8 @@ test('parseMarker: não confunde namespaces diferentes no mesmo body', () => {
 // ─── hasMarker ────────────────────────────────────────────────────────────────
 
 test('hasMarker: journal — presença simples', () => {
-  assert.equal(hasMarker('journal', '<!-- prismanage:journal -->'), true);
-  assert.equal(hasMarker('journal', 'texto antes\n<!-- prismanage:journal -->\ntexto depois'), true);
+  assert.equal(hasMarker('journal', '<!-- senescal:journal -->'), true);
+  assert.equal(hasMarker('journal', 'texto antes\n<!-- senescal:journal -->\ntexto depois'), true);
   assert.equal(hasMarker('journal', 'sem marker nenhum'), false);
 });
 
@@ -185,20 +185,20 @@ test('hasMarker: retorna false para body vazio/undefined/null (compat com hasJou
 });
 
 test('hasMarker: review com token exato', () => {
-  const body = '## 🔍 Review c1 — pr-reviewer · opus — approve\n<!-- prismanage:review c1 -->\n\nfindings';
+  const body = '## 🔍 Review c1 — pr-reviewer · opus — approve\n<!-- senescal:review c1 -->\n\nfindings';
   assert.equal(hasMarker('review', body, { token: 'c1' }), true);
   assert.equal(hasMarker('review', body, { token: 'c2' }), false);
 });
 
 test('hasMarker: spec sem token — presença de QUALQUER marcador do namespace', () => {
-  assert.equal(hasMarker('spec', '<!-- prismanage:spec spec=foo role=parent -->'), true);
-  assert.equal(hasMarker('spec', '<!-- prismanage:review c1 -->'), false);
+  assert.equal(hasMarker('spec', '<!-- senescal:spec spec=foo role=parent -->'), true);
+  assert.equal(hasMarker('spec', '<!-- senescal:review c1 -->'), false);
 });
 
 // ─── Regressão: view≠view-layer (comparação de valor é EXATA, nunca por prefixo) ─
 
 test('regressão: feature "view" NÃO casa marcador da feature "view-layer"', () => {
-  const body = '<!-- prismanage:spec spec=view-layer role=parent -->';
+  const body = '<!-- senescal:spec spec=view-layer role=parent -->';
   const parsed = parseMarker('spec', body);
   assert.ok(parsed);
   assert.notEqual(parsed.attrs.spec.toLowerCase(), 'view');
@@ -206,7 +206,7 @@ test('regressão: feature "view" NÃO casa marcador da feature "view-layer"', ()
 });
 
 test('regressão: feature "view-layer" casa seu próprio marcador', () => {
-  const body = '<!-- prismanage:spec spec=view-layer role=parent -->';
+  const body = '<!-- senescal:spec spec=view-layer role=parent -->';
   const parsed = parseMarker('spec', body);
   assert.equal(parsed.attrs.spec.toLowerCase(), 'view-layer'.toLowerCase());
 });
@@ -217,19 +217,19 @@ test('metachar: feature "c++" — buildMarker produz literal correto sem crashar
   assert.doesNotThrow(() => buildMarker('spec', { attrs: { spec: 'c++', role: 'parent' } }));
   assert.equal(
     buildMarker('spec', { attrs: { spec: 'c++', role: 'parent' } }),
-    '<!-- prismanage:spec spec=c++ role=parent -->',
+    '<!-- senescal:spec spec=c++ role=parent -->',
   );
 });
 
 test('metachar: feature "c++" — parseMarker extrai o valor exato sem crashar', () => {
-  const body = '<!-- prismanage:spec spec=c++ role=parent -->';
+  const body = '<!-- senescal:spec spec=c++ role=parent -->';
   assert.doesNotThrow(() => parseMarker('spec', body));
   const parsed = parseMarker('spec', body);
   assert.equal(parsed.attrs.spec, 'c++');
 });
 
 test('metachar: feature "c++" não casa espuriamente contra feature "c" (comparação exata)', () => {
-  const body = '<!-- prismanage:spec spec=c++ role=parent -->';
+  const body = '<!-- senescal:spec spec=c++ role=parent -->';
   const parsed = parseMarker('spec', body);
   assert.notEqual(parsed.attrs.spec, 'c');
   assert.equal(parsed.attrs.spec, 'c++');
@@ -246,20 +246,20 @@ test('metachar: outros caracteres de regex em valor (ex.: "a.b*c") não crasham'
 // ─── Compat: os 3 formatos on-disk atuais continuam reconhecíveis ─────────────
 
 test('compat on-disk: journal — literal exato de journal.mjs anterior à extração', () => {
-  const literal = '<!-- prismanage:journal -->';
+  const literal = '<!-- senescal:journal -->';
   assert.equal(buildMarker('journal'), literal);
   assert.equal(hasMarker('journal', literal), true);
 });
 
 test('compat on-disk: review — literal exato de review.mjs anterior à extração', () => {
-  const literal = '<!-- prismanage:review c1 -->';
+  const literal = '<!-- senescal:review c1 -->';
   assert.equal(buildMarker('review', { token: 'c1' }), literal);
   const parsed = parseMarker('review', literal);
   assert.equal(parsed.token, 'c1');
 });
 
 test('compat on-disk: spec role=parent — literal exato de issues-from-spec.mjs anterior à extração', () => {
-  const literal = '<!-- prismanage:spec spec=context-layer role=parent -->';
+  const literal = '<!-- senescal:spec spec=context-layer role=parent -->';
   assert.equal(buildMarker('spec', { attrs: { spec: 'context-layer', role: 'parent' } }), literal);
   const parsed = parseMarker('spec', literal);
   assert.equal(parsed.attrs.spec, 'context-layer');
@@ -267,7 +267,7 @@ test('compat on-disk: spec role=parent — literal exato de issues-from-spec.mjs
 });
 
 test('compat on-disk: spec tg=TG-NN — literal exato de issues-from-spec.mjs anterior à extração', () => {
-  const literal = '<!-- prismanage:spec spec=context-layer tg=TG-01 -->';
+  const literal = '<!-- senescal:spec spec=context-layer tg=TG-01 -->';
   assert.equal(buildMarker('spec', { attrs: { spec: 'context-layer', tg: 'TG-01' } }), literal);
   const parsed = parseMarker('spec', literal);
   assert.equal(parsed.attrs.spec, 'context-layer');
@@ -275,7 +275,7 @@ test('compat on-disk: spec tg=TG-NN — literal exato de issues-from-spec.mjs an
 });
 
 test('compat on-disk: spec role=sub — literal exato de issues-from-spec.mjs anterior à extração', () => {
-  const literal = '<!-- prismanage:spec spec=context-layer role=sub -->';
+  const literal = '<!-- senescal:spec spec=context-layer role=sub -->';
   assert.equal(buildMarker('spec', { attrs: { spec: 'context-layer', role: 'sub' } }), literal);
   const parsed = parseMarker('spec', literal);
   assert.equal(parsed.attrs.spec, 'context-layer');
@@ -287,10 +287,10 @@ test('compat on-disk: spec role=sub — literal exato de issues-from-spec.mjs an
 // ctx é o TG-12; aqui garantimos só que o util o suporta parametricamente.
 
 test('ctx: buildMarker/parse/has — namespace sem token se comporta como journal', () => {
-  assert.equal(buildMarker('ctx'), '<!-- prismanage:ctx -->');
-  assert.equal(hasMarker('ctx', '<!-- prismanage:ctx -->'), true);
-  assert.equal(hasMarker('ctx', '<!-- prismanage:journal -->'), false);
-  const parsed = parseMarker('ctx', 'antes\n<!-- prismanage:ctx -->\ndepois');
+  assert.equal(buildMarker('ctx'), '<!-- senescal:ctx -->');
+  assert.equal(hasMarker('ctx', '<!-- senescal:ctx -->'), true);
+  assert.equal(hasMarker('ctx', '<!-- senescal:journal -->'), false);
+  const parsed = parseMarker('ctx', 'antes\n<!-- senescal:ctx -->\ndepois');
   assert.ok(parsed);
   assert.equal(parsed.namespace, 'ctx');
   assert.deepEqual(parsed.attrs, {});
@@ -298,7 +298,7 @@ test('ctx: buildMarker/parse/has — namespace sem token se comporta como journa
 
 test('ctx: suporta attrs (ex.: seção do briefing) — mesmo formato de spec', () => {
   const marker = buildMarker('ctx', { attrs: { section: 'briefing', issue: '46' } });
-  assert.equal(marker, '<!-- prismanage:ctx section=briefing issue=46 -->');
+  assert.equal(marker, '<!-- senescal:ctx section=briefing issue=46 -->');
   assert.deepEqual(parseMarker('ctx', marker).attrs, { section: 'briefing', issue: '46' });
 });
 
@@ -313,13 +313,13 @@ function matchesFeature(body, wanted) {
 }
 
 test('guard chamador: "view" NÃO casa marcador "view-layer" (igualdade exata, não prefixo)', () => {
-  const body = '<!-- prismanage:spec spec=view-layer role=parent -->';
+  const body = '<!-- senescal:spec spec=view-layer role=parent -->';
   assert.equal(matchesFeature(body, 'view'), false); // prefixo não pode casar
   assert.equal(matchesFeature(body, 'view-layer'), true); // exato casa
 });
 
 test('guard chamador: "c" NÃO casa marcador "c++" (metachar + igualdade exata)', () => {
-  const body = '<!-- prismanage:spec spec=c++ role=parent -->';
+  const body = '<!-- senescal:spec spec=c++ role=parent -->';
   assert.equal(matchesFeature(body, 'c'), false);
   assert.equal(matchesFeature(body, 'c++'), true);
 });
@@ -329,7 +329,7 @@ test('guard chamador: "c" NÃO casa marcador "c++" (metachar + igualdade exata)'
 // reconhecer o marcador de review pelo util em vez de regex ad-hoc.
 
 test('review: token cru "c<N>" → número do ciclo via parseMarker (routing de cycle.mjs)', () => {
-  const body = '## 🔍 Review c3 — pr-reviewer · opus — approve\n<!-- prismanage:review c3 -->';
+  const body = '## 🔍 Review c3 — pr-reviewer · opus — approve\n<!-- senescal:review c3 -->';
   const marker = parseMarker('review', body);
   const tokMatch = /^c(\d+)$/.exec(marker.token);
   assert.ok(tokMatch);
@@ -337,7 +337,7 @@ test('review: token cru "c<N>" → número do ciclo via parseMarker (routing de 
 });
 
 test('review: marcador sem token c<N> válido é ignorado (não vira ciclo)', () => {
-  for (const bad of ['<!-- prismanage:review -->', '<!-- prismanage:review cabc -->']) {
+  for (const bad of ['<!-- senescal:review -->', '<!-- senescal:review cabc -->']) {
     const marker = parseMarker('review', bad);
     const tokMatch = marker?.token ? /^c(\d+)$/.exec(marker.token) : null;
     assert.equal(tokMatch, null);

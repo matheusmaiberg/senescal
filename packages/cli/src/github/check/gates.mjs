@@ -5,7 +5,7 @@
  * NA issue (uma por linha, dentro de ```gates). Este plugin extrai e executa
  * cada comando na raiz do projeto, parando no primeiro que falhar.
  *
- * Comando: prismanage github check gates <#issue> [--list]
+ * Comando: senescal github check gates <#issue> [--list]
  *
  * Flags:
  *   --list   Só imprime os comandos, sem executar (inspeção)
@@ -64,8 +64,8 @@ export default {
   when: ['manual'],
   supports_dry_run: false,
   usage: [
-    'prismanage github check gates 15           # roda os gates da issue #15',
-    'prismanage github check gates 15 --list    # só lista, sem executar',
+    'senescal github check gates 15           # roda os gates da issue #15',
+    'senescal github check gates 15 --list    # só lista, sem executar',
   ],
 
   async run(ctx) {
@@ -134,7 +134,7 @@ export default {
     return succeed(`Todos os ${gates.length} gate(s) da issue #${issue.number} passaram`, {
       gates,
       details,
-      next_command: `git add <arquivos> && git commit → prismanage github sync push → prismanage github sync pr`,
+      next_command: `git add <arquivos> && git commit → senescal github sync push → senescal github sync pr`,
     });
   },
 };

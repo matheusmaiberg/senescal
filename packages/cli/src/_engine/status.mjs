@@ -1,7 +1,7 @@
 /**
  * _engine/status.mjs — Snapshot rápido do estado do repositório para IA
  *
- * prismanage status [--json] [--pretty]
+ * senescal status [--json] [--pretty]
  *
  * Retorna em <200ms:
  *   - branch atual + status git (staged/modified/untracked)
@@ -68,11 +68,11 @@ export async function getStatus() {
   // ── próxima ação sugerida ─────────────────────────────────────────────────
   let next_action = null;
   if (gitStats.staged > 0) {
-    next_action = `prismanage docs check conventions --json  # ${gitStats.staged} arquivo(s) staged`;
+    next_action = `senescal docs check conventions --json  # ${gitStats.staged} arquivo(s) staged`;
   } else if (gitStats.modified > 0 || gitStats.untracked > 0) {
-    next_action = 'prismanage check content --json  # verificar integridade antes do commit';
+    next_action = 'senescal check content --json  # verificar integridade antes do commit';
   } else {
-    next_action = 'prismanage check docs --json  # nenhuma mudança pendente';
+    next_action = 'senescal check docs --json  # nenhuma mudança pendente';
   }
 
   return {

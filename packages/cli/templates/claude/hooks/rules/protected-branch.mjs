@@ -8,15 +8,15 @@
  *   - OU a sessão NÃO está detached no topo da branch
  *
  * Os 3 sinais de que 2 sessões vão se atropelar no mesmo HEAD.
- * Redireciona para `prismanage agent sync start <issue>`.
+ * Redireciona para `senescal agent sync start <issue>`.
  *
  * ═══════════════════════════════════════════════════════════════════════════
  * PARA AGENTES — COMO SE PORTAR:
  * ═══════════════════════════════════════════════════════════════════════════
  *
- * ✅ Comandos `prismanage` NÃO são bloqueados por este hook — passam livremente.
+ * ✅ Comandos `senescal` NÃO são bloqueados por este hook — passam livremente.
  * ❌ Bloqueia APENAS git commit/checkout -b/switch -c em master no dir principal.
- * 💡 Se recebeu deny: use worktree isolada (`prismanage agent sync start <issue>`).
+ * 💡 Se recebeu deny: use worktree isolada (`senescal agent sync start <issue>`).
  * Ver cheatsheet completo: .claude/hooks/HOOKS-CHEATSHEET.md
  * ═══════════════════════════════════════════════════════════════════════════
  */
@@ -79,9 +79,9 @@ export function execute(input, { cwd }) {
   const fixHint = getFixHint(session) || '';
 
   return deny(
-    `prismanage: iniciar trabalho (branch/commit) no working dir PRINCIPAL com ` +
+    `senescal: iniciar trabalho (branch/commit) no working dir PRINCIPAL com ` +
     `${reason}. Comece isolado: ` +
-    `prismanage agent sync start <issue> (worktree própria + registro no radar). ` +
+    `senescal agent sync start <issue> (worktree própria + registro no radar). ` +
     `Numa worktree isolada este gate não dispara. ${fixHint}`
   );
 }

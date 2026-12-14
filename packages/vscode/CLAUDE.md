@@ -13,7 +13,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-This is a VSCode extension called "Prismanage" that enhances Claude Code with structured spec-driven development features. The extension provides visual management of specs (requirements, design, tasks) and steering documents.
+This is a VSCode extension called "Senescal" that enhances Claude Code with structured spec-driven development features. The extension provides visual management of specs (requirements, design, tasks) and steering documents.
 
 ## Development Commands
 
@@ -72,7 +72,7 @@ src/
 
 - **Manager Pattern**: Each feature has a Manager class that handles file operations and business logic
 - **Provider Pattern**: Each tree view has a Provider class extending `vscode.TreeDataProvider`
-- **Command Registration**: All commands are registered in `activate()` with pattern `prismanage.{feature}.{action}`
+- **Command Registration**: All commands are registered in `activate()` with pattern `senescal.{feature}.{action}`
 
 ### Data Structure
 
@@ -85,7 +85,7 @@ User data is stored in workspace `.claude/` directory:
 â”‚   â”œâ”€â”€ design.md
 â”‚   â””â”€â”€ tasks.md
 â”œâ”€â”€ steering/*.md
-â””â”€â”€ settings/prismanage.settings.json
+â””â”€â”€ settings/senescal.settings.json
 ```
 
 ## Spec Workflow Implementation

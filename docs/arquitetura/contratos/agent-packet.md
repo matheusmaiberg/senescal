@@ -1,6 +1,6 @@
 # ContextPacket — contrato de contexto por papel
 
-> O que um agent recebe ao começar via `prismanage github check packet <N> --role <papel>`?
+> O que um agent recebe ao começar via `senescal github check packet <N> --role <papel>`?
 
 **Tag:** [ESPECÍFICO] — contrato do `ContextPacket` e do recorte por papel (`renderForRole`). Sistema multi-agente completo em [`agents.md`](../sistemas/agents.md) — este documento **não** o reescreve.
 
@@ -76,7 +76,7 @@ Quatro seções, cada uma de uma fonte independente (4 slots `Promise.allSettled
 ## Comando [ESPECÍFICO]
 
 ```bash
-prismanage github check packet <ref> --role <papel>
+senescal github check packet <ref> --role <papel>
 ```
 
 | Positional / flag | Obrigatório | Descrição |
@@ -124,7 +124,7 @@ O fallback é o **último recurso** — preferir sempre o packet completo.
 Packet renderizado para `implementor` (recorte: reviews:1, journal:5):
 
 ```markdown
-## Contexto — matheusmaiberg/prismanage.ai#196 — github-implementor
+## Contexto — matheusmaiberg/senescal#196 — github-implementor
 > papel: implementor · gerado: 2026-07-31T10:00:00.000Z
 > verdicts: c1 needs_fixes
 

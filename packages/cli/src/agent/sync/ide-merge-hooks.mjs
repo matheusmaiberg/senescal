@@ -22,18 +22,18 @@
  * lançam exceção. Toda falha vira log em stderr + action='skipped' ou 'none'.
  *
  * Standalone (zero deps): só `node:fs`, `node:path`, `node:child_process`.
- * Funciona sem o prismanage no PATH.
+ * Funciona sem o senescal no PATH.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
-const MARKER_REL = path.join('.prismanage', 'ide-worktree.json');
+const MARKER_REL = path.join('.senescal', 'ide-worktree.json');
 
 // ─── Pure helpers (exportadas p/ reuso em hooks standalone e testes) ─────────
 
 /**
- * Lê o marker `.prismanage/ide-worktree.json` a partir da raiz do repo.
+ * Lê o marker `.senescal/ide-worktree.json` a partir da raiz do repo.
  * Retorna null se ausente, ilegível ou com formato inválido.
  * @param {string} repoRoot
  * @returns {{ path: string, branch: string, editor?: string }|null}
@@ -170,7 +170,7 @@ export function resolveRepoRoot(cwd) {
  *   - IDE está de fato com checkout em `integ` (não já detached / outra branch)
  *   - árvore limpa (não detacha IDE suja — usuário precisaria resolver)
  *
- * @param {string} repoRoot — raiz do repo (onde está .prismanage/ide-worktree.json)
+ * @param {string} repoRoot — raiz do repo (onde está .senescal/ide-worktree.json)
  * @param {string} [integ='master'] — branch de integração; só detacha se a IDE
  *   estiver nesta branch. Default 'master' (convenção do repositório).
  * @returns {{ ok: true, action: 'detached'|'skipped'|'none', message?: string }}
@@ -252,7 +252,7 @@ export function postMergeReattach(repoRoot, integ = 'master') {
   const co = checkoutBranch(idePath, integ);
   if (!co.ok) {
     process.stderr.write(
-      `post-merge-ide: falha ao re-attachar em ${integ}: ${co.stderr} — rode: prismanage agent sync ide\n`,
+      `post-merge-ide: falha ao re-attachar em ${integ}: ${co.stderr} — rode: senescal agent sync ide\n`,
     );
     return { ok: true, action: 'skipped', message: `checkout falhou: ${co.stderr}` };
   }

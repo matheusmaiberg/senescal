@@ -15,19 +15,19 @@ Dar a cada fase do pipeline uma **identidade nomeada e colorida** (persona), de 
 
 ## Onde cada atributo mora (o princípio central desta fase)
 
-O prismanage é um **CLI publicado** (`@prismanage/cli`) — o núcleo não pode conhecer nomes reais (invariante de `lib/personas.mjs:5-9`: *"PERSONAS_DEFAULT é sempre `{}`"*). Logo a identidade se parte em duas camadas, cada atributo com **um dono**:
+O senescal é um **CLI publicado** (`@senescal/cli`) — o núcleo não pode conhecer nomes reais (invariante de `lib/personas.mjs:5-9`: *"PERSONAS_DEFAULT é sempre `{}`"*). Logo a identidade se parte em duas camadas, cada atributo com **um dono**:
 
 | Atributo | Dono | Arquivo | Por quê |
 |---|---|---|---|
 | **cor**, **claudeAgent**, **kind** | núcleo (genérico, shippable) | `packages/cli/src/lib/roster.mjs` *(criar)* | igual em todo install (planner=cyan) — sem nome, não fere o invariante |
 | **modelo** | núcleo (já existe) | `packages/cli/src/github/lib/actors.mjs` | `ACTORS` já é a fonte única papel→modelo; roster **não** duplica |
-| **nome**, **voz** | projeto (override camada 3) | `.prismanage/config.json` › `agents.personas` | específico deste repo — é onde o design já coloca nomes |
+| **nome**, **voz** | projeto (override camada 3) | `.senescal/config.json` › `agents.personas` | específico deste repo — é onde o design já coloca nomes |
 
 ## As 6 personas (deste repo)
 
 | Fase | Papel (`role`) | `claudeAgent` (`.md`) | Cor (`roster`) | Nome (`config`) | Voz (`config`) |
 |---|---|---|---|---|---|
-| Orquestração | `orquestrador` | prismanage-orchestrator | 🔵 blue | **Otto Rios** | sereno e diretivo; coordena sem microgerenciar |
+| Orquestração | `orquestrador` | senescal-orchestrator | 🔵 blue | **Otto Rios** | sereno e diretivo; coordena sem microgerenciar |
 | Planejamento | `spec-planner` | spec-planner | 🔷 cyan | **Matheus Almeida** | preciso e arquitetural; decide para que ninguém abaixo precise decidir |
 | Testes (Dev) | `test-author` | test-author *(f2)* | 🟠 orange | **Caio Fontes** | cético e minucioso; escreve o teste que o código ainda não passa |
 | Implementação | `implementor` | github-implementor | 🟣 purple | **Bruno Teixeira** | objetivo e direto; executa à risca e para na ambiguidade |
@@ -39,7 +39,7 @@ O prismanage é um **CLI publicado** (`@prismanage/cli`) — o núcleo não pode
 ## Requisitos EARS
 
 - **AP-001** — O sistema deve declarar **cor + `claudeAgent` + `kind`** de cada papel em uma fonte única de **núcleo** (`packages/cli/src/lib/roster.mjs`), camada 0, **sem nomes nem credenciais** (preservando o invariante `PERSONAS_DEFAULT = {}`). O roster **não** declara modelo (permanece em `actors.mjs`) nem nome/voz (permanecem em `agents.personas`).
-- **AP-002** — QUANDO o instalador roda (`setup run claude`), o sistema deve **estampar `color`** no frontmatter dos agents `.md` a partir do roster (mesmo mecanismo de `applyTokens`/`{{PRISMANAGE_VERSION}}`), casando template↔roster por `claudeAgent`. O `name:` do `.md` **não** é tocado (é o slug de spawn — ver Decisão 2).
+- **AP-002** — QUANDO o instalador roda (`setup run claude`), o sistema deve **estampar `color`** no frontmatter dos agents `.md` a partir do roster (mesmo mecanismo de `applyTokens`/`{{SENESCAL_VERSION}}`), casando template↔roster por `claudeAgent`. O `name:` do `.md` **não** é tocado (é o slug de spawn — ver Decisão 2).
 - **AP-003** — O sistema deve **expor a `color`** (além de nome/voz quando houver persona) em `agent check persona` e `agent check roster`.
 - **AP-004** — SE uma persona tem `name` mas **não** declara `tokenEnv`, então em **todos** os pontos de consumo (`sync comment`, `sync review`, `setup check tokens`, `agent check persona`) o sistema deve tratá-la como **persona leve válida**: assinar pelo nome com a identidade `gh auth` do dono, **sem lançar** e **sem reportar campo faltante**.
 - **AP-005** — SE uma persona **declara** `tokenEnv` mas a env var está ausente, o sistema deve falhar **fail-loud** — nunca postar silenciosamente com a identidade do dono.
@@ -55,7 +55,7 @@ O prismanage é um **CLI publicado** (`@prismanage/cli`) — o núcleo não pode
 | **TG-02** | Expor `color` em `check persona` e `check roster` (ler do roster; `github_login: null` explícito quando ausente) | TG-01 | AP-003 | `packages/cli/src/agent/check/persona.mjs`, `packages/cli/src/agent/check/roster.mjs` |
 | **TG-03** | Consertar o modo-leve em **todos os 5 pontos de consumo**: assinar pelo nome sem exigir conta GitHub; só validar `tokenEnv` quando declarado | — | AP-004, AP-005 | `packages/cli/src/lib/personas.mjs`, `packages/cli/src/github/lib/github.mjs`, `packages/cli/src/lib/tokens.mjs`, `packages/cli/src/setup/check/personas.mjs`, `packages/cli/src/agent/check/persona.mjs` + suítes |
 | **TG-04** | Instalador estampa `color` no `.md` a partir do roster + relatório de divergência de cor; **remover `color:` hardcodado dos templates** | TG-01 | AP-002, AP-008 | `packages/cli/src/setup/run/claude.mjs`, `packages/cli/templates/claude/agents/*.md` |
-| **TG-05** | Preencher `agents.personas` (leve: `name`+`voice`, **sem `group`**) com as 6 personas + validação final backward-compat | TG-02, TG-03, TG-04 | AP-007 | `.prismanage/config.json` |
+| **TG-05** | Preencher `agents.personas` (leve: `name`+`voice`, **sem `group`**) com as 6 personas + validação final backward-compat | TG-02, TG-03, TG-04 | AP-007 | `.senescal/config.json` |
 
 **AP-006 mora no TG-01/TG-04**, não no TG-05: a colisão de cor morre quando o template do `pr-reviewer` perde o `purple` hardcodado (TG-04) e o roster diz `red` (TG-01) — não é tarefa de config.
 
@@ -72,7 +72,7 @@ O prismanage é um **CLI publicado** (`@prismanage/cli`) — o núcleo não pode
 - [ ] As cores das entradas do roster são distintas (Revisão vermelho). → AP-006
 - [ ] Com `agents.personas: {}`, todo o comportamento legado permanece idêntico (nenhum teste existente quebra). → AP-007
 - [ ] Piloto: `pr-reviewer.md` recebe `color: red` do roster após reinstalação. → AP-002
-- [ ] Gates verdes: `pnpm --filter prismanage test` · `node --test` das suítes tocadas.
+- [ ] Gates verdes: `pnpm --filter senescal test` · `node --test` das suítes tocadas.
 
 ## Roadmap das fases seguintes (contexto — fora do escopo de f1)
 
@@ -85,7 +85,7 @@ O prismanage é um **CLI publicado** (`@prismanage/cli`) — o núcleo não pode
 
 ## Decisões
 
-1. **Split núcleo↔config (cada atributo tem um dono).** Nomes reais no núcleo publicado dariam *o nosso time* a todo projeto que instalasse o prismanage e violariam `personas.mjs:5-9`. Então: núcleo `roster.mjs` = cor/claudeAgent/kind (genérico); `actors.mjs` = modelo (já existe, não duplicar); `agents.personas` do config = nome/voz (deste repo). Resolve o conflito AP-001×AP-007: com `personas: {}`, o roster ainda colore, mas nenhuma assinatura por nome é ativada — o "legado" é *sem nomes*, não *sem cor*.
+1. **Split núcleo↔config (cada atributo tem um dono).** Nomes reais no núcleo publicado dariam *o nosso time* a todo projeto que instalasse o senescal e violariam `personas.mjs:5-9`. Então: núcleo `roster.mjs` = cor/claudeAgent/kind (genérico); `actors.mjs` = modelo (já existe, não duplicar); `agents.personas` do config = nome/voz (deste repo). Resolve o conflito AP-001×AP-007: com `personas: {}`, o roster ainda colore, mas nenhuma assinatura por nome é ativada — o "legado" é *sem nomes*, não *sem cor*.
 2. **Estampa-se `color`, nunca `name`.** O chip do subagente no Claude Code mostra o `name:` do frontmatter, que é o **slug de spawn** (`spec-planner`), referenciado por código (`agentType: 'spec-planner'`). Trocá-lo por "Matheus Almeida" quebraria o spawn. Portanto o chip mostra **slug + cor**; o nome aparece só na assinatura (config) e, em f4, nos `label:` dos workflows — **não no chip**.
 3. **`docs/milestones/` como local do milestone doc.** A convenção `specs.root` é `docs/especificacoes/` (núcleo com `tasks/status/context`), mas a direção *specs-as-milestones* (`docs/design/specs-as-milestones.md`) move a fonte para a **descrição do milestone no GitHub**, deixando docs enxuto. Este arquivo é a **cópia humana** dessa descrição (o próprio `github check context` emite pointers `docs/milestones/<slug>.md`). Quando virar milestone real, a descrição é gerada daqui; `decisions.md` que sobreviver à fase migra para `docs/especificacoes/agent-pipeline/decisions.md`.
 4. **`test-author` é `.md` próprio, não um modo do implementor** (f2). Fundir destrói o invariante de independência do TDD (quem escreve o teste não pode ser quem o faz passar).

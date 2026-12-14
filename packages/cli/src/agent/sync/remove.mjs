@@ -1,7 +1,7 @@
 /**
  * agent/sync/remove.mjs — Descarta um agente SEM integrar.
  *
- * Comando: prismanage agent sync remove <nome> [--force]
+ * Comando: senescal agent sync remove <nome> [--force]
  *
  * Remove a worktree e apaga a branch, abandonando o trabalho. Protege contra
  * perda acidental: recusa se houver commits não integrados ou mudanças
@@ -37,13 +37,13 @@ export default {
     const cfg = agentConfig(ctx);
 
     const nameErr = validateName(name);
-    if (nameErr) return { ok: false, message: nameErr, fix_hint: 'Uso: prismanage agent sync remove <nome> [--force]' };
+    if (nameErr) return { ok: false, message: nameErr, fix_hint: 'Uso: senescal agent sync remove <nome> [--force]' };
 
     // Fonte do teardown é SÓ listAgents (fronteira de segurança D-01): remove
     // nunca alcança uma worktree fora de worktrees/.
     const agent = listAgents(ctx).find((a) => a.name === name);
     if (!agent) {
-      // Diagnóstico (RAD-010): o nome não é agente prismanage, mas pode ser uma
+      // Diagnóstico (RAD-010): o nome não é agente senescal, mas pode ser uma
       // sessão viva do Claude Code — recusa explícita em vez de "não encontrado"
       // enganoso, sem tocar worktree/branch/registry. Best-effort: se o
       // diagnóstico falhar, cai no "não encontrado" padrão (nunca crasha o remove).
@@ -54,11 +54,11 @@ export default {
       if (claude) {
         return {
           ok: false,
-          message: `"${name}" é uma sessão do Claude Code (${claude.id}), não um agente prismanage — este comando não a gerencia.`,
+          message: `"${name}" é uma sessão do Claude Code (${claude.id}), não um agente senescal — este comando não a gerencia.`,
           fix_hint: `Encerre pela própria sessão do Claude Code, ou remova a worktree à mão: git worktree remove "${claude.path}"`,
         };
       }
-      return { ok: false, message: `Agente não encontrado: ${name}`, fix_hint: 'Veja: prismanage agent check list' };
+      return { ok: false, message: `Agente não encontrado: ${name}`, fix_hint: 'Veja: senescal agent check list' };
     }
 
     const branch = branchName(ctx, name);
@@ -75,7 +75,7 @@ export default {
       return {
         ok: false,
         message: `"${name}" tem trabalho que seria PERDIDO: ${reasons.join('; ')}.`,
-        fix_hint: `Para integrar: prismanage agent sync finish ${name}. Para descartar mesmo assim: --force.`,
+        fix_hint: `Para integrar: senescal agent sync finish ${name}. Para descartar mesmo assim: --force.`,
       };
     }
 

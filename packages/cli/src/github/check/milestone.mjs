@@ -1,8 +1,8 @@
 /**
  * github/check/milestone.mjs — Verifica se a branch/issue tem milestone válido
  *
- * Comando: prismanage github check milestone
- *          prismanage github check milestone --issue N
+ * Comando: senescal github check milestone
+ *          senescal github check milestone --issue N
  *
  * Flags:
  *   --issue N   Número da issue a verificar (default: detecta pelo nome da branch)
@@ -85,7 +85,7 @@ export default {
 
     if (!milestone) {
       const msg = `Issue #${issueNumber} não tem milestone atribuído`;
-      const hint = 'Atribua um milestone: prismanage github sync milestone <nome>; depois atualize a issue manualmente ou via PATCH';
+      const hint = 'Atribua um milestone: senescal github sync milestone <nome>; depois atualize a issue manualmente ou via PATCH';
       if (REQUIRE_MILESTONE) {
         return { ok: false, message: msg, fix_hint: hint };
       }
@@ -98,7 +98,7 @@ export default {
 
     if (milestone.state !== 'open') {
       const msg = `Issue #${issueNumber} tem milestone fechado: #${milestone.number} "${milestone.title}"`;
-      const hint = `Reabra o milestone no GitHub ou crie um novo: prismanage github sync milestone <nome>`;
+      const hint = `Reabra o milestone no GitHub ou crie um novo: senescal github sync milestone <nome>`;
       if (REQUIRE_MILESTONE) {
         return { ok: false, message: msg, fix_hint: hint };
       }

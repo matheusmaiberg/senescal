@@ -2,11 +2,11 @@
  * docs/make/spec.mjs — Scaffolda o núcleo de uma spec de feature.
  *
  * A IA PREENCHE, não cria a estrutura: os templates são do SISTEMA
- * (prismanage/templates/specs/), versionados com o CLI. Este plugin estampa o
+ * (senescal/templates/specs/), versionados com o CLI. Este plugin estampa o
  * núcleo em docs/especificacoes/<feature>/ e a partir daí o agente só preenche.
  *
  * Uso:
- *   prismanage docs make spec <feature> [flags]
+ *   senescal docs make spec <feature> [flags]
  *
  * Flags:
  *   --title "<...>"   título-base (default: Title-Case do <feature>)
@@ -50,7 +50,7 @@ function currentBranch(root) {
 
 export default {
   name: 'docs-make-spec',
-  description: 'Scaffolda o núcleo de uma spec em docs/especificacoes/<feature>/ a partir de prismanage/templates/specs/',
+  description: 'Scaffolda o núcleo de uma spec em docs/especificacoes/<feature>/ a partir de senescal/templates/specs/',
   when: ['manual'],
   supports_dry_run: true,
 
@@ -81,7 +81,7 @@ export default {
       return {
         ok: false,
         message: 'Argumento obrigatório: <feature>',
-        fix_hint: 'prismanage docs make spec beds24 --owner "dono" --prefix BE',
+        fix_hint: 'senescal docs make spec beds24 --owner "dono" --prefix BE',
       };
     }
     if (!/^[a-z0-9-]+$/.test(feature)) {
@@ -142,7 +142,7 @@ export default {
         return {
           ok: false,
           message: `Template do sistema ausente: templates/specs/${artifact}.md`,
-          fix_hint: 'Verifique prismanage/templates/specs/ — o núcleo deve ter os 7 arquivos',
+          fix_hint: 'Verifique senescal/templates/specs/ — o núcleo deve ter os 7 arquivos',
         };
       }
 

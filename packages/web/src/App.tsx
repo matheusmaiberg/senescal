@@ -29,7 +29,7 @@ export default function App() {
   }, [container]);
 
   return (
-    <div className="h-screen flex flex-col font-sans bg-[#fafafa] selection:bg-zinc-200 overflow-hidden" id="prismanage-app">
+    <div className="h-screen flex flex-col font-sans bg-[#fafafa] selection:bg-zinc-200 overflow-hidden" id="senescal-app">
       {/* Navbar Header */}
       <header className="h-14 border-b border-zinc-200 bg-white px-6 flex items-center justify-between shrink-0 z-20" id="header-nav">
         <div className="flex items-center space-x-4">
@@ -41,7 +41,7 @@ export default function App() {
               P
             </div>
             <div>
-              <h1 className="text-sm font-semibold text-zinc-900 tracking-tight leading-tight group-hover:text-zinc-700 transition-colors">Prismanage Workspace</h1>
+              <h1 className="text-sm font-semibold text-zinc-900 tracking-tight leading-tight group-hover:text-zinc-700 transition-colors">Senescal Workspace</h1>
               <p className="text-[10px] text-zinc-500 font-medium">Controle de qualidade e contexto guiado por agentes</p>
             </div>
           </button>
@@ -60,7 +60,7 @@ export default function App() {
           
           <div className="w-px h-4 bg-zinc-200"></div>
           <a 
-            href="https://github.com/matheusmaiberg/prismanage.ai" 
+            href="https://github.com/matheusmaiberg/senescal" 
             target="_blank" 
             rel="noreferrer"
             className="flex items-center space-x-1.5 text-xs text-zinc-600 hover:text-zinc-900 font-medium transition-colors"

@@ -14,9 +14,9 @@ system prompt):
   guarda-chuva: #{{umbrellaIssue}}
   sub-issues: {{issuesList}}
 
-Use `prismanage github sync update-desc --title "<substring do título>" --body-file <arquivo>`
+Use `senescal github sync update-desc --title "<substring do título>" --body-file <arquivo>`
 para reescrever o body de cada issue corrigida. Só feche e recrie uma issue
 específica se ela estiver estruturalmente incorrigível — prefira sempre corrigir.
-Depois de corrigir, garanta as dependências: prismanage github sync deps --milestone {{milestoneNumber}}
+Depois de corrigir, garanta as dependências: senescal github sync deps --milestone {{milestoneNumber}}
 
 Retorne { umbrella_issue: {{umbrellaIssue}}, issues: [{{issuesList}}], notes }.

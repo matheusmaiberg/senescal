@@ -1,8 +1,8 @@
 /**
- * lib/cache.mjs — Cache in-process leve para o prismanage.
+ * lib/cache.mjs — Cache in-process leve para o senescal.
  *
  * Suporta funções síncronas e assíncronas, com TTL configurável.
- * Passar `--refresh` em qualquer comando do prismanage desativa o cache
+ * Passar `--refresh` em qualquer comando do senescal desativa o cache
  * para aquela invocação.
  */
 

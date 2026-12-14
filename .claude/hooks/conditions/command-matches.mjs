@@ -12,18 +12,18 @@
 import path from 'node:path';
 
 export {
-  // Detecção de invocação específica: `prismanage <args...>`
+  // Detecção de invocação específica: `senescal <args...>`
   // @param {string} cmd
   // @param {string[]} requiredArgs — subcomandos consecutivos (ex.: ['github','sync','done'])
   // @param {{ excludeFlags?: string[] }} opts — flags que invalidam (--help, --dry-run)
   // @returns {boolean}
-  isPrismanageInvocation,
+  isSenescalInvocation,
 
-  // O comando invoca o prismanage de qualquer forma reconhecida?
-  // (prismanage, node .../prismanage.mjs, pnpm exec/dlx prismanage)
+  // O comando invoca o senescal de qualquer forma reconhecida?
+  // (senescal, node .../senescal.mjs, pnpm exec/dlx senescal)
   // @param {string} cmd
   // @returns {boolean}
-  invokesPrismanage,
+  invokesSenescal,
 
   // O comando observa git/gh cru (para log determinístico)?
   // @param {string} cmd

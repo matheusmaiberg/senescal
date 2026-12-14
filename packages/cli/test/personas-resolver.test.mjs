@@ -83,7 +83,7 @@ test('resolvePersona: base inexistente → throw', () => {
 
 test('resolvePersona: demais campos do frontmatter — override', () => {
   const base = {
-    meta: { name: '_base/b', description: 'base desc', custom: 'from-base', prismanage_version: '1.0.0' },
+    meta: { name: '_base/b', description: 'base desc', custom: 'from-base', senescal_version: '1.0.0' },
     body: 'b',
   };
   const concrete = {
@@ -97,7 +97,7 @@ test('resolvePersona: demais campos do frontmatter — override', () => {
   assert.equal(resolved.meta.custom, 'from-base'); // herdado
   assert.equal(resolved.meta.color, 'red'); // concreto
   assert.equal(resolved.meta.agent_revision, 3); // concreto
-  assert.equal(resolved.meta.prismanage_version, '1.0.0'); // herdado
+  assert.equal(resolved.meta.senescal_version, '1.0.0'); // herdado
 });
 
 // ── detectCycle ────────────────────────────────────────────────────────────

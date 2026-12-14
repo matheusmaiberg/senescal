@@ -5,7 +5,7 @@
 //
 // Handoff determinístico (#199): quando `issue` (ref: número ou owner/repo#N) é
 // passado, o SUBAGENTE auto-carrega seu recorte de contexto POR PAPEL via
-// `prismanage github check packet <issue> --role <role>` — o body NÃO trafega
+// `senescal github check packet <issue> --role <role>` — o body NÃO trafega
 // pela janela de quem delega. `context` (livre) é preservado como COMPLEMENTO.
 // Sem `issue`, o workflow segue funcionando só com `task`/`context` (compat).
 

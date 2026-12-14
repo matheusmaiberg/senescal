@@ -238,9 +238,9 @@ export { PERSONAS_DEFAULT, validatePersona } from '#lib/personas';
 
 /**
  * Mapa de personas efetivo: PERSONAS_DEFAULT ({}) mesclado com a fonte de
- * personas resolvida (TG-02, issue #173): `.prismanage/agents.json`
+ * personas resolvida (TG-02, issue #173): `.senescal/agents.json`
  * (versionado, primário) com fallback para `agents.personas` de
- * `.prismanage/config.json` (legado, emite warning de depreciação) — ver
+ * `.senescal/config.json` (legado, emite warning de depreciação) — ver
  * lib/agents-registry.mjs para a precedência completa.
  * @returns {Readonly<Record<string, object>>}
  */

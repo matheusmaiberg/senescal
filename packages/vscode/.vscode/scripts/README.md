@@ -1,27 +1,27 @@
 # Scripts Prisma Sync
 
-Scripts para sincronizar os arquivos do Prismanage (`.prismanage/`) com a estrutura do Prismanage (`.claude/`).
+Scripts para sincronizar os arquivos do Senescal (`.senescal/`) com a estrutura do Senescal (`.claude/`).
 
 ## 📋 Arquivos
 
-- **prismanage-sync.js** - Copia arquivos de `.prismanage/` para `.claude/`
-- **prismanage-cleanup.js** - Remove arquivos copiados
-- **prismanage-files.json** - Tracking dos arquivos (gerado automaticamente)
+- **senescal-sync.js** - Copia arquivos de `.senescal/` para `.claude/`
+- **senescal-cleanup.js** - Remove arquivos copiados
+- **senescal-files.json** - Tracking dos arquivos (gerado automaticamente)
 
 ## 🚀 Uso
 
 ### Sincronizar arquivos
 
-Copia todos os arquivos de `.prismanage/` para `.claude/`:
+Copia todos os arquivos de `.senescal/` para `.claude/`:
 
 ```bash
 npm run prisma:sync
 ```
 
 Isso irá:
-- Copiar todos os arquivos de `.prismanage/` → `.claude/`
+- Copiar todos os arquivos de `.senescal/` → `.claude/`
 - Criar diretórios necessários
-- Gerar arquivo de tracking em `.vscode/scripts/prismanage-files.json`
+- Gerar arquivo de tracking em `.vscode/scripts/senescal-files.json`
 
 ### Limpar arquivos copiados
 
@@ -39,7 +39,7 @@ Isso irá:
 
 ## 📝 Arquivo de Tracking
 
-O arquivo `prismanage-files.json` contém:
+O arquivo `senescal-files.json` contém:
 
 ```json
 {
@@ -66,20 +66,20 @@ O arquivo `prismanage-files.json` contém:
 
 Os scripts podem ser configurados editando as constantes no início de cada arquivo:
 
-**prismanage-sync.js:**
+**senescal-sync.js:**
 ```javascript
 const CONFIG = {
     sourceDir: '.prisma',           // Diretório fonte
     targetDir: '.claude',            // Diretório destino
-    trackingFile: '.vscode/scripts/prismanage-files.json',
+    trackingFile: '.vscode/scripts/senescal-files.json',
     excludeDirs: ['.git', 'node_modules', '.vscode']
 };
 ```
 
-**prismanage-cleanup.js:**
+**senescal-cleanup.js:**
 ```javascript
 const CONFIG = {
-    trackingFile: '.vscode/scripts/prismanage-files.json'
+    trackingFile: '.vscode/scripts/senescal-files.json'
 };
 ```
 
@@ -93,14 +93,14 @@ const CONFIG = {
 
 ### Workflow típico
 
-1. **Desenvolver no Prisma** (`.prismanage/`)
+1. **Desenvolver no Prisma** (`.senescal/`)
 2. **Sincronizar** com `npm run prisma:sync`
 3. **Usar com Prisma** (arquivos em `.claude/`)
 4. **Limpar quando necessário** com `npm run prisma:cleanup`
 
 ### Atualizar arquivos
 
-Se você modificar arquivos em `.prismanage/`:
+Se você modificar arquivos em `.senescal/`:
 
 ```bash
 npm run prisma:cleanup  # Remove versão antiga
@@ -120,7 +120,7 @@ Alguns diretórios em `.claude/` podem ter outros arquivos. O cleanup só remove
 ### Verificar o que foi copiado
 
 ```bash
-cat .vscode/scripts/prismanage-files.json
+cat .vscode/scripts/senescal-files.json
 ```
 
 ## 📊 Estatísticas

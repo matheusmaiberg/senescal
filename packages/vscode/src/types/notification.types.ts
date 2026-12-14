@@ -92,7 +92,7 @@ export interface NotificationConfig {
 /**
  * Global notification settings
  *
- * Configuration stored in prismanage.settings.json under "notifications" section.
+ * Configuration stored in senescal.settings.json under "notifications" section.
  * Provides system-wide defaults and per-type overrides.
  *
  * Configuration precedence: type config > user defaults > system defaults

@@ -65,7 +65,7 @@ Plano em **grupos de tarefa (TG)**, por fase, cada um mapeado a IDs `SFF-NNN` do
 - [ ] **Review:** nenhum caminho fecha issue que o PR não referencia
 
 ### TG-08 — Precisão dos 4 hooks (tokenizador ciente de aspas)  ·  EARS: SFF-020, SFF-021, SFF-022, SFF-023, SFF-024
-**Arquivos:** `templates/claude/hooks/lib/command-verbs.mjs` (novo), `templates/claude/hooks/pretool-guard.mjs`, `pretool-prismanage-lock.mjs`, `pretool-package-manager.mjs`, `posttool-clear-hint.mjs`, `test/hooks-command-verbs.test.mjs` (novo)
+**Arquivos:** `templates/claude/hooks/lib/command-verbs.mjs` (novo), `templates/claude/hooks/pretool-guard.mjs`, `pretool-senescal-lock.mjs`, `pretool-package-manager.mjs`, `posttool-clear-hint.mjs`, `test/hooks-command-verbs.test.mjs` (novo)
 - [ ] **Test:** literal em commit -m/grep/echo não bloqueia; verbo real (inclusive `git -C`) bloqueia; `sync done --help` não sinaliza fronteira
 - [ ] **Impl:** tokenizador com máscara de aspas + verbo por segmento; 4 hooks consomem
 - [ ] **Review:** precisão sobe SEM perder proteção (recall `git -C` incluído)
@@ -106,7 +106,7 @@ Depende de: TG-12
 - [ ] helper DRY compartilhado com `sync comment`
 
 ### TG-15 — Schema declarativo de flags no help  ·  EARS: SFF-045
-**Arquivos:** `bin/prismanage.mjs`, `src/_engine/discover.mjs`, `src/_engine/validate.mjs`
+**Arquivos:** `bin/senescal.mjs`, `src/_engine/discover.mjs`, `src/_engine/validate.mjs`
 - [ ] campo `flags` no contrato de plugin + render + validação
 
 ---
@@ -126,14 +126,14 @@ Depende de: TG-12
 - [ ] unlink de junction em TODO caminho de remoção; gates Windows-safe
 
 ### TG-19 — CLI global vs local  ·  EARS: SFF-055
-**Arquivos:** `bin/prismanage.mjs`, `src/_engine/`
+**Arquivos:** `bin/senescal.mjs`, `src/_engine/`
 - [ ] resolução de config/plugins consistente a partir do cwd
 
 ---
 
 ## Definition of Done (por fase)
 - [ ] Suíte `cd packages/cli && node --test` verde, sem regressão
-- [ ] `prismanage github check ears --milestone <n>` ✓ (todo SFF da fase coberto)
+- [ ] `senescal github check ears --milestone <n>` ✓ (todo SFF da fase coberto)
 - [ ] Hooks corrigidos no TEMPLATE + `setup run claude --overwrite` re-hidrata
 - [ ] decisions.md atualizado
 

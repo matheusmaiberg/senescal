@@ -27,7 +27,7 @@ implementado ainda. **D-01..D-04 fechadas pelo dono (2026-07-06)** — TG-01 des
 
 ## Feito ✅
 - [x] Investigação do código (emissão, parser de flags, consumidores, piloto).
-- [x] Spec scaffoldada via `prismanage docs make spec json-to-text-output` e
+- [x] Spec scaffoldada via `senescal docs make spec json-to-text-output` e
       preenchida (prd/ears/tasks/tests/decisions/context/status).
 
 ## Em progresso 🔄
@@ -51,7 +51,7 @@ implementado ainda. **D-01..D-04 fechadas pelo dono (2026-07-06)** — TG-01 des
 ## Como retomar (próximo passo concreto)
 1. Fechar D-01 e D-04 em `decisions.md`.
 2. Abrir branch de trabalho e implementar a TG-01 (`_engine/render.mjs`), com os
-   snapshots de contrato usando `PRISMANAGE_NO_TIMING=1`.
+   snapshots de contrato usando `SENESCAL_NO_TIMING=1`.
 
 ## Verificação
 - Nada implementado. Baseline: `node --test packages/cli/test/` verde no master.

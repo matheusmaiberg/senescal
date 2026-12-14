@@ -5,14 +5,14 @@
  * templates/claude/hooks/lib/sensitive-commands.mjs) — o mapa comando-sensível ×
  * persona-exigida consumido pelo Gate 0 do pretool-guard.
  *
- * Casos (AC-023): detecta `prismanage github sync done`,
- * `prismanage agent sync finish`, `prismanage agent sync merge`, `gh pr merge`.
+ * Casos (AC-023): detecta `senescal github sync done`,
+ * `senescal agent sync finish`, `senescal agent sync merge`, `gh pr merge`.
  *
  * Casos negativos (fail-open / precisão):
  *   - comando normal (ls/git status) → null
  *   - --help/--dry-run descaracterizam execução → null
  *   - literal entre aspas (msg de commit citando "gh pr merge") → null
- *   - `node prismanage.mjs …` também casa
+ *   - `node senescal.mjs …` também casa
  *
  * Importa direto dos TEMPLATES (não de .claude/hooks/, que é cópia hidratada) —
  * mesmo padrão de test/hooks-command-verbs.test.mjs.
@@ -29,34 +29,34 @@ import {
 // ─── deve DETECTAR (retornar regra + persona exigida) ────────────────────────
 
 const DETECT = [
-  ['prismanage github sync done', 'githubSyncDone'],
-  ['prismanage github sync done --json', 'githubSyncDone'],
-  ['prismanage github sync done --milestone 5', 'githubSyncDone'],
-  ['prismanage agent sync finish meu-agente', 'agentSyncFinish'],
-  ['prismanage agent sync finish agent-x --force', 'agentSyncFinish'],
-  ['prismanage agent sync merge meu-agente', 'agentSyncMerge'],
-  ['prismanage agent sync merge meu-agente --dry-run-predict-only', 'agentSyncMerge'], // nome do agente pode ter --dry-run
+  ['senescal github sync done', 'githubSyncDone'],
+  ['senescal github sync done --json', 'githubSyncDone'],
+  ['senescal github sync done --milestone 5', 'githubSyncDone'],
+  ['senescal agent sync finish meu-agente', 'agentSyncFinish'],
+  ['senescal agent sync finish agent-x --force', 'agentSyncFinish'],
+  ['senescal agent sync merge meu-agente', 'agentSyncMerge'],
+  ['senescal agent sync merge meu-agente --dry-run-predict-only', 'agentSyncMerge'], // nome do agente pode ter --dry-run
   ['gh pr merge 123', 'ghPrMerge'],
   ['gh pr merge 123 --merge --delete-branch', 'ghPrMerge'],
   // W1 (review c1): flags globais ANTES do subcomando — par pr+merge por adjacência
-  ['gh -R matheusmaiberg/prismanage.ai pr merge 42', 'ghPrMerge'],
+  ['gh -R matheusmaiberg/senescal pr merge 42', 'ghPrMerge'],
   ['gh --repo foo/bar pr merge 42 --merge', 'ghPrMerge'],
-  // node <path>/prismanage.mjs … (mesma invocação em dev)
-  ['node /repo/packages/cli/bin/prismanage.mjs github sync done', 'githubSyncDone'],
-  ['node ./prismanage.mjs agent sync finish x', 'agentSyncFinish'],
+  // node <path>/senescal.mjs … (mesma invocação em dev)
+  ['node /repo/packages/cli/bin/senescal.mjs github sync done', 'githubSyncDone'],
+  ['node ./senescal.mjs agent sync finish x', 'agentSyncFinish'],
   // E1 (review c1): wrappers pnpm — executam o binário real e eram bypass
   // (o hint de deny do pretool-package-manager sugere "pnpm exec <cmd>")
-  ['pnpm exec prismanage github sync done', 'githubSyncDone'],
-  ['pnpm exec prismanage agent sync finish x', 'agentSyncFinish'],
-  ['pnpm exec prismanage agent sync merge x', 'agentSyncMerge'],
-  ['pnpm dlx prismanage github sync done', 'githubSyncDone'],
-  ['pnpm dlx prismanage@latest github sync done', 'githubSyncDone'],
-  ['pnpm prismanage github sync done', 'githubSyncDone'], // bin fallthrough
-  ['pnpm -s exec prismanage github sync done', 'githubSyncDone'], // flags intercaladas
-  ['cd packages/cli && pnpm exec prismanage github sync done', 'githubSyncDone'],
+  ['pnpm exec senescal github sync done', 'githubSyncDone'],
+  ['pnpm exec senescal agent sync finish x', 'agentSyncFinish'],
+  ['pnpm exec senescal agent sync merge x', 'agentSyncMerge'],
+  ['pnpm dlx senescal github sync done', 'githubSyncDone'],
+  ['pnpm dlx senescal@latest github sync done', 'githubSyncDone'],
+  ['pnpm senescal github sync done', 'githubSyncDone'], // bin fallthrough
+  ['pnpm -s exec senescal github sync done', 'githubSyncDone'], // flags intercaladas
+  ['cd packages/cli && pnpm exec senescal github sync done', 'githubSyncDone'],
   // encadeado após && (segunda posição de comando)
-  ['cd packages/cli && prismanage github sync done', 'githubSyncDone'],
-  ['echo ok && prismanage agent sync merge x', 'agentSyncMerge'],
+  ['cd packages/cli && senescal github sync done', 'githubSyncDone'],
+  ['echo ok && senescal agent sync merge x', 'agentSyncMerge'],
 ];
 
 for (const [cmd, rule] of DETECT) {
@@ -77,33 +77,33 @@ const PASS = [
   'ls -la',
   'git status',
   'git push origin master', // push cru não está na lista (só sync done/finish/merge)
-  'prismanage github sync push', // push não é sensível
-  'prismanage github sync pr foo', // pr não é sensível
-  'prismanage agent check session',
-  'prismanage agent sync start dashboard', // start não é sensível
-  'prismanage agent sync detach',
-  'prismanage agent sync session register abc',
+  'senescal github sync push', // push não é sensível
+  'senescal github sync pr foo', // pr não é sensível
+  'senescal agent check session',
+  'senescal agent sync start dashboard', // start não é sensível
+  'senescal agent sync detach',
+  'senescal agent sync session register abc',
   // flags de não-execução
-  'prismanage github sync done --help',
-  'prismanage github sync done -h',
-  'prismanage github sync done --dry-run',
-  'prismanage agent sync finish x --dry-run',
+  'senescal github sync done --help',
+  'senescal github sync done -h',
+  'senescal github sync done --dry-run',
+  'senescal agent sync finish x --dry-run',
   'gh pr merge 1 --dry-run',
   // literal entre aspas (msg de commit citando comando sensível)
-  'git commit -m "use prismanage github sync done not gh pr merge"',
-  'echo "rode prismanage agent sync finish foo"',
-  'prismanage github sync donee', // typo não casa
+  'git commit -m "use senescal github sync done not gh pr merge"',
+  'echo "rode senescal agent sync finish foo"',
+  'senescal github sync donee', // typo não casa
   'gh pr merges', // typo não casa
   // sub-comando de posição não-verbo
-  'echo prismanage github sync done', // echo é o verbo; "prismanage..." é argumento
-  // pnpm que NÃO invoca o prismanage (E1: só as formas reais contam)
+  'echo senescal github sync done', // echo é o verbo; "senescal..." é argumento
+  // pnpm que NÃO invoca o senescal (E1: só as formas reais contam)
   'pnpm install',
   'pnpm exec eslint src/',
   'pnpm dlx cowsay hi',
   'pnpm test',
-  'pnpm exec prismanage github sync done --dry-run', // não-execução vale p/ wrappers também
-  'pnpm exec prismanage github sync push', // push não é sensível
-  'echo "pnpm exec prismanage github sync done"', // literal mascarado
+  'pnpm exec senescal github sync done --dry-run', // não-execução vale p/ wrappers também
+  'pnpm exec senescal github sync push', // push não é sensível
+  'echo "pnpm exec senescal github sync done"', // literal mascarado
   // gh que NÃO é pr merge (W1: adjacência exige o par exato)
   'gh -R foo/bar pr view 42', // view, não merge
   'gh -R foo/bar issue list', // sem par pr+merge
@@ -157,15 +157,15 @@ test('literal "gh pr merge" dentro de aspas NÃO dispara (precificação #163)',
 // ─── primeiro hit ganha (cmd com dois sensíveis) ────────────────────────────
 
 test('comando com 2 segmentos sensíveis devolve o primeiro detectado', () => {
-  const cmd = 'prismanage agent sync finish a && prismanage github sync done';
+  const cmd = 'senescal agent sync finish a && senescal github sync done';
   const hit = decideSensitiveCommand(cmd);
   assert.ok(hit);
   // ordem de avaliação: gh pr merge é checado primeiro (segmento a segmento),
-  // depois os isPrismanageInvocation na ordem declarada. Em cmd encadeado sem
+  // depois os isSenescalInvocation na ordem declarada. Em cmd encadeado sem
   // `gh`, o primeiro sensível na ordem de declaração é githubSyncDone — mas o
-  // segmento `prismanage agent sync finish` aparece primeiro no cmd.
+  // segmento `senescal agent sync finish` aparece primeiro no cmd.
   // A função checa TODOS os segmentos em parseCommand p/ ghPrMerge primeiro,
-  // depois checa isPrismanageInvocation que retorna o 1º cmd que casa na ordem
+  // depois checa isSenescalInvocation que retorna o 1º cmd que casa na ordem
   // de declaração das regras (githubSyncDone → agentSyncFinish → agentSyncMerge).
   // Como o encadeamento tem ambos, qualquer um é resposta correta; o ponto é
   // que retorna NON-null (detectou).

@@ -1,9 +1,9 @@
 /**
  * agent/phase/pr.mjs — Fase 10: criar pull request.
  *
- * Comando: prismanage agent phase pr
+ * Comando: senescal agent phase pr
  *
- * Executa `prismanage github sync pr` para criar PR da branch atual.
+ * Executa `senescal github sync pr` para criar PR da branch atual.
  * Avança a fase de push → pr.
  */
 
@@ -12,7 +12,7 @@ import { setSessionPhase, getSessionPhase, suggestNextCommand, getCurrentSession
 
 export default {
   name: 'agent-phase-pr',
-  description: 'Fase 10 — criar pull request (prismanage github sync pr) e avança de push → pr',
+  description: 'Fase 10 — criar pull request (senescal github sync pr) e avança de push → pr',
   when: ['manual'],
 
   async run() {
@@ -24,7 +24,7 @@ export default {
         ok: false,
         message: `Fase atual (${currentPhase}) não é push nem pr`,
         details: [
-          'Use `prismanage agent phase current` para verificar',
+          'Use `senescal agent phase current` para verificar',
           'O PR só pode ser criado após push',
         ],
         fix_hint: 'Complete o push antes de criar o PR',
@@ -72,7 +72,7 @@ export default {
 
     let prOutput;
     try {
-      prOutput = execSync(`prismanage github sync pr "${branch}"`, {
+      prOutput = execSync(`senescal github sync pr "${branch}"`, {
         encoding: 'utf-8',
         stdio: ['pipe', 'pipe', 'pipe'],
       });

@@ -1,7 +1,7 @@
 /**
  * github/sync/retarget.mjs — Retargeta a BASE de um PR já aberto (stacked PRs)
  *
- * Comando: prismanage github sync retarget <#PR> --base <ref>
+ * Comando: senescal github sync retarget <#PR> --base <ref>
  *
  * Muda a base de um PR via REST PATCH repos/O/R/pulls/<n> (-f base=<ref>) —
  * NUNCA `gh pr edit --base`, que aciona o GraphQL de Projects (classic)
@@ -26,7 +26,7 @@ export function buildRetargetPlan({ prNumber, baseRef } = {}) {
     return {
       ok: false,
       message: `Número de PR inválido: ${JSON.stringify(prNumber)}`,
-      fix_hint: 'Uso: prismanage github sync retarget <#PR> --base <ref>',
+      fix_hint: 'Uso: senescal github sync retarget <#PR> --base <ref>',
     };
   }
   const ref = typeof baseRef === 'string' ? baseRef.trim() : '';
@@ -34,7 +34,7 @@ export function buildRetargetPlan({ prNumber, baseRef } = {}) {
     return {
       ok: false,
       message: '--base <ref> é obrigatório (branch de destino da base do PR)',
-      fix_hint: 'Ex.: prismanage github sync retarget 194 --base master',
+      fix_hint: 'Ex.: senescal github sync retarget 194 --base master',
     };
   }
   return { ok: true, prNumber: n, baseRef: ref };

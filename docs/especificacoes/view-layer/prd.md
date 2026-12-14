@@ -14,7 +14,7 @@ tags: [spec, prd]
 
 # PRD — View Layer
 
-O output de cada comando do prismanage é montado à mão dentro de cada um dos ~99 plugins: colunas alinhadas na string, tags de status, agrupamento por categoria e árvore são reinventados caso a caso, e a única primitiva compartilhada é o `colors.mjs`. Esta feature extrai uma camada de apresentação reutilizável — componentes `table/group/tree/badges/kv/progress` sobre um sistema de tom semântico — de modo que o plugin descreva a view e um renderer central a desenhe nos três alvos (TTY colorido, pipe texto-puro, JSON), preservando o determinismo de output.
+O output de cada comando do senescal é montado à mão dentro de cada um dos ~99 plugins: colunas alinhadas na string, tags de status, agrupamento por categoria e árvore são reinventados caso a caso, e a única primitiva compartilhada é o `colors.mjs`. Esta feature extrai uma camada de apresentação reutilizável — componentes `table/group/tree/badges/kv/progress` sobre um sistema de tom semântico — de modo que o plugin descreva a view e um renderer central a desenhe nos três alvos (TTY colorido, pipe texto-puro, JSON), preservando o determinismo de output.
 
 ## 1. Problema e contexto
 - 99 plugins, 99 dialetos de formatação; nenhum conceito compartilhado de tabela/árvore/badge.

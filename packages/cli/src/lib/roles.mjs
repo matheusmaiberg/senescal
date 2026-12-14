@@ -39,7 +39,7 @@
 export const DEFAULT_ROLE_SPECS = Object.freeze({
   'orquestrador': Object.freeze({
     color: 'blue',
-    claudeAgent: 'prismanage-orchestrator',
+    claudeAgent: 'senescal-orchestrator',
     kind: 'llm',
     model: null,
     view: Object.freeze({ order: Object.freeze(['journal', 'reviews', 'body']), tail: Object.freeze({}) }),

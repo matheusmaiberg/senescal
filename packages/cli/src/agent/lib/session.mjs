@@ -4,9 +4,9 @@
  * Cada worktree criada por `agent sync start` recebe um UUID (nonce) gravado em
  * duas partes:
  *   1. <worktree>/.agent-owner  — legível pela worktree (não commitado)
- *   2. ~/.prismanage/sessions/<nonce>  — legível pela MESMA máquina/usuário
+ *   2. ~/.senescal/sessions/<nonce>  — legível pela MESMA máquina/usuário
  *
- * O pre-commit cruza os dois: se o arquivo em ~/.prismanage/sessions/<nonce>
+ * O pre-commit cruza os dois: se o arquivo em ~/.senescal/sessions/<nonce>
  * não existir, a sessão não é a dona da worktree → commit BLOQUEADO.
  *
  * Resultado: apenas a sessão que chamou `agent sync start` pode commitar nessa
@@ -19,7 +19,7 @@ import { join } from 'node:path';
 import { homedir } from 'node:os';
 
 function sessionsDir() {
-  return join(homedir(), '.prismanage', 'sessions');
+  return join(homedir(), '.senescal', 'sessions');
 }
 
 function sessionPath(nonce) {
@@ -32,7 +32,7 @@ export function generateNonce() {
 }
 
 /**
- * Registra a posse na máquina atual. Cria ~/.prismanage/sessions/<nonce>.
+ * Registra a posse na máquina atual. Cria ~/.senescal/sessions/<nonce>.
  * Deve ser chamado pela sessão que criou a worktree (agent sync start).
  */
 export function claimSession(nonce) {
@@ -61,7 +61,7 @@ export function revokeSession(nonce) {
 
 /**
  * Verifica se esta sessão (máquina/usuário) possui o nonce.
- * Retorna true se o arquivo ~/.prismanage/sessions/<nonce> existe.
+ * Retorna true se o arquivo ~/.senescal/sessions/<nonce> existe.
  */
 export function hasSession(nonce) {
   return existsSync(sessionPath(nonce));

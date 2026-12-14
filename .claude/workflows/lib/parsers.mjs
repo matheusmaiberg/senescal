@@ -1,4 +1,4 @@
-// Pure functions de parsing — extraídas de prismanage-task.mjs e
+// Pure functions de parsing — extraídas de senescal-task.mjs e
 // implement-milestone-issues.mjs. Sem efeitos colaterais, sem dependência
 // do harness (args/agent/sh). Testáveis isoladamente.
 //
@@ -20,7 +20,7 @@ export function safeJsonParse(raw) {
 }
 
 /**
- * Extrai o primeiro resultado de um envelope `prismanage` — `results[0]` —
+ * Extrai o primeiro resultado de um envelope `senescal` — `results[0]` —
  * ou retorna o próprio payload quando não vem em envelope. Alguns comandos
  * retornam `{ results: [...] }`, outros retornam o objeto direto.
  */

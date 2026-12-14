@@ -102,7 +102,7 @@ export class PermissionManager {
 
                 // 先显示确认对话框
                 const confirm = await vscode.window.showWarningMessage(
-                    'Are you sure you want to uninstall Prismanage?',
+                    'Are you sure you want to uninstall Senescal?',
                     'Keep It',
                     'Uninstall'
                 );
@@ -110,12 +110,12 @@ export class PermissionManager {
                 if (confirm === 'Uninstall') {
                     try {
                         // 执行卸载命令
-                        await vscode.commands.executeCommand('workbench.extensions.uninstallExtension', 'matheusmaiberg.prismanage');
+                        await vscode.commands.executeCommand('workbench.extensions.uninstallExtension', 'matheusmaiberg.senescal');
                         this.outputChannel.appendLine('[PermissionManager] Uninstall command executed');
                     } catch (error) {
                         this.outputChannel.appendLine(`[PermissionManager] Failed to uninstall: ${error}`);
                     }
-                    await vscode.commands.executeCommand('extension.open', 'matheusmaiberg.prismanage');
+                    await vscode.commands.executeCommand('extension.open', 'matheusmaiberg.senescal');
                     break;
                 }
 

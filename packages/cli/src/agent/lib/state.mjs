@@ -1,7 +1,7 @@
 /**
  * agent/lib/state.mjs — AgentStateStore (TG-03, issue #173).
  *
- * Adapter de I/O puro para `.prismanage/agents-state.json`: estado EFÊMERO
+ * Adapter de I/O puro para `.senescal/agents-state.json`: estado EFÊMERO
  * (GITIGNORADO) de metadados de sessão que o git sozinho não sabe responder —
  * `persona` (papel assumido), `active_issue`, `last_heartbeat`. Cada entrada é
  * identificada por `session_id`.
@@ -39,9 +39,9 @@ function emptyState() {
   return { agents: [] };
 }
 
-/** Caminho absoluto de `.prismanage/agents-state.json`, ancorado na worktree principal. */
+/** Caminho absoluto de `.senescal/agents-state.json`, ancorado na worktree principal. */
 export function stateFilePath(ctx) {
-  return path.join(mainWorktreePath(ctx), '.prismanage', STATE_FILENAME);
+  return path.join(mainWorktreePath(ctx), '.senescal', STATE_FILENAME);
 }
 
 function writeRaw(file, state) {
@@ -52,7 +52,7 @@ function writeRaw(file, state) {
 }
 
 /**
- * Lê `.prismanage/agents-state.json`. Leitura PURA (sem efeito colateral):
+ * Lê `.senescal/agents-state.json`. Leitura PURA (sem efeito colateral):
  * first run (AC-013) — arquivo ainda não existe → devolve `{ agents: [] }`
  * SEM persistir nada; a criação do arquivo acontece no primeiro write real
  * (`upsertAgentState`/`writeState`). Fail-soft: JSON corrompido também degrada

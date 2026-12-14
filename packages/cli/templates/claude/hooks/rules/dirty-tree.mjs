@@ -18,7 +18,7 @@
  * PARA AGENTES — COMO SE PORTAR:
  * ═══════════════════════════════════════════════════════════════════════════
  *
- * ✅ Comandos `prismanage` NÃO são bloqueados por este hook — passam livremente.
+ * ✅ Comandos `senescal` NÃO são bloqueados por este hook — passam livremente.
  * ❌ Bloqueia APENAS git cru de sync/reescrita em árvore suja no dir principal.
  * 💡 Se recebeu deny: commite antes OU use worktree isolada.
  * Ver cheatsheet completo: .claude/hooks/HOOKS-CHEATSHEET.md
@@ -78,9 +78,9 @@ export function execute(input, { cwd }) {
   if (!session || !isMainWorktree(session)) return null;
   if (!isDirty(session)) return null;
 
-  const fixHint = getFixHint(session) || 'Use uma worktree isolada (prismanage agent sync start <nome>).';
+  const fixHint = getFixHint(session) || 'Use uma worktree isolada (senescal agent sync start <nome>).';
   return deny(
-    `prismanage: '${cmd}' no working dir PRINCIPAL com árvore suja pode gerar ` +
+    `senescal: '${cmd}' no working dir PRINCIPAL com árvore suja pode gerar ` +
     `conflito/stash-pop (foi o que quebrou o calendar.tsx). ${fixHint}`
   );
 }

@@ -20,7 +20,7 @@
  * falso-positivo (qualquer processo com o path no argv marca viva), mas pode
  * dar falso-negativo quando a sessão viva não carrega o path no argv
  * (demonstrado empiricamente no Windows — ver flaw
- * `win32-detector-cwd-invisivel` em `.prismanage/falhas.md`). "Nenhum
+ * `win32-detector-cwd-invisivel` em `.senescal/falhas.md`). "Nenhum
  * processo detectado" ≠ "nenhum processo existe". Teto de dano do
  * falso-negativo: warn-only (CLAUDE_SESSION_STALE nunca é auto-removido) +
  * o git recusa remover worktree com árvore suja.

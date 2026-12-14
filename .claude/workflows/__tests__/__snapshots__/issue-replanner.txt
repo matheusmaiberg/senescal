@@ -7,9 +7,9 @@ system prompt):
   guarda-chuva: #99
   sub-issues: 100, 101, 102
 
-Use `prismanage github sync update-desc --title "<substring do título>" --body-file <arquivo>`
+Use `senescal github sync update-desc --title "<substring do título>" --body-file <arquivo>`
 para reescrever o body de cada issue corrigida. Só feche e recrie uma issue
 específica se ela estiver estruturalmente incorrigível — prefira sempre corrigir.
-Depois de corrigir, garanta as dependências: prismanage github sync deps --milestone 9
+Depois de corrigir, garanta as dependências: senescal github sync deps --milestone 9
 
 Retorne { umbrella_issue: 99, issues: [100, 101, 102], notes }.

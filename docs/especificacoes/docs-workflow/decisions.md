@@ -46,7 +46,7 @@ tags: [spec, decisions]
 - **Data:** 2026-07-15
 - **Tipo:** técnica
 - **Status:** aceita
-- **Decisão:** `pre-commit.cjs` e `pre-push.cjs` devem chamar plugins via CLI (`prismanage ... --json`) e acumular falhas, sem conter lógica de parsing/validação.
+- **Decisão:** `pre-commit.cjs` e `pre-push.cjs` devem chamar plugins via CLI (`senescal ... --json`) e acumular falhas, sem conter lógica de parsing/validação.
 - **Contexto / porquê:** Evita duplicação de parsers e facilita testar a lógica nos plugins.
 - **Alternativas rejeitadas:** Manter regex de console.log e localização de `.md` no hook — rejeitado por acoplamento.
 - **Impacto:** `packages/cli/hooks/pre-commit.cjs`, `packages/cli/hooks/pre-push.cjs`, novos plugins.

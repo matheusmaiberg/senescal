@@ -4,7 +4,7 @@
  * FONTE ÚNICA das constantes = scripts/manage.config.json (blocos `repo` e
  * `githubProject`). As queries/mutations (strings GraphQL) ficam aqui.
  *
- * Consumidor vivo: prismanage/hooks/check-project-link.cjs → require("./lib/queries")
+ * Consumidor vivo: senescal/hooks/check-project-link.cjs → require("./lib/queries")
  */
 
 // FONTE ÚNICA = manage.config.json (blocos `repo` e `githubProject`), resolvido
@@ -21,7 +21,7 @@ function requireRepo(key, value) {
   if (value === undefined || value === null || value === "") {
     throw new Error(
       `Configuracao GitHub ausente em manage.config.json: repo.${key}. ` +
-      `Rode: prismanage setup check github`
+      `Rode: senescal setup check github`
     );
   }
   return value;
@@ -31,7 +31,7 @@ function requireProj(key, value) {
   if (value === undefined || value === null || value === "") {
     throw new Error(
       `Configuracao GitHub ausente em manage.config.json: githubProject.${key}. ` +
-      `Rode: prismanage setup check github`
+      `Rode: senescal setup check github`
     );
   }
   return value;

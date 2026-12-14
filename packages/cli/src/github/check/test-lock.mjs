@@ -2,7 +2,7 @@
  * github/check/test-lock.mjs — Confirma que os arquivos de teste travados pelo
  * test-author (marcador `test-lock: <sha>` no diário) não foram editados depois.
  *
- * Comando: prismanage github check test-lock <#issue>
+ * Comando: senescal github check test-lock <#issue>
  */
 import { sh } from '../lib/sh.mjs';
 import { listIssueComments, hasJournalMarker } from '../lib/github.mjs';
@@ -30,7 +30,7 @@ export default {
   severity: 'error',
   when: ['manual'],
   supports_dry_run: false,
-  usage: ['prismanage github check test-lock 15'],
+  usage: ['senescal github check test-lock 15'],
 
   async run(ctx) {
     const { paths, args } = ctx;

@@ -32,7 +32,7 @@ describe('runner', () => {
   it('inclui fix_hint acionável para plugin inexistente', async () => {
     const res = await runPlugin('nao', 'existe', 'plugin', []);
     assert.equal(typeof res.results[0].fix_hint, 'string');
-    assert.match(res.results[0].fix_hint, /prismanage list nao/);
+    assert.match(res.results[0].fix_hint, /senescal list nao/);
   });
 
   it('mantem ok=true quando plugin retorna ok', async () => {

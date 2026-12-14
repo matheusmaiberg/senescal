@@ -1,11 +1,11 @@
-# Shape do `.prismanage/config.json` — fonte única do contrato
+# Shape do `.senescal/config.json` — fonte única do contrato
 
-> **Pergunta canônica:** "Quais blocos, campos e defaults o config do prismanage aceita?"
+> **Pergunta canônica:** "Quais blocos, campos e defaults o config do senescal aceita?"
 > **[ESPECÍFICO]** — referência do shape (não do carregamento/merge; estes em `docs/arquitetura/sistemas/config.md`).
 
 ## 1. O que é `[ESPECÍFICO]`
 
-O contrato entre o time e o CLI: um JSON versionado (`.prismanage/config.json`) + um override local por máquina (`.prismanage/config.local.json`, gitignorado) que, combinados, determinam **todo** o comportamento do prismanage — paths, owner/repo, IDs do GitHub Project, personas, regras de specs, labels de issues. O loader faz deepMerge (objetos mesclam recursivamente; arrays/escalares do local substituem). O bloco `_root` é sagrado (derivado pelo loader, nunca escrito).
+O contrato entre o time e o CLI: um JSON versionado (`.senescal/config.json`) + um override local por máquina (`.senescal/config.local.json`, gitignorado) que, combinados, determinam **todo** o comportamento do senescal — paths, owner/repo, IDs do GitHub Project, personas, regras de specs, labels de issues. O loader faz deepMerge (objetos mesclam recursivamente; arrays/escalares do local substituem). O bloco `_root` é sagrado (derivado pelo loader, nunca escrito).
 
 ## 2. Blocos de topo — tabela única
 
@@ -21,7 +21,7 @@ O contrato entre o time e o CLI: um JSON versionado (`.prismanage/config.json`) 
 | `issues` | Criação automática de issues | `labels` (severity→GitHub label), `default_assignee`, `title_prefix` |
 | `journal` | Atores do diário (`--actor`) | `actors` — mapa `{ "nome": { "provider": "..." } }` (mescla sobre defaults) |
 | `wrangler` | Ambientes Cloudflare Pages/Workers | `environments` (production/preview/dev), bindings |
-| `infra` | Infra do consumidor | (livre — o prismanage preserva) |
+| `infra` | Infra do consumidor | (livre — o senescal preserva) |
 
 > `_note` / `_` / `_*_note` são campos de documentação inline — JSON aceita, CLI ignora, humanos leem. Blocos desconhecidos são preservados (deepMerge não descarta).
 
@@ -35,8 +35,8 @@ O contrato entre o time e o CLI: um JSON versionado (`.prismanage/config.json`) 
 | `content` | `app/src/content` | conteúdo (MDX, etc.) |
 | `docs` | `docs` | documentação do projeto |
 | `cms` | `backend` | backend/CMS |
-| `hooks` | `prismanage/hooks` | hooks customizados do consumidor |
-| `scripts` | (SEMPRE `packageRoot` do CLI) | **não-configurável** — aponta para o dir do próprio prismanage |
+| `hooks` | `senescal/hooks` | hooks customizados do consumidor |
+| `scripts` | (SEMPRE `packageRoot` do CLI) | **não-configurável** — aponta para o dir do próprio senescal |
 
 Merge raso: `DEFAULT_PATHS ← cfg.paths`. Qualquer chave omitida usa o default.
 
@@ -71,7 +71,7 @@ Merge raso: `DEFAULT_PATHS ← cfg.paths`. Qualquer chave omitida usa o default.
 |---|---|---|---|
 | `labels` | object | `{ error: "bug", warn: "enhancement", info: "documentation" }` | mapa severity → label GitHub |
 | `default_assignee` | string | `""` | login atribuído por default às issues automáticas |
-| `title_prefix` | string | `""` | prefixo opcional no título (ex.: `[prismanage] `) |
+| `title_prefix` | string | `""` | prefixo opcional no título (ex.: `[senescal] `) |
 
 ## 7. Bloco `githubProject`
 
@@ -88,7 +88,7 @@ Merge raso: `DEFAULT_PATHS ← cfg.paths`. Qualquer chave omitida usa o default.
 ## 8. Convenções
 
 - Campos `_note`, `_`, `_*_note` são **documentação inline** — preservados, nunca lidos pelo CLI.
-- Blocos desconhecidos são **preservados** pelo `deepMerge` (o prismanage não descarta o que não conhece).
+- Blocos desconhecidos são **preservados** pelo `deepMerge` (o senescal não descarta o que não conhece).
 - `_root` é **sagrado** — sempre derivado pelo loader a partir do path do arquivo base (nunca escrito manualmente; sobrescrito a cada `loadManageConfig()`).
 - `updateManageConfig()` grava **sempre** no arquivo base (nunca no `config.local.json`); merge raso por bloco de topo.
 
@@ -109,7 +109,7 @@ Merge raso: `DEFAULT_PATHS ← cfg.paths`. Qualquer chave omitida usa o default.
 
 ## Fontes canônicas
 
-- `.prismanage/config.json` — config real deste repo (exemplo concreto).
+- `.senescal/config.json` — config real deste repo (exemplo concreto).
 - `packages/cli/templates/manage.config.example.json` — template de scaffold (todos os blocos).
 - `packages/cli/src/_engine/root.mjs` — `DEFAULT_PATHS` (§3).
 - `packages/cli/src/lib/manage-config.mjs` — loader, deepMerge, `_root`, `updateManageConfig` (§8).

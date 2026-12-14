@@ -80,7 +80,7 @@ function detectNewResources() {
 }
 
 function pm(sub) {
-  const r = spawnSync('prismanage ' + sub, { shell: true, encoding: 'utf8', timeout: 20000 });
+  const r = spawnSync('senescal ' + sub, { shell: true, encoding: 'utf8', timeout: 20000 });
   return (r.stdout || '') + (r.stderr || '');
 }
 
@@ -131,13 +131,13 @@ export function execute(input) {
   if (!ctxMsg && !next && !roster && !resourceMsg) return null;
 
   const role = isOrchestrator ? 'ORQUESTRADOR (master/detached)' : ('AGENTE do thread ' + branch);
-  const lines = ['🧭 [prismanage] Re-hidratado apos ' + source + ' — papel: ' + role + ' (estado vem do GitHub):'];
+  const lines = ['🧭 [senescal] Re-hidratado apos ' + source + ' — papel: ' + role + ' (estado vem do GitHub):'];
   if (ctxMsg) lines.push('  • Estado: ' + ctxMsg);
   if (roster) lines.push('  • Agentes ativos: ' + roster);
   if (next) lines.push('  • ' + next);
   if (resourceMsg) lines.push('  • ' + resourceMsg);
   if (isOrchestrator) {
-    lines.push('  • Orquestrador: NAO implemente aqui. Trabalho isolado em worktree via `prismanage agent sync start <issue>`.');
+    lines.push('  • Orquestrador: NAO implemente aqui. Trabalho isolado em worktree via `senescal agent sync start <issue>`.');
   } else {
     lines.push('  • Voce e dono deste thread — o proximo passo vem do Estado acima (sync pr/done). NAO pegue a fila global.');
   }

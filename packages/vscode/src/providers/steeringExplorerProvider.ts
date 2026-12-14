@@ -118,7 +118,7 @@ export class SteeringExplorerProvider implements vscode.TreeDataProvider<Steerin
                     '',
                     this.context,
                     {
-                        command: 'prismanage.steering.createUserRule',
+                        command: 'senescal.steering.createUserRule',
                         title: getTranslations().titles.createGlobalClaude
                     }
                 ));
@@ -132,7 +132,7 @@ export class SteeringExplorerProvider implements vscode.TreeDataProvider<Steerin
                     '',
                     this.context,
                     {
-                        command: 'prismanage.steering.createProjectRule',
+                        command: 'senescal.steering.createProjectRule',
                         title: getTranslations().titles.createProjectClaude
                     }
                 ));

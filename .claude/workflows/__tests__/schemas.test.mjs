@@ -59,7 +59,7 @@ test('EXECUTION_SCHEMA: checks_passed é boolean', () => {
   assert.strictEqual(EXECUTION_SCHEMA.properties.checks_passed.type, 'boolean')
 })
 
-// ── IMPL_SCHEMA (implement-milestone-issues + prismanage-task) ─────────────
+// ── IMPL_SCHEMA (implement-milestone-issues + senescal-task) ─────────────
 
 test('IMPL_SCHEMA: ok é required e boolean', () => {
   assert.ok(IMPL_SCHEMA.required.includes('ok'))

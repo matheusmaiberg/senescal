@@ -1,4 +1,4 @@
-# agent-analista/f1 — Papel de meta-melhoria pós-merge (Prismanage Analisador)
+# agent-analista/f1 — Papel de meta-melhoria pós-merge (Senescal Analisador)
 
 > **Milestone doc** — fonte de verdade da fase. Feature: `agent-analista` (feature NOVA,
 > não é continuação de `agent-pipeline` — ver "Por que feature própria" abaixo) · Prefixo
@@ -10,7 +10,7 @@
 O roadmap original de `agent-pipeline` (`docs/milestones/agent-pipeline-f1-...md`, seção
 "Roadmap das fases seguintes") só vai até f4 (paralelismo/unificação) e é sobre o CICLO DE
 UMA ISSUE (testar → implementar → revisar → paralelizar). O papel `analista` desta fase é
-estruturalmente diferente: roda DEPOIS do merge, sobre o PRÓPRIO prismanage (CLI/hooks/docs),
+estruturalmente diferente: roda DEPOIS do merge, sobre o PRÓPRIO senescal (CLI/hooks/docs),
 não sobre o código de produção do consumidor. Não existe reserva prévia para ele em
 `lib/roles.mjs` (ao contrário de `test-author`/`quality-gate`, que já eram slots
 reservados) — é um papel genuinamente novo, então ganha slug próprio em vez de forçar um
@@ -21,9 +21,9 @@ reservados) — é um papel genuinamente novo, então ganha slug próprio em vez
 Este papel **formaliza e estende** um mecanismo que já existe, hoje só como PROTOCOLO
 INFORMAL em texto (não um papel com agent `.md`/persona/registro):
 
-- `.prismanage/falhas.md` (linhas 1-36) já documenta um "Protocolo de análise" — rodar no
-  fim de toda issue, lendo `.prismanage/git-gh-cru.log`, revisando a própria sessão por
-  sugestões `!` ao humano, e chamando `prismanage tools make flaw` para cada achado NOVO
+- `.senescal/falhas.md` (linhas 1-36) já documenta um "Protocolo de análise" — rodar no
+  fim de toda issue, lendo `.senescal/git-gh-cru.log`, revisando a própria sessão por
+  sugestões `!` ao humano, e chamando `senescal tools make flaw` para cada achado NOVO
   (dedup por slug). Hoje isso é uma INSTRUÇÃO em markdown que QUALQUER subagente pode seguir
   ou ignorar — sem dono, sem persona, sem cor no roster.
 - `packages/cli/src/tools/make/flaw.mjs` já é o mecanismo de registro (dedup por slug,
@@ -48,11 +48,11 @@ issue GitHub REAL é aberta automaticamente (antes, isso exigia um passo manual)
   (`lib/roles.mjs`): `kind:'llm'`, `model:null` (sem pin, mesmo invariante de todo papel),
   `claudeAgent:'analista'`, `color` distinta das 6 já usadas (blue/cyan/orange/purple/
   red/green) — reservar `yellow`.
-- **AA-002** — O sistema deve prover uma persona (`.prismanage/agents.json`) e um agent
+- **AA-002** — O sistema deve prover uma persona (`.senescal/agents.json`) e um agent
   Claude Code (`.claude/agents/analista.md` + template) cujo mandato é: analisar o ciclo de
   UMA issue já mergeada (implementação + review + journal) procurando gaps no PRÓPRIO
-  prismanage (CLI, hooks, docs) — nunca no código de produção do consumidor.
-- **AA-003** — O sistema deve prover `prismanage tools make flaw --open-issue`: quando a
+  senescal (CLI, hooks, docs) — nunca no código de produção do consumidor.
+- **AA-003** — O sistema deve prover `senescal tools make flaw --open-issue`: quando a
   flag está presente E a severidade (`--sev`) é `P0` ou `P1`, ALÉM de registrar em
   `falhas.md` (comportamento já existente, preservado), deve criar uma issue GitHub real
   (label mapeada de `error`, título = `--titulo`, corpo = os campos da flaw + referência ao
@@ -63,7 +63,7 @@ issue GitHub REAL é aberta automaticamente (antes, isso exigia um passo manual)
   slug já aplicada ao registro em markdown se estende à criação de issue (reaproveita
   `hasFlawSlug`).
 - **AA-005** — O orquestrador deve, OPCIONALMENTE e de forma NÃO-BLOQUEANTE, invocar
-  `analista` depois de `prismanage github sync done` ter sucesso — nunca antes do merge,
+  `analista` depois de `senescal github sync done` ter sucesso — nunca antes do merge,
   nunca condicionando o merge ao resultado da análise.
 - **AA-006** — A criação de issue via `--open-issue` deve reusar a MESMA rotina de baixo
   nível que `github make issue` usa para criar a issue no GitHub (extração DRY de

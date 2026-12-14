@@ -1,7 +1,7 @@
 /**
  * github/sync/spec-pr.mjs — PR de spec (docs/especificacoes/<feature>/) sem issue dona
  *
- * Comando: prismanage github sync spec-pr <feature>
+ * Comando: senescal github sync spec-pr <feature>
  *
  * Diferente do sync pr (1 issue = 1 PR), o fluxo de spec NÃO produz issue
  * dona: `docs make spec` + `milestone-from-spec` criam a spec + milestone +
@@ -93,8 +93,8 @@ export default {
         ok: false,
         message: `Spec não encontrada para feature "${featureName ?? branch}".`,
         fix_hint: [
-          `Crie com: prismanage docs make spec <feature>`,
-          `Ou passe o nome: prismanage github sync spec-pr <feature>`,
+          `Crie com: senescal docs make spec <feature>`,
+          `Ou passe o nome: senescal github sync spec-pr <feature>`,
         ].join(' | '),
       };
     }

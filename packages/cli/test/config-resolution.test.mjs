@@ -2,7 +2,7 @@
  * Testes herméticos da resolução de config (#10).
  *
  * Cobre:
- *   (a) Canônico: .prismanage/config.json carregado corretamente
+ *   (a) Canônico: .senescal/config.json carregado corretamente
  *   (b) Legado: manage.config.json na raiz — funciona E emite warn único
  *   (c) Ausente: retorna {} (fail-soft); _root definido
  *   (d) Precedência: canônico + legado existem → canônico vence; warn de duplicidade
@@ -10,7 +10,7 @@
  *   (f) 4 testes ambientais (auto-hospedagem): repo do CLI tem config real
  *
  * Cada caso usa fixture própria (tmp dir) — zero dependência de ambiente.
- * O env PRISMANAGE_ROOT é setado por caso para isolar o resolver.
+ * O env SENESCAL_ROOT é setado por caso para isolar o resolver.
  */
 
 import { test } from 'node:test';
@@ -36,18 +36,18 @@ function tmpDir(prefix) {
   return fsSync.realpathSync(fsSync.mkdtempSync(nodePath.join(os.tmpdir(), prefix)));
 }
 
-/** Cria .prismanage/config.json no dir dado. */
+/** Cria .senescal/config.json no dir dado. */
 function writeCanonical(dir, obj = {}) {
-  const prismanageDir = nodePath.join(dir, '.prismanage');
-  fsSync.mkdirSync(prismanageDir, { recursive: true });
-  fsSync.writeFileSync(nodePath.join(prismanageDir, 'config.json'), JSON.stringify(obj), 'utf8');
+  const senescalDir = nodePath.join(dir, '.senescal');
+  fsSync.mkdirSync(senescalDir, { recursive: true });
+  fsSync.writeFileSync(nodePath.join(senescalDir, 'config.json'), JSON.stringify(obj), 'utf8');
 }
 
-/** Cria .prismanage/config.local.json no dir dado. */
+/** Cria .senescal/config.local.json no dir dado. */
 function writeLocal(dir, obj = {}) {
-  const prismanageDir = nodePath.join(dir, '.prismanage');
-  fsSync.mkdirSync(prismanageDir, { recursive: true });
-  fsSync.writeFileSync(nodePath.join(prismanageDir, 'config.local.json'), JSON.stringify(obj), 'utf8');
+  const senescalDir = nodePath.join(dir, '.senescal');
+  fsSync.mkdirSync(senescalDir, { recursive: true });
+  fsSync.writeFileSync(nodePath.join(senescalDir, 'config.local.json'), JSON.stringify(obj), 'utf8');
 }
 
 /** Cria manage.config.json (legado) no dir dado. */
@@ -58,30 +58,30 @@ function writeLegacy(dir, obj = {}) {
 
 /**
  * Isola env e memo ao redor de um caso.
- * Seta PRISMANAGE_ROOT para `root` se fornecido.
+ * Seta SENESCAL_ROOT para `root` se fornecido.
  */
 function withIsolatedEnv(root, fn) {
-  const originalRoot = process.env.PRISMANAGE_ROOT;
+  const originalRoot = process.env.SENESCAL_ROOT;
   resetProjectRootCache();
   invalidateManageConfig();
   if (root !== undefined) {
-    process.env.PRISMANAGE_ROOT = root;
+    process.env.SENESCAL_ROOT = root;
   } else {
-    delete process.env.PRISMANAGE_ROOT;
+    delete process.env.SENESCAL_ROOT;
   }
   try {
     return fn();
   } finally {
-    if (originalRoot === undefined) delete process.env.PRISMANAGE_ROOT;
-    else process.env.PRISMANAGE_ROOT = originalRoot;
+    if (originalRoot === undefined) delete process.env.SENESCAL_ROOT;
+    else process.env.SENESCAL_ROOT = originalRoot;
     resetProjectRootCache();
     invalidateManageConfig();
   }
 }
 
-// ── (a) Canônico: .prismanage/config.json ────────────────────────────────────
+// ── (a) Canônico: .senescal/config.json ────────────────────────────────────
 
-test('config-resolution: (a) canônico — .prismanage/config.json carregado', () => {
+test('config-resolution: (a) canônico — .senescal/config.json carregado', () => {
   const dir = tmpDir('cfg-canonical-');
   try {
     writeCanonical(dir, { repo: { owner: 'acme', name: 'myrepo' }, site: { name: 'ACME' } });
@@ -196,18 +196,18 @@ test('config-resolution: (d) precedência — canônico vence quando ambos exist
 
 // ── (e) _root correto para cada caso ─────────────────────────────────────────
 
-test('config-resolution: (e.1) _root canônico = dir pai de .prismanage/', () => {
+test('config-resolution: (e.1) _root canônico = dir pai de .senescal/', () => {
   const dir = tmpDir('cfg-root-canonical-');
   try {
     writeCanonical(dir, { repo: { owner: 'a', name: 'b' } });
 
     withIsolatedEnv(dir, () => {
       const cfg = loadManageConfig();
-      // .prismanage/config.json → dirname(dirname(path)) = dir
+      // .senescal/config.json → dirname(dirname(path)) = dir
       assert.equal(
         nodePath.resolve(cfg._root),
         nodePath.resolve(dir),
-        '_root canônico deve ser o dir do projeto (pai de .prismanage/)'
+        '_root canônico deve ser o dir do projeto (pai de .senescal/)'
       );
     });
   } finally {
@@ -241,16 +241,16 @@ test('config-resolution: (e.2) _root legado = dir do manage.config.json', () => 
 
 // ── (f) 4 testes ambientais: auto-hospedagem do repo do CLI ──────────────────
 
-// O repo do CLI tem .prismanage/config.json com owner=matheusmaiberg name=prismanage.ai.
+// O repo do CLI tem .senescal/config.json com owner=matheusmaiberg name=senescal.
 // Estes testes validam que o CLI consegue se auto-hospedar (os 4 testes ambientais
 // da issue #3 que falhavam porque o repo não tinha config).
 //
-// NOTA: os testes setam PRISMANAGE_ROOT=REPO_ROOT para simular o comportamento
-// do bin (que seta PRISMANAGE_ROOT antes de qualquer import), evitando que o
+// NOTA: os testes setam SENESCAL_ROOT=REPO_ROOT para simular o comportamento
+// do bin (que seta SENESCAL_ROOT antes de qualquer import), evitando que o
 // walk-up pare no manage.config.json de packages/cli (template de dev, owner=OWNER).
 
 test('config-resolution: (f.1) auto-hospedagem — repo do CLI tem config real com owner/name preenchidos', () => {
-  // Usa REPO_ROOT como PRISMANAGE_ROOT — mesmo que o bin faz em produção.
+  // Usa REPO_ROOT como SENESCAL_ROOT — mesmo que o bin faz em produção.
   withIsolatedEnv(REPO_ROOT, () => {
     const cfg = loadManageConfig();
     // _root sempre definido
@@ -258,11 +258,11 @@ test('config-resolution: (f.1) auto-hospedagem — repo do CLI tem config real c
       'auto-hospedagem: _root deve ser caminho absoluto');
     // A config do CLI DEVE ter repo.owner e repo.name reais (não placeholder, não vazio)
     assert.ok(cfg.repo && typeof cfg.repo === 'object',
-      'auto-hospedagem: cfg.repo deve existir (o CLI tem .prismanage/config.json)');
+      'auto-hospedagem: cfg.repo deve existir (o CLI tem .senescal/config.json)');
     assert.equal(cfg.repo.owner, 'matheusmaiberg',
       'auto-hospedagem: repo.owner deve ser "matheusmaiberg"');
-    assert.equal(cfg.repo.name, 'prismanage.ai',
-      'auto-hospedagem: repo.name deve ser "prismanage.ai"');
+    assert.equal(cfg.repo.name, 'senescal',
+      'auto-hospedagem: repo.name deve ser "senescal"');
   });
 });
 
@@ -286,25 +286,25 @@ test('config-resolution: (f.3) auto-hospedagem — resolveProjectRoot() acha o r
     assert.doesNotThrow(() => { root = resolveProjectRoot({ force: true }); });
     assert.ok(typeof root === 'string' && nodePath.isAbsolute(root),
       'resolveProjectRoot deve retornar caminho absoluto');
-    // O root DEVE conter .prismanage/config.json (a auto-hospedagem depende disso)
-    const hasCanonical = fsSync.existsSync(nodePath.join(root, '.prismanage', 'config.json'));
+    // O root DEVE conter .senescal/config.json (a auto-hospedagem depende disso)
+    const hasCanonical = fsSync.existsSync(nodePath.join(root, '.senescal', 'config.json'));
     assert.ok(hasCanonical,
-      `root "${root}" deve conter .prismanage/config.json (auto-hospedagem do CLI)`);
+      `root "${root}" deve conter .senescal/config.json (auto-hospedagem do CLI)`);
   });
 });
 
-test('config-resolution: (f.4) auto-hospedagem — canônico carregado; owner=matheusmaiberg name=prismanage.ai', () => {
+test('config-resolution: (f.4) auto-hospedagem — canônico carregado; owner=matheusmaiberg name=senescal', () => {
   withIsolatedEnv(REPO_ROOT, () => {
     const root = resolveProjectRoot({ force: true });
     // O canônico deve existir no repo do CLI.
-    const hasCanonical = fsSync.existsSync(nodePath.join(root, '.prismanage', 'config.json'));
-    assert.ok(hasCanonical, `repo do CLI deve ter .prismanage/config.json (root: ${root})`);
+    const hasCanonical = fsSync.existsSync(nodePath.join(root, '.senescal', 'config.json'));
+    assert.ok(hasCanonical, `repo do CLI deve ter .senescal/config.json (root: ${root})`);
     // E os dados reais devem ser carregados corretamente.
     const cfg = loadManageConfig();
     assert.equal(cfg.repo?.owner, 'matheusmaiberg',
       'quando canônico existe, deve carregar owner=matheusmaiberg');
-    assert.equal(cfg.repo?.name, 'prismanage.ai',
-      'quando canônico existe, deve carregar name=prismanage.ai');
+    assert.equal(cfg.repo?.name, 'senescal',
+      'quando canônico existe, deve carregar name=senescal');
   });
 });
 
@@ -420,7 +420,7 @@ test('config-resolution: (g.6) _root sempre derivado da base, nunca do local', (
       assert.equal(
         nodePath.resolve(cfg._root),
         nodePath.resolve(dir),
-        '_root deve ser o dir do projeto (pai de .prismanage/), não sobrescrito pelo local'
+        '_root deve ser o dir do projeto (pai de .senescal/), não sobrescrito pelo local'
       );
     });
   } finally {
@@ -431,7 +431,7 @@ test('config-resolution: (g.6) _root sempre derivado da base, nunca do local', (
 // ── (h) fixture de legado versionado — test/fixtures/legacy-config.json ────────
 // (#170): o antigo packages/cli/manage.config.json (template de dev, owner=OWNER)
 // vivia no caminho de walk-up e capturava a resolução de root quando node --test
-// rodava de packages/cli/ com PRISMANAGE_ROOT unset — disparando um warn falso de
+// rodava de packages/cli/ com SENESCAL_ROOT unset — disparando um warn falso de
 // "config legada". Foi movido para test/fixtures/legacy-config.json (fora do
 // walk-up de runtime). Estes testes dão propósito ao fixture: ele é a referência
 // versionada de "config legada válida", usada aqui para exercitar o caminho legado

@@ -8,18 +8,18 @@ Cada papel do pipeline tem uma **persona nomeada** (Nome Sobrenome + função). 
 
 | Nome (editável) | Função | `group` | `claudeAgent` | Kimi |
 |---|---|---|---|---|
-| **Otto Rios** | Orquestrador | `orchestrator` | `prismanage-orchestrator` | plan |
+| **Otto Rios** | Orquestrador | `orchestrator` | `senescal-orchestrator` | plan |
 | **Ada Prado** | Planejadora | `planner` | `spec-planner` | plan |
 | **Bruno Teixeira** | Implementador (código) | `implementor` | `github-implementor` | coder |
 | **Clara Nunes** | Implementadora (conteúdo) | `implementor` | `content-implementor` | coder |
 | **Rita Salles** | Revisora (código) | `reviewer` | `pr-reviewer` | review |
 | **Ravi Costa** | Revisor (SEO/conteúdo) | `reviewer` | `seo-content-reviewer` | review |
 
-> Os nomes são placeholders memoráveis — troque pelos reais. A **fonte de verdade em runtime** é `agents.personas` no `.prismanage/config.json`; resolva com `prismanage agent check persona <role>` e assine comentários/commits com a identidade retornada.
+> Os nomes são placeholders memoráveis — troque pelos reais. A **fonte de verdade em runtime** é `agents.personas` no `.senescal/config.json`; resolva com `senescal agent check persona <role>` e assine comentários/commits com a identidade retornada.
 
-> **Neste repo (dogfood):** a fonte real das personas é `.prismanage/agents.json` (migrado
+> **Neste repo (dogfood):** a fonte real das personas é `.senescal/agents.json` (migrado
 > de `config.json` pelo commit `f8fa565`, ver `agent-comms/f1`) — a tabela acima é o exemplo
-> genérico do template. Rode `prismanage agent check roster` para o valor efetivo.
+> genérico do template. Rode `senescal agent check roster` para o valor efetivo.
 
 ## 2. Modo de ativação
 
@@ -53,19 +53,19 @@ Cada papel do pipeline tem uma **persona nomeada** (Nome Sobrenome + função). 
 1. Criar conta GitHub própria (com foto e bio) e adicioná-la como **colaboradora com permissão Write** no repo.
 2. Gerar um **PAT** dessa conta e exportá-lo na env var de `tokenEnv`.
 3. Preencher o objeto no `agents.personas` (campos obrigatórios: `name`, `githubLogin`, `tokenEnv`).
-4. Validar: `prismanage setup check personas`.
+4. Validar: `senescal setup check personas`.
 
 ## 3. Versionamento dos agents (nunca no nome)
 
 Cada agent template carrega no **frontmatter** (invisível à IA, não polui o system prompt):
 
 ```yaml
-prismanage_version: {{PRISMANAGE_VERSION}}   # carimbado no install a partir do package.json (ex.: 0.8.0)
+senescal_version: {{SENESCAL_VERSION}}   # carimbado no install a partir do package.json (ex.: 0.8.0)
 agent_revision: 1                            # bump quando o PROMPT daquele agent muda
 ```
 
-- `prismanage_version` = versão do sistema; `agent_revision` = revisão do prompt daquele agent específico (granularidade fina).
-- No `setup run claude`, `{{PRISMANAGE_VERSION}}` é substituído pela versão do pacote.
+- `senescal_version` = versão do sistema; `agent_revision` = revisão do prompt daquele agent específico (granularidade fina).
+- No `setup run claude`, `{{SENESCAL_VERSION}}` é substituído pela versão do pacote.
 - Em qualquer `setup run claude` (mesmo sem `--overwrite`), o instalador **compara instalado × template** e **lista os agents desatualizados** (`instalado ≠ template`) com a dica de rodar `--overwrite`. Resolve o congelamento em que templates evoluíam mas as cópias instaladas ficavam velhas silenciosamente.
 
 **Ao editar o prompt de um agent:** bumpe o `agent_revision` no template. Assim os projetos que já o instalaram são avisados que há uma atualização.
@@ -79,8 +79,8 @@ A persona (nome + função) é a mesma; muda só o spawn (o modelo é herdado da
 | Ada Prado (planejar) | `spec-planner` | `plan` |
 | Bruno Teixeira / Clara Nunes (implementar) | `github-implementor` / `content-implementor` | `coder` |
 | Rita Salles / Ravi Costa (revisar) | `pr-reviewer` / `seo-content-reviewer` | `review` |
-| Otto Rios (orquestrar) | `prismanage-orchestrator` | orquestração equivalente |
+| Otto Rios (orquestrar) | `senescal-orchestrator` | orquestração equivalente |
 
 ## 5. Provider/modelo por papel (opcional)
 
-Cada persona pode forçar `provider` e/ou `model` (ver shape acima). Sem esses campos, o papel herda `agents.defaultProvider` e resolve o modelo pelo tier/alias (`opus`/`sonnet`/`haiku`). A fonte de verdade dos providers e o modo A (um provider por sessão, modelos distintos por subagente) estão em [`docs/providers.md`](./providers.md). Inspecione o mapeamento efetivo com `prismanage agent check providers`.
+Cada persona pode forçar `provider` e/ou `model` (ver shape acima). Sem esses campos, o papel herda `agents.defaultProvider` e resolve o modelo pelo tier/alias (`opus`/`sonnet`/`haiku`). A fonte de verdade dos providers e o modo A (um provider por sessão, modelos distintos por subagente) estão em [`docs/providers.md`](./providers.md). Inspecione o mapeamento efetivo com `senescal agent check providers`.

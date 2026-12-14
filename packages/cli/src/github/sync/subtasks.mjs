@@ -1,9 +1,9 @@
 /**
  * github/sync/subtasks.mjs — Gerencia sub-issues de uma issue
  *
- * Comando: prismanage github sync subtasks <#issue|titulo>
- *          prismanage github sync subtasks <#issue|titulo> --create <titulo-sub>
- *          prismanage github sync subtasks <#issue|titulo> --link <numero>
+ * Comando: senescal github sync subtasks <#issue|titulo>
+ *          senescal github sync subtasks <#issue|titulo> --create <titulo-sub>
+ *          senescal github sync subtasks <#issue|titulo> --link <numero>
  *
  * A issue pai aceita número (`15`, `#15`) ou substring do título. A resolução
  * é determinística: número → repositório direto; título → Projects board com
@@ -35,9 +35,9 @@ export default {
   when: ['manual'],
   supports_dry_run: true,
   usage: [
-    'prismanage github sync subtasks <#issue|titulo>                     # lista sub-issues',
-    'prismanage github sync subtasks <#issue|titulo> --create "<titulo>" # cria sub-issue',
-    'prismanage github sync subtasks <#issue|titulo> --link <numero>     # vincula existente',
+    'senescal github sync subtasks <#issue|titulo>                     # lista sub-issues',
+    'senescal github sync subtasks <#issue|titulo> --create "<titulo>" # cria sub-issue',
+    'senescal github sync subtasks <#issue|titulo> --link <numero>     # vincula existente',
   ],
 
   async run(ctx) {
@@ -52,7 +52,7 @@ export default {
       return {
         ok: false,
         message: 'Argumento obrigatório: número (#N) ou substring do título da issue',
-        fix_hint: 'Uso: prismanage github sync subtasks <#issue|titulo> [--create <titulo>] [--link <numero>]',
+        fix_hint: 'Uso: senescal github sync subtasks <#issue|titulo> [--create <titulo>] [--link <numero>]',
       };
     }
 

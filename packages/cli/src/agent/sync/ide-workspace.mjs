@@ -12,7 +12,7 @@
  * Reutiliza detectPlatform / detectBashPath de lib/platform.mjs (fonte única
  * de detecção de ambiente).
  *
- * Comando: prismanage agent sync ide --workspace [--force]
+ * Comando: senescal agent sync ide --workspace [--force]
  *
  * severity: 'error'  ·  when: ['manual']
  */

@@ -3,7 +3,7 @@
  * topo da branch de integração (master), liberando o ref para que os merges de
  * agente avancem SEMPRE (sem o caminho 'pending').
  *
- * Comando: prismanage agent sync detach [--dry-run] [--ide]
+ * Comando: senescal agent sync detach [--dry-run] [--ide]
  *
  * Modelo "master fixo": nenhuma working tree segura `master` como branch
  * checked-out (exceto a worktree IDE — ver #300). O dir principal vira uma
@@ -75,7 +75,7 @@ async function detachIdeOnly(ctx, { dryRun }) {
     return {
       ok: true,
       message: `Worktree IDE não existe — nada a detachar.`,
-      details: [`Crie com: prismanage agent sync ide`],
+      details: [`Crie com: senescal agent sync ide`],
       changed: false,
     };
   }
@@ -122,7 +122,7 @@ async function detachIdeOnly(ctx, { dryRun }) {
   return {
     ok: true,
     message: `Worktree IDE detached (${ide.path}) — ${intb} livre para merges sempre-ff.`,
-    details: [`Re-atache com: prismanage agent sync ide`],
+    details: [`Re-atache com: senescal agent sync ide`],
     changed: true,
   };
 }
@@ -187,7 +187,7 @@ export default {
       return {
         ok: false,
         message: `Árvore suja (${dirt.staged}s/${dirt.modified}m/${dirt.untracked}u) — não vou detachar e arriscar perder trabalho.`,
-        fix_hint: 'Mova o trabalho para uma worktree de agente (prismanage agent sync start) e rode de novo.',
+        fix_hint: 'Mova o trabalho para uma worktree de agente (senescal agent sync start) e rode de novo.',
       };
     }
 
@@ -222,7 +222,7 @@ export default {
       message: `Dir principal detached no topo de ${intb} (${intSha?.slice(0, 8)}) — ref livre p/ merges sempre-ff.`,
       details: [
         `Modelo master-fixo: nenhuma worktree segura ${intb}; todo trabalho em worktrees de agente.`,
-        `Após um merge de agente, re-rode "prismanage agent sync detach" para atualizar esta árvore.`,
+        `Após um merge de agente, re-rode "senescal agent sync detach" para atualizar esta árvore.`,
       ],
       sha: intSha,
       changed: true,

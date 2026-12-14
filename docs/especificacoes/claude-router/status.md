@@ -25,7 +25,7 @@ Spec completa (8 arquivos) preenchida, aprovada e merged na master (PR #410). De
 
 ## Feito ✅
 
-- [x] Scaffold da spec criado (`prismanage docs make spec claude-router`) — 8 arquivos
+- [x] Scaffold da spec criado (`senescal docs make spec claude-router`) — 8 arquivos
 - [x] PRD preenchido (visão, objetivos, requisitos, fases, riscos)
 - [x] EARS preenchido (57 requisitos numerados e testáveis)
 - [x] Tasks preenchido (14 TGs em 7 fases, com rastreabilidade TG → EARS → arquivos)
@@ -78,13 +78,13 @@ Spec completa (8 arquivos) preenchida, aprovada e merged na master (PR #410). De
 
 Comando para criar issues:
 ```bash
-prismanage github make issue --title "Claude Router — Proxy inteligente multi-provider" \
+senescal github make issue --title "Claude Router — Proxy inteligente multi-provider" \
   --body-file docs/especificacoes/claude-router/prd.md \
   --milestone 28 \
   --severity warn
 
 # Depois criar sub-issues para cada TG (TG-00..TG-14)
-prismanage github sync subtasks <umbrella-issue-N> --create "TG-00 — Fundação (tipos, config, testes scaffold)"
+senescal github sync subtasks <umbrella-issue-N> --create "TG-00 — Fundação (tipos, config, testes scaffold)"
 # ... repetir para TG-01..TG-14
 ```
 
@@ -107,7 +107,7 @@ prismanage github sync subtasks <umbrella-issue-N> --create "TG-00 — Fundaçã
 | Fase 2 — Rate Limit + Circuit Breaker | 1 semana | ⏳ |
 | Fase 3 — Fallback | 1 semana | ⏳ |
 | Fase 4 — Dashboard | 3 dias | ⏳ |
-| Fase 5 — Integração Prismanage | 1 semana | ⏳ |
+| Fase 5 — Integração Senescal | 1 semana | ⏳ |
 | Fase 6 — Migração | 2 semanas | ⏳ |
 | Fase 7 — Limpeza | 3 dias | ⏳ |
 | **Total** | **~8 semanas** | |

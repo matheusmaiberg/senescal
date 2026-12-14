@@ -24,7 +24,7 @@ tags: [spec, status]
 Spec revisada e validada pelo orquestrador. Findings P0/P1/P2 dos subagentes (pr-reviewer, analista, spec-planner) foram corrigidos. Decisões arquiteturais tomadas (D-01..D-10). Próximo passo: criar worktree isolada e iniciar Fase 1 (schema do registry).
 
 **Resumo das decisões:**
-- **Arquivos:** `.prismanage/registry/` como fonte única (migrar dados existentes, deletar antigos após 60 dias)
+- **Arquivos:** `.senescal/registry/` como fonte única (migrar dados existentes, deletar antigos após 60 dias)
 - **Módulos:** novos (`registry-*.mjs`) substituem antigos (session-registry.mjs, state.mjs, agents-registry.mjs)
 - **Fases:** 11 (discover..review), "done" não é fase, "current"/"next" são meta-comandos
 - **Arquitetura:** ISP — módulos segregados por domínio
@@ -45,8 +45,8 @@ Spec revisada e validada pelo orquestrador. Findings P0/P1/P2 dos subagentes (pr
 - [x] Correção dos findings P1 — ISP violation (módulos segregados), triple source of truth (consolidar no registry novo), adapters fantasma (referenciar módulos reais), tests.md stub (removido, validação manual)
 - [x] Correção dos findings P2 — DRY violation (phase.mjs único), estratégia stale com critérios, atomicidade cross-file (design sem), metadata drift (branch/milestone corretos), TG-11 confunde config com código (modificar .mjs)
 - [x] Correção dos gaps do spec-planner — paths corrigidos (packages/cli/src/agent/phase/), decisões pendentes resolvidas, RP-005 com critério testável, TG-01/TG-10 consolidados, session-registry.mjs referenciado, desacoplamento-pragmatico.md citado
-- [x] Issue #436 criada — https://github.com/matheusmaiberg/prismanage.ai/issues/436
-- [x] PR #437 criado — https://github.com/matheusmaiberg/prismanage.ai/pull/437
+- [x] Issue #436 criada — https://github.com/matheusmaiberg/senescal/issues/436
+- [x] PR #437 criado — https://github.com/matheusmaiberg/senescal/pull/437
 
 ## Em progresso 🔄
 
@@ -54,8 +54,8 @@ Spec revisada e validada pelo orquestrador. Findings P0/P1/P2 dos subagentes (pr
 
 ## Falta ⏳
 
-- [ ] Criar worktree isolada: `prismanage agent sync start registry-phases-f1`
-- [ ] Fase 1: Schema do Registry (TG-01..TG-04) — criar `.prismanage/registry/` com 4 arquivos JSON
+- [ ] Criar worktree isolada: `senescal agent sync start registry-phases-f1`
+- [ ] Fase 1: Schema do Registry (TG-01..TG-04) — criar `.senescal/registry/` com 4 arquivos JSON
 - [ ] Fase 2: Migração de dados (TG-05..TG-07) — migrar sessions.json, agents-state.json, agents.json
 - [ ] Fase 3: Módulos novos (TG-08..TG-12) — criar registry-*.mjs substituindo antigos
 - [ ] Fase 4: Comando `agent phase` (TG-13..TG-14) — enum de fases + comando CLI
@@ -77,7 +77,7 @@ Spec revisada e validada pelo orquestrador. Findings P0/P1/P2 dos subagentes (pr
 ## Como retomar (próximo passo concreto)
 
 1. Orquestrador revisa correções da spec (validação manual)
-2. Criar worktree isolada: `prismanage agent sync start registry-phases-f1`
+2. Criar worktree isolada: `senescal agent sync start registry-phases-f1`
 3. Iniciar Fase 1 (TG-01: schema sessions.json)
 4. Implementar TG-01..TG-04 (schema do registry)
 5. Validar com orquestrador (revisão manual)
@@ -113,5 +113,5 @@ Spec revisada e validada pelo orquestrador. Findings P0/P1/P2 dos subagentes (pr
 - [Tasks](tasks.md) — 22 TGs em 8 fases
 - [Decisions](decisions.md) — 10 decisões arquiteturais
 - [Context](context.md) — onboarding para agentes
-- [Issue #436](https://github.com/matheusmaiberg/prismanage.ai/issues/436)
-- [PR #437](https://github.com/matheusmaiberg/prismanage.ai/pull/437)
+- [Issue #436](https://github.com/matheusmaiberg/senescal/issues/436)
+- [PR #437](https://github.com/matheusmaiberg/senescal/pull/437)

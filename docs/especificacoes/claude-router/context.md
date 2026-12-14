@@ -159,16 +159,16 @@ cd packages/cli && node --test test/router/*.test.mjs
 cd packages/cli && c8 --reporter=text --reporter=html node --test test/router/*.test.mjs
 
 # Verificar providers (comando existente)
-prismanage agent check providers
+senescal agent check providers
 
 # Verificar providers com ping (comando existente)
-prismanage agent check providers --ping
+senescal agent check providers --ping
 
 # Setup providers (comando existente, será alterado)
-prismanage setup run providers --provider qwen --dry-run
+senescal setup run providers --provider qwen --dry-run
 
 # Validar spec
-prismanage docs check conventions
+senescal docs check conventions
 ```
 
 ## Links externos
@@ -210,7 +210,7 @@ prismanage docs check conventions
 │  claude-use qwen → source qwen.sh → provider_activate()     │
 │                                                              │
 │  ✅ FUNCIONA (standalone)                                    │
-│  ❌ Não integrado com prismanage                             │
+│  ❌ Não integrado com senescal                             │
 │  ❌ Definições duplicadas (.sh vs providers.mjs)             │
 └─────────────────────────────────────────────────────────────┘
 
@@ -226,7 +226,7 @@ prismanage docs check conventions
 └─────────────────────────────────────────────────────────────┘
 
 ┌─────────────────────────────────────────────────────────────┐
-│                    Sistema C (Prismanage registry)           │
+│                    Sistema C (Senescal registry)           │
 │                    packages/cli/src/lib/providers.mjs        │
 │                                                              │
 │  PROVIDERS (frozen) → registry canônico                      │

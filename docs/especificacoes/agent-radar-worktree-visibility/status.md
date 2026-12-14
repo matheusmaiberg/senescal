@@ -22,7 +22,7 @@ Implementação COMPLETA (7 TGs) na branch `worktree-caso7-radar-worktree`. O ra
 colisão multi-sessão (`agent check list/status/session`) agora enxerga as worktrees do
 Claude Code (`.claude/worktrees/`, branches `worktree-*`) e funciona de dentro de worktrees
 vinculadas. Helper único `listSessions` + ancoragem na worktree principal + KIND
-`claude-session`. 758 testes verde; validado em campo (4 sessões vivas: 2 prismanage + 2
+`claude-session`. 758 testes verde; validado em campo (4 sessões vivas: 2 senescal + 2
 claude-code, incluindo detecção de branch já absorvida).
 
 ## Feito ✅
@@ -57,7 +57,7 @@ claude-code, incluindo detecção de branch já absorvida).
 Executar TG-01 do [tasks.md](tasks.md): Wave 1 = testes de ancoragem em
 `packages/cli/test/agent-sessions.test.mjs` (repo temp + worktree vinculada; ver fixtures de
 `agent-sync-prune.test.mjs` como modelo). Validar sempre com o bin local:
-`node packages/cli/bin/prismanage.mjs agent check list --json`.
+`node packages/cli/bin/senescal.mjs agent check list --json`.
 
 ## Verificação
 Baseline pré-implementação: `cd packages/cli && node --test` verde (suite atual);

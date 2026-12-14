@@ -1,7 +1,7 @@
 /**
  * tools/check/plugins — Valida o contrato de TODOS os plugins descobertos.
  *
- * Comando: prismanage tools check plugins  (ou: prismanage check tools)
+ * Comando: senescal tools check plugins  (ou: senescal check tools)
  *
  * Carrega cada plugin e verifica o contrato mínimo: default export objeto,
  * description, run(), action válida, e severity coerente nos checks. Pega

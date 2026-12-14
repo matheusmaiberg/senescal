@@ -217,7 +217,7 @@ Ao final: **Wave final — dois checkers em paralelo:** anti-pattern + bugs.
 
 ---
 
-## FASE 5 — Integração Prismanage
+## FASE 5 — Integração Senescal
 
 ### TG-09 — Config generator · EARS: CR-041, CR-042
 **Arquivos:**

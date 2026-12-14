@@ -6,15 +6,15 @@ Todas as mudanças notáveis neste projeto serão documentadas neste arquivo.
 
 ### Mudanças Incompatíveis (Breaking Changes)
 
-- **Diretório `.prisma/` renomeado para `.prismanage/`**: Atualize todas as referências no seu workspace de `.prisma/` para `.prismanage/`. Esta é uma mudança incompatível — workspaces existentes devem renomear a pasta `.prisma/` para `.prismanage/`.
+- **Diretório `.prisma/` renomeado para `.senescal/`**: Atualize todas as referências no seu workspace de `.prisma/` para `.senescal/`. Esta é uma mudança incompatível — workspaces existentes devem renomear a pasta `.prisma/` para `.senescal/`.
 
 ### Alterações
 
-- Rebrand: "Prisma for Claude Code" → "Prismanage"
-- URL do repositório atualizada para `github.com/matheusmaiberg/prismanage.ai`
+- Rebrand: "Prisma for Claude Code" → "Senescal"
+- URL do repositório atualizada para `github.com/matheusmaiberg/senescal`
 - Identidade do publisher consolidada em `matheusmaiberg` (remove referências legadas a `heisebaiyun` e `prisma-for-cc`)
-- Nome do agente: `prisma` → `prismanage`; comando `/prisma:iniciar` → `/prismanage:iniciar`
-- ID da extensão `matheusmaiberg.prismanage` permanece inalterado para continuidade no Marketplace
+- Nome do agente: `prisma` → `senescal`; comando `/prisma:iniciar` → `/senescal:iniciar`
+- ID da extensão `matheusmaiberg.senescal` permanece inalterado para continuidade no Marketplace
 
 ---
 

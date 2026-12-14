@@ -29,8 +29,8 @@ tags: [spec, context]
 ## Padrão a espelhar
 
 A lib segue o padrão **ports & adapters**: `lib/cli.mjs` é o adapter pro CLI
-prismanage (único ponto de contato com `child_process`). Os workflows chamam
-a lib, nunca o prismanage direto. Cada helper é testável isoladamente.
+senescal (único ponto de contato com `child_process`). Os workflows chamam
+a lib, nunca o senescal direto. Cada helper é testável isoladamente.
 
 Novos helpers devem seguir o mesmo padrão:
 - Função pura sempre que possível (parsers.mjs é o exemplo)
@@ -53,7 +53,7 @@ Novos helpers devem seguir o mesmo padrão:
 - **Atômico** — (F4) workflow de uma fase (execute, review, plan, classify).
   Exporta `run(vars)`.
 - **Packet block** — bloco markdown montado por `lib/packet.mjs` que instrui
-  o subagente a auto-carregar contexto via `prismanage github check packet`.
+  o subagente a auto-carregar contexto via `senescal github check packet`.
 
 ## Invariantes inquebráveis
 
@@ -80,9 +80,9 @@ Novos helpers devem seguir o mesmo padrão:
 ## Comandos úteis
 
 - Testes da lib: `cd .claude/workflows && node --test __tests__/`
-- Validar convenções: `prismanage docs check conventions`
-- Listar instructions: `prismanage list` (mostra workflows + plugins)
-- Ver contexto: `prismanage github check context`
+- Validar convenções: `senescal docs check conventions`
+- Listar instructions: `senescal list` (mostra workflows + plugins)
+- Ver contexto: `senescal github check context`
 
 ## Links externos
 

@@ -1,7 +1,7 @@
 /**
  * setup/run/cloudflare — Provisiona o Cloudflare Pages a partir do wrangler.toml.
  *
- * Comando: prismanage setup run cloudflare [--dry-run]
+ * Comando: senescal setup run cloudflare [--dry-run]
  *
  * Cria (se faltarem) o Pages project e o R2 bucket declarados no app/wrangler.toml.
  * Requer wrangler autenticado. --dry-run só reporta o plano.

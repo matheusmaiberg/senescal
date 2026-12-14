@@ -7,7 +7,7 @@
 >
 > **Replicação:** as seções marcadas `[MOLDE]` são reutilizáveis por qualquer
 > CLI que adote a convenção domain/action/subcommand — basta trocar os paths
-> concretos. As seções `[ESPECÍFICO]` descrevem o prismanage.ai.
+> concretos. As seções `[ESPECÍFICO]` descrevem o senescal.
 
 ---
 
@@ -16,13 +16,13 @@
 Um **mapeamento posicional entre a linha de comando e o filesystem**:
 
 ```
-prismanage <domain> <action> <subcommand>   →   src/<domain>/<action>/<subcommand>.mjs
+senescal <domain> <action> <subcommand>   →   src/<domain>/<action>/<subcommand>.mjs
 ```
 
 Não há registro manual. Não há array de rotas. Não há factory tree central
 onde um mantenedor "cadastra" um novo comando. **O arquivo existir é o
 registro.** Apague o arquivo, o comando some. Crie o arquivo, o comando
-aparece no `prismanage list` na mesma hora.
+aparece no `senescal list` na mesma hora.
 
 O motor que varre o disco e resolve cada comando é
 [`_engine/discover.mjs`](../../../packages/cli/src/_engine/discover.mjs).
@@ -39,7 +39,7 @@ três problemas que o file-system routing elimina por construção:
 | Problema do registro manual | Como o file-system routing resolve |
 |---|---|
 | **Esquecimento** — o autor escreve o plugin mas esquece de registrá-lo. O comando não aparece, o revisor só vê no PR. | Impossível esquecer: o arquivo *é* o registro. |
-| **Drift** — o registro enumera comandos que já não existem, ou omite comandos novos. O `--help` mente. | A listagem (`prismanage list`) lê o disco em tempo real. Zero drift por definição. |
+| **Drift** — o registro enumera comandos que já não existem, ou omite comandos novos. O `--help` mente. | A listagem (`senescal list`) lê o disco em tempo real. Zero drift por definição. |
 | **Acoplamento** — qualquer mudança de comando exige tocar no arquivo central, gerando conflito em PRs paralelos. | Cada autor toca só no próprio arquivo. O motor de descoberta nunca é editado para adicionar comando. |
 
 O preço pago é **exigir convenção forte** (naming consistente de pastas e
@@ -92,7 +92,7 @@ com o conteúdo novo (o Node cacheia por URL).
 
 ---
 
-## 4. Como se manifesta no repo `[ESPECÍFICO — prismanage]`
+## 4. Como se manifesta no repo `[ESPECÍFICO — senescal]`
 
 ### 4.1 Actions canônicas
 
@@ -130,7 +130,7 @@ Parseados do disco em tempo real por `discoverAll()` — são os diretórios de
 
 ### 4.3 Entry-point e dispatch
 
-[`bin/prismanage.mjs`](../../../packages/cli/bin/prismanage.mjs) aplica a
+[`bin/senescal.mjs`](../../../packages/cli/bin/senescal.mjs) aplica a
 heurística domain-first: se `argv[1] ∈ VALID_ACTIONS`, os três argumentos
 viram `(domain, action, subcommand)` e o dispatcher delega ao runner, que
 usa `discoverPlugin()` + `runPlugin()`. Comandos meta (`list`, `status`,
@@ -145,7 +145,7 @@ usa `discoverPlugin()` + `runPlugin()`. Comandos meta (`list`, `status`,
 1. Crie o arquivo em `src/<domain>/<action>/<subcommand>.mjs`.
 2. Implemente o `export default` com `run(ctx)`.
 3. **Só.** Não edite factory, não adicione em array, não registre em lugar
-   nenhum. Rode `prismanage list <domain>` — o comando aparece.
+   nenhum. Rode `senescal list <domain>` — o comando aparece.
 
 ### 5.2 O que **NÃO** fazer
 
@@ -169,12 +169,12 @@ Exige:
    — fonte única.
 2. Atualizar a tabela de ações neste documento e na
    [`visao-geral.md`](../visao-geral.md).
-3. Atualizar o help em `bin/prismanage.mjs` se a action for
+3. Atualizar o help em `bin/senescal.mjs` se a action for
    domain-first-eligible.
 
 ---
 
-## 6. Exemplos reais `[ESPECÍFICO — prismanage]`
+## 6. Exemplos reais `[ESPECÍFICO — senescal]`
 
 ### 6.1 Trecho do motor (`discover.mjs`)
 
@@ -221,8 +221,8 @@ export default {
 ```
 
 Esse único arquivo, por existir em `src/agent/check/list.mjs`, vira
-automaticamente o comando `prismanage agent check list`. Nenhum outro lugar
-no repositório sabe que ele existe — até alguém rodar `prismanage list agent`.
+automaticamente o comando `senescal agent check list`. Nenhum outro lugar
+no repositório sabe que ele existe — até alguém rodar `senescal list agent`.
 
 ### 6.3 O manifesto gerado
 

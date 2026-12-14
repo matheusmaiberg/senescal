@@ -38,7 +38,7 @@ tags: [spec, context]
 
 ## Invariantes inquebráveis
 
-- O bloco `specs` de `.prismanage/config.json` é a fonte única de root/anchor/required_files/status_enum/stale_days.
+- O bloco `specs` de `.senescal/config.json` é a fonte única de root/anchor/required_files/status_enum/stale_days.
 - Nenhum plugin de docs deve conhecer detalhes de worktrees ou sessões de agente.
 - Checks de merge não devem depender de ambiente local da worktree quando CI equivalente existe.
 
@@ -55,19 +55,19 @@ tags: [spec, context]
 
 ```bash
 # Rodar checks de docs localmente
-node packages/cli/bin/prismanage.mjs docs check conventions
-node packages/cli/bin/prismanage.mjs docs check prds
+node packages/cli/bin/senescal.mjs docs check conventions
+node packages/cli/bin/senescal.mjs docs check prds
 
 # Criar spec (usar binário local, não global)
-node packages/cli/bin/prismanage.mjs docs make spec <feature> --owner "..." --prefix ... --branch agent/<feature>
+node packages/cli/bin/senescal.mjs docs make spec <feature> --owner "..." --prefix ... --branch agent/<feature>
 
 # Criar issues a partir da spec
-node packages/cli/bin/prismanage.mjs github make issues-from-spec <feature>
+node packages/cli/bin/senescal.mjs github make issues-from-spec <feature>
 ```
 
 ## Links externos
 
-- Documentação dos hooks do prismanage: `packages/cli/hooks/README.md` (se existir).
+- Documentação dos hooks do senescal: `packages/cli/hooks/README.md` (se existir).
 
 ## Fonte de verdade
 

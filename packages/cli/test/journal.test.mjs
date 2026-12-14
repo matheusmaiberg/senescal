@@ -80,7 +80,7 @@ test('renderJournalEntry: sem time → formato byte-idêntico ao legado', () => 
 
 const BASE_BODY_ACTOR = [
   '## 📓 Diário de implementação',
-  '<!-- prismanage:journal -->',
+  '<!-- senescal:journal -->',
   '',
   '### 2026-07-01 · spec',
   'planejado',
@@ -181,7 +181,7 @@ test('isLastEntryDuplicate: compara text trimado (ignora espaço extra)', () => 
 
 const BODY_WITH_TIME = [
   '## 📓 Diário de implementação',
-  '<!-- prismanage:journal -->',
+  '<!-- senescal:journal -->',
   '',
   '### 2026-07-01 10:00 · spec',
   'planejado',
@@ -206,7 +206,7 @@ test('isLastEntryDuplicate: retorna false se stage difere em heading com hora', 
 test('isLastEntryDuplicate: compat retroativa — heading com hora sem ator aceita chamada sem actor', () => {
   const bodyHoraNoActor = [
     '## 📓 Diário de implementação',
-    '<!-- prismanage:journal -->',
+    '<!-- senescal:journal -->',
     '',
     '### 2026-07-01 14:00 · review',
     'gates verdes',
@@ -218,7 +218,7 @@ test('isLastEntryDuplicate: compat retroativa — heading com hora sem ator acei
 // ─── Constantes exportadas ────────────────────────────────────────────────────
 
 test('JOURNAL_MARKER é o valor esperado', () => {
-  assert.equal(JOURNAL_MARKER, '<!-- prismanage:journal -->');
+  assert.equal(JOURNAL_MARKER, '<!-- senescal:journal -->');
 });
 
 test('JOURNAL_HEADER é o valor esperado', () => {

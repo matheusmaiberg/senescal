@@ -78,7 +78,7 @@ tags: [spec, decisions]
 - **Tipo:** técnica
 - **Status:** aceita
 - **Decisão:** Router como proxy HTTP local (localhost-only) compatível com API Anthropic Messages, com camadas de decisão (model resolution, rate limit, circuit breaker, fallback, context window).
-- **Contexto / porquê:** Unificar 3 sistemas paralelos (scripts shell, VS Code profiles, Prismanage registry) numa fonte única de verdade. Router é o ponto central que todos consomem.
+- **Contexto / porquê:** Unificar 3 sistemas paralelos (scripts shell, VS Code profiles, Senescal registry) numa fonte única de verdade. Router é o ponto central que todos consomem.
 - **Alternativas rejeitadas:**
   - **SDK router (biblioteca)** — cada cliente integra router no próprio código. Fragmentado, duplicação.
   - **Sidecar proxy (Envoy, Linkerd)** — robusto, mas overkill para localhost. Requer Docker/K8s.

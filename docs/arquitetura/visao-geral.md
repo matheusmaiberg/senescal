@@ -7,7 +7,7 @@
 > **Replicação:** este documento é **molde + valores específicos**. As seções
 > marcadas `[MOLDE]` são reutilizáveis por outros repositórios que adotarem a
 > convenção — basta substituir os valores entre `«…»`. As seções marcadas
-> `[ESPECÍFICO]` descrevem o prismanage em si; outros repos as reescrevem com
+> `[ESPECÍFICO]` descrevem o senescal em si; outros repos as reescrevem com
 > os próprios domínios/caminhos/contratos.
 
 ---
@@ -46,7 +46,7 @@ Casos de uso que justificam a existência do sistema:
 
 ---
 
-## 3. Camadas do código `[ESPECÍFICO — prismanage]`
+## 3. Camadas do código `[ESPECÍFICO — senescal]`
 
 Repositório é monorepo; o pacote executável é `packages/cli/`. Dentro dele,
 `src/` organiza-se em **três níveis**:
@@ -57,14 +57,14 @@ Repositório é monorepo; o pacote executável é `packages/cli/`. Dentro dele,
 |---|---|---|
 | `src/_engine/` | Routing por file-system, descoberta de plugins, orquestração de ações, resolução de raiz | `_engine/discover.mjs` ("o arquivo existir é o registro") |
 | `src/_templates/` | Gestão de templates (agents, hooks, skills, specs) — `check`/`make`/`run`/`sync` | `_templates/sync.mjs` |
-| `bin/prismanage.mjs` | Entry-point CLI; roteamento `domain/action/subcommand`; seta `PRISMANAGE_ROOT` | — |
+| `bin/senescal.mjs` | Entry-point CLI; roteamento `domain/action/subcommand`; seta `SENESCAL_ROOT` | — |
 
 ### 3.2 Bibliotecas compartilhadas
 
 | Pasta | Responsabilidade |
 |---|---|
 | `src/lib/` | Utilidades sem domínio: cache, cores, context-pointers, env-loader, fs, run, validation, yaml, wrangler |
-| `src/config/` | Carregamento e merge do `.prismanage/config.json` |
+| `src/config/` | Carregamento e merge do `.senescal/config.json` |
 | `src/factories/` | Geração determinística de artefatos (audit, llms, robots) |
 | `src/utils/` | Helpers de uso amplo (arg-parsing etc.) |
 
@@ -120,7 +120,7 @@ gera worktrees órfãs e estado espalhado — a cura é desambiguar, não unific
 | Diretório | Dono | Gatilho | Versionado? |
 |---|---|---|---|
 | `.claude/` | Harness do Claude Code | Sessão Claude / `setup run claude` (templates) | Parcial (templates sim; runtime não) |
-| `.prismanage/` | O sistema de coordenação | `setup` / execução dos comandos | Config sim; estado efêmero não |
+| `.senescal/` | O sistema de coordenação | `setup` / execução dos comandos | Config sim; estado efêmero não |
 | `worktrees/` | O sistema (multi-CLI manual) | `agent sync start <nome>` | Não (gitignored) |
 
 **Regra-resumo:**
@@ -175,13 +175,13 @@ convenção. Quebrar qualquer um deles exige doc de decisão architektural
 
 ---
 
-## 8. Pontos de entrada (por onde começar a ler o código) `[ESPECÍFICO — prismanage]`
+## 8. Pontos de entrada (por onde começar a ler o código) `[ESPECÍFICO — senescal]`
 
 Depende da pergunta:
 
 | Você quer entender… | Comece por… |
 |---|---|
-| Como um comando CLI vira função | `bin/prismanage.mjs` → `_engine/discover.mjs` |
+| Como um comando CLI vira função | `bin/senescal.mjs` → `_engine/discover.mjs` |
 | Como um plugin é descoberto e listado | `_engine/discover.mjs` + `_engine/list.mjs` |
 | Como o root do projeto é resolvido | `_engine/root.mjs` (precedência: env → config walk-up → git toplevel → fallback) |
 | Como o config é carregado e mergeado | `src/config/index.mjs` + `src/lib/manage-config.mjs` |

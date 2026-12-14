@@ -1,5 +1,5 @@
 /**
- * profile.test.mjs — Verifica o formato do log de PRISMANAGE_PROFILE=1.
+ * profile.test.mjs — Verifica o formato do log de SENESCAL_PROFILE=1.
  *
  * Testa o formato das linhas emitidas por sh.mjs quando a env está ativa.
  * A performance real (antes/depois por comando) é provada manualmente no PR.
@@ -15,32 +15,32 @@ import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
 const ROOT_DIR = nodePath.resolve(__filename, '..', '..');
-const PRISMANAGE = nodePath.join(ROOT_DIR, 'bin', 'prismanage.mjs');
+const SENESCAL = nodePath.join(ROOT_DIR, 'bin', 'senescal.mjs');
 
 /**
- * Roda prismanage com PRISMANAGE_PROFILE=1 e retorna stdout+stderr separados.
+ * Roda senescal com SENESCAL_PROFILE=1 e retorna stdout+stderr separados.
  * @param {string[]} args
  * @returns {{ stdout: string, stderr: string, status: number }}
  */
 function runProfile(args) {
-  const result = spawnSync(process.execPath, [PRISMANAGE, ...args], {
+  const result = spawnSync(process.execPath, [SENESCAL, ...args], {
     encoding: 'utf-8',
     stdio: ['pipe', 'pipe', 'pipe'],
     cwd: ROOT_DIR,
-    env: { ...process.env, PRISMANAGE_PROFILE: '1' },
+    env: { ...process.env, SENESCAL_PROFILE: '1' },
   });
   return { stdout: result.stdout ?? '', stderr: result.stderr ?? '', status: result.status ?? 0 };
 }
 
 /**
- * Roda prismanage SEM a env e retorna stdout+stderr.
+ * Roda senescal SEM a env e retorna stdout+stderr.
  */
 function runNormal(args) {
-  const result = spawnSync(process.execPath, [PRISMANAGE, ...args], {
+  const result = spawnSync(process.execPath, [SENESCAL, ...args], {
     encoding: 'utf-8',
     stdio: ['pipe', 'pipe', 'pipe'],
     cwd: ROOT_DIR,
-    env: { ...process.env, PRISMANAGE_PROFILE: undefined },
+    env: { ...process.env, SENESCAL_PROFILE: undefined },
   });
   return { stdout: result.stdout ?? '', stderr: result.stderr ?? '', status: result.status ?? 0 };
 }
@@ -59,7 +59,7 @@ test('profile: linhas individuais seguem o formato [profile] <programa> <args> <
   // O contrato é que NÃO aparecem linhas de profile no stdout.
   const { stdout: stdoutNormal } = runNormal(['--list']);
   const { stdout: stdoutProfile } = runProfile(['--list']);
-  assert.equal(stdoutNormal, stdoutProfile, 'stdout deve ser byte-idêntico com e sem PRISMANAGE_PROFILE=1');
+  assert.equal(stdoutNormal, stdoutProfile, 'stdout deve ser byte-idêntico com e sem SENESCAL_PROFILE=1');
 });
 
 test('profile: spawn real registra linha individual e sumário no stderr', () => {
@@ -126,7 +126,7 @@ test('profile: sem a env, stderr não contém linhas [profile]', () => {
   assert.equal(profileLines.length, 0, `encontrou linhas [profile] sem a env: ${profileLines.join('\n')}`);
 });
 
-test('profile: stdout byte-idêntico com e sem a env para prismanage list', () => {
+test('profile: stdout byte-idêntico com e sem a env para senescal list', () => {
   const { stdout: withProfile } = runProfile(['list']);
   const { stdout: withoutProfile } = runNormal(['list']);
   assert.equal(withProfile, withoutProfile, 'stdout deve ser byte-idêntico');

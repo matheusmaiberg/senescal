@@ -19,7 +19,7 @@ import os from 'node:os';
 import nodePath from 'node:path';
 
 import {
-  runCheck, runAllChecks, planChecks, isPrismanageMonorepo,
+  runCheck, runAllChecks, planChecks, isSenescalMonorepo,
 } from '../src/github/check/pre-push.mjs';
 import plugin from '../src/github/check/pre-push.mjs';
 
@@ -89,18 +89,18 @@ test('runCheck: timeout curto mata subprocesso e retorna ok=false com signal', a
   assert.ok(elapsed < 5000, `esperava <5s, levou ${elapsed}ms`);
 });
 
-// ─── isPrismanageMonorepo / planChecks (Cluster 2: repo errado) ──────────────
+// ─── isSenescalMonorepo / planChecks (Cluster 2: repo errado) ──────────────
 
-test('isPrismanageMonorepo: true só quando package.json#name === "prismanage-monorepo"', () => {
-  assert.equal(isPrismanageMonorepo(tmpRepo({ name: 'prismanage-monorepo' })), true);
-  assert.equal(isPrismanageMonorepo(tmpRepo({ name: 'abaline.com.br' })), false);
-  assert.equal(isPrismanageMonorepo(tmpRepo(undefined)), false, 'sem package.json → false, fail-safe');
+test('isSenescalMonorepo: true só quando package.json#name === "senescal-monorepo"', () => {
+  assert.equal(isSenescalMonorepo(tmpRepo({ name: 'senescal-monorepo' })), true);
+  assert.equal(isSenescalMonorepo(tmpRepo({ name: 'abaline.com.br' })), false);
+  assert.equal(isSenescalMonorepo(tmpRepo(undefined)), false, 'sem package.json → false, fail-safe');
 });
 
-test('planChecks: monorepo prismanage.ai usa o pipeline fixo de workspaces (comportamento histórico)', () => {
+test('planChecks: monorepo senescal usa o pipeline fixo de workspaces (comportamento histórico)', () => {
   const plan = planChecks('/qualquer/coisa', { monorepo: true });
   assert.deepEqual(plan.map((c) => c[0]), ['lint', 'test', 'tsc (vscode)']);
-  assert.deepEqual(plan[0], ['lint', 'pnpm', ['--filter', 'prismanage', 'lint']]);
+  assert.deepEqual(plan[0], ['lint', 'pnpm', ['--filter', 'senescal', 'lint']]);
   assert.deepEqual(plan[2], ['tsc (vscode)', 'pnpm', ['--filter', 'vscode', 'exec', 'tsc', '--noEmit']]);
 });
 
@@ -126,7 +126,7 @@ test('planChecks: repo consumidor com lint+test+tsconfig.json → 3 checks deriv
 
 // ─── runAllChecks (integração fraca) ─────────────────────────────────────────
 
-test('runAllChecks: no monorepo prismanage.ai retorna array com 3 resultados', async () => {
+test('runAllChecks: no monorepo senescal retorna array com 3 resultados', async () => {
   // Não rodamos os checks reais (pnpm indisponível em CI). Força monorepo:true
   // pra exercitar o pipeline fixo histórico independente do cwd real do teste
   // (que roda dentro de packages/cli, um repo "consumidor" do ponto de vista

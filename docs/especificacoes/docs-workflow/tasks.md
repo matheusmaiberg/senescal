@@ -36,7 +36,7 @@ Ao final: **Wave final — dois checkers em paralelo:** anti-pattern + bugs.
 ## Pré-requisitos / correções de spec
 
 - Decidir DOC-D01 (owner vs assignee), DOC-D02 (staleness/evergreen), DOC-D03 (local vs CI merge gate).
-- Confirmar que `.prismanage/config.json` tem `githubProject` configurado (já tem).
+- Confirmar que `.senescal/config.json` tem `githubProject` configurado (já tem).
 
 ## FASE 1 — Gating local
 
@@ -44,7 +44,7 @@ Ao final: **Wave final — dois checkers em paralelo:** anti-pattern + bugs.
 **Arquivos:** `packages/cli/src/docs/check/conventions.mjs`
 - [ ] **Test:** Validar que valores inválidos de frontmatter retornam `status: 'error'` e campos ausentes retornam `status: 'warn'`.
 - [ ] **Impl:** Alterar `conventions.mjs` para emitir itens com `severity` por violação; computar `ok` e `status` corretamente.
-- [ ] **Review:** Re-rodar `prismanage docs check conventions` e confirmar que as violações anteriores (`branch=master`, `owner=""`) seriam `error`.
+- [ ] **Review:** Re-rodar `senescal docs check conventions` e confirmar que as violações anteriores (`branch=master`, `owner=""`) seriam `error`.
 
 ### TG-02 — Pre-commit respeita error/warn  ·  EARS: DOC-002, DOC-003
 **Arquivos:** `packages/cli/hooks/pre-commit.cjs`
@@ -111,7 +111,7 @@ Ao final: **Wave final — dois checkers em paralelo:** anti-pattern + bugs.
 ### TG-11 — Auditoria semanal docs-audit  ·  EARS: DOC-015
 **Arquivos:** `.github/workflows/docs-audit.yml`
 - [ ] **Test:** Workflow manual/disparado cria issue com lista de specs stale/links quebrados.
-- [ ] **Impl:** Criar workflow scheduled + comando `prismanage docs check prds --json`.
+- [ ] **Impl:** Criar workflow scheduled + comando `senescal docs check prds --json`.
 - [ ] **Review:** Issue semanal é criada e atribuída a `default_assignee`.
 
 ## FASE 6 — Arquitetura
@@ -129,7 +129,7 @@ Ao final: **Wave final — dois checkers em paralelo:** anti-pattern + bugs.
 - [ ] **Review:** Novos plugins consomem `spec-reader` sem conhecer paths internos.
 
 ### TG-14 — GitHub Project opcional  ·  EARS: DOC-018
-**Arquivos:** `.prismanage/config.json`, `packages/cli/src/github/lib/config.mjs`, comandos de sync
+**Arquivos:** `.senescal/config.json`, `packages/cli/src/github/lib/config.mjs`, comandos de sync
 - [ ] **Test:** Com `githubProject` vazio, `sync pr`/`done` funcionam sem mover cards.
 - [ ] **Impl:** Tornar board operations best-effort quando projeto não configurado.
 - [ ] **Review:** Comandos não quebram sem Project configurado.
@@ -164,4 +164,4 @@ Ao final: **Wave final — dois checkers em paralelo:** anti-pattern + bugs.
 | TG-11 | DOC-015 | `.github/workflows/docs-audit.yml` | ✅ agora |
 | TG-12 | DOC-016 | `packages/cli/src/lib/frontmatter.mjs` | ✅ agora |
 | TG-13 | DOC-017 | `packages/cli/src/lib/spec-reader.mjs` | ✅ agora |
-| TG-14 | DOC-018 | `.prismanage/config.json`, `packages/cli/src/github/lib/config.mjs` | ✅ agora |
+| TG-14 | DOC-018 | `.senescal/config.json`, `packages/cli/src/github/lib/config.mjs` | ✅ agora |

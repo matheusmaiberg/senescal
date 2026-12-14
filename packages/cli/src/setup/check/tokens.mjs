@@ -5,7 +5,7 @@
  * auth quebrada no meio de uma operação. Checks canônicos em lib/tokens.mjs
  * (compartilhados com release/lib/ready).
  *
- * Comando: prismanage setup check tokens
+ * Comando: senescal setup check tokens
  */
 
 import { checkGhAsync, checkNpmAsync, checkPersonaTokens } from '../../lib/tokens.mjs';
@@ -16,7 +16,7 @@ export default {
   severity: 'error',
   when: ['manual'],
   supports_dry_run: false,
-  usage: ['prismanage setup check tokens'],
+  usage: ['senescal setup check tokens'],
 
   async run(ctx) {
     const { log, paths } = ctx;

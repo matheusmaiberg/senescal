@@ -9,7 +9,7 @@
  * - Dependências devem ser orquestradas manualmente no run() (depends é metadata não consumida).
  *
  * Copiar para: scripts/src/<domain>/run/<nome>.mjs
- * Comando resultante: prismanage <domain> run <nome>
+ * Comando resultante: senescal <domain> run <nome>
  *
  * Uso:
  *   cp scripts/src/_templates/run.mjs scripts/src/build/run/full.mjs

@@ -14,7 +14,7 @@ import { z } from 'zod';
  *     prompts: '.claude/system-prompts',
  *     commands: '.claude/commands/prisma',
  *     templates: '.claude/templates',
- *     specs: '.prismanage/projeto/especificacoes',
+ *     specs: '.senescal/projeto/especificacoes',
  *     steering: '.claude/steering',
  *     settings: '.claude/settings'
  *   }

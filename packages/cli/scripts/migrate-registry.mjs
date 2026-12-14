@@ -2,8 +2,8 @@
 /**
  * Script de migração: agents-state.json → registry/agents.json
  *
- * Migrar todos os agentes de .prismanage/agents-state.json para
- * .prismanage/registry/agents.json, preservando personas e normalizando paths.
+ * Migrar todos os agentes de .senescal/agents-state.json para
+ * .senescal/registry/agents.json, preservando personas e normalizando paths.
  *
  * Uso: node packages/cli/scripts/migrate-registry.mjs
  */
@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = nodePath.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = nodePath.resolve(__dirname, '../../..');
-const REGISTRY_DIR = nodePath.join(REPO_ROOT, '.prismanage', 'registry');
+const REGISTRY_DIR = nodePath.join(REPO_ROOT, '.senescal', 'registry');
 
 /**
  * Normaliza path para forward slash (POSIX).
@@ -45,7 +45,7 @@ function extractWorktreeId(worktreePath) {
   }
 
   // Dir principal
-  if (normalized.endsWith('prismanage.ai')) {
+  if (normalized.endsWith('senescal')) {
     return 'main';
   }
 
@@ -64,7 +64,7 @@ function extractIssueNumber(activeIssue) {
  * Lê agents-state.json (fonte).
  */
 function readAgentsState() {
-  const path = nodePath.join(REPO_ROOT, '.prismanage', 'agents-state.json');
+  const path = nodePath.join(REPO_ROOT, '.senescal', 'agents-state.json');
   if (!existsSync(path)) {
     console.log('agents-state.json não encontrado, pulando migração de agentes');
     return { agents: [] };
@@ -76,7 +76,7 @@ function readAgentsState() {
  * Lê personas do agents.json antigo.
  */
 function readPersonas() {
-  const path = nodePath.join(REPO_ROOT, '.prismanage', 'agents.json');
+  const path = nodePath.join(REPO_ROOT, '.senescal', 'agents.json');
   if (!existsSync(path)) {
     console.log('agents.json (personas) não encontrado');
     return {};

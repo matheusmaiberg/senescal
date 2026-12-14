@@ -2,7 +2,7 @@
  * agent/check/persona.mjs — Lê os dados de uma persona configurada para um papel
  * (ou o fallback genérico via renderActor, quando não há persona).
  *
- * Comando: prismanage agent check persona <role> [--json]
+ * Comando: senescal agent check persona <role> [--json]
  *
  * Usado pelas workflows do Claude Code (e pelos próprios subagentes, via Bash)
  * para montar prompts com voz própria em runtime, sem hardcodar nomes/vozes
@@ -25,7 +25,7 @@ export default {
       return {
         ok: false,
         message: 'Argumento obrigatório: <role>',
-        fix_hint: 'Uso: prismanage agent check persona <role>',
+        fix_hint: 'Uso: senescal agent check persona <role>',
       };
     }
 
