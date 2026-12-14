@@ -148,7 +148,7 @@ Primary source: `https://claude.com/contact-sales/claude-for-oss` ([P]). Eligibi
 
 **Verdict:** do **not** apply to Anthropic yet on the numbers. Either (a) A3 is true
 for the maintainer's personal profile — then apply now — or (b) pursue A1 by
-publishing `@matheusmaiberg/prumo` to npm and building dependents/downloads, then apply via the
+publishing `@matheusmaiberg/senescal` to npm and building dependents/downloads, then apply via the
 "don't quite fit" / Ecosystem Impact route.
 
 ### 3.3 What actually blocks us (ranked)
@@ -210,7 +210,7 @@ The following directly support an application and are **done** (see
 | Rename `prismanage` → `senescal` | One coherent public identity before the repo opens |
 | Local verification | `pnpm --filter ./packages/cli test` → **1681 passed**; `pnpm -r lint` → clean; `pnpm install --frozen-lockfile` → ok [R] |
 
-**Not done (needs a human/production step):** publish `@matheusmaiberg/prumo` to npm and
+**Not done (needs a human/production step):** publish `@matheusmaiberg/senescal` to npm and
 deprecate `prismanage`; cut a git-tagged release; recruit the first external
 contributors.
 
@@ -312,7 +312,7 @@ Reporting cadence to maintain internally: a short note per release in
 | # | Risk | S | P | S·P | Mitigation |
 |---|---|---|---|---|---|
 | R1 | **Repository was private** → disqualified from the OpenAI form; undermines "public project" | 5 | 5 | 25 | Made public in this change set; treat as prerequisite, not optional |
-| R2 | **Low adoption numbers** → dismissed by both programs | 4 | 4 | 16 | Publish `@matheusmaiberg/prumo`; ship a tagged release; recruit ≥ 3 external contributors; apply via the "explain why it matters" narrative |
+| R2 | **Low adoption numbers** → dismissed by both programs | 4 | 4 | 16 | Publish `@matheusmaiberg/senescal`; ship a tagged release; recruit ≥ 3 external contributors; apply via the "explain why it matters" narrative |
 | R3 | **Docs mostly pt-BR** → reviewers cannot assess quickly | 3 | 3 | 9 | Public docs now English (`README`, `CONTRIBUTING`, `SECURITY`); keep pt-BR internally |
 | R4 | **Solo maintainer** → "community" reads thin despite PR volume | 3 | 4 | 12 | Both programs explicitly invite core maintainers; `CODEOWNERS`, issue templates, stated path to co-maintainership (`GOVERNANCE.md`) |
 | R5 | **A3 unverified** (personal merged PRs to repos you don't own) | 2 | 3 | 6 | Verify against the maintainer's personal GitHub profile before the Anthropic application |
@@ -358,5 +358,5 @@ Reporting cadence to maintain internally: a short note per release in
    PRs into repos they don't own in the last 12 months)? If yes, the Anthropic
    timeline shortens dramatically.
 2. Who is the public contact for the Code of Conduct / support (a real email)?
-3. Is publishing `@matheusmaiberg/prumo` to npm (and deprecating `prismanage`) approved?
+3. Is publishing `@matheusmaiberg/senescal` to npm (and deprecating `prismanage`) approved?
 4. Confirm the ChatGPT-account email to use for the OpenAI form.
