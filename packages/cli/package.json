@@ -1,7 +1,7 @@
 {
-  "name": "senescal",
+  "name": "prumo",
   "version": "0.9.0",
-  "description": "senescal CLI — pipeline determinístico de desenvolvimento com agentes: issues-playbook, gates declarados, filas por dependência e releases multi-target (GitHub como fonte única)",
+  "description": "Senescal CLI — deterministic AI-agent development pipeline: issues-playbook, declared gates, dependency queues and multi-target releases (GitHub as the single source of truth)",
   "type": "module",
   "license": "MIT",
   "author": "Matheus Maiberg",

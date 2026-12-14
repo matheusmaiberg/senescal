@@ -50,8 +50,10 @@ the GitHub workflow in step.
 ## Quick start
 
 ```bash
-# Install the CLI (Node.js >= 20)
-npm install -g senescal
+# Install the CLI (Node.js >= 20) — published on npm as `prumo`
+# (the unscoped name `senescal` was rejected as too similar to `seneca`);
+# the installed command is still `senescal`.
+npm install -g prumo
 
 # Check the environment and see what is available
 senescal status
