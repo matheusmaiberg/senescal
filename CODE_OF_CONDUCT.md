@@ -60,11 +60,7 @@ representative at an online or offline event.
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
 reported to the community leaders responsible for enforcement at
-**[INSERT CONTACT EMAIL]**.
-
-> **Maintainer note:** the contact address above is an explicit placeholder. It
-> must be replaced with a real, monitored address before this repository relies
-> on it for Code of Conduct enforcement.
+**matheus@pescalead.ia.br**.
 
 All complaints will be reviewed and investigated promptly and fairly.
 

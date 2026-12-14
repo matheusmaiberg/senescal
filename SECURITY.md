@@ -16,7 +16,7 @@ of the `senescal` CLI and to the default branch of this repository.
 
 Report them privately using GitHub's [private vulnerability reporting][advisory]
 ("Report a vulnerability" under the repository's **Security** tab), or by email
-to the maintainer listed in [`CODEOWNERS`](.github/CODEOWNERS).
+to **matheus@pescalead.ia.br**.
 
 Please include:
 
