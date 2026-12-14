@@ -2,9 +2,9 @@
 feature: "agent-radar-worktree-visibility"
 type: status
 title: "Radar de sessões — visibilidade das worktrees do Claude Code — Status"
-status: in-progress  # draft | not-started | in-progress | blocked | shipped | done
+status: shipped  # draft | not-started | in-progress | blocked | shipped | done
 owner: "matheusmaiberg"     # quem decide o que está bloqueado por decisão de negócio
-updated: "2026-07-15" # YYYY-MM-DD (última edição)
+updated: \"2026-12-14" # YYYY-MM-DD (última edição)
 created: "2026-07-15" # YYYY-MM-DD (não muda)
 branch: "worktree-caso7-radar-worktree"   # branch de implementação
 prefix: "RAD"   # prefixo EARS
@@ -24,6 +24,7 @@ Claude Code (`.claude/worktrees/`, branches `worktree-*`) e funciona de dentro d
 vinculadas. Helper único `listSessions` + ancoragem na worktree principal + KIND
 `claude-session`. 758 testes verde; validado em campo (4 sessões vivas: 2 senescal + 2
 claude-code, incluindo detecção de branch já absorvida).
+**Shipped** — código confirmado em `origin/master` (`listSessions`/`claude-session` em `packages/cli/src/agent/lib/worktree.mjs`). Reconciliado em 2026-12-14: o frontmatter dizia `in-progress` e a seção Falta ainda listava "review + merge do PR".
 
 ## Feito ✅
 - [x] Investigação do código real + reprodução dupla do gap
@@ -42,7 +43,7 @@ claude-code, incluindo detecção de branch já absorvida).
 - (nada — aguardando review/merge do PR)
 
 ## Falta ⏳
-- [ ] Review + merge do PR
+- (nada) — shipped; nenhum passo pendente neste PRD.
 
 ## Bloqueado 🚫
 - (nada)
@@ -54,11 +55,8 @@ claude-code, incluindo detecção de branch já absorvida).
   hook `session-rehydrate` (roster completo de sessões).
 
 ## Como retomar (próximo passo concreto)
-Executar TG-01 do [tasks.md](tasks.md): Wave 1 = testes de ancoragem em
-`packages/cli/test/agent-sessions.test.mjs` (repo temp + worktree vinculada; ver fixtures de
-`agent-sync-prune.test.mjs` como modelo). Validar sempre com o bin local:
-`node packages/cli/bin/senescal.mjs agent check list --json`.
+Nenhum. PRD encerrado como shipped em 2026-12-14; reabrir somente se o radar regredir (nova spec/milestone).
 
 ## Verificação
-Baseline pré-implementação: `cd packages/cli && node --test` verde (suite atual);
-`docs check conventions` verde para esta spec. Nenhum código de produção tocado ainda.
+Validado em campo na entrega (758 testes, 4 sessões vivas). Reconciliação 2026-12-14: `listSessions`/`claude-session` presentes em `origin/master`; ver `../INDEX.md`.
+

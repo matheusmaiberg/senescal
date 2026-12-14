@@ -2,9 +2,9 @@
 feature: "sync-fluxo-fixes"
 type: status
 title: "Sync Fluxo Fixes — Status"
-status: in-progress  # draft | not-started | in-progress | blocked | shipped | done
+status: shipped  # draft | not-started | in-progress | blocked | shipped | done
 owner: "Matheus Maiberg"     # quem decide o que está bloqueado por decisão de negócio
-updated: "2026-07-17" # YYYY-MM-DD (última edição)
+updated: \"2026-12-14" # YYYY-MM-DD (última edição)
 created: "2026-07-15" # YYYY-MM-DD (não muda)
 branch: "agent/sff-specs"   # branch de trabalho (specs); impl por issue: <tipo>/issue-<N>
 prefix: "SFF"   # prefixo EARS
@@ -22,20 +22,20 @@ FASE 0 (6 CASOS do fluxo sync) shipped em 2026-07-15. Spec reestruturada em
 2026-07-17 para cobrir o inventário consolidado (TEMAS 1-9 + L1-L7): FASE 1
 (integridade de estado e fluxo) especificada com issues-playbook no milestone
 `sync-fluxo-fixes/f1`; FASES 2-3 aguardam a f1.
+**FASE 1 shipped:** o milestone `sync-fluxo-fixes/f1` (#18) foi fechado 11/11 e as TG-06..TG-09 mergearam via issues #161–#164 (2026-07-17/19). As FASES 2–3 (TG-10..TG-19) nunca viraram issues: ficam como backlog pós-f1 e exigem novo milestone. Reconciliado em 2026-12-14.
 
 ## Feito ✅
 - [x] FASE 0 — TG-01..TG-05 (6 CASOS) — PR único `worktree-sync-fluxo-fixes`, 717 testes verdes (2026-07-15)
 - [x] Spec reescrita: prd/ears(SFF)/tasks(FASES 0-3)/decisions(D-01..D-07)/context — 2026-07-17
+- [x] FASE 1 — TG-06..TG-09 via #161–#164; milestone f1 (#18) fechado 11/11 (2026-07-19)
 
 ## Em progresso 🔄
-- [~] FASE 1 — issues-playbook criadas no milestone `sync-fluxo-fixes/f1`; aguardando implementação (github-implementor) na ordem da fila
+- [x] FASE 1 — entregue (milestone #18 fechado)
+- [ ] FASES 2–3 — backlog pós-f1; especificar as issues em novo milestone quando priorizadas
 
 ## Falta ⏳
-- [ ] TG-06 — estado canônico nos checks · afeta prod (check/sync core)
-- [ ] TG-07 — reconcile determinístico · afeta prod (fechamento de issues)
-- [ ] TG-08 — precisão dos 4 hooks (template) · exige re-hidratação `setup run claude --overwrite`
-- [ ] TG-09 — sync start worktree-first · depende de TG-06
-- [ ] FASE 2 (TG-10..15) e FASE 3 (TG-16..19) — especificar issues quando a f1 fechar
+- (nada na f1)
+- [ ] FASE 2 (TG-10..TG-15) e FASE 3 (TG-16..TG-19) — especificar quando houver novo milestone
 
 ## Bloqueado 🚫
 - (nada)
@@ -45,9 +45,7 @@ FASE 0 (6 CASOS do fluxo sync) shipped em 2026-07-15. Spec reestruturada em
 - **É dependência de (downstream):** todo o fluxo de orquestração multi-agente (a confiabilidade do pipeline é pré-condição dos demais milestones abertos)
 
 ## Como retomar (próximo passo concreto)
-`senescal github check queue --milestone <n do f1>` e seguir o `→ próximo:`.
-Ordem: TG-06 ∥ TG-07 ∥ TG-08 em paralelo (worktrees isoladas); TG-09 após TG-06.
-Hooks (TG-08): corrigir SEMPRE no template `packages/cli/templates/claude/hooks/`.
+Nenhum passo pendente na f1. Para retomar as FASES 2–3: criar novo milestone a partir deste PRD (`github make milestone-from-spec`) e especificar as issues TG-10..TG-19.
 
 ## Verificação
 Suíte: `cd packages/cli && node --test` (verde na base). Gates por issue no

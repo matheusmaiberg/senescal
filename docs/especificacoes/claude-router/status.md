@@ -4,7 +4,7 @@ type: status
 title: "Claude Router — Proxy inteligente multi-provider com rate limiting, fallback e observabilidade — Status"
 status: draft
 owner: "Matheus (orquestrador)"
-updated: "2026-08-05"
+updated: \"2026-12-14"
 created: "2026-08-05"
 branch: "i429-decises-d-01d-04-aprovadas"
 prefix: "CR"
@@ -22,6 +22,7 @@ tags: [spec, status]
 ## TL;DR
 
 Spec completa (8 arquivos) preenchida, aprovada e merged na master (PR #410). Decisões D-01..D-04 aprovadas (D-00 também). 15 sub-issues criadas (#411..#425) no milestone 28 (providers/f1), prontas pra implementação. Maior bloqueador atual: none — implementação pode começar no TG-00.
+**Reconciliado em 2026-12-14:** nenhum código do router em `origin/master` (busca por `claude-router` em `packages/cli/src` sem resultados) — `draft` mantido. O milestone #28 (providers/f1) está 18/19 no GitHub; confirmar o destino das sub-issues #411..#425 antes de retomar a TG-00.
 
 ## Feito ✅
 

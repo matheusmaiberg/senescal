@@ -2,14 +2,14 @@
 feature: "registry-phases"
 type: status
 title: "Registry Consolidado + Agent Phases — Status"
-status: draft
+status: in-progress
 owner: "Matheus (humano coordenador)"
-updated: "2026-08-06"
+updated: \"2026-12-14"
 created: "2026-08-06"
 branch: "feat/issue-436"
 prefix: "RP"
 issue: "436"
-milestone: "23"
+milestone: ""
 depends_on: []
 required_by: []
 aliases: ["registry-phases-status"]
@@ -21,7 +21,7 @@ tags: [spec, status]
 
 ## TL;DR
 
-Spec revisada e validada pelo orquestrador. Findings P0/P1/P2 dos subagentes (pr-reviewer, analista, spec-planner) foram corrigidos. Decisões arquiteturais tomadas (D-01..D-10). Próximo passo: criar worktree isolada e iniciar Fase 1 (schema do registry).
+Spec revisada e validada pelo orquestrador. Findings P0/P1/P2 dos subagentes (pr-reviewer, analista, spec-planner) foram corrigidos. Decisões arquiteturais tomadas (D-01..D-10). Fase 4 (`agent phase`) entregue via PRs #438–#442 (2026-08-06); migração de dados e módulos `registry-*` ainda pendentes — ver Falta.
 
 **Resumo das decisões:**
 - **Arquivos:** `.senescal/registry/` como fonte única (migrar dados existentes, deletar antigos após 60 dias)
@@ -31,6 +31,7 @@ Spec revisada e validada pelo orquestrador. Findings P0/P1/P2 dos subagentes (pr
 - **Atomicidade:** design sem atomicidade cross-file (cada arquivo self-contained)
 - **Stale:** critérios objetivos ("<5 usos/mês após 60 dias = candidato a deprecar")
 - **Validação:** orquestrador revisa manualmente (sem subagentes)
+**Reconciliado em 2026-12-14:** plugins `agent phase` em `packages/cli/src/agent/phase/` + `registry-helper.mjs` (TG-12) versionados; schemas/dados do registry vivem em `.senescal/registry/` (gitignored, runtime) e `agents-state.json` ainda não foi migrado. O campo `milestone: "23"` estava errado (#23 é master-fixo, já fechado) e foi limpo — este PRD não tem milestone próprio; a issue é a #436.
 
 ## Feito ✅
 
@@ -53,16 +54,12 @@ Spec revisada e validada pelo orquestrador. Findings P0/P1/P2 dos subagentes (pr
 - [~] Revisão final do orquestrador — validando correções da spec
 
 ## Falta ⏳
-
-- [ ] Criar worktree isolada: `senescal agent sync start registry-phases-f1`
-- [ ] Fase 1: Schema do Registry (TG-01..TG-04) — criar `.senescal/registry/` com 4 arquivos JSON
-- [ ] Fase 2: Migração de dados (TG-05..TG-07) — migrar sessions.json, agents-state.json, agents.json
-- [ ] Fase 3: Módulos novos (TG-08..TG-12) — criar registry-*.mjs substituindo antigos
-- [ ] Fase 4: Comando `agent phase` (TG-13..TG-14) — enum de fases + comando CLI
-- [ ] Fase 5: Integração com hooks (TG-15) — modificar .claude/hooks/*.mjs
-- [ ] Fase 6: Estratégia "stale" (TG-16..TG-17) — flag `--legacy` + usage-logger.mjs
-- [ ] Fase 7: Limpeza (TG-18..TG-19) — deletar módulos e arquivos antigos (após 60 dias)
-- [ ] Fase 8: Validação final (TG-20..TG-22) — testes de integração + docs
+- [ ] Concluir a Fase 2 — migrar `agents-state.json` para o registry (TG-06)
+- [ ] Fase 3 — módulos `registry-sessions/worktrees/agents/milestones.mjs` (TG-08..TG-11)
+- [ ] Fase 5 — integração com hooks (TG-15; risco alto, validar antes)
+- [ ] Fase 6 — estratégia stale: `--legacy` + `usage-logger.mjs` (TG-16/TG-17)
+- [ ] Fase 7 — limpeza após 60 dias de compatibilidade (TG-18/TG-19)
+- [ ] Fase 8 — validação final + docs (TG-20..TG-22)
 
 ## Bloqueado 🚫
 
@@ -75,14 +72,8 @@ Spec revisada e validada pelo orquestrador. Findings P0/P1/P2 dos subagentes (pr
 - **É dependência de (downstream):** Docs de operações (docs/arquitetura/operacoes/) podem referenciar registry/phases quando implementados
 
 ## Como retomar (próximo passo concreto)
-
-1. Orquestrador revisa correções da spec (validação manual)
-2. Criar worktree isolada: `senescal agent sync start registry-phases-f1`
-3. Iniciar Fase 1 (TG-01: schema sessions.json)
-4. Implementar TG-01..TG-04 (schema do registry)
-5. Validar com orquestrador (revisão manual)
-6. Commitar e criar PR
-7. Após merge, iniciar Fase 2 (migração de dados)
+1. Retomar pela Fase 2/3 (TG-06 e TG-08..TG-11) em worktree isolada (`senescal agent sync start`), ou validar a Fase 5 (hooks) antes se preferir enfrentar o maior risco primeiro.
+2. A Fase 7 só começa após 60 dias de compatibilidade da Fase 5.
 
 ## Verificação
 

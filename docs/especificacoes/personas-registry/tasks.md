@@ -35,29 +35,29 @@ Review);** commits semânticos ao fim de cada TG.
 
 ### TG-01 — `lib/roles.mjs`: registro + `resolveRoles` + projeções  ·  EARS: AP-009, AP-010, AP-013
 **Arquivos:** `packages/cli/src/lib/roles.mjs` (novo), `packages/cli/test/roles.test.mjs` (novo)
-- [ ] **Test:** `DEFAULT_ROLE_SPECS` cobre os 6 papéis de `ROSTER` + `humano`;
+- [x] **Test:** `DEFAULT_ROLE_SPECS` cobre os 6 papéis de `ROSTER` + `humano`;
       `project(specs, ['color','claudeAgent','kind'])` devolve shape **igual** ao `ROSTER`
       atual (snapshot); `allRoles()` devolve as mesmas chaves que `new Set([...personas,
       ...actors, ...ROSTER])` no config atual.
-- [ ] **Impl:** tipo `RoleSpec`; `DEFAULT_ROLE_SPECS` (um por papel de núcleo, **sem nomes
+- [x] **Impl:** tipo `RoleSpec`; `DEFAULT_ROLE_SPECS` (um por papel de núcleo, **sem nomes
       reais** — preserva invariante de `personas.mjs`); `resolveRoles(cfg)` com merge
       recursivo de `cfg.agents?.roles` sobre defaults; `getRoleSpec(role, cfg?)`,
       `allRoles(cfg?)`, `project(specs, fields)`. **Pure: nenhum import de config aqui** —
       `cfg` chega injetado (mesmo padrão de `personas.mjs`).
-- [ ] **Review:** `roles.mjs` é camada 0 (importável sem config carregado); nenhum nome
+- [x] **Review:** `roles.mjs` é camada 0 (importável sem config carregado); nenhum nome
       real aparece; `humano` tem `kind:'human'` sem `claudeAgent`/`model`.
 Depende de: —
 
 ### TG-02 — Schema declarativo para `Persona` e `RoleSpec`  ·  EARS: AP-016, AP-017
 **Arquivos:** `packages/cli/src/lib/schema.mjs` (novo) ou estende `roles.mjs`/`personas.mjs`;
 `packages/cli/test/schema.test.mjs` (novo)
-- [ ] **Test:** schema aceita `.senescal/config.json` atual (backward-compat, AP-019 do
+- [x] **Test:** schema aceita `.senescal/config.json` atual (backward-compat, AP-019 do
       f1); rejeita RoleSpec com `kind:'foo'`, Persona sem `name`, Persona com `tokenEnv`
       sem `githubLogin`; modo `light|full` derivado corretamente.
-- [ ] **Impl:** descritor declarativo + `validatePersona`/`validateRoleSpec` reescritos
+- [x] **Impl:** descritor declarativo + `validatePersona`/`validateRoleSpec` reescritos
       sobre ele (substitui `personas.mjs:56-64`). Se D-01 = hand-rolled, ~50 linhas; se
       `zod`, adicionar dep e justificar.
-- [ ] **Review:** schema cobre **todos** os campos documentados em `prd.md §4`; mensagem
+- [x] **Review:** schema cobre **todos** os campos documentados em `prd.md §4`; mensagem
       de erro cita o campo + papel (ex.: `Persona "x" — faltam: name`).
 Depende de: TG-01
 

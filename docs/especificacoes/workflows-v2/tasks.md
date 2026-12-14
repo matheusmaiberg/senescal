@@ -75,10 +75,10 @@ Cada TG mapeia para uma issue GitHub (F0-F5) no milestone #29.
 
 ## TG-07 — Personas com extends (F3) · EARS: WFV2-013..014
 **Arquivos:** `.claude/personas/`, `.claude/workflows/lib/personas.mjs`
-- [ ] **Impl:** Criar `_base/default.md` (persona canônica)
-- [ ] **Impl:** Criar personas concretas por papel (`implementor/`, `reviewer/`, `planner/`)
-- [ ] **Impl:** Criar `lib/personas.mjs` com `resolvePersona()` + herança rasa
-- [ ] **Impl:** Integração: `personaPreamble` nas instructions de implementor/reviewer
+- [x] **Impl:** Criar `_base/default.md` (persona canônica)
+- [x] **Impl:** Criar personas concretas por papel (`implementor/`, `reviewer/`, `planner/`)
+- [x] **Impl:** Criar `lib/personas.mjs` com `resolvePersona()` + herança rasa
+- [x] **Impl:** Integração: `personaPreamble` nas instructions de implementor/reviewer
 - Issue: #355 · ⏳ (depende de #64)
 
 ## TG-08 — Documentar personas (F3-doc) · EARS: WFV2-013..014
@@ -90,9 +90,9 @@ Cada TG mapeia para uma issue GitHub (F0-F5) no milestone #29.
 ## TG-09 — Recipes (F4) · EARS: WFV2-015..016
 **Arquivos:** `.claude/workflows/atomic/`, `.claude/workflows/recipes/`,
 `lib/recipe.mjs`
-- [ ] **Impl:** Decompor 5 workflows atuais em atômicos (execute, review, plan, classify)
-- [ ] **Impl:** Criar `lib/recipe.mjs` com `compose()`
-- [ ] **Impl:** Reescrever workflows existentes como recipes (composição de atômicos)
+- [x] **Impl:** Decompor 5 workflows atuais em atômicos (execute, review, plan, classify)
+- [x] **Impl:** Criar `lib/recipe.mjs` com `compose()`
+- [x] **Impl:** Reescrever workflows existentes como recipes (composição de atômicos)
 - Issue: #357 · ⏳
 
 ## TG-10 — Documentar recipes (F4-doc) · EARS: WFV2-015..016

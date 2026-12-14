@@ -104,15 +104,15 @@ Ao final: **Wave final — dois checkers em paralelo:** anti-pattern + bugs.
 
 ### TG-10 — GitHub Actions docs-gate  ·  EARS: DOC-014
 **Arquivos:** `.github/workflows/docs-gate.yml`
-- [ ] **Test:** PR com violação `error` falha o check; PR limpo passa.
-- [ ] **Impl:** Criar workflow que roda `docs check conventions` e `docs check prds`.
-- [ ] **Review:** Check aparece na aba Checks do PR.
+- [x] **Test:** PR com violação `error` falha o check; PR limpo passa.
+- [x] **Impl:** Criar workflow que roda `docs check conventions` e `docs check prds`.
+- [x] **Review:** Check aparece na aba Checks do PR.
 
 ### TG-11 — Auditoria semanal docs-audit  ·  EARS: DOC-015
 **Arquivos:** `.github/workflows/docs-audit.yml`
-- [ ] **Test:** Workflow manual/disparado cria issue com lista de specs stale/links quebrados.
-- [ ] **Impl:** Criar workflow scheduled + comando `senescal docs check prds --json`.
-- [ ] **Review:** Issue semanal é criada e atribuída a `default_assignee`.
+- [x] **Test:** Workflow manual/disparado cria issue com lista de specs stale/links quebrados.
+- [x] **Impl:** Criar workflow scheduled + comando `senescal docs check prds --json`.
+- [x] **Review:** Issue semanal é criada e atribuída a `default_assignee`.
 
 ## FASE 6 — Arquitetura
 

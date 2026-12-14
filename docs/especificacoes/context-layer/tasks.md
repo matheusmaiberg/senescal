@@ -28,66 +28,66 @@ Plano de implementação em **grupos de tarefa (TG)**, em ordem de dependência,
 
 ### TG-01 — Marcador canônico único  ·  EARS: CTX-001, CTX-002
 **Arquivos:** `src/github/lib/markers.mjs`, `src/github/lib/journal.mjs`, `src/github/sync/review.mjs`, `src/github/make/issues-from-spec.mjs`
-- [ ] **Test:** parse/emit de `spec|journal|review|ctx`; namespace por igualdade exata (`view` ≠ `view-layer`); metachars (`c++`) não quebram
-- [ ] **Impl:** util único; migrar os 3 namespaces existentes para consumi-lo
-- [ ] **Review:** nenhum comando reimplementa regex de marcador depois
+- [x] **Test:** parse/emit de `spec|journal|review|ctx`; namespace por igualdade exata (`view` ≠ `view-layer`); metachars (`c++`) não quebram
+- [x] **Impl:** util único; migrar os 3 namespaces existentes para consumi-lo
+- [x] **Review:** nenhum comando reimplementa regex de marcador depois
 
 ### TG-02 — ContextPacket: proveniência + frescor + completude  ·  EARS: CTX-003, CTX-004, CTX-005
 **Arquivos:** `src/lib/context/packet.mjs`
-- [ ] **Test:** afirmação-de-agente sai marcada não-verificada; seção sem dado sai `missing`; packet carrega carimbo de geração
-- [ ] **Impl:** tipo `ContextPacket` + construtores que exigem proveniência/completude por item
-- [ ] **Review:** impossível montar packet sem marcar completude de cada seção
+- [x] **Test:** afirmação-de-agente sai marcada não-verificada; seção sem dado sai `missing`; packet carrega carimbo de geração
+- [x] **Impl:** tipo `ContextPacket` + construtores que exigem proveniência/completude por item
+- [x] **Review:** impossível montar packet sem marcar completude de cada seção
 Depende de: TG-01
 
 ### TG-03 — Contrato de concorrência de escrita  ·  EARS: CTX-006
 **Arquivos:** `src/github/lib/journal.mjs`
-- [ ] **Test:** dois writers simulados no mesmo comentário não causam lost-update; append-only preserva ambos
-- [ ] **Impl:** append-only ou compare-and-set com re-fetch no CRUD de comentário
-- [ ] **Review:** nenhum caminho de escrita faz PATCH cego last-write-wins
+- [x] **Test:** dois writers simulados no mesmo comentário não causam lost-update; append-only preserva ambos
+- [x] **Impl:** append-only ou compare-and-set com re-fetch no CRUD de comentário
+- [x] **Review:** nenhum caminho de escrita faz PATCH cego last-write-wins
 Depende de: TG-01
 
 ### TG-04 — readContext (montagem degradável)  ·  EARS: CTX-007
 **Arquivos:** `src/github/lib/context-read.mjs`
-- [ ] **Test:** falha de uma fonte (rate-limit) degrada só aquela seção (`best-effort`/`missing`), packet não mente
-- [ ] **Impl:** junta body+journal+reviews+spec via `Promise.allSettled` → `ContextPacket`
-- [ ] **Review:** nenhuma seção autoritativa quando a fonte falhou
+- [x] **Test:** falha de uma fonte (rate-limit) degrada só aquela seção (`best-effort`/`missing`), packet não mente
+- [x] **Impl:** junta body+journal+reviews+spec via `Promise.allSettled` → `ContextPacket`
+- [x] **Review:** nenhuma seção autoritativa quando a fonte falhou
 Depende de: TG-02
 
 ### TG-05 — Validação de ponteiro  ·  EARS: CTX-008
 **Arquivos:** `src/lib/context/pointers.mjs`
-- [ ] **Test:** path/glob inexistente e id EARS ausente saem marcados `stale`; válidos passam
-- [ ] **Impl:** resolve arquivo/glob no repo e id EARS no ears.md; anota stale no packet
-- [ ] **Review:** ponteiro morto nunca é injetado como válido
+- [x] **Test:** path/glob inexistente e id EARS ausente saem marcados `stale`; válidos passam
+- [x] **Impl:** resolve arquivo/glob no repo e id EARS no ears.md; anota stale no packet
+- [x] **Review:** ponteiro morto nunca é injetado como válido
 Depende de: TG-02
 
 ## FASE 2 — Escritores, renderer e cache
 
 ### TG-06 — upsertContextComment idempotente  ·  EARS: CTX-009
 **Arquivos:** `src/github/lib/context-write.mjs`
-- [ ] **Test:** re-execução não duplica; `--dry-run` não escreve; ancoragem por marcador do TG-01
-- [ ] **Impl:** upsert ancorado por marcador (update do mesmo comentário)
-- [ ] **Review:** re-run é no-op idempotente; dry-run só imprime
+- [x] **Test:** re-execução não duplica; `--dry-run` não escreve; ancoragem por marcador do TG-01
+- [x] **Impl:** upsert ancorado por marcador (update do mesmo comentário)
+- [x] **Review:** re-run é no-op idempotente; dry-run só imprime
 Depende de: TG-01, TG-03
 
 ### TG-07 — editContext (read-mutate-write sob concorrência)  ·  EARS: CTX-006, CTX-009
 **Arquivos:** `src/github/lib/context-write.mjs`
-- [ ] **Test:** mutação concorrente não perde escrita do outro writer
-- [ ] **Impl:** `editContext(ref, mutator)` read→muta→write sob o contrato do TG-03
-- [ ] **Review:** sem janela de lost-update entre read e write
+- [x] **Test:** mutação concorrente não perde escrita do outro writer
+- [x] **Impl:** `editContext(ref, mutator)` read→muta→write sob o contrato do TG-03
+- [x] **Review:** sem janela de lost-update entre read e write
 Depende de: TG-03, TG-04
 
 ### TG-08 — renderForRole via personas  ·  EARS: CTX-010
 **Arquivos:** `src/lib/context/render.mjs`
-- [ ] **Test:** papel derivado do registry de personas; reviewer não recebe journal inteiro; snapshot por papel
-- [ ] **Impl:** `renderForRole(packet, role)` escopado por papel, reusando `personas`
-- [ ] **Review:** nenhum enum de papel novo paralelo às personas
+- [x] **Test:** papel derivado do registry de personas; reviewer não recebe journal inteiro; snapshot por papel
+- [x] **Impl:** `renderForRole(packet, role)` escopado por papel, reusando `personas`
+- [x] **Review:** nenhum enum de papel novo paralelo às personas
 Depende de: TG-04
 
 ### TG-09 — cache do packet por ref  ·  EARS: CTX-011
 **Arquivos:** `src/lib/context/packet.mjs`, `src/lib/cache.mjs`
-- [ ] **Test:** N leituras da mesma ref → 1 montagem dentro do TTL; invalida ao expirar
-- [ ] **Impl:** memoização por ref sobre o `cache.mjs` existente
-- [ ] **Review:** fan-out de N agentes não multiplica chamadas GitHub
+- [x] **Test:** N leituras da mesma ref → 1 montagem dentro do TTL; invalida ao expirar
+- [x] **Impl:** memoização por ref sobre o `cache.mjs` existente
+- [x] **Review:** fan-out de N agentes não multiplica chamadas GitHub
 Depende de: TG-04
 
 ## FASE 3 — Clientes (dogfood)

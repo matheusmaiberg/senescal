@@ -31,7 +31,7 @@ Cada **TG** passa por 3 waves antes do próximo começar:
 ---
 
 ## Pré-requisitos / correções de spec
-- [ ] Fechar **D-01** (tokens `OK/AVISO/ERRO`) e **D-04** (prefixo `· `) antes da TG-01 — travam o formato.
+- [x] Fechar **D-01** (tokens `OK/AVISO/ERRO`) e **D-04** (prefixo `· `) antes da TG-01 — travam o formato.
 - [ ] Confirmar com o dono a estratégia de release para **D-03** (Fase 5 em minor vs major).
 
 ---

@@ -4,7 +4,7 @@ type: status
 title: "Docs Workflow — Status"
 status: in-progress
 owner: "Matheus Maiberg"
-updated: "2026-07-15"
+updated: \"2026-12-14"
 created: "2026-07-15"
 branch: "agent/docs-workflow"
 prefix: "DOC"
@@ -24,6 +24,7 @@ tags: [spec, status]
 ## TL;DR
 
 Fases 1–4 implementadas na branch `agent/docs-workflow`, mergeadas via [PR #102](https://github.com/matheusmaiberg/senescal/pull/102). Correções pós-merge da Fase 4 (fechamento de sub-issues e sync local opcional em worktree) foram aplicadas e fazem parte da pavimentação da Fase 6/TG-14 (GitHub Project opcional + robustez em worktree).
+**Reconciliado em 2026-12-14:** TG-10 entregue (`.github/workflows/docs-gate.yml` em master). A TG-11 (auditoria semanal `docs-audit`) foi entregue em 2026-07-15 e o workflow foi desativado em 2026-08-05 (`d1f05d2`, motivo não registrado no commit) — decisão pendente entre reativar ou aposentar a TG-11. TG-12..TG-14 seguem pendentes.
 
 ## Feito ✅
 - [x] Criar spec `docs/especificacoes/docs-workflow/` — `prd.md` preenchido com problema, solução, fases e riscos.
@@ -49,7 +50,8 @@ Fases 1–4 implementadas na branch `agent/docs-workflow`, mergeadas via [PR #10
 - [ ] Fase 5 — TG-10 (CI/docs-gate) e TG-11 (auditoria semanal).
 
 ## Falta ⏳
-- [ ] Implementar TG-10 a TG-14 conforme prioridade definida em [tasks.md](tasks.md).
+- [ ] Decidir o destino da TG-11 (reativar o `docs-audit` ou aposentar a tarefa)
+- [ ] Implementar TG-12 a TG-14 conforme `tasks.md` (frontmatter único, spec-reader desacoplado, GitHub Project opcional)
 
 ## Bloqueado 🚫
 - Nenhum bloqueador.
@@ -59,9 +61,9 @@ Fases 1–4 implementadas na branch `agent/docs-workflow`, mergeadas via [PR #10
 - **É dependência de (downstream):** nenhuma.
 
 ## Como retomar (próximo passo concreto)
-1. Implementar TG-10 (`.github/workflows/docs-gate.yml`).
-2. Implementar TG-11 (`.github/workflows/docs-audit.yml`).
-3. Seguir para Fase 6 (TG-12 a TG-14).
+1. Decidir o destino da TG-11 (`docs-audit` desativado em 2026-08-05).
+2. Implementar a TG-12 (`lib/frontmatter.mjs` único).
+3. Seguir para TG-13/TG-14 conforme `tasks.md`.
 
 ## Verificação
 - `senescal docs check conventions` passa limpo.
