@@ -221,7 +221,14 @@ export function worktreesRoot(ctx) {
 }
 export function worktreePath(ctx, name) {
   const root = worktreesRoot(ctx);
-  const target = path.join(root, String(name ?? ''));
+  const raw = String(name ?? '');
+  // Rejeita ANTES do join: no POSIX, path.join(root, '/abs') vira filho da
+  // raiz (o rel-check abaixo não dispararia); no Windows, absoluto ou com
+  // separadores escaparia. Nome de agente é sempre simples (validateName).
+  if (!raw || path.isAbsolute(raw) || raw.includes('/') || raw.includes('\\')) {
+    throw new Error(`worktreePath: nome "${name}" inválido — esperado nome simples dentro de worktrees/`);
+  }
+  const target = path.join(root, raw);
   // Defesa em profundidade: validateName já roda nos plugins, mas esta função
   // é a âncora de TODOS os paths de worktree (remove/finish/provision) — um
   // nome com `..`, absoluto ou vazio NUNCA pode apontar para fora (ou para a
