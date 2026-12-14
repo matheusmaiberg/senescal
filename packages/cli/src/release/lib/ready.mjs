@@ -10,6 +10,7 @@ import { checkGh, checkNpm } from '../../lib/tokens.mjs';
 import { ghCli } from '../../github/lib/sh.mjs';
 import { resolveRepo, gitFacts } from './repo.mjs';
 import { computeBump, nextVersion, nextPrereleaseVersion } from './conventional.mjs';
+import { checkInstalledAgentsSync, isDogfoodCliRelease } from './agents-sync.mjs';
 
 // ─── tagPrefix ────────────────────────────────────────────────────────────────
 
@@ -123,6 +124,12 @@ export function validateReadiness({ root, dir, target, channel: _channel }) {
   // ── 4. Manifesto do target ──────────────────────────────────────────────────
   const manifestProblems = target.validateManifest(dir);
   problems.push(...manifestProblems);
+
+  // ── Agents-sync (dogfood): só se aplica ao target `npm` do próprio CLI
+  // releasado a partir da raiz DESTE repositório (release-ops/f1, RO-007) ────
+  if (isDogfoodCliRelease({ root, dir, target })) {
+    problems.push(...checkInstalledAgentsSync(root, { dir }));
+  }
 
   // ── 5. Commits releasáveis ──────────────────────────────────────────────────
   if (commits.length === 0) {
