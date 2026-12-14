@@ -496,9 +496,15 @@ export function listSessions(ctx) {
   const ci = process.platform === 'win32';
   const norm = (p) => (ci ? path.resolve(p).toLowerCase() : path.resolve(p));
   const claudeRootKey = norm(claudeWorktreesRoot(ctx));
+  // Path já representado como agente senescal (ex.: worktree agent/* criada sob
+  // .claude/worktrees/) NÃO entra de novo como claude-code — duplicaria o path
+  // no radar e criaria overlap falso da sessão consigo mesma em detectOverlaps.
+  const seenPaths = new Set(sessions.filter((s) => s.path).map((s) => norm(s.path)));
+  const usedIds = new Set(sessions.map((s) => s.id));
   for (const wt of listWorktrees(ctx)) {
     if (!wt.path) continue;
     const key = norm(wt.path);
+    if (seenPaths.has(key)) continue;
     // só worktrees ESTRITAMENTE dentro de .claude/worktrees/ (a raiz em si não é worktree)
     if (!key.startsWith(claudeRootKey + path.sep)) continue;
     const branch = wt.branch ?? null;
@@ -507,9 +513,20 @@ export function listSessions(ctx) {
     const name = branch && branch.startsWith('worktree-')
       ? branch.slice('worktree-'.length)
       : path.basename(wt.path);
+    // id ÚNICO por contrato: duas sessões podem derivar o mesmo nome (dir
+    // `same` na branch feat/x × dir `other` na branch worktree-same) — nesse
+    // caso desambigua com o basename do dir e, persistindo, sufixo numérico.
+    let id = `claude/${name}`;
+    if (usedIds.has(id)) {
+      const byDir = `claude/${path.basename(wt.path)}`;
+      id = byDir;
+      for (let n = 2; usedIds.has(id); n++) id = `${byDir}-${n}`;
+    }
+    usedIds.add(id);
+    seenPaths.add(key);
     sessions.push({
       source: 'claude-code',
-      id: `claude/${name}`,
+      id,
       name,
       branch,
       path: wt.path,
@@ -529,7 +546,11 @@ export function worktreeStatus(ctx, wtPath) {
   if (!wtPath || !fs.existsSync(wtPath)) {
     return { exists: false, clean: true, staged: 0, modified: 0, untracked: 0 };
   }
-  const lines = git(['status', '--porcelain'], { cwd: wtPath, allowFail: true }).stdout.split('\n').filter(Boolean);
+  const res = git(['status', '--porcelain'], { cwd: wtPath, allowFail: true });
+  // Fail-closed: `git status` falhando (dir não-git, .git corrompido, safe.directory)
+  // NÃO é árvore limpa — stdout vazio nesse caso apagaria trabalho via prune.
+  if (!res.ok) return { exists: true, clean: false, staged: 0, modified: 0, untracked: 0 };
+  const lines = res.stdout.split('\n').filter(Boolean);
   let staged = 0, modified = 0, untracked = 0;
   for (const l of lines) {
     if (l.startsWith('??')) { untracked++; continue; }
@@ -727,6 +748,47 @@ export function unlinkNodeModulesLinks(wtPath) {
   return unlinked;
 }
 
+/**
+ * [data-loss guard] Desvincula TODO symlink de diretório (junction de
+ * node_modules em qualquer profundidade) da worktree. `unlinkNodeModulesLinks`
+ * só alcança raiz/1º nível/globs de workspace — um junction mais fundo
+ * (ex.: `packages/cli/node_modules` sem pnpm-workspace.yaml) é SEGUIDO pelo
+ * `git worktree remove`, que apaga o ALVO (o node_modules do principal).
+ * Nunca desce por symlink; não desce por `node_modules` real (caro e o
+ * guard de symlink de dir cobre o caso do próprio node_modules linkado).
+ * Devolve os que não conseguiu desvincular em `remaining` — o chamador deve
+ * ABORTAR a remoção em vez de prosseguir.
+ * @param {string} wtPath
+ * @returns {{ unlinked: string[], remaining: string[] }}
+ */
+export function unlinkDeepDirLinks(wtPath) {
+  const unlinked = [];
+  const remaining = [];
+  const walk = (dir) => {
+    let entries;
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const e of entries) {
+      if (e.name === '.git') continue;
+      const p = path.join(dir, e.name);
+      let lst;
+      try { lst = fs.lstatSync(p); } catch { continue; }
+      if (lst.isSymbolicLink()) {
+        let targetIsDir = false;
+        try { targetIsDir = fs.statSync(p).isDirectory(); } catch { /* alvo sumiu: o link não arrasta nada */ }
+        if (!targetIsDir) continue;
+        try { fs.unlinkSync(p); } catch {
+          try { fs.rmdirSync(p); } catch { remaining.push(p); continue; }
+        }
+        unlinked.push(p);
+        continue;
+      }
+      if (lst.isDirectory() && e.name !== 'node_modules') walk(p);
+    }
+  };
+  if (wtPath && fs.existsSync(wtPath)) walk(wtPath);
+  return { unlinked, remaining };
+}
+
 export function teardownAgent(ctx, name, { deleteBranch = true, force = false } = {}) {
   const done = [];
   const wtPath = worktreePath(ctx, name);
@@ -737,6 +799,19 @@ export function teardownAgent(ctx, name, { deleteBranch = true, force = false } 
   const unlinked = unlinkNodeModulesLinks(wtPath);
   if (unlinked.length) {
     done.push(`node_modules desvinculado (junction) antes de remover: ${unlinked.map((r) => r || '.').join(', ')}`);
+  }
+
+  // [data-loss guard] Junction profunda fora do alcance de
+  // unlinkNodeModulesLinks seria seguida pelo git worktree remove e
+  // apagaria o alvo no principal. Desvincula tudo; se sobrar link
+  // conhecido, ABORTA sem remover nada (nem worktree, nem branch, nem registry).
+  const deep = unlinkDeepDirLinks(wtPath);
+  if (deep.unlinked.length) {
+    done.push(`symlink(s) de diretorio desvinculado(s) antes de remover: ${deep.unlinked.length}`);
+  }
+  if (deep.remaining.length) {
+    done.push(`ABORTADO: symlink(s) de diretorio nao desvinculado(s): ${deep.remaining.join(', ')} — remova os links manualmente (unlink do junction, nunca recursivo) e rode de novo`);
+    return done;
   }
 
   const rmArgs = ['worktree', 'remove', ...(force ? ['--force'] : []), wtPath];
@@ -827,7 +902,9 @@ export function gatherGcInput(ctx) {
   const mergedBranches = new Set();
   const firstParents = (() => {
     const r = git(['rev-list', '--first-parent', cfg.integrationBranch], { cwd: root, allowFail: true });
-    return new Set(r.ok ? r.stdout.split('\n').map((s) => s.trim()).filter(Boolean) : []);
+    // Fail-closed: sem a linha first-parent não há como distinguir branch fresca
+    // de mergeada — conjunto vazio marcaria TODA branch ancestral como absorvida.
+    return r.ok ? new Set(r.stdout.split('\n').map((s) => s.trim()).filter(Boolean)) : null;
   })();
   // Considera as branches das worktrees reais (exceto a principal, sem branch).
   // Inclui branches NÃO-agent/* (sessões do Claude Code) para o RAD-008: uma
@@ -841,7 +918,7 @@ export function gatherGcInput(ctx) {
     }).ok;
     if (!isAncestor) continue;
     const tip = git(['rev-parse', wt.branch], { cwd: root, allowFail: true });
-    if (tip.ok && !firstParents.has(tip.stdout.trim())) mergedBranches.add(wt.branch);
+    if (firstParents && tip.ok && !firstParents.has(tip.stdout.trim())) mergedBranches.add(wt.branch);
   }
 
   return {
