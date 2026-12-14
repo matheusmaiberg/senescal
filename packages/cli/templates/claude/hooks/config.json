@@ -40,6 +40,10 @@
       "priority": 10,
       "required": ["project"]
     },
+    "release-notes": {
+      "enabled": true,
+      "priority": 10
+    },
     "session-identity": {
       "enabled": true,
       "priority": 20

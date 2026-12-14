@@ -46,6 +46,10 @@
       "message": "Escopo do token GitHub insuficiente. Requer: 'project' (read:project) para comandos que envolvem GitHub Project Board (sync start, sync done, board). Obtenha o escopo com: 'gh auth refresh -s project' ou recrie o token em GitHub Settings > Developer settings > Personal access tokens. Sem o escopo, comandos degradam com mensagem clara. Ver: docs/arquitetura/sistemas/github-integration.md.",
       "required": ["project"]
     },
+    "release-notes": {
+      "enabled": true,
+      "priority": 10
+    },
     "session-identity": {
       "enabled": true,
       "priority": 20,
