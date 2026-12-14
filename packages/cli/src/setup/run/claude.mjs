@@ -1,7 +1,7 @@
 /**
  * setup/run/claude — Provisiona a integração Claude Code do senescal num projeto.
  *
- * Comando: senescal setup run claude [--dry-run] [--overwrite]
+ * Comando: senescal setup run claude [--dry-run] [--preserve-existing]
  *
  * O pacote do CLI (bin/src/hooks) NÃO carrega os recursos do Claude Code
  * (subagentes, slash command, skills, workflows, hooks anti-colisão) — eles
@@ -17,11 +17,12 @@
  * --porcelain`, 1ª entrada) — bakear paths.root travaria o path a uma
  * máquina/worktree específica (ver issue #69).
  *
- * Idempotente: pula arquivos que já existem (a menos de --overwrite). O
- * settings.json do Claude é MESCLADO (só adiciona os hooks do senescal —
- * session-guard/session-rehydrate/pretool-guard/pretool-senescal-lock/
- * pretool-package-manager/posttool-clear-hint — sem clobberar hooks
- * existentes). --dry-run reporta o que faria sem escrever nada.
+ * Força atualização por padrão (BREAKING, release-ops/f1): sobrescreve arquivos
+ * existentes. Use --preserve-existing para pular arquivos já presentes (comportamento
+ * antigo, escape hatch explícito). O settings.json do Claude é MESCLADO (só adiciona
+ * os hooks do senescal — session-guard/session-rehydrate/pretool-guard/
+ * pretool-senescal-lock/pretool-package-manager/posttool-clear-hint — sem clobberar
+ * hooks existentes). --dry-run reporta o que faria sem escrever nada.
  *
  * Pré-requisito: os hooks invocam o comando `senescal` via PATH (spawnSync
  * com shell:true) — o CLI precisa estar resolvível globalmente na máquina
@@ -136,7 +137,10 @@ export default {
   async run(ctx) {
     const { log, paths, args } = ctx;
     const dryRun = !!args.dryRun;
-    const overwrite = args.flags?.overwrite === true;
+    // BREAKING (release-ops/f1, D-01): overwrite passa a ser o DEFAULT (força real).
+    // --preserve-existing restaura o comportamento antigo (pular arquivo existente) —
+    // escape hatch explícito e não-default, não uma "versão segura" alternativa.
+    const overwrite = args.flags?.['preserve-existing'] !== true;
 
     if (!fsSync.existsSync(TEMPLATES_DIR)) {
       return {
@@ -159,7 +163,7 @@ export default {
 
     const warnings = [];
     if (!owner || !name) {
-      warnings.push('repo.owner/repo.name ausentes em .senescal/config.json — {{REPO}} ficará vazio nos recursos (preencha e rode de novo com --overwrite).');
+      warnings.push('repo.owner/repo.name ausentes em .senescal/config.json — {{REPO}} ficará vazio nos recursos (preencha e rode de novo sem --preserve-existing — overwrite já é o padrão).');
     }
     if (!dryRun && !isSenescalOnPath()) {
       warnings.push(
@@ -311,10 +315,10 @@ export default {
       dry_run: dryRun,
       message: `${prefix}${created.length} arquivo(s) ${dryRun ? 'seriam criados' : 'criados'}, ${skipped.length} pulado(s); ${settingsMsg}; ${indexMsg}`,
       fix_hint: stale.length
-        ? `${stale.length} agent(s) desatualizado(s) vs a versão ${subs.SENESCAL_VERSION} do CLI — rode com --overwrite para atualizar`
+        ? `${stale.length} agent(s) desatualizado(s) vs a versão ${subs.SENESCAL_VERSION} do CLI — rode sem --preserve-existing para atualizar (overwrite já é o padrão)`
         : (colorDrift.length
-          ? `${colorDrift.length} agent(s) com cor divergente do roster — rode com --overwrite para atualizar`
-          : (skipped.length && !overwrite ? 'use --overwrite para sobrescrever os pulados' : (warnings[0] || null))),
+          ? `${colorDrift.length} agent(s) com cor divergente do roster — rode sem --preserve-existing para atualizar (overwrite já é o padrão)`
+          : (skipped.length && !overwrite ? 'rode sem --preserve-existing para sobrescrever os pulados (overwrite já é o padrão)' : (warnings[0] || null))),
       details: [
         ...(created.length ? [`criados: ${created.join(', ')}`] : []),
         ...(skipped.length ? [`pulados (já existem): ${skipped.join(', ')}`] : []),

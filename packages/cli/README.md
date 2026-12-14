@@ -100,7 +100,7 @@ O pacote do CLI (`bin`/`src`/`hooks`) **não** carrega os recursos do Claude Cod
 — eles vivem em `.claude/`. Para provisionar o subconjunto portável num projeto:
 
 ```bash
-senescal setup run claude [--dry-run] [--overwrite]
+senescal setup run claude [--dry-run] [--preserve-existing]
 ```
 
 Copia de `templates/claude/` para o `.claude/` do projeto, substituindo os
@@ -118,7 +118,8 @@ máquina/worktree que rodou este comando (ver issue #69):
   + `pretool-senescal-lock` (PreToolUse), `posttool-clear-hint` (PostToolUse) —
   merge no `settings.json`
 
-Idempotente (pula o que já existe; `--overwrite` força). Agentes específicos de
+Sobrescreve o que já existe por padrão (força real); `--preserve-existing` pula
+os arquivos já presentes e lista os desatualizados. Agentes específicos de
 projeto (ex.: revisores de conteúdo) **não** são portáveis e ficam de fora.
 
 Pré-requisito: o comando `senescal` precisa resolver no PATH da máquina (veja

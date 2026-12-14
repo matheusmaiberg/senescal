@@ -70,7 +70,7 @@ Retorna em uma chamada: branch atual, PR aberto, task In Progress, reviews pende
 
 ## Personas & versão dos agents
 
-Cada papel tem uma **persona nomeada** (`agents.personas` no config) — refira-se por **Nome Sobrenome (Função)**, resolvendo em runtime com `senescal agent check persona <role>`. Os agents carregam `senescal_version`/`agent_revision` no frontmatter (invisível à IA); `senescal setup run claude` compara instalado × template e **avisa quais agents estão desatualizados** (rode com `--overwrite` para atualizar). Roster completo, modos (leve × contas reais) e checklist de provisão: doc `personas-e-versionamento.md` do senescal.
+Cada papel tem uma **persona nomeada** (`agents.personas` no config) — refira-se por **Nome Sobrenome (Função)**, resolvendo em runtime com `senescal agent check persona <role>`. Os agents carregam `senescal_version`/`agent_revision` no frontmatter (invisível à IA); `senescal setup run claude` **atualiza automaticamente por padrão** (força real); use `--preserve-existing` para pular arquivos já presentes. Roster completo, modos (leve × contas reais) e checklist de provisão: doc `personas-e-versionamento.md` do senescal.
 
 ## Comandos mais usados
 

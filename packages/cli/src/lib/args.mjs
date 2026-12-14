@@ -42,6 +42,7 @@ const BOOLEAN_FLAGS = new Set([
   'no-node-modules',
   'no-sync',
   'overwrite',
+  'preserve-existing',
   'skip-protection',
   'verbose',
   'vscode',

@@ -66,7 +66,7 @@ agent_revision: 1                            # bump quando o PROMPT daquele agen
 
 - `senescal_version` = versão do sistema; `agent_revision` = revisão do prompt daquele agent específico (granularidade fina).
 - No `setup run claude`, `{{SENESCAL_VERSION}}` é substituído pela versão do pacote.
-- Em qualquer `setup run claude` (mesmo sem `--overwrite`), o instalador **compara instalado × template** e **lista os agents desatualizados** (`instalado ≠ template`) com a dica de rodar `--overwrite`. Resolve o congelamento em que templates evoluíam mas as cópias instaladas ficavam velhas silenciosamente.
+- Por padrão, `setup run claude` **atualiza automaticamente** (força real): sobrescreve os arquivos instalados a partir dos templates; use `--preserve-existing` para pular arquivos já presentes (e comparar instalado × template, listando os agents desatualizados, `instalado ≠ template`). Resolve o congelamento em que templates evoluíam mas as cópias instaladas ficavam velhas silenciosamente.
 
 **Ao editar o prompt de um agent:** bumpe o `agent_revision` no template. Assim os projetos que já o instalaram são avisados que há uma atualização.
 
