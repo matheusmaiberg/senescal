@@ -100,7 +100,7 @@ async function startServer() {
 
   // AI analysis proxy route
   app.post("/api/ai/analyze", async (req, res) => {
-    const { docTitle, docContent, prompt } = req.body;
+    const { docTitle, docContent, prompt } = req.body ?? {};
     if (!docTitle || !docContent || !prompt) {
       return res.status(400).json({ error: "Missing required parameters (docTitle, docContent, prompt)" });
     }
