@@ -41,3 +41,14 @@ test('parseArgs: flags sempre-booleanas continuam não consumindo o próximo tok
   assert.equal(flags.admin, true);
   assert.deepEqual(positional, ['203']);
 });
+
+test('parseArgs: flags no-* sempre-booleanas não consomem o próximo token', () => {
+  // Regressão: --no-cleanup/--no-sync/--no-env/--no-node-modules/--no-activate
+  // faltavam em BOOLEAN_FLAGS — antes do posicional elas engoliam o alvo
+  // (ex.: `sync done --no-cleanup 473` perdia o 473).
+  for (const flag of ['--no-cleanup', '--no-sync', '--no-env', '--no-node-modules', '--no-activate']) {
+    const { flags, positional } = parseArgs([flag, 'alvo']);
+    assert.equal(flags[flag.slice(2)], true, flag);
+    assert.deepEqual(positional, ['alvo'], flag);
+  }
+});
