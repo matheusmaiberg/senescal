@@ -21,6 +21,7 @@
  */
 
 import { loadManageConfig } from '#lib/manage-config';
+import { ConfigError, requireEnv } from '#lib/errors';
 import { runOut } from '../../lib/run.mjs';
 import { findWranglerBinary, wranglerArgs } from '../../lib/wrangler.mjs';
 import {
@@ -97,16 +98,24 @@ function parseTargets(raw, source) {
   return requested;
 }
 
+function tryRequire(name) {
+  try {
+    return requireEnv(name);
+  } catch (err) {
+    if (!(err instanceof ConfigError)) throw err;
+    return '';
+  }
+}
+
 function validateLocalEnv() {
   const errors = [];
-  const baseUrl = process.env.COOLIFY_BASE_URL || '';
-  const token = process.env.COOLIFY_API_TOKEN || '';
-  const cfToken = process.env.CLOUDFLARE_API_TOKEN || '';
-  const cfAccount = process.env.CLOUDFLARE_ACCOUNT_ID || '';
-
+  const baseUrl = tryRequire('COOLIFY_BASE_URL');
   if (!baseUrl) errors.push('COOLIFY_BASE_URL não definido');
+  const token = tryRequire('COOLIFY_API_TOKEN');
   if (!token) errors.push('COOLIFY_API_TOKEN não definido');
+  const cfToken = tryRequire('CLOUDFLARE_API_TOKEN');
   if (!cfToken) errors.push('CLOUDFLARE_API_TOKEN não definido');
+  const cfAccount = tryRequire('CLOUDFLARE_ACCOUNT_ID');
   if (!cfAccount) errors.push('CLOUDFLARE_ACCOUNT_ID não definido');
 
   return {
@@ -123,7 +132,7 @@ function validateGithubEnv() {
   const errors = [];
   const secrets = {};
   for (const key of SECRET_KEYS) {
-    const value = process.env[key];
+    const value = tryRequire(key);
     if (!value) errors.push(`${key} não definido`);
     else secrets[key] = value;
   }

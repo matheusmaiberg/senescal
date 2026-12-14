@@ -15,6 +15,7 @@
  */
 
 import { COOLIFY } from '../../config/index.mjs';
+import { ConfigError, requireEnv } from '#lib/errors';
 
 const PB_HINT = 'reservas';
 
@@ -47,14 +48,17 @@ export default {
     const { args } = ctx;
     const { dryRun } = args;
     const base = COOLIFY.baseUrl.replace(/\/$/, '');
-    const token = process.env.COOLIFY_API_TOKEN || '';
     const steps = [];
 
     if (!base) {
       return { ok: false, message: 'COOLIFY_BASE_URL não configurado', fix_hint: 'defina COOLIFY_BASE_URL no .env ou infra.coolify.baseUrl no .senescal/config.json', steps };
     }
 
-    if (!token) {
+    let token = '';
+    try {
+      token = requireEnv('COOLIFY_API_TOKEN');
+    } catch (err) {
+      if (!(err instanceof ConfigError)) throw err;
       return { ok: false, message: 'COOLIFY_API_TOKEN ausente', fix_hint: 'defina COOLIFY_API_TOKEN no .env', steps };
     }
 
