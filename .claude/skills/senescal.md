@@ -1,6 +1,9 @@
 ---
 name: senescal
-description: Contexto específico do projeto senescal para uso do CLI senescal — WORKDIR, REPO, comandos mais usados, convenções de branch/commit/PR e invariantes do repositório. Carregue este skill sempre que for trabalhar neste repositório com o CLI senescal.
+description: |
+  Contexto específico do projeto senescal para uso do CLI senescal — WORKDIR, REPO, comandos mais usados, convenções de branch/commit/PR e invariantes do repositório. Carregue SEMPRE que for trabalhar neste repositório com o CLI senescal: "cria uma issue", "abre o PR", "qual a fila", "erro de push", "sync done travou", "qual o próximo passo". Tarefa orquestrada ponta-a-ponta com subagentes (da issue ao merge) NÃO é esta skill — é a skill senescal-orchestrator.
+senescal_version: 0.9.0
+agent_revision: 1
 ---
 
 > **Fonte única (canônica).** Este skill é a referência canônica de **ambiente**
@@ -21,14 +24,17 @@ runtime a cada sessão (funciona de qualquer diretório do repositório, inclusi
 de dentro de uma worktree; portável entre máquinas/clones):
 
 ```bash
-WORKDIR="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
+WORKDIR="$(git worktree list --porcelain | head -n 1)"; WORKDIR="${WORKDIR#worktree }"
 ```
+
+(PowerShell, ambiente Windows: `$WORKDIR = ((git worktree list --porcelain)[0] -replace '^worktree ','')`. Sem `sed` — não repita outras resoluções; esta é a única definição.)
 
 **Atenção (contrato do Bash tool):** cada bloco de comando abaixo pode rodar
 num shell NOVO — variáveis de ambiente não sobrevivem de um bloco para o
-outro. Todo bloco que usa `$WORKDIR` neste doc já inclui a linha de resolução
-acima antes de usá-lo; nunca reaproveite um `$WORKDIR` "herdado" de um bloco
-anterior.
+outro. Blocos que precisam do `$WORKDIR` principal repetem a linha única de
+resolução acima antes de usá-lo; nunca reaproveite um `$WORKDIR` "herdado" de
+um bloco anterior. Comandos dentro da sua própria worktree (commit/stage)
+rodam com cwd nela e não precisam resolver o principal.
 
 Todo comando `git -C` deve usar esse `$WORKDIR` como raiz. Nunca use caminhos relativos em subagentes — use sempre o caminho absoluto.
 
@@ -40,23 +46,26 @@ O comando global está disponível no PATH:
 senescal <domain> <action> <subcommand> [flags]
 ```
 
-Se precisar invocar explicitamente a versão do repositório (por exemplo, em subagentes ou quando o PATH não está garantido), use o caminho absoluto:
+Se precisar invocar explicitamente a versão do repositório (por exemplo, em subagentes ou quando o PATH não está garantido), repita a linha única de resolução do `$WORKDIR` (seção acima) e use o caminho absoluto:
 
 ```bash
-senescal <domain> <action> <subcommand> [flags]   # CLI global (npm i -g @senescal/cli)
+WORKDIR="$(git worktree list --porcelain | head -n 1)"; WORKDIR="${WORKDIR#worktree }"
+node "$WORKDIR/packages/cli/bin/senescal.mjs" <domain> <action> <subcommand> [flags]   # CLI do repo (global: npm i -g @matheusmaiberg/senescal)
 ```
 
 Use `--json` apenas quando for encadear a saída em outro comando (pipe) ou quando precisar de saída machine-readable. Exceção: `senescal list` não tem `--json` — seu formato compacto já é pensado para IA e sai sem ANSI fora de um TTY.
 
 ## Início de sessão obrigatório
 
-Antes de qualquer ação, rode:
+Antes de qualquer ação, rode os 3 comandos do AGENTS.md, nesta ordem — e nada mais:
 
 ```bash
+senescal setup check tokens
 senescal github check context
+senescal github check queue
 ```
 
-Retorna em uma chamada: branch atual, PR aberto, task In Progress, reviews pendentes, build age e todos os milestones do repositório (ativo destacado).
+`github check context` retorna em uma chamada: branch atual, PR aberto, task In Progress, reviews pendentes, build age e todos os milestones do repositório (ativo destacado). Fonte canônica desta sequência: seção "Início de sessão" do `AGENTS.md` na raiz.
 
 ## ⚠️ Invariante: isolamento de agentes que editam arquivos
 
@@ -64,70 +73,35 @@ Retorna em uma chamada: branch atual, PR aberto, task In Progress, reviews pende
 
 - **Tarefa única autônoma** → workflow `agent-task` (já roda o executor com `isolation:'worktree'`).
 - **Workflow custom** → todo `agent(...)` que **implementa/commita** leva `isolation:'worktree'`. Planejamento/revisão são read-only e não isolam.
-- **Cadeia de issues dependentes** (milestone; `Depende de: #N`) → isole o **pipeline inteiro** numa worktree dedicada (`git worktree add worktrees/<nome> origin/master`) e rode a série lá. Per-agente-worktree quebraria a cadeia.
+- **Cadeia de issues dependentes** (milestone; `Depende de: #N`) → isole o **pipeline inteiro** numa worktree dedicada (`senescal agent sync start <nome>`) e rode a série lá. Per-agente-worktree quebraria a cadeia.
 - **Stage sempre por arquivo específico** (`git add <arquivo>`), **nunca `git add -A`** — mesmo isolado, é a segunda barreira contra engolir trabalho alheio.
 - **Antes de qualquer impl workflow no dir principal:** `senescal agent check list` + `git status` limpo. Árvore suja com trabalho de outro contexto = **PARE**.
 
 ## Personas & versão dos agents
 
-Cada papel tem uma **persona nomeada** (`agents.personas` no config) — refira-se por **Nome Sobrenome (Função)**, resolvendo em runtime com `senescal agent check persona <role>`. Os agents carregam `senescal_version`/`agent_revision` no frontmatter (invisível à IA); `senescal setup run claude` **atualiza automaticamente por padrão** (força real); use `--preserve-existing` para pular arquivos já presentes. Roster completo, modos (leve × contas reais) e checklist de provisão: doc `personas-e-versionamento.md` do senescal.
+Cada papel tem uma **persona nomeada** (`agents.personas` no config) — refira-se por **Nome Sobrenome (Função)**, resolvendo em runtime com `senescal agent check persona <role>`. Os agents carregam `senescal_version`/`agent_revision` no frontmatter (invisível à IA); `senescal setup run claude` **atualiza automaticamente por padrão** (força real); use `--preserve-existing` para pular arquivos já presentes. Roster completo, modos (leve × contas reais) e checklist de provisão: doc `personas-e-versionamento.md` do senescal. As skills seguem a mesma regra de versão (ver §3bis daquele doc).
 
 ## Modelo de providers
 
-O senescal opera atualmente em **Modo A** (1 provider por sessão). Toda a sessão usa o `defaultProvider` configurado em `.senescal/config.json`, independentemente do que cada `persona.provider` declare.
+O senescal opera em **Modo A**: um provider por sessão. Toda a sessão usa o `agents.defaultProvider` do config (`.senescal/config.json`), independentemente do que cada `persona.provider` declare.
 
-### O que `persona.provider` faz hoje
+- **`persona.provider` hoje é ignorado** — é um pedido honrado só na Fase 2 (router/proxy multi-provider, sem timeline). Enquanto isso, configure só o `defaultProvider` da sessão.
+- **`persona.model` é honrado**: pode ser estampado no frontmatter do agent instalado (ver doc de providers).
+- O gate do Modo A e o mapeamento papel→provider→modelo estão documentados na fonte canônica `packages/cli/docs/providers.md` (§ Modo A e § Gate do Modo A) — não redeclare aqui.
 
-**Nada — é ignorado.** Se você configurar `agents.personas.implementor.provider = "anthropic"` mas o `defaultProvider` for `"zai"`, a sessão do implementador usará `zai` mesmo assim. O comando `senescal agent check providers` emite um warning quando detecta essa divergência:
-
-```
-personas.implementor.provider="anthropic" é ignorado no Modo A
-(a sessão usa "zai"); efeito só na Fase 2 (router).
-```
-
-### Por que existe `persona.provider` no schema?
-
-É um campo de **preparação para a Fase 2** — um router/proxy multi-provider que roteia chamadas por modelo, permitindo que cada papel use um provider diferente na mesma sessão. Enquanto a Fase 2 não é implementada, o campo permanece no schema como placeholder documentado.
-
-### Roadmap: Fase 2 (router/proxy multi-provider)
-
-A Fase 2 introduzirá uma camada de routing entre o runtime e os providers, permitindo:
-
-- **Roteamento por modelo**: `implementor` usa Anthropic, `pr-reviewer` usa Z.AI, `orquestrador` usa o default — tudo na mesma sessão
-- **Fallback automático**: se um provider falhar, o router tenta o próximo da lista
-- **Balanceamento de custo/capacidade**: modelos mais baratos para tarefas simples, mais capazes para revisão crítica
-
-Não há timeline definida para a Fase 2. Quando implementada, `persona.provider` deixará de ser ignorado e passará a controlar o roteamento.
-
-### Configuração atual (Modo A)
-
-```json
-// .senescal/config.json
+```jsonc
+// .senescal/config.json (recorte)
 {
-  "providers": {
-    "default": "zai",
-    "zai": { "apiKeyEnv": "ZAI_API_KEY" },
-    "anthropic": { "apiKeyEnv": "ANTHROPIC_API_KEY" }
-  },
   "agents": {
+    "defaultProvider": "zai",
     "personas": {
-      "implementor": { "provider": "anthropic" }  // ← IGNORADO no Modo A
+      "implementor": { "provider": "anthropic" }  // ← IGNORADO no Modo A (Fase 2)
     }
   }
 }
 ```
 
-A sessão inteira usará `zai` (o `defaultProvider`). O `persona.provider: "anthropic"` só terá efeito quando a Fase 2 for implementada.
-
-### Migrando para Fase 2 (quando disponível)
-
-Quando o router/proxy for implementado:
-
-1. `persona.provider` passará a ser respeitado automaticamente
-2. O warning do `agent check providers` desaparecerá para providers válidos
-3. Nenhum comando de migração será necessário — a configuração atual já está preparada
-
-Até lá, ignore `persona.provider` nas personas. Configure apenas `providers.default` para escolher o provider da sessão.
+Com esse config, a sessão inteira usa `zai`; o `provider` da persona só terá efeito quando a Fase 2 for implementada — sem comando de migração, a configuração atual já está preparada.
 
 ## Comandos mais usados
 
@@ -235,11 +209,10 @@ A autenticação é reutilizada do wrangler CLI (sessão local `~/.wrangler/conf
   - `docs/issue-<N>` — documentação
   - `chore/issue-<N>` — tarefas de manutenção
 
+Nunca faça `checkout master` + `pull --rebase` + `checkout -b` no working dir **principal** (modelo master-fixo: o principal fica detached no topo de `master`). Crie a worktree + branch da issue com o ponteiro único:
+
 ```bash
-WORKDIR="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
-git -C "$WORKDIR" checkout master
-git -C "$WORKDIR" pull --rebase origin master
-git -C "$WORKDIR" checkout -b refactor/issue-<N>
+senescal github sync start <N>
 ```
 
 ### Commit
@@ -253,34 +226,22 @@ tipo(escopo): descrição breve no imperativo
 Tipos: `feat`, `fix`, `refactor`, `docs`, `chore`, `test`, `style`, `perf`
 
 ```bash
-WORKDIR="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
-git -C "$WORKDIR" commit -m "refactor(github): descrição breve"
+git commit -m "refactor(github): descrição breve"
 ```
+
+(Com cwd = a sua worktree da issue — é pelo cwd que o CLI detecta a branch.)
 
 ### Stage de arquivos
 
 Nunca use `git add -A` ou `git add .` — sempre adicione arquivos específicos:
 
 ```bash
-WORKDIR="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
-git -C "$WORKDIR" add <arquivo1> <arquivo2>
+git add <arquivo1> <arquivo2>
 ```
 
 ### PR
 
-```bash
-gh pr create \
-  --repo matheusmaiberg/senescal \
-  --title "feat(escopo): título" \
-  --body "Closes #<N>" \
-  --base master \
-  --head <branch> \
-  --milestone <N> \
-  --assignee matheusmaiberg
-```
-
-O `<N>` do milestone é o **ativo**, nunca um número fixo. Na prática, prefira
-`senescal github sync pr`, que aplica o milestone ativo automaticamente.
+Crie o PR com `senescal github sync pr "<substring-do-título>"` — ele aplica o milestone **ativo** automaticamente (nunca um número fixo) e vincula a issue. Nunca crie PR com `gh pr create` cru.
 
 ## Leitura obrigatória (todos os agentes)
 
@@ -301,7 +262,7 @@ com alguma diretriz local, ele vence.
 |-------|--------|
 | Branch principal = `master` (não `main`) | Convenção do repositório |
 | `git add` sempre por arquivo específico | Evita incluir `.env`, binários ou arquivos sensíveis |
-| Nunca `git push` direto | Use `senescal github sync push --json` |
+| Nunca `git push` direto | Use `senescal github sync push` (sem `--json`; `--json` só em pipe) |
 | Merge de PR normal (`--merge --delete-branch`), nunca squash | Política do repo, aplicada por `github sync done` |
 | Nunca `--no-verify` em commits | Hooks de pre-commit devem passar; investigue a causa raiz |
 | Nunca force-push em `master` | Histórico público; integração via PRs |
@@ -318,7 +279,7 @@ com alguma diretriz local, ele vence.
 # Resumo da sessão (destaca o milestone ativo)
 senescal github check context
 
-# Arquivo bruto na raiz do repositório
-WORKDIR="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
+# Arquivo bruto na raiz do worktree principal (resolução única da seção de ambiente)
+WORKDIR="$(git worktree list --porcelain | head -n 1)"; WORKDIR="${WORKDIR#worktree }"
 cat "$WORKDIR/.milestone-active.json"
 ```

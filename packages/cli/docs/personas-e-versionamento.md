@@ -70,6 +70,14 @@ agent_revision: 1                            # bump quando o PROMPT daquele agen
 
 **Ao editar o prompt de um agent:** bumpe o `agent_revision` no template. Assim os projetos que já o instalaram são avisados que há uma atualização.
 
+## 3bis. Versionamento das skills
+
+As skills em `templates/claude/skills/*.md` seguem a **mesma regra** dos agents: o frontmatter carrega `senescal_version: {{SENESCAL_VERSION}}` e `agent_revision: <N>`, lidos pelo mesmo parser (`frontmatterVersion` em `src/lib/agent-versioning.mjs`).
+
+- `senescal_version` é **carimbado pelo token** `{{SENESCAL_VERSION}}` no `setup run claude` (a partir do `package.json` do CLI) — nunca escreva a versão literal no template.
+- `agent_revision` é **seu**: bumpe (ex.: `1` → `2`) a cada alteração substantiva do corpo ou da description da skill, no template. É esse bump que faz o instalador reportar a cópia instalada como desatualizada (`instalado ≠ template`) quando roda com `--preserve-existing`.
+- ⚠️ **Caveat do overwrite-default:** sem `--preserve-existing`, o `setup run claude` **sobrescreve** os arquivos instalados a partir dos templates por padrão — customização local numa cópia instalada (ex.: um ajuste feito direto em `.claude/skills/`) é apagada em silêncio. Edite o template, não a cópia; use `--preserve-existing` quando quiser só o relatório de staleness.
+
 ## 4. Kimi ↔ Claude
 
 A persona (nome + função) é a mesma; muda só o spawn (o modelo é herdado da sessão):
@@ -83,4 +91,4 @@ A persona (nome + função) é a mesma; muda só o spawn (o modelo é herdado da
 
 ## 5. Provider/modelo por papel (opcional)
 
-Cada persona pode forçar `provider` e/ou `model` (ver shape acima). Sem esses campos, o papel herda `agents.defaultProvider` e resolve o modelo pelo tier/alias (`opus`/`sonnet`/`haiku`). A fonte de verdade dos providers e o modo A (um provider por sessão, modelos distintos por subagente) estão em [`docs/providers.md`](./providers.md). Inspecione o mapeamento efetivo com `senescal agent check providers`.
+Cada persona pode forçar `provider` e/ou `model` (ver shape acima). Sem esses campos, o papel herda `agents.defaultProvider` e resolve o modelo pelo tier/alias (`opus`/`sonnet`/`haiku`). A fonte de verdade dos providers e o modo A (um provider por sessão, modelos distintos por subagente) estão em [`docs/providers.md`](./providers.md) — ver em especial a seção "Gate do Modo A" daquele doc para o efeito (hoje ignorado) de `persona.provider`.
