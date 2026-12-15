@@ -356,7 +356,7 @@ _Mantidos como histórico (append-only) — cada um confirmado corrigido por lei
 - Sintoma: wmic get CommandLine,ExecutablePath NAO expoe o cwd do processo. Demonstrado na maquina: 10 processos claude/node vivos, 0 com o path do repo no argv — isSessionAlive retorna false para dir com sessao viva. Consequuencia: sessao viva com branch mergeada vira falso claude-session-stale (teto de dano: warn-only, git recusa remover arvore suja). Unix tem o mesmo buraco (ps args nao expoe cwd).
 - Fix: Direcao futura: heartbeat/lockfile da sessao na propria worktree (registro ativo) ou scan de processos-filho; o scan de argv atual so cobre a direcao falso-positivo com confiabilidade
 - Casa: #398
-- Verificado: não
+- Verificado: sim · 2026-12-15 · #551 Caminho A: matching puro `stateEntriesIndicateAlive` + leitura tolerante do agents-state como fonte adicional em `isSessionAlive` (packages/cli/src/agent/lib/process-detect.mjs), varredura argv/proc intocada; `node --test test/process-detect.test.mjs test/agent-worktrees-reconcile.test.mjs test/agent-sessions.test.mjs` = 72 pass / 0 fail
 
 ### [P1] migracao-hooks-modulares-perde-cobertura-heredoc-ghapi — Migracao modular de hooks (9731fff/PR #408) nao portou heredocSpans + apiEquivalent + helpers puros do session-rehydrate
 - Origem: resultado-errado

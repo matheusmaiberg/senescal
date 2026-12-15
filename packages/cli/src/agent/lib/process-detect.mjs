@@ -36,13 +36,30 @@
  *   - macOS (e demais Unix sem /proc): argv-only — `ps args` não expõe cwd
  *     e não há /proc para consultar; mesma limitação do Windows.
  *
+ * Sinal ativo complementar (issue #551, Caminho A): entrada FRESCA do
+ * `agents-state.json` (`.senescal/agents-state.json` na worktree principal,
+ * ver `./state.mjs`) cujo `worktree_path` é EXATAMENTE o path procurado
+ * promove o resultado a viva mesmo sem path no argv — nos três SOs. É fonte
+ * ADICIONAL, nunca substitutiva: leitura ausente/corrompida é neutra (segue
+ * a varredura) e jamais derruba nem inverte o resultado dela.
+ * Honestidade do sinal: quem escreve no agents-state é `recordActiveIssue`
+ * (`github/lib/issue-switch.mjs`, via `sync start`/`sync state`), não um
+ * heartbeat contínuo de hook — o carimbo só nasce na primeira escrita válida
+ * e é PRESERVADO nos upserts seguintes (`state.mjs`). "Fresco" aqui =
+ * registrado dentro do TTL de 24h (`AGENTS_STATE_SIGNAL_TTL_MS`, espelho do
+ * `AGENTS_STATE_TTL_MS` de `./state.mjs` — constante local p/ não criar ciclo
+ * state→worktree→process-detect importando o store). Sessão que morreu
+ * depois de registrar segue "viva" até o TTL expirar: falso-positivo na
+ * direção conservadora de sempre (fail-safe), com o mesmo teto de dano.
+ *
  * Teto de dano do falso-negativo residual: warn-only (CLAUDE_SESSION_STALE
  * nunca é auto-removido) + o git recusa remover worktree com árvore suja.
  */
 
 import { execSync } from 'node:child_process';
-import { existsSync, readlinkSync, realpathSync } from 'node:fs';
+import { existsSync, readFileSync, readlinkSync, realpathSync } from 'node:fs';
 import path from 'node:path';
+import { normPath } from './paths.mjs';
 
 const TIMEOUT_MS = 3000;
 // Timeout dedicado do CIM: subir o PowerShell + consultar o Win32_Process já
@@ -95,11 +112,81 @@ export function processListContainsNeedle(output, needle, { caseInsensitive = fa
   return normalizedOut.includes(normalizedNeedle);
 }
 
+/** TTL do sinal agents-state (issue #551): espelho local do
+ *  `AGENTS_STATE_TTL_MS` de `./state.mjs` (24h) — o mesmo padrão "constante
+ *  local, sem importar o outro módulo" que `state.mjs` usa c/ o registry;
+ *  importar o store daqui criaria o ciclo state→worktree→process-detect. */
+export const AGENTS_STATE_SIGNAL_TTL_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Matching PURO do sinal ativo (issue #551): alguma entrada do agents-state
+ * indica sessão VIVA registrada para `wtPath`?
+ *
+ * Critérios (espelham a sanitize do store, `state.mjs`): objeto simples com
+ * `session_id` string não-vazia; `worktree_path` casando EXATAMENTE com
+ * `wtPath` (`normPath`: `path.resolve` + lowercase no win32 — mesma chave do
+ * resolver, `agent/lib/paths.mjs`); heartbeat legível dentro do TTL
+ * (`Date.parse(last_heartbeat ?? started_at ?? '')` finito e `>= now - ttlMs`
+ * — heartbeat ilegível NÃO cai no fallback `started_at`, igual ao store).
+ * Qualquer shape inválido → entrada ignorada (incl. `worktree_path`
+ * não-string — nunca lança nem aborta o `.some()`); lista inválida/vazia ou
+ * `wtPath` não-string/vazio → false (neutro: quem chama segue p/ a varredura).
+ *
+ * @param {unknown} entries — `agents` crus do agents-state.json
+ * @param {unknown} wtPath — path absoluto da worktree procurada
+ * @param {number|(() => number)} [now] — instante (ms) ou relógio injetado (teste); default Date.now
+ * @param {number} [ttlMs] — default AGENTS_STATE_SIGNAL_TTL_MS (24h)
+ * @returns {boolean}
+ */
+export function stateEntriesIndicateAlive(entries, wtPath, now = Date.now, ttlMs = AGENTS_STATE_SIGNAL_TTL_MS) {
+  if (!Array.isArray(entries) || typeof wtPath !== 'string' || !wtPath) return false;
+  const target = normPath(wtPath);
+  if (!target) return false;
+  const nowMs = (typeof now === 'function' ? now() : now) ?? Date.now();
+  const cutoff = nowMs - ttlMs;
+  return entries.some((entry) => {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return false;
+    if (typeof entry.session_id !== 'string' || !entry.session_id) return false;
+    if (typeof entry.worktree_path !== 'string' || !entry.worktree_path || normPath(entry.worktree_path) !== target) return false;
+    const beat = Date.parse(entry.last_heartbeat ?? entry.started_at ?? '');
+    return Number.isFinite(beat) && beat >= cutoff;
+  });
+}
+
+/**
+ * Leitura IMPURA tolerante do sinal ativo: junta os `agents` de todo
+ * `.senescal/agents-state.json` encontrado nos ancestrais de `absWtPath`
+ * (o arquivo mora na worktree PRINCIPAL — ancestral de `worktrees/<x>` e de
+ * `.claude/worktrees/<x>`; sem ctx aqui, a subida de ancestrais é a âncora).
+ * Arquivo ausente/corrompido/sem array `agents` contribui ZERO entradas
+ * (neutro) e nunca lança — quem decide é o matching puro + a varredura.
+ * @param {string} absWtPath — já resolvido (`path.resolve`)
+ * @returns {object[]}
+ */
+function readAgentsStateEntriesFor(absWtPath) {
+  const entries = [];
+  let dir = absWtPath;
+  for (;;) {
+    try {
+      const parsed = JSON.parse(readFileSync(path.join(dir, '.senescal', 'agents-state.json'), 'utf-8'));
+      if (Array.isArray(parsed?.agents)) entries.push(...parsed.agents);
+    } catch {
+      // ausente ou corrompido neste ancestral → neutro, sobe p/ o próximo
+    }
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return entries;
+}
+
 /**
  * Detecta se há um processo `claude` (ou `node` rodando claude) vinculado ao
  * path especificado: pelo argv (todos os SOs) e, no Linux, também pelo cwd
  * via `/proc/<pid>/cwd`. O cwd segue invisível no Windows (CIM não expõe) e
- * no macOS (argv-only) — ver header do módulo.
+ * no macOS (argv-only) — ver header do módulo. Antes da varredura, o sinal
+ * ativo do agents-state (ver header) pode promover a viva; falha de leitura
+ * dele é neutra e NUNCA derruba nem inverte o resultado da varredura.
  *
  * @param {string} wtPath — path absoluto da worktree a procurar
  * @returns {boolean} true se há processo detectado (ou se a detecção falhou — fail-safe)
@@ -109,6 +196,15 @@ export function isSessionAlive(wtPath) {
   const normalized = path.resolve(wtPath);
   // Normaliza slashes pra comparação cross-platform (Windows aceita ambos).
   const needle = normalized.replace(/\\/g, '/');
+
+  // Sinal ativo complementar (#551): registro fresco no agents-state p/ este
+  // path → viva mesmo sem path no argv. Só PROMOVE (false→true); qualquer
+  // falha de leitura é neutra e a varredura abaixo decide como antes.
+  try {
+    if (stateEntriesIndicateAlive(readAgentsStateEntriesFor(normalized), normalized)) return true;
+  } catch {
+    // leitura do sinal falhou → neutro, segue p/ a varredura de processos
+  }
 
   try {
     if (process.platform === 'win32') {
