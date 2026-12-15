@@ -125,10 +125,12 @@ export function detectPersonaCollisions(assignments) {
     if (group.length < 2) continue;
     // "Ativa" (AC-017): a de sinal de atividade mais recente; empate/sem
     // sinal nenhum → primeira da lista (determinístico, sem depender de Date.now()).
+    // No empate de sinal o comparator retorna 0 e o sort estável (ES2019)
+    // preserva a primeira da lista (#511).
     const withSignal = group.map((a) => ({ a, signal: lastSignal(a) }));
     const withKnownSignal = withSignal.filter((x) => x.signal);
     const active = (withKnownSignal.length
-      ? withKnownSignal.sort((x, y) => (x.signal < y.signal ? 1 : -1))[0]
+      ? withKnownSignal.sort((x, y) => (x.signal > y.signal ? -1 : x.signal < y.signal ? 1 : 0))[0]
       : withSignal[0]
     ).a;
     collisions.push({ role, sessions: group, active });

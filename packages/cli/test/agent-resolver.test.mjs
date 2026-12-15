@@ -263,6 +263,16 @@ test('detectPersonaCollisions: sem nenhum sinal de atividade -> ativa = primeira
   assert.equal(collision.active.name, 'aaa');
 });
 
+test('detectPersonaCollisions: empate de sinal conhecido -> ativa = primeira do grupo (estável, #511)', () => {
+  const signal = '2026-06-01T00:00:00.000Z';
+  const assignments = [
+    { name: 'aaa', role: 'implementor', last_heartbeat: signal, mailbox_last_activity: null },
+    { name: 'zzz', role: 'implementor', last_heartbeat: signal, mailbox_last_activity: null },
+  ];
+  const [collision] = detectPersonaCollisions(assignments);
+  assert.equal(collision.active.name, 'aaa');
+});
+
 test('lastSignal: null sem heartbeat nem atividade de mailbox; prefere o mais recente entre os dois', () => {
   assert.equal(lastSignal({ last_heartbeat: null, mailbox_last_activity: null }), null);
   assert.equal(
