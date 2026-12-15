@@ -6,30 +6,30 @@
  */
 
 import { resolveProjectRoot, resolvePaths } from './root.mjs';
-import { red, green, yellow, blue, gray } from '../lib/colors.mjs';
+import { tone } from '../lib/view.mjs';
 import { getLoadedSources, getLoadedFiles } from '../lib/env-loader.mjs';
 
 // ─── logger ──────────────────────────────────────────────────────────────────
-// Cores só em TTY interativo (lib/colors.mjs) — em pipe (agente/CI) sai texto puro.
+// Cores só em TTY interativo (lib/view.mjs → lib/colors.mjs) — em pipe (agente/CI) sai texto puro.
 
 function makeLogger(jsonMode = false) {
   return {
     info:  (msg, ...args) => {
-      if (!jsonMode) console.log(`${blue('[INFO ]')} ${msg}`, ...args);
+      if (!jsonMode) console.log(`${tone.accent('[INFO ]')} ${msg}`, ...args);
     },
     warn:  (msg, ...args) => {
-      if (!jsonMode) console.warn(`${yellow('[WARN ]')} ${msg}`, ...args);
+      if (!jsonMode) console.warn(`${tone.warn('[WARN ]')} ${msg}`, ...args);
     },
     error: (msg, ...args) => {
-      if (!jsonMode) console.error(`${red('[ERROR]')} ${msg}`, ...args);
+      if (!jsonMode) console.error(`${tone.danger('[ERROR]')} ${msg}`, ...args);
     },
     debug: (msg, ...args) => {
       if (!jsonMode && process.env.SENESCAL_DEBUG) {
-        console.log(`${gray('[DEBUG]')} ${msg}`, ...args);
+        console.log(`${tone.muted('[DEBUG]')} ${msg}`, ...args);
       }
     },
     success: (msg, ...args) => {
-      if (!jsonMode) console.log(`${green('[ OK  ]')} ${msg}`, ...args);
+      if (!jsonMode) console.log(`${tone.ok('[ OK  ]')} ${msg}`, ...args);
     },
   };
 }
