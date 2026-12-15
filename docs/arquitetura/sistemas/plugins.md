@@ -193,15 +193,16 @@ consumidos por hooks do Claude Code (`.claude/hooks/`) ou pelo CI:
 | Gatilho | Quando roda | Consumidor |
 |---|---|---|
 | `'manual'` | Só quando invocado explicitamente | Usuário / agente |
-| `'pre-commit'` | Antes de cada `git commit` | Hook `pre-commit` (`.git/hooks/`) |
-| `'pre-push'` | Antes de cada `git push` | Hook `pre-push` + hook [`pretool-guard.mjs`](../../../packages/cli/templates/claude/hooks/pretool-guard.mjs) |
+| `'pre-commit'` | Antes de cada `git commit` | Hook `pre-commit` do pacote (via `core.hooksPath` → path absoluto do `hooks/` do pacote; `senescal setup run hooks`) |
+| `'pre-push'` | Antes de cada `git push` | Hook `pre-push` do pacote (via `core.hooksPath`) + rules PreToolUse do entry-point (`hooks/entry-points/run.mjs` + `rules/`) |
 | `'post-build'` | Após build do app | Hook `post-build` (ex.: `post-build/api-json.mjs`) |
 
 **Relação com hooks:** plugins `when: ['manual']` não são interceptados por
 hooks — eles rodam quando chamados. Plugins com gatilhos automáticos são
 descobertos pelo motor e invocados pelos hooks correspondentes. O
-`pretool-guard.mjs` (hook do Claude Code) bloqueia comandos git/gh crus e
-redireciona para plugins do senescal — a barreira é no **verbo**, não no
+As rules PreToolUse do Claude Code (entry-point `hooks/entry-points/run.mjs`
++ `rules/`, ex.: `senescal-lock`) bloqueiam comandos git/gh crus e
+redirecionam para plugins do senescal — a barreira é no **verbo**, não no
 plugin.
 
 **Exemplo real** (plugin com gatilho automático):
@@ -333,7 +334,7 @@ e devolve um resumo formatado. O `ctx.paths.repoRoot` é usado para invocar
 1. **Escolha o caminho** — decida domain, action e subcommand:
    `src/<domain>/<action>/<subcommand>.mjs`. A action deve ser uma das
    [`VALID_ACTIONS`](../../../packages/cli/src/_engine/actions.mjs):
-   `check`, `make`, `sync`, `run`, `list`, `create`, `guard`.
+   `check`, `make`, `sync`, `run`, `list`, `create`, `guard`, `phase` (8 no total).
 
 2. **Crie o arquivo** — exporte um objeto default com pelo menos `run(ctx)`:
 

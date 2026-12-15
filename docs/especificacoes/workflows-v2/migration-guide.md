@@ -280,12 +280,15 @@ cd .claude/workflows && node --test __tests__/
 Se você copiou a lib, escreva testes pra ela — pelo menos snapshot tests pras
 instructions e pros schemas.
 
-**3. Validação cross-repo (pós-F5):**
+**3. Conferência dos agents provisionados (pós-F5):** não existe
+`setup check drift`. A conferência real é re-provisionar e inspecionar o
+resultado:
 ```bash
-senescal setup check drift
+senescal setup run claude   # default sobrescreve; --preserve-existing pula
+ls .claude/agents           # personas de templates/claude/personas/ renderizadas
 ```
-Compara o template (`.claude/agents/*.md` source) com os agents instalados em
-outros repos. Aponta drifts antes de virar bug.
+Confere que as personas do pacote (`templates/claude/personas/`) renderizaram
+em `.claude/agents/` do repo consumidor.
 
 **4. Checklist manual:**
 - [ ] Zero schemas inline nos workflows (todos importados de `lib/schemas.mjs`)

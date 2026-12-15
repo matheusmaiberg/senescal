@@ -104,7 +104,7 @@ export default {
 `VALID_ACTIONS` em `_engine/actions.mjs` — fonte única do roteamento:
 
 ```
-check | make | sync | run | list | create | guard
+check | make | sync | run | list | create | guard | phase
 ```
 
 O dispatch (`bin/senescal.mjs`) mapeia

@@ -282,16 +282,19 @@ agente.
 
 ## 8. Guards `[ESPECÍFICO]`
 
-Os hooks protegem o dir principal contra escrita paralela. Implementados em
-`packages/cli/templates/claude/hooks/pretool-guard.mjs`:
+Os hooks protegem o dir principal contra escrita paralela. Implementados
+como rules modulares no entry-point `packages/cli/templates/claude/hooks/entry-points/run.mjs`
++ `rules/` (`dirty-tree`, `protected-branch`, `persona-guard`; escrita de
+arquivo no dir principal é negada por `master-write-guard`):
 
 **Gate 1 — árvore suja:** bloqueia 6 verbos git de sync/reescrita
-(`stash`/`pull`/`merge`/`rebase`/`checkout`/`switch`) quando o dir principal
-está SUJO. Este é o gate que preveniu o conflito de stash-pop do
-`calendar.tsx`.
+(`stash`/`pull`/`merge`/`rebase`/`checkout`/`switch`) — e `reset --hard`
+(`dirty-tree.mjs:isRisky`) — quando o dir principal está SUJO. Este é o gate
+que preveniu o conflito de stash-pop do `calendar.tsx`.
 
 **Gate 2 — começar isolado:** bloqueia início de trabalho (`checkout -b`,
-`switch -c`, `commit`, `reset --hard`) no dir principal quando está em branch
+`switch -c`, `commit` — só esses, `protected-branch.mjs:isStarting`) no dir
+principal quando está em branch
 protegida, atrás da integração, ou não detached no topo dela. Redireciona
 para `agent sync start`.
 
@@ -308,11 +311,10 @@ sessão é ignorado pelos gates — a operação age em outra árvore, cujo dono
 outro agente. Alvo ausente ou apontando ao próprio cwd → gates valem.
 
 ```javascript
-// pretool-guard.mjs — verbos bloqueados pelo Gate 1
-export const RISKY_GIT_SUBS = new Set([
-  'stash', 'pull', 'merge', 'rebase', 'checkout', 'switch'
-]);
-// Gate 2: reset --hard também é risky
+// rules/dirty-tree.mjs — verbos bloqueados pelo Gate 1
+const RISKY_GIT_SUBS = new Set(['stash', 'pull', 'merge', 'rebase', 'checkout', 'switch']);
+export function isRisky(cmd, cwd) { /* ... */ }
+// Gate 1 (rules/dirty-tree.mjs:isRisky): reset --hard também é risky (não é isStarting do Gate 2)
 ```
 
 Worktrees isoladas **nunca** disparam os gates 1/2 — o agente é dono da própria

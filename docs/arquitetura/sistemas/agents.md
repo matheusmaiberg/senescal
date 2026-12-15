@@ -29,8 +29,8 @@ código do orquestrador.
 
 ## 2. Contrato do arquivo de agent `[MOLDE]`
 
-Todo agent vive em `«packages/cli/templates/claude/agents/»/<role>.md`. A
-estrutura é fixa:
+Toda persona vive em `«packages/cli/templates/claude/personas/»/<role>.md` e é
+renderizada pelo setup em `.claude/agents/<role>.md`. A estrutura é fixa:
 
 ### 2.1 Frontmatter YAML
 
@@ -55,8 +55,8 @@ agent_revision: 2
 | `color` | não | Cor do roster (render no status/prompt) |
 | `tools` | sim | Lista **fechada** de ferramentas permitidas — é o gate de surface |
 | `senescal_version` | sim | Versão do CLI no momento do provisionamento (token `{{SENESCAL_VERSION}}`) |
-| `agent_revision` | sim | Número inteiro — incrementa quando o template muda. Invisível à IA; usado pelo `setup run claude` pra detectar agent desatualizado |
-| `model` | não | Pin de modelo (default: `inherit`, herda o da sessão). Sobreposto por `agents.personas.<role>.model` |
+| `agent_revision` | sim | Número inteiro — incrementa quando a persona muda. Carimbo de revisão serializado no render (invisível à IA); a detecção de staleness é por conteúdo/versão no gate de release (`release/lib/agents-sync.mjs`: `want = versão#revisão`), não no `setup run claude` |
+| `model` | não | Pin de modelo (default: `inherit`, herda o da sessão). Sobreposto por `personas.<role>.model` em `.senescal/agents.json` |
 
 Tokens substituídos no provisionamento (`setup run claude`):
 `{{REPO}}`, `{{OWNER}}`, `{{REPO_NAME}}`, `{{SENESCAL_VERSION}}`,
@@ -74,19 +74,20 @@ declarar "o que eu NUNCA faço" (ex.: `github-implementor` nunca faz push/PR).
 ## 3. Personas `[MOLDE]`
 
 Persona = nome fictício, cargo e voz de um papel. Mapeamento papel → persona
-fica em `«.senescal/config.json»` no bloco `agents.personas`:
+fica em `«.senescal/agents.json»`, no campo `personas` — fonte primária
+versionada (`src/lib/agents-registry.mjs`, `resolvePersonasSource()`).
+`agents.personas` em `.senescal/config.json` é só fallback depreciado
+(legado, com warning 1×/processo):
 
 ```json
 {
-  "agents": {
-    "personas": {
-      "github-implementor": {
-        "name": "Cleverson",
-        "title": "Executor",
-        "voice": "…",
-        "githubLogin": "…",
-        "tokenEnv": "CLEVERSON_GH_TOKEN"
-      }
+  "personas": {
+    "github-implementor": {
+      "name": "Cleverson",
+      "title": "Executor",
+      "voice": "…",
+      "githubLogin": "…",
+      "tokenEnv": "CLEVERSON_GH_TOKEN"
     }
   }
 }
@@ -106,7 +107,8 @@ senescal agent check persona github-implementor --json
 
 O orquestrador deve referir-se ao agent por **"Nome Sobrenome (Função)"** em
 vez do rótulo técnico. Fonte única de verdade: `src/lib/personas.mjs` (camada
-0, vazia no núcleo — conteúdo vem sempre do config do projeto consumidor).
+0, vazia no núcleo) + `src/lib/agents-registry.mjs` — conteúdo vem sempre do
+projeto consumidor (`.senescal/agents.json`; config.json é fallback depreciado).
 
 ---
 
@@ -133,6 +135,7 @@ O comando (`src/github/check/packet.mjs`):
 | `pr-reviewer` | body + spec + todos os reviews (re-review lê rodadas anteriores) + journal tail 3 |
 | `orquestrador` | journal completo + reviews + body, SEM spec |
 | `test-author` | body + spec + journal (tail 5), SEM reviews |
+| `analista` | body + reviews + journal (tail 10), SEM spec (`src/lib/roles.mjs`, view do papel) |
 | `humano` | Tudo (é também a DEFAULT_VIEW de papéis custom) |
 
 **Recorte determinístico, fonte externa:** o context chega EXPANDIDO pelo
@@ -148,38 +151,23 @@ Dois diretórios com papéis distintos:
 
 | Caminho | O que é | Dono | Versionado? |
 |---|---|---|---|
-| `«packages/cli/templates/claude/agents/»` | Templates (fonte de verdade) | CLI | Sim |
-| `.claude/agents/` | Ativos provisionados | Projeto consumidor | Sim (parcial) |
-| `.claude/.agent-seen.json` | Registro do que já foi instalado | Setup | Não |
+| `«packages/cli/templates/claude/personas/»` | Personas (fonte de verdade; renderizam em `.claude/agents/`) | CLI | Sim |
+| `.claude/agents/` | Ativos provisionados (render das personas) | Projeto consumidor | Sim (parcial) |
 
 Ciclo de provisionamento (`senescal setup run claude`):
-1. Lista recursiva dos templates (`templates/claude/`).
+1. Lista recursiva dos templates (`templates/claude/`); personas são
+   renderizadas por `renderPersonas()` (`src/setup/lib/personas-renderer.mjs`)
+   em `.claude/agents/`.
 2. Substitui tokens (`{{REPO}}`, `{{SENESCAL_VERSION}}`, `{{AGENT_COLOR}}`…).
-3. Se o agent ativo já existe e o `agent_revision` bate com o template, **pula** (idempotente).
-4. Se diverge (ou `--overwrite`), sobrescreve e atualiza `.agent-seen.json`.
-5. Gera índices (`setup/lib/claude-index.mjs`).
+3. **Default é sobrescrever**: o caller deriva `overwrite` de
+   `args.flags?.['preserve-existing'] !== true` (`src/setup/run/claude.mjs`) e o
+   passa ao `renderPersonas()` (cujo default próprio é `overwrite = false`);
+   `--preserve-existing` pula arquivos já presentes.
+4. Gera índices (`setup/lib/claude-index.mjs`).
 
-`.agent-seen.json` lista recursos provisionados (agents, hooks, skills,
-commands) — é o inventário do `setup` pra saber o que já foi instalado sem
-precisar ler o conteúdo de cada arquivo:
-
-```json
-[
-  "agent:github-implementor",
-  "agent:pr-reviewer",
-  "agent:spec-planner",
-  "agent:senescal-orchestrator",
-  "agent:test-author",
-  "agent:analista",
-  "hook:pretool-guard",
-  "skill:senescal",
-  ...
-]
-```
-
-`setup run claude` também detecta **drift** de cor (roster) e de model pin
-(config) instalado × esperado — `colorDriftOf()` e `modelDriftOf()` em
-`src/setup/run/claude.mjs`.
+`setup run claude` também detecta **drift** de cor (roster) instalado ×
+esperado — `colorDriftOf()` em `src/setup/run/claude.mjs`. Model pin vem de
+`personas.<role>.model` em `.senescal/agents.json`.
 
 ---
 
@@ -195,7 +183,7 @@ precisar ler o conteúdo de cada arquivo:
 | `senescal-orchestrator.md` | Orquestrador | Read, Write, Edit, Bash, Glob, Grep | Coordena o ciclo `context → start → implementar → push → pr → review → done` |
 
 Todos herdam o modelo da sessão (`CLAUDE_CODE_SUBAGENT_MODEL='inherit'`) —
-nenhum pin por padrão. Pin explícito via `agents.personas.<role>.model`.
+nenhum pin por padrão. Pin explícito via `personas.<role>.model` em `.senescal/agents.json`.
 
 ---
 
@@ -249,7 +237,7 @@ roda o mesmo `check packet` (ou, na ausência do CLI, o fallback cru).
 
 ## 9. Como adicionar um agent novo `[MOLDE]`
 
-1. **Crie o template** em `packages/cli/templates/claude/agents/<novo-role>.md`
+1. **Crie a persona** em `packages/cli/templates/claude/personas/<novo-role>.md`
    com o frontmatter canônico (`name`, `description`, `tools`,
    `senescal_version`, `agent_revision`).
 2. **Registre o papel** no registry de atores (`src/lib/roles.mjs`) — se
@@ -257,15 +245,17 @@ roda o mesmo `check packet` (ou, na ausência do CLI, o fallback cru).
    `project(resolveRoles(), ['view'])` (`src/lib/context/render.mjs`).
 3. **Registre no roster** (`src/lib/roster.mjs`) — define `claudeAgent`
    (mapeamento agent file → papel) e `color`.
-4. **Opcional — persona** no config do projeto consumidor
-   (`.senescal/config.json` → `agents.personas.<novo-role>`).
-5. **Provisione**: `senescal setup run claude --overwrite` copia o template
-   pra `.claude/agents/`, atualiza `.agent-seen.json`, gera índices.
+4. **Opcional — persona** no projeto consumidor
+   (`.senescal/agents.json` → `personas.<novo-role>`; `config.json:agents.personas`
+   é fallback depreciado).
+5. **Provisione**: `senescal setup run claude` renderiza a persona em
+   `.claude/agents/` (default sobrescreve; `--preserve-existing` pula) e gera índices.
 6. **Valide**: `senescal agent check persona <novo-role>` deve retornar a
    persona (ou o fallback de ator genérico).
 
-Agent novo sem `agent_revision` no frontmatter não é detectado como
-desatualizado em upgrades — sempre declare.
+Agent novo sem `agent_revision` no frontmatter fica sem o carimbo de revisão
+no render — o gate de release (`agents-sync`) compara `versão#revisão` entre
+template e instalado e não detecta staleness de quem não declara. Sempre declare.
 
 ---
 
@@ -273,12 +263,13 @@ desatualizado em upgrades — sempre declare.
 
 O desenho é reutilizável em qualquer repo que adotar a convenção:
 
-- **Templates** em `«packages/cli/templates/claude/agents/»` — fonte de
-  verdade versionada com o CLI.
+- **Personas** em `«packages/cli/templates/claude/personas/»` — fonte de
+  verdade versionada com o CLI; renderizam em `.claude/agents/`.
 - **Ativos** em `.claude/agents/` — provisionados pelo `setup run claude`,
   com tokens substituídos.
-- **Personas** em `.senescal/config.json` (`agents.personas`) — conteúdo
-  real sempre do projeto consumidor, nunca do núcleo do CLI.
+- **Identidades** em `.senescal/agents.json` (`personas`) — fonte primária
+  versionada; conteúdo real sempre do projeto consumidor, nunca do núcleo do CLI.
+  (`config.json:agents.personas` é fallback depreciado.)
 - **Packet** via `check packet <N> --role <papel>` — recorte determinístico
   por papel, fonte externa (GitHub), fallback cru.
 - **Handoff mínimo** (`#N + papel + task`) — princípio independente de CLI.
@@ -295,12 +286,12 @@ continua igual.
 
 | Tópico | Arquivo |
 |---|---|
-| Contrato de agent (exemplo) | `packages/cli/templates/claude/agents/github-implementor.md` |
+| Contrato de agent (exemplo) | `packages/cli/templates/claude/personas/github-implementor.md` (renderiza em `.claude/agents/github-implementor.md`) |
 | Recorte por papel | `src/lib/context/render.mjs` (`ROLE_VIEWS`, `renderForRole`) |
 | Montagem do packet | `src/github/check/packet.mjs` |
-| Personas (fonte de verdade) | `src/lib/personas.mjs` + config do projeto |
+| Personas (fonte de verdade) | `src/lib/agents-registry.mjs` (`.senescal/agents.json#personas`; config.json fallback depreciado) + `src/lib/personas.mjs` |
 | Provisionamento | `src/setup/run/claude.mjs` |
 | Roster (mapeamento agent ↔ papel) | `src/lib/roster.mjs` |
 | Registry de papéis | `src/lib/roles.mjs` |
-| Tracking de instalação | `packages/cli/templates/claude/.agent-seen.json` |
+| Renderização das personas | `src/setup/lib/personas-renderer.mjs` (`renderPersonas` → `.claude/agents/`) |
 | Skill vs agent | `packages/cli/templates/claude/skills/senescal-orchestrator.md` |

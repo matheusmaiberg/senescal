@@ -6,9 +6,8 @@
  *   2. .env global do senescal (shared entre projetos)
  *   3. .env do projeto consumidor (fallback local)
  *
- * Também rastreia a origem vencedora de cada chave, para que comandos como
- * `agent check providers` e `setup check env` possam avisar de onde a variável
- * veio sem expor seu valor.
+ * Também rastreia a origem vencedora de cada chave, para que `setup check env`
+ * possa avisar de onde a variável veio sem expor seu valor.
  */
 
 import { readFileSync, existsSync } from 'node:fs';

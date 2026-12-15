@@ -62,8 +62,8 @@ O comando `senescal setup run claude` (plugin em
 3. **Avisa** se o `senescal` não está no PATH (hooks invocam o CLI via
    `spawnSync` com `shell: true` — sem isso, rodam mudos em fail-open).
 
-Com `--overwrite`, força a substituição de hooks já instalados (útil após
-atualização do CLI). Sem `--overwrite`, arquivos existentes são preservados.
+O default do setup é **sobrescrever** (força real, útil após atualização do
+CLI); `--preserve-existing` pula arquivos já presentes.
 
 ---
 
@@ -148,7 +148,10 @@ Condições externas (spawns, leituras de arquivo) usam fail-open interno.
 │   ├── gh-scopes.mjs
 │   ├── session-identity.mjs
 │   ├── session-rehydrate.mjs
-│   └── session-cleanup.mjs
+│   ├── session-cleanup.mjs
+│   ├── master-write-guard.mjs
+│   ├── issue-state-check.mjs
+│   └── release-notes.mjs
 ├── conditions/                 # Predicados puros reutilizáveis
 │   ├── command-matches.mjs
 │   ├── git-state.mjs
@@ -276,8 +279,10 @@ Tabela das rules atuais, ordenadas por prioridade:
 | Rule | Evento | Priority | Responsabilidade |
 |---|---|---|---|
 | `persona-guard` | PreToolUse | 200 | Bloqueia comandos sensíveis (sync done, agent finish/merge, gh pr merge) quando persona ≠ orquestrador |
+| `issue-state-check` | PreToolUse | 160 | Bloqueia `sync start <N>` / `sync state <N>` se a issue #N está CLOSED |
 | `senescal-lock` | PreToolUse | 100 | Trava 5 verbos cru (`pr create`, `pr merge`, `issue create`, `push`, `worktree add`) + log determinístico |
 | `package-manager` | PreToolUse | 90 | Bloqueia npm/yarn/bun/npx (repo usa pnpm); exceções: `-g`, `publish`, `npm view` |
+| `master-write-guard` | PreToolUse | 85 | Bloqueia Write/Edit/MultiEdit/NotebookEdit no dir principal — escrita só em worktree isolada (config.json + header da rule) |
 | `dirty-tree` | PreToolUse | 80 | Bloqueia sync/reescrita (stash/pull/merge/rebase/checkout/switch) em árvore suja no dir principal |
 | `protected-branch` | PreToolUse | 70 | Bloqueia início de trabalho (commit, checkout -b, switch -c) em branch protegida / behind / não detached |
 | `clear-hint` | PostToolUse | 50 | Após `sync done` bem-sucedido, sugere `/clear` (fronteira de contexto) |
@@ -285,6 +290,7 @@ Tabela das rules atuais, ordenadas por prioridade:
 | `session-identity` | SessionStart | 20 | Registra identidade da sessão no registry de personas |
 | `session-cleanup` | SessionEnd | 10 | Remove sessão do registry (libera persona) |
 | `gh-scopes` | SessionStart | 10 | Avisa scopes faltando no `gh auth` |
+| `release-notes` | SessionStart | 10 | Avisa nova versão do senescal (priority do `meta` em `rules/release-notes.mjs`) |
 
 ### Prioridades — convenção
 
@@ -376,9 +382,11 @@ que por sua vez roda plugins internos. O plugin é read-only; a rule decide
 bloquear ou não.
 
 **Gatilhos automáticos:** plugins com `when: ['pre-commit']`, `when: ['pre-push']`
-ou `when: ['post-build']` são executados pelos **git hooks** (`.git/hooks/`),
-não pelo Claude Code. São camadas independentes: git hooks → plugins senescal;
-Claude Code → hooks `.claude/hooks/`.
+ou `when: ['post-build']` são executados pelos **git hooks do pacote**,
+wirados via `core.hooksPath` → path absoluto do diretório `hooks/` do pacote
+(`senescal setup run hooks`) — **não** `.git/hooks/`. São camadas
+independentes: git hooks (core.hooksPath) → plugins senescal; Claude Code →
+hooks `.claude/hooks/`.
 
 ---
 
@@ -453,8 +461,9 @@ válido é candidate).
 
 ### 9.3 Re-provisione
 
-Rode `senescal setup run claude --overwrite` para copiar a rule nova e o
-config atualizado para os projetos que usam o senescal.
+Rode `senescal setup run claude` (default sobrescreve; `--preserve-existing`
+pula) para copiar a rule nova e o config atualizado para os projetos que usam
+o senescal.
 
 ### 9.4 Teste
 
@@ -517,7 +526,8 @@ sobrescreve a de `rules/`. Se `rules-custom/` não existe, ignora silenciosament
 (fail-open).
 
 Use `rules-custom/` para rules específicas do projeto que não devem ser
-sobrescritas no próximo `senescal setup run claude --overwrite`. Exemplos:
+sobrescritas no próximo `senescal setup run claude` (o setup não provisiona
+`rules-custom/` — o default sobrescreve só o provisionado). Exemplos:
 
 - Validar padrões de branch específicos do projeto
 - Bloquear comandos específicos do domínio (ex.: `rm -rf /data`)

@@ -35,7 +35,7 @@ e consolidou três listas duplicadas de actions válidas num único set
 |---|---|---|
 | [`root.mjs`](../../../packages/cli/src/_engine/root.mjs) | Resolução da raiz do projeto + paths canônicos. Memoizado por processo. | `PACKAGE_ROOT`, `DEFAULT_PATHS`, `resolveProjectRoot()` |
 | [`discover.mjs`](../../../packages/cli/src/_engine/discover.mjs) | File-system routing: varre `src/` em 3 níveis, cache por manifesto, cache-busting por `?v=mtimeMs`. | `discoverAll()`, `discoverPlugin()` |
-| [`actions.mjs`](../../../packages/cli/src/_engine/actions.mjs) | Set de actions válidas. Compartilhado com `bin/` e `discover.mjs`. | `VALID_ACTIONS` |
+| [`actions.mjs`](../../../packages/cli/src/_engine/actions.mjs) | Set de actions válidas (8: `check`, `make`, `sync`, `run`, `list`, `create`, `guard`, `phase`). Compartilhado com `bin/` e `discover.mjs`. | `VALID_ACTIONS` |
 | [`orchestrator.mjs`](../../../packages/cli/src/_engine/orchestrator.mjs) | Roda todos os `check/*` de um domain em sequência, com timeout e fail-fast. | `runChecksForDomain()` |
 | [`context.mjs`](../../../packages/cli/src/_engine/context.mjs) | Monta o `ctx` (logger, paths, config, args, env) injetado em cada plugin. | `buildContext()` |
 | [`list.mjs`](../../../packages/cli/src/_engine/list.mjs) | Listagem de plugins/domains/actions para `senescal list`. | `listPlugins()`, `printList()` |
