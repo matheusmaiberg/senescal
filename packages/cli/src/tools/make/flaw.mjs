@@ -36,7 +36,7 @@
  * lib/validation.mjs), não lançados.
  */
 
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 
 import { assertNonEmpty } from '../../lib/validation.mjs';
@@ -182,6 +182,55 @@ export function renderFlawEntry(entry) {
   );
 }
 
+/** Separador que garante ≥1 linha em branco antes do próximo bloco (estilo do inventário). */
+function blankLineSep(text) {
+  if (!text) return '';
+  if (text.endsWith('\n\n')) return '';
+  if (text.endsWith('\n')) return '\n';
+  return '\n\n';
+}
+
+/** True se `verificado` começa com "sim" — case/acento-insensível (NFD, como milestoneSlug). */
+function isVerificadoSim(verificado) {
+  return String(verificado ?? '')
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .startsWith('sim');
+}
+
+/**
+ * Insere `block` no conteúdo de `falhas.md` respeitando as seções (#495). Puro.
+ *
+ * - entrada ABERTA (`verificado` não começa com "sim"): fim da seção
+ *   `## Abertos`, imediatamente antes do heading `## Resolvidos` — senão a
+ *   entrada aberta cai fisicamente dentro de Resolvidos. Se não há heading
+ *   `## Abertos`, insere antes de `## Resolvidos` do mesmo jeito (não cria a
+ *   seção; só evita o corpo de Resolvidos — decisão registrada aqui).
+ * - entrada VERIFICADA (`sim…`): append no EOF (comportamento histórico).
+ * - sem heading `## Resolvidos` (arquivo legado): append no EOF p/ ambos.
+ *
+ * Garante linha em branco antes do bloco e antes do heading `## Resolvidos`,
+ * sem alterar mais nada do conteúdo.
+ * @param {string} content  Conteúdo atual do arquivo
+ * @param {string} block    Bloco renderizado (renderFlawEntry)
+ * @param {string} verificado  Valor `verificado` da entrada nova
+ * @returns {string} Novo conteúdo completo
+ */
+export function insertFlawBlock(content, block, verificado) {
+  const text = content ?? '';
+  const blk = block ?? '';
+  if (!blk) return text;
+  const appendEof = () => text + blankLineSep(text) + blk;
+  if (isVerificadoSim(verificado)) return appendEof();
+  const heading = /^##[ \t]+Resolvidos\b[^\n\r]*$/m.exec(text);
+  if (!heading) return appendEof();
+  const before = text.slice(0, heading.index);
+  const fromHeading = text.slice(heading.index);
+  return before + blankLineSep(before) + blk + blankLineSep(blk) + fromHeading;
+}
+
 /** Normaliza a severidade (P0/P1/P2 case-insensitive → maiúsculo; surface → lower). */
 function normalizeSev(raw) {
   const s = flagStr(raw);
@@ -292,15 +341,17 @@ export default {
         }
 
         const isNewFile = existing.length === 0;
-        // Header canônico só na 1ª escrita (bootstrap) — nunca reescrito depois.
-        const header = isNewFile ? DEFAULT_HEADER + '\n' : '';
-        // Separador: garante uma linha em branco antes do bloco (estilo do inventário).
-        const sep = isNewFile
-          ? ''
-          : existing.endsWith('\n\n') ? '' : existing.endsWith('\n') ? '\n' : '\n\n';
 
         mkdirSync(dirname(file), { recursive: true });
-        appendFileSync(file, header + sep + block, 'utf8');
+        if (isNewFile) {
+          // Header canônico só na 1ª escrita (bootstrap) — nunca reescrito depois.
+          appendFileSync(file, DEFAULT_HEADER + '\n' + block, 'utf8');
+        } else {
+          // Inserção por seção (#495) ainda dentro do lock: reler→dedup→gravar
+          // é atômico vs outros escritores (TOCTOU-safe, como o append anterior).
+          // --force sobre duplicado segue a mesma regra, pelo `verificado` novo.
+          writeFileSync(file, insertFlawBlock(existing, block, entry.verificado), 'utf8');
+        }
 
         return {
           ok: true,
