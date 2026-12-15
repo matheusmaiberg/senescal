@@ -65,6 +65,10 @@
       "priority": 10,
       "message": "Limpeza de sessão em andamento. Se houver worktrees órfãs ou branches abandonadas, remova com 'senescal agent sync remove <nome> --force' ou 'senescal agent sync prune'. Se houver pending work não commitado, commite antes de encerrar. Verifique agentes ativos com 'senescal agent check list'. Ver: docs/arquitetura/operacoes/ciclo-de-vida.md §4."
     },
+    "issue-state-check": {
+      "enabled": true,
+      "priority": 160
+    },
     "master-write-guard": {
       "enabled": true,
       "priority": 85,
