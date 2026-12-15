@@ -10,8 +10,10 @@
  * done não acompanhou — fecha o ciclo do CASO 5.
  *
  * O modo `--closed-issues` é ortogonal ao scan por --days: cura o board drift
- * FORA da janela de PRs merged (issue CLOSED com label pipeline:* órfã — close
- * manual ou PR de merge antigo). Ver `reconcileClosedPipelineIssues` (lib).
+ * FORA da janela de PRs merged, unindo duas fontes (#519) — issue CLOSED com
+ * label pipeline:* órfã e item "In Progress" no board cuja issue está CLOSED
+ * (drift sem label) — deduplicadas por número (close manual ou PR de merge
+ * antigo). Ver `reconcileClosedPipelineIssues` (lib).
  */
 
 import { requireToken } from '../lib/github.mjs';
@@ -34,36 +36,51 @@ export default {
       return { ok: false, message: auth.error, fix_hint: 'Execute: gh auth login' };
     }
 
-    // --closed-issues: cura o board drift FORA da janela de PRs (issue CLOSED com
-    // label pipeline:* órfã — close manual ou PR de merge antigo). Modo ORTOGONAL
-    // ao scan de PRs merged: roda e retorna, sem tocar no caminho por --days nem na
-    // sincronização de branch.
+    // --closed-issues: cura o board drift FORA da janela de PRs, unindo label
+    // pipeline:* órfã (fonte A) + drift de board sem label (fonte B, #519).
+    // Modo ORTOGONAL ao scan de PRs merged: roda e retorna, sem tocar no caminho
+    // por --days nem na sincronização de branch.
     if (args.flags['closed-issues'] === true) {
       const limit = args.flags.limit ? Number(args.flags.limit) : 200;
       if (!Number.isFinite(limit) || limit <= 0) {
         return { ok: false, message: `--limit inválido: "${args.flags.limit}"`, fix_hint: 'Ex.: senescal github sync reconcile --closed-issues --limit 200' };
       }
-      log.info(`Varrendo issues CLOSED com label pipeline:* órfã (limite ${limit})...`);
+      log.info(`Varrendo issues CLOSED com label pipeline:* órfã + itens In Progress no board (limite ${limit})...`);
       const res = await reconcileClosedPipelineIssues({ log, dryRun, limit });
+      const scannedClosed = res.scannedClosed ?? res.scanned;
+      const boardScanned = res.boardScanned ?? 0;
+      // F2: board indisponível ≠ board vazio — nunca afirmar "0 In Progress".
+      const boardUnavailable = res.boardUnavailable === true;
+      const boardLine = boardUnavailable
+        ? 'board: NÃO verificado (falha ao listar)'
+        : `${boardScanned} In Progress no board`;
+      const scannedLine = `Varridas: ${scannedClosed} closed · ${boardLine}`;
+      const boardSuffix = boardUnavailable ? ' — board NÃO verificado (drift de board pode existir)' : '';
       if (res.orphans === 0) {
-        return { ok: true, message: 'Nenhuma issue CLOSED com pipeline:* órfã', details: [`Varridas: ${res.scanned} closed`] };
+        return {
+          ok: true,
+          message: boardUnavailable
+            ? 'Nenhuma órfã de label; board não verificado — rode de novo quando o board responder'
+            : 'Nenhuma issue CLOSED com pipeline:* órfã nem drift de board (In Progress × CLOSED)',
+          details: [scannedLine],
+        };
       }
       if (dryRun) {
         return {
           ok: true,
           dry_run: true,
-          message: `[dry-run] Curaria ${res.orphans} issue(s) CLOSED com pipeline:* órfã`,
+          message: `[dry-run] Curaria ${res.orphans} drift(s) (label pipeline:* órfã e/ou board In Progress × CLOSED)${boardSuffix}`,
           details: [
-            `Varridas: ${res.scanned} closed`,
-            ...res.items.map((i) => `#${i.number}: remover pipeline:${i.pipelineState} + mover board→Done (se no board)`),
+            scannedLine,
+            ...res.items.map((i) => `#${i.number}: ${i.pipelineState && i.pipelineState !== 'board' ? `remover pipeline:${i.pipelineState} + mover board→Done (se no board)` : 'mover board→Done (sem label pipeline:*)'}`),
           ],
         };
       }
       return {
         ok: true,
-        message: `${res.cured} label(s) pipeline:* órfã(s) removida(s); ${res.moved} item(ns) movido(s) p/ Done`,
+        message: `${res.cured} label(s) pipeline:* órfã(s) removida(s); ${res.moved} item(ns) movido(s) p/ Done${boardSuffix}`,
         details: [
-          `Varridas: ${res.scanned} closed · órfãs: ${res.orphans}`,
+          `${scannedLine} · drift: ${res.orphans}`,
           ...res.items.map((i) => `#${i.number}: ${i.removed.length ? `−${i.removed.join(',')}` : 'sem label'}${i.boardMoved ? ' · board→Done' : ''}`),
         ],
       };
