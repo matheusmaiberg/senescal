@@ -6,7 +6,7 @@
  * e accent (destaque/info) delegam aos paints de colors.mjs (red/yellow/green/
  * gray/blue), fonte única da regra TTY/NO_COLOR. TG-02 adiciona o componente
  * table() (texto puro, sem pintar); TG-03 adiciona os componentes group()/tree()
- * (texto puro); TG-04 adicionará badges/kv/progress. Nenhum ANSI hardcoded
+ * (texto puro); TG-04 adiciona badges()/kv()/progress(). Nenhum ANSI hardcoded
  * neste módulo além dos paints de colors.mjs.
  */
 
@@ -272,4 +272,126 @@ export function tree(nodes, opts = {}) {
   if (connectors) walkConnected(list, '');
   else walkIndented(list, 0);
   return lines;
+}
+
+/**
+ * badges(items, opts) — selos [label] numa linha só (VIEW-007/TG-04).
+ *
+ * Contrato: retorno sempre string[] com no máximo 1 linha (1 linha única =
+ * junção dos selos) — `items` vazio (ou não-array) → [] (nenhuma linha, não
+ * `['']`).
+ *
+ * - items: Array<string | { label, tone? }>. String é selo sem tom; objeto
+ *   sem `tone` (ou com tom inválido) também sai sem cor. `label` não-string
+ *   vira `String(label ?? '')` (item não-string/não-objeto usa '' como label).
+ * - Com `tone` válido (um dos 5 nomes de `tone`), o `[label]` inteiro é
+ *   pintado por `tone[toneName]` — a cor é delegada ao `tone` exportado, sem
+ *   reavaliar TTY aqui (em pipe os paints já devolvem cru). Tom desconhecido
+ *   é tolerante: sem cor, sem lançar (inclusive nomes do protótipo, como
+ *   'constructor'/'toString', que não são tons próprios de `tone`).
+ * - opts: `{ separator? }` — default um espaço; não-string cai no default.
+ */
+const badgeLabelOf = (item) =>
+  typeof item === 'string' ? item : String(item?.label ?? '');
+
+const badgePaintOf = (item) => {
+  if (item == null || typeof item !== 'object') return null;
+  const name = item.tone;
+  return typeof name === 'string' && Object.prototype.hasOwnProperty.call(tone, name)
+    ? tone[name]
+    : null;
+};
+
+export function badges(items, opts = {}) {
+  const options = opts ?? {};
+  const separator = typeof options.separator === 'string' ? options.separator : ' ';
+  const list = Array.isArray(items) ? items : [];
+  if (list.length === 0) return [];
+  return [
+    list
+      .map((item) => {
+        const text = `[${badgeLabelOf(item)}]`;
+        const paint = badgePaintOf(item);
+        return paint ? paint(text) : text;
+      })
+      .join(separator),
+  ];
+}
+
+/**
+ * kv(entries, opts) — pares chave-valor alinhados (VIEW-007/TG-04).
+ *
+ * Contrato: retorno sempre string[] (texto puro), 1 linha por entrada —
+ * formato `${chave.padEnd(max)}${separator}${valor}`, com `max` = maior
+ * comprimento de chave (após saneamento). `entries` vazio ([]/{}) → [].
+ *
+ * - entries: Array<[chave, valor]> ou Record (ordem de `Object.entries`).
+ *   Não-array/não-objeto → []. Par malformado (não-array) entra como
+ *   chave/valor vazios.
+ * - opts: `{ separator? }` — default `': '`; não-string cai no default. A
+ *   linha mantém o separator mesmo com valor vazio (ex. `'k: '`).
+ * - Valor: `null`/`undefined` → `''`, demais `String(v)`; `'\n'`/`'\r'` na
+ *   chave ou no valor viram espaço (contrato 1-linha, via `cellText`).
+ */
+export function kv(entries, opts = {}) {
+  const options = opts ?? {};
+  const separator = typeof options.separator === 'string' ? options.separator : ': ';
+
+  let pairs;
+  if (Array.isArray(entries)) pairs = entries;
+  else if (entries != null && typeof entries === 'object') pairs = Object.entries(entries);
+  else return [];
+  if (pairs.length === 0) return [];
+
+  const normalized = pairs.map((pair) => ({
+    key: cellText(Array.isArray(pair) ? pair[0] : undefined),
+    value: cellText(Array.isArray(pair) ? pair[1] : undefined),
+  }));
+  const max = normalized.reduce((widest, { key }) => Math.max(widest, key.length), 0);
+  return normalized.map(({ key, value }) => `${key.padEnd(max)}${separator}${value}`);
+}
+
+/**
+ * progress(done, total, opts) — progresso `x% (c/t)`, barra só em TTY
+ * (VIEW-007/TG-04).
+ *
+ * Contrato: retorno sempre string[] com exatamente 1 linha.
+ *
+ * - Normalização: `total = max(0, floor(total))` e `done` idem, com
+ *   não-número/NaN (e não-finito, tolerante) → 0; `done` é ainda clampado a
+ *   `[0, total]`. `pct = total > 0 ? Math.round(done/total*100) : 0`.
+ * - Pipe / `bar:false` → `` `${pct}% (${done}/${total})` ``.
+ * - TTY / `bar:true` → barra + o mesmo sufixo:
+ *   `` `${'█'.repeat(filled)}${'░'.repeat(barWidth-filled)} ${pct}% (${done}/${total})` ``
+ *   com `filled = Math.round(pct/100 * barWidth)`. A barra é texto puro
+ *   (sem cor — cor, se um dia houver, é decisão do chamador via `tone`).
+ * - opts: `{ bar?, barWidth? }` —
+ *   - `bar` default: o `useColor` de import-time de colors.mjs (nada de
+ *     reavaliar `process.stdout.isTTY` aqui; molde do `connectors` do tree,
+ *     então TTY com NO_COLOR cai no modo pipe); `true`/`false` forçam o modo.
+ *   - `barWidth` default 20; inválido (não-número, NaN/não-finito, ≤ 0 — ou
+ *     fracionário < 1, que o floor levaria a 0) → 20; fracionário → floor.
+ */
+const normalizeCount = (value) =>
+  typeof value !== 'number' || !Number.isFinite(value) ? 0 : Math.max(0, Math.floor(value));
+
+const resolveBarWidth = (value) => {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 20;
+  const width = Math.floor(value);
+  return width < 1 ? 20 : width;
+};
+
+export function progress(done, total, opts = {}) {
+  const options = opts ?? {};
+  const normalizedTotal = normalizeCount(total);
+  const normalizedDone = Math.min(normalizeCount(done), normalizedTotal);
+  const pct = normalizedTotal > 0 ? Math.round((normalizedDone / normalizedTotal) * 100) : 0;
+  const suffix = `${pct}% (${normalizedDone}/${normalizedTotal})`;
+
+  const bar = options.bar ?? useColor;
+  if (!bar) return [suffix];
+
+  const barWidth = resolveBarWidth(options.barWidth);
+  const filled = Math.round((pct / 100) * barWidth);
+  return [`${'█'.repeat(filled)}${'░'.repeat(barWidth - filled)} ${suffix}`];
 }
