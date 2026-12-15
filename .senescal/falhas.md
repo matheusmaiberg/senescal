@@ -109,14 +109,14 @@ Formato da entrada gerada:
 - Sintoma: senescal status ocasionalmente excede 8000ms (visto 8159ms), não relacionado à mudança de fixHint da issue #251
 - Fix: aumentar threshold ou usar média de N execuções
 - Casa: 251
-- Verificado: não
+- Verificado: sim · 2026-12-15 · `packages/cli/test/perf.test.mjs:25` threshold 12000 + warm-up; 3/3 verde na auditoria
 
 ### [P2] flaw-tool-no-abertos-section — tools make flaw sempre appenda no fim do arquivo, sem nocao de secao Abertos vs Resolvidos
 - Onde: packages/cli/src/tools/make/flaw.mjs:210
 - Sintoma: entradas com Verificado: nao (achado aberto, sem fix) caem fisicamente dentro da secao ## Resolvidos por estar no fim do arquivo -- contradiz a semantica documentada da secao
 - Fix: flaw.mjs deveria inserir antes do header ## Resolvidos quando --verificado comeca com nao, ou pelo menos avisar/perguntar a secao-alvo
 - Casa: 251
-- Verificado: não
+- Verificado: sim · 2026-12-15 · `packages/cli/src/tools/make/flaw.mjs:221` `insertFlawBlock` insere antes de `## Resolvidos` (#495); lote tools 84/84
 
 ---
 ## Resolvidos
@@ -311,7 +311,7 @@ _Mantidos como histórico (append-only) — cada um confirmado corrigido por lei
 - Sintoma: gh pr edit --body-file retorna exit 1 com 'GraphQL: Projects (classic) is being deprecated ... (repository.pullRequest.projectCards)' e NAO aplica a mudanca (body fica intocado), mesmo em PR sem nenhum Project classic vinculado
 - Fix: usar REST direto: gh api repos/OWNER/REPO/pulls/N -X PATCH -f body="..." em vez de gh pr edit --body-file
 - Casa: #265
-- Verificado: não
+- Verificado: sim · 2026-12-15 · zero `gh pr edit` em `src/` (só comentários); retarget via REST (`sync/retarget.mjs`)
 
 ### [P2] eslint-no-unused-vars-pre-existentes — 3 erros de eslint no-unused-vars pré-existentes em packages/cli (master)
 - Onde: packages/cli/src/github/lib/playbook.mjs:11; packages/cli/test/hooks-command-verbs.test.mjs:318; packages/cli/test/session-registry.test.mjs:23
@@ -340,7 +340,7 @@ _Mantidos como histórico (append-only) — cada um confirmado corrigido por lei
 - Sintoma: Teste de contrato de plugins falha: 'agent/sync/ide-editor: sem default export objeto' — pré-existente na master, fora do escopo da issue #321
 - Fix: Corrigir o plugin agent/sync/ide-editor para exportar default object com run(), description, action e severity
 - Casa: 321
-- Verificado: não
+- Verificado: sim · 2026-12-15 · OBSOLETO: `agent/lib/ide-editor.mjs` é lib nomeada (fora do discover); plugin real `agent/sync/ide.mjs` tem default export (probe `discoverPlugin` ok)
 
 ### [P2] handoff-force-push-342 — Force-push cru via ! após rebase da PR #342
 - Origem: handoff-humano
@@ -364,7 +364,7 @@ _Mantidos como histórico (append-only) — cada um confirmado corrigido por lei
 - Sintoma: O decide() da rule senescal-lock bloqueia APENAS os 5 verbos diretos (gh pr create/merge, gh issue create, git push, git worktree add): gh api equivalente a publicar (POST /pulls, PUT /pulls/N/merge, POST /issues, graphql mutation) passa livre, e o tokenizador (lib/command-verbs.mjs) perdeu heredocSpans/mascaramento de corpo de heredoc — um heredoc com a palavra senescal no corpo mascara a decisao. Adicionalmente rules/session-rehydrate.mjs tornou privados os helpers puros (extractName/scanResources) e o announce perdeu o description dos recursos (#121). Descoberto ao realinhar a suite de testes na #451.
 - Fix: Decidir (planner): portar apiEquivalent + heredocSpans para a arquitetura modular (rules/senescal-lock.mjs + lib/command-verbs.mjs) restaurando o hardening dos commits 3ad41e1/77553ad/3a0d3e2, OU aceitar a reducao e documenta-la no HOOKS-CHEATSHEET; para session-rehydrate, re-exportar os helpers puros (ou remover a pretensao de teste unitario deles)
 - Casa: 451
-- Verificado: não
+- Verificado: sim · 2026-12-15 · `stripHeredocBodies` no senescal-lock (#493) + bloqueio de escrita `gh api`
 
 ### [P2] setup-check-cli-marker-session-guard-obsoleto — setup check cli usa session-guard.mjs como marker de provisionamento — arquivo nao e mais criado pela arquitetura modular
 - Origem: resultado-errado
@@ -380,7 +380,7 @@ _Mantidos como histórico (append-only) — cada um confirmado corrigido por lei
 - Sintoma: O pretool-guard antigo (removido em 9731fff) passava o cwd do payload ao spawnSync de senescal agent check session (fix da flaw checksession-cwd-ignorado, RESOLVIDA); a condicao modular session-state.mjs nao recebe/usa cwd e o runner instalado nem passa ctx.cwd as rules. Resultado: sessao iniciada no dir principal que trabalha numa worktree isolada via cd recebe deny de protected-branch/dirty-tree em TODO git commit — o check session avalia o dir principal (master nao-detached) em vez da worktree. Workaround atual: git -C <worktree> (regra do alvo), que os gates pulam por ser outra arvore.
 - Fix: checkSession(fast, cwd) recebendo o cwd do payload (input.cwd || process.cwd(), ja montado no ctx do runner novo) e passando na opcao cwd do spawnSync; atualizar installed hooks via setup run claude
 - Casa: 451
-- Verificado: não
+- Verificado: sim · 2026-12-15 · `checkSessionFast(cwd)` em `conditions/session-state.mjs` + `ctx.cwd` no runner
 
 ### [P2] teste-contrato-rejeita-action-phase — Teste de contrato rejeita action phase dos plugins agent/phase
 - Origem: resultado-errado
@@ -388,7 +388,7 @@ _Mantidos como histórico (append-only) — cada um confirmado corrigido por lei
 - Sintoma: Apos #442 a suite tem 8 fails: contrato diz agent/phase/commit action invalida phase; discoverAll tambem falha
 - Fix: Incluir phase nas actions validas do teste de contrato ou alinhar o contrato dos plugins de fase
 - Casa: #445
-- Verificado: não
+- Verificado: sim · 2026-12-15 · `VALID_ACTIONS` inclui `phase` no teste de contrato; plugins `agent/phase/*` sem `load_error`
 
 ### [P2] testes-pre-existentes-falham-master-pos442 — session-rehydrate e setup-run-claude falham na master sem causa em hooks
 - Origem: resultado-errado
@@ -396,7 +396,7 @@ _Mantidos como histórico (append-only) — cada um confirmado corrigido por lei
 - Sintoma: Ambos falham na master verificado no dir principal sem o diff da #445; causa raiz nao diagnosticada
 - Fix: Diagnosticar cada arquivo isolado e comparar com estado anterior ao PR #442
 - Casa: #445
-- Verificado: não
+- Verificado: sim · 2026-12-15 · `session-rehydrate` + `setup-run-claude` 19/19 verdes na auditoria
 
 ### [P2] make-flaw-flag-fix-booleana — tools make flaw: --fix separado do valor e engolido pelo parser
 - Origem: resultado-errado
@@ -412,7 +412,7 @@ _Mantidos como histórico (append-only) — cada um confirmado corrigido por lei
 - Sintoma: A rule master-write-guard (#447) nao aparece na tabela 'Mapeamento de hooks' nem nas tabelas de comandos bloqueados do cheatsheet (que ainda nem esta no origin/master - trabalho staged de outra sessao no dir principal). Quando o cheatsheet for mergeado, agentes nao verao o novo gate documentado.
 - Fix: Ao mergeado o HOOKS-CHEATSHEET.md, adicionar linha '| master-write-guard | Write/Edit/NotebookEdit no dir principal em master/detached | NAO - so ferramentas de escrita' na tabela Mapeamento de hooks + exemplo no bloco ERRADO/CERTO
 - Casa: #447
-- Verificado: não
+- Verificado: sim · 2026-12-15 · linha presente em `templates/claude/hooks/HOOKS-CHEATSHEET.md:65` (e no live)
 
 ### [P1] paridade-live-template-config-json-divergente — config.json live x template divergem no origin (message fields x issue-state-check)
 - Origem: cru-direto
@@ -420,7 +420,7 @@ _Mantidos como histórico (append-only) — cada um confirmado corrigido por lei
 - Sintoma: No origin/master 0d39b33 os dois config.json diferem: live tem campo message em 9 rules e NAO tem issue-state-check; template nao tem message (exceto senescal-lock) e TEM issue-state-check (prio 160). Introduzido por f0df850 (tocou so o live). rules/persona-guard.mjs e session-identity.mjs tambem divergem (#446 tocou so o live - flaw template-hooks-desatualizado-pos446). Consequencia: setup run claude --overwrite sobrescreve o live com o template, perdendo os 9 message fields.
 - Fix: Issue propria de re-sync live x template: template como fonte de verdade, reconciliar config.json + persona-guard.mjs + session-identity.mjs; depois gate de paridade no setup
 - Casa: #447
-- Verificado: não
+- Verificado: sim · 2026-12-15 · `hooks-config-parity` trava deep-equal; live x template byte-idênticos na auditoria
 
 ### [P2] sync-deps-falha-target-fechada — sync deps reporta FALHA quando alvo do blocked_by esta MERGED/CLOSED (dep ja satisfeita deveria ser pulada)
 - Origem: resultado-errado
@@ -428,7 +428,7 @@ _Mantidos como histórico (append-only) — cada um confirmado corrigido por lei
 - Sintoma: sync deps milestone 23 produziu 3 FALHAS (gh api POST blocked_by exit 1) para alvos MERGED (#366, #338, #265); o unico alvo OPEN (#375) passou. A API do GitHub rejeita blocked_by com issue fechada. getIssueState ja retorna o estado mas so e usado para o id.
 - Fix: Antes de addNativeBlockedBy, pular alvos CLOSED/MERGED com linha info dep-ja-satisfeita em vez de tentar o POST e reportar FALHA
 - Casa: #398
-- Verificado: não
+- Verificado: sim · 2026-12-15 · `classifyDepActions` skip-closed (#505) em `sync/deps.mjs`
 
 ### [P2] args-fix-boolean-colide-make-flaw — Flag 'fix' sempre-boolean em args.mjs colide com --fix <valor> do tools make flaw
 - Origem: resultado-errado
@@ -444,14 +444,14 @@ _Mantidos como histórico (append-only) — cada um confirmado corrigido por lei
 - Sintoma: agents-state.json tem ~60 entradas de sessoes antigas (issue-156 a issue-371, worktrees .claude antigas) apontando para diretorios que nao existem mais. agent sync prune remove diretorios orfaos e 0 entradas fantasma, mas nao reconcilia este arquivo. check list ignora essas entradas (mostrou so 3 agentes), entao o lixo e invisivel mas cresce indefinidamente.
 - Fix: Adicionar reconciliacao do agents-state.json no prune (drop de entradas cujo worktree_path nao existe) ou comando agent sync reconcile
 - Casa: #398
-- Verificado: não
+- Verificado: sim · 2026-12-15 · TTL 24h com poda em `agent/lib/state.mjs` (#509); `agent-state-store` 21/21
 
 ### [P2] prune-findnestedworktrees-import-fantasma — prune.mjs importa findNestedWorktrees sem usar (eslint no-unused-vars pre-existente em master)
 - Onde: packages/cli/src/agent/sync/prune.mjs:45
 - Sintoma: pnpm exec eslint packages/cli/src/agent/sync/prune.mjs reporta 'findNestedWorktrees is defined but never used'; import remanescente desde que prune delegou nested worktrees ao reconcileWorktrees (worktrees.mjs:160 chama internamente); ja presente em origin/master, fora do escopo da issue #398
 - Fix: remover findNestedWorktrees do import na linha 45 de prune.mjs (funcao continua exportada de worktrees.mjs para os testes que a usam diretamente)
 - Casa: #398
-- Verificado: não
+- Verificado: sim · 2026-12-15 · `findNestedWorktrees` ausente dos imports de `prune.mjs` (grep = 0)
 
 ### [P1] suite-testes-quebrada-origin-master-398 — Suite node --test de packages/cli tem 7 falhas pre-existentes em origin/master (2 imports quebrados + 5 testes desalinhados)
 - Origem: resultado-errado
@@ -459,7 +459,7 @@ _Mantidos como histórico (append-only) — cada um confirmado corrigido por lei
 - Sintoma: node --test em packages/cli reporta 7 falhas ja presentes em origin/master: (1) workspace.mjs importa src/lib/platform.mjs que NAO EXISTE no repo (ERR_MODULE_NOT_FOUND); (2) personas-renderer.mjs importa applyModelLine de setup/run/claude.mjs que NAO exporta esse simbolo; (3) hooks-command-verbs, pretool-package-manager e session-rehydrate falham no load/alinhamento com templates/claude/hooks atualizados. Verificado durante gates da issue #398: diff do branch vs origin/master contem apenas os 6 arquivos da issue
 - Fix: criar src/lib/platform.mjs ou remover o import de workspace.mjs; mover/exportar applyModelLine de onde realmente mora; realinhar os 3 testes de hooks-template com o comportamento novo dos templates
 - Casa: #398
-- Verificado: não
+- Verificado: sim · 2026-12-15 · imports corrigidos (`lib/platform.mjs` existe; símbolos exportados); lotes 99/99 + 19/19 na auditoria
 
 ### [P1] sync-done-cleanup-fragil-windows — sync done cleanup falha em arquivo nul/cwd travado (Windows) e deixa esqueleto fora do git worktree list, sem prune nem Dica
 - Origem: resultado-errado
@@ -507,7 +507,7 @@ _Mantidos como histórico (append-only) — cada um confirmado corrigido por lei
 - Sintoma: check context reportou board drift de #371 e #436 (CLOSED mas In Progress no board) e sugeriu 'sync reconcile --closed-issues'; o comando rodou e respondeu 'Nenhuma issue CLOSED com pipeline:* órfã' sem tocar no board. A cura real veio do reconcile plain (janela merged:>=2026-08-01, move issues vinculadas a PRs). Issues fechadas fora da janela ou sem PR vinculado seguem drifted.
 - Fix: Fazer reconcile --closed-issues também mover para Done no board as issues CLOSED que estão In Progress (independente de janela/PR), ou unificar a cura de board num único modo; atualizar a Dica do check context para o comando que realmente cura
 - Casa: #455
-- Verificado: não
+- Verificado: sim · 2026-12-15 · `--closed-issues` une label órfã + board drift (#519) em `sync/reconcile.mjs`
 
 ### [surface] next-command-defasado-pos-pr-criado — next_command pós-review approve segue sugerindo sync push/sync pr mesmo com o PR já criado (re-dispara create e gera ruído 'already exists')
 - Origem: resultado-errado
@@ -515,7 +515,7 @@ _Mantidos como histórico (append-only) — cada um confirmado corrigido por lei
 - Sintoma: No ciclo #455 o pr-reviewer aprovou e o hint do sync review mandou 'sync push / sync pr', mas o PR #456 já existia (criado antes da review, fluxo orquestrador). Re-rodar sync pr tenta gh pr create de novo e produz o ruído 'already exists' já documentado em memória (retry re-dispara create; o passo Review é abortado junto).
 - Fix: next_command do review approve checar se já há PR aberto para a branch (check reviews/context já resolve) e sugerir direto sync done quando existir
 - Casa: #455
-- Verificado: não
+- Verificado: sim · 2026-12-15 · `reviewNextCommand` (#515) em `sync/review.mjs` aponta `sync done` com PR aberto
 
 ### [P1] pre-push-check-hardcoded-monorepo-quebra-consumidor — github check pre-push hardcoda pipeline do monorepo senescal + ENOENT do pnpm no Windows
 - Origem: resultado-errado
