@@ -84,10 +84,10 @@ Depende de: TG-05, TG-06
 ---
 
 ## Definition of Done (feature)
-- [ ] Todo requisito `VIEW-001..008` coberto por teste
-- [ ] `node --test` verde (sem novas falhas além das pré-existentes de deps)
-- [ ] 2 pilotos migrados com output funcionalmente equivalente (snapshot)
-- [ ] `status.md` atualizado e `decisions.md` registra a escolha Fase 1 vs Fase 2
+- [x] Todo requisito `VIEW-001..008` coberto por teste
+- [x] `node --test` verde (sem novas falhas além das pré-existentes de deps)
+- [x] 2 pilotos migrados com output funcionalmente equivalente (snapshot)
+- [x] `status.md` atualizado e `decisions.md` registra a escolha Fase 1 vs Fase 2
 
 ## Rastreabilidade TG → EARS → arquivos
 
