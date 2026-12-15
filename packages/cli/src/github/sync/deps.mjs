@@ -123,6 +123,58 @@ function planDepsFromSpecs(ctx, { milestoneNumber, dryRun: _dryRun, log: _log })
   return { planned, details };
 }
 
+/**
+ * Decisão pura (sem I/O) por dependência planejada, dado o estado de cada alvo.
+ * `statesByNumber`: Map (ou objeto) número → { state, id } | string de estado | Error | { error }.
+ * Ação: 'add' (OPEN) | 'skip-closed' (CLOSED — dependência satisfeita) | 'error' (sem estado/erro de leitura).
+ */
+export function classifyDepActions(planned, statesByNumber) {
+  const lookup = (dep) => {
+    if (!statesByNumber) return undefined;
+    return typeof statesByNumber.get === 'function' ? statesByNumber.get(dep) : statesByNumber[dep];
+  };
+  const firstLine = (msg) => String(msg).split('\n')[0];
+
+  const actions = [];
+  for (const p of planned ?? []) {
+    for (const dep of p.add ?? []) {
+      const base = { issue: p.issue, dep, state: null, id: null, error: null };
+      const entry = lookup(dep);
+
+      if (entry == null) {
+        actions.push({ ...base, action: 'error', error: `estado não obtido para #${dep}` });
+        continue;
+      }
+      if (entry instanceof Error) {
+        actions.push({ ...base, action: 'error', error: firstLine(entry.message) });
+        continue;
+      }
+      if (typeof entry === 'object' && entry.error != null) {
+        const msg = entry.error instanceof Error ? entry.error.message : entry.error;
+        actions.push({ ...base, action: 'error', error: firstLine(msg) });
+        continue;
+      }
+
+      const rawState = typeof entry === 'string' ? entry : entry.state;
+      const state = typeof rawState === 'string' && rawState.trim() ? rawState.trim().toUpperCase() : null;
+      if (!state) {
+        actions.push({ ...base, action: 'error', error: `estado ausente para #${dep}` });
+        continue;
+      }
+      if (state === 'CLOSED') {
+        actions.push({ ...base, action: 'skip-closed', state, id: typeof entry === 'object' ? (entry.id ?? null) : null });
+        continue;
+      }
+      if (state === 'OPEN') {
+        actions.push({ ...base, action: 'add', state, id: typeof entry === 'object' ? (entry.id ?? null) : null });
+        continue;
+      }
+      actions.push({ ...base, action: 'error', state, error: `estado desconhecido "${rawState}" para #${dep}` });
+    }
+  }
+  return actions;
+}
+
 export default {
   name: 'github-sync-deps',
   description: 'Cria dependências nativas do GitHub (blocked_by) a partir das linhas "Depende de: #N" das issues ou dos depends_on das specs (--from-specs)',
@@ -193,6 +245,8 @@ export default {
       };
     }
 
+    // Dry-run NÃO consulta estados dos alvos (sem fetch extra): o plano pode
+    // incluir alvos CLOSED que a execução real classificará como skip-closed.
     if (dryRun) {
       return {
         ok: true,
@@ -202,17 +256,36 @@ export default {
       };
     }
 
-    let added = 0;
+    // Estado por alvo, com try POR dependência: 404/erro de leitura vira
+    // FALHA daquela dependência (via classifyDepActions), não derruba o run.
+    const statesByNumber = new Map();
     for (const p of planned) {
       for (const dep of p.add) {
-        const blocking = getIssueState(dep); // precisa do id de banco
-        log.info(`#${p.issue} blocked_by #${dep}…`);
+        if (statesByNumber.has(dep)) continue;
         try {
-          addNativeBlockedBy(p.issue, blocking.id);
-          added++;
+          statesByNumber.set(dep, getIssueState(dep)); // precisa do id de banco p/ o POST
         } catch (err) {
-          details.push(`FALHA #${p.issue} ← #${dep}: ${err.message.split('\n')[0]}`);
+          statesByNumber.set(dep, err);
         }
+      }
+    }
+
+    let added = 0;
+    for (const a of classifyDepActions(planned, statesByNumber)) {
+      if (a.action === 'skip-closed') {
+        details.push(`#${a.issue} blocked_by #${a.dep}: alvo fechado — dependência satisfeita, pulada`);
+        continue;
+      }
+      if (a.action === 'error') {
+        details.push(`FALHA #${a.issue} ← #${a.dep}: ${a.error}`);
+        continue;
+      }
+      log.info(`#${a.issue} blocked_by #${a.dep}…`);
+      try {
+        addNativeBlockedBy(a.issue, a.id);
+        added++;
+      } catch (err) {
+        details.push(`FALHA #${a.issue} ← #${a.dep}: ${err.message.split('\n')[0]}`);
       }
     }
 
