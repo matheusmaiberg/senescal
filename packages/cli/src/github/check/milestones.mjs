@@ -19,41 +19,62 @@
 
 import { requireToken } from '../lib/github.mjs';
 import { listMilestonesAsync, getActiveMilestone } from '../lib/milestones.mjs';
+import { badges, progress, table } from '../../lib/view.mjs';
 
 /**
  * Monta as linhas de exibição dos milestones (lógica pura, testável sem rede).
- * Não-verbose: byte-idêntico ao comportamento legado. Verbose: anexa a
- * `description` indentada (4 espaços) sob cada milestone; vazia → "(sem descrição)".
+ * Layout em colunas via kit de view (table/badges/progress): header `#` /
+ * `Milestone` / `Progresso` (direita). Verbose: anexa a `description`
+ * indentada (4 espaços) sob cada milestone; vazia → "(sem descrição)".
  * @param {Array<object>} milestones — objetos REST de milestone
  * @param {{number:number}|null} active — milestone ativo (getActiveMilestone)
  * @param {{ verbose?: boolean }} [opts]
  * @returns {string[]}
  */
 export function buildMilestoneLines(milestones, active, { verbose = false } = {}) {
-  const lines = [];
-  for (const m of milestones) {
+  if (!Array.isArray(milestones) || milestones.length === 0) return [];
+
+  const rows = milestones.map((m) => {
     const open   = m.open_issues   ?? 0;
     const closed = m.closed_issues ?? 0;
     const total  = open + closed;
-    const pct    = total > 0 ? Math.round((closed / total) * 100) : 0;
-    const progress = total > 0 ? `${pct}% (${closed}/${total})` : 'sem issues';
 
-    const isActive  = active && active.number === m.number;
-    const activeTag = isActive ? ' [ATIVO]' : '';
-    const stateTag  = m.state === 'closed' ? ' [fechado]' : '';
-    const due       = m.due_on ? ` · due ${m.due_on.split('T')[0]}` : '';
+    const markers = [];
+    if (active && active.number === m.number) markers.push({ label: 'ATIVO', tone: 'ok' });
+    if (m.state === 'closed') markers.push({ label: 'fechado', tone: 'muted' });
+    const badgeText = markers.length > 0 ? badges(markers)[0] : '';
+    const id = badgeText ? `#${m.number} ${badgeText}` : `#${m.number}`;
 
-    lines.push(`#${m.number}${activeTag}${stateTag} ${m.title}${due} — ${progress}`);
+    const due = m.due_on ? ` · due ${m.due_on.split('T')[0]}` : '';
 
-    if (verbose) {
-      const desc = (m.description ?? '').trim();
-      if (desc) {
-        for (const l of desc.split(/\r?\n/)) lines.push(`    ${l}`);
-      } else {
-        lines.push('    (sem descrição)');
-      }
+    return {
+      id,
+      titulo: `${m.title}${due}`,
+      progresso: total > 0 ? progress(closed, total)[0] : 'sem issues',
+    };
+  });
+
+  const tableLines = table(
+    [
+      { key: 'id', title: '#' },
+      { key: 'titulo', title: 'Milestone' },
+      { key: 'progresso', title: 'Progresso', align: 'right' },
+    ],
+    rows,
+  );
+
+  if (!verbose) return tableLines;
+
+  const lines = [tableLines[0]];
+  milestones.forEach((m, index) => {
+    lines.push(tableLines[index + 1]);
+    const desc = (m.description ?? '').trim();
+    if (desc) {
+      for (const l of desc.split(/\r?\n/)) lines.push(`    ${l}`);
+    } else {
+      lines.push('    (sem descrição)');
     }
-  }
+  });
   return lines;
 }
 
