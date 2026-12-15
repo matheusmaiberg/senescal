@@ -22,6 +22,7 @@ import flawCmd, {
   DEFAULT_HEADER,
   __setCreateIssueForTest,
   _realCreateIssue,
+  insertFlawBlock,
 } from '../src/tools/make/flaw.mjs';
 
 const noopLog = { info() {}, warn() {}, error() {}, success() {}, debug() {} };
@@ -40,6 +41,20 @@ function readFalhas(root) {
   const f = nodePath.join(root, '.senescal', 'falhas.md');
   return fsSync.existsSync(f) ? fsSync.readFileSync(f, 'utf8') : '';
 }
+
+function seedFalhas(root, content) {
+  fsSync.writeFileSync(nodePath.join(root, '.senescal', 'falhas.md'), content, 'utf8');
+}
+
+const COM_SECOES =
+  '# Falhas\n\n' +
+  '## Abertos\n\n' +
+  '### [P2] antiga-aberta — Antiga aberta\n' +
+  '- Verificado: não\n\n' +
+  '---\n' +
+  '## Resolvidos\n\n' +
+  '### [P2] antiga-resolvida — Antiga resolvida\n' +
+  '- Verificado: sim · fonte 2026-01-01\n';
 
 /** Conta headings `### [..] <slug> …` — usado para provar não-duplicação. */
 function countSlug(content, slug) {
@@ -304,6 +319,104 @@ test('run(): campos obrigatórios ausentes → ok:false com fix_hint, sem gravar
   assert.equal(res.ok, false);
   assert.ok(res.fix_hint);
   assert.equal(readFalhas(root), '');
+});
+
+// ─── inserção por seção (#495) ─────────────────────────────────────────────────
+
+test('inserção por seção: entrada aberta cai antes de ## Resolvidos', async () => {
+  const root = tmpRoot();
+  seedFalhas(root, COM_SECOES);
+  const res = await flawCmd.run(makeCtx(root, { ...FULL, slug: 'nova-aberta', sev: 'P2' }));
+  assert.equal(res.ok, true);
+  assert.equal(res.result, 'appended');
+
+  const content = readFalhas(root);
+  const idxNova = content.indexOf('### [P2] nova-aberta');
+  const idxResolvidos = content.indexOf('## Resolvidos');
+  const idxAntigaResolvida = content.indexOf('### [P2] antiga-resolvida');
+  assert.ok(idxNova >= 0, 'nova-aberta deveria estar no arquivo');
+  assert.ok(idxNova < idxResolvidos, `nova-aberta (${idxNova}) deveria preceder ## Resolvidos (${idxResolvidos})`);
+  assert.ok(idxResolvidos < idxAntigaResolvida);
+  // separadores: linha em branco antes do bloco e antes do heading ## Resolvidos
+  assert.match(content, /\n\n### \[P2\] nova-aberta /);
+  assert.match(content, /- Verificado: não\n\n## Resolvidos/);
+  assert.equal(countSlug(content, 'nova-aberta'), 1);
+});
+
+test('inserção por seção: entrada verificada cai no fim (EOF)', async () => {
+  const root = tmpRoot();
+  seedFalhas(root, COM_SECOES);
+  const res = await flawCmd.run(makeCtx(root, {
+    ...FULL, slug: 'nova-verificada', sev: 'P1', verificado: 'sim · fonte 2026-08-01',
+  }));
+  assert.equal(res.ok, true);
+  assert.equal(res.result, 'appended');
+
+  const content = readFalhas(root);
+  const idxNova = content.indexOf('### [P1] nova-verificada');
+  const idxResolvidos = content.indexOf('## Resolvidos');
+  assert.ok(idxNova > idxResolvidos, 'verificada deveria ficar depois de ## Resolvidos');
+  assert.ok(content.endsWith('- Verificado: sim · fonte 2026-08-01\n'), 'verificada deveria ser a última entrada (EOF)');
+  assert.equal(countSlug(content, 'nova-verificada'), 1);
+});
+
+test('inserção por seção: arquivo legado sem ## Resolvidos → append no EOF (aberta e verificada)', async () => {
+  const root = tmpRoot();
+  seedFalhas(root, '# Falhas\n\n### [P2] antiga — Antiga\n- Verificado: não\n');
+  const aberta = await flawCmd.run(makeCtx(root, { ...FULL, slug: 'legada-aberta', sev: 'P2' }));
+  assert.equal(aberta.result, 'appended');
+  const verificada = await flawCmd.run(makeCtx(root, {
+    ...FULL, slug: 'legada-verificada', sev: 'P1', verificado: 'sim · fonte 2026-08-01',
+  }));
+  assert.equal(verificada.result, 'appended');
+
+  const content = readFalhas(root);
+  assert.ok(content.indexOf('### [P2] antiga ') < content.indexOf('### [P2] legada-aberta'));
+  assert.ok(content.indexOf('### [P2] legada-aberta') < content.indexOf('### [P1] legada-verificada'));
+  assert.ok(content.endsWith('- Verificado: sim · fonte 2026-08-01\n'));
+});
+
+test('inserção por seção: dedup continua valendo após inserção no meio; --force insere na seção da entrada nova', async () => {
+  const root = tmpRoot();
+  seedFalhas(root, COM_SECOES);
+  const ctx = makeCtx(root, { ...FULL, slug: 'nova-aberta', sev: 'P2' });
+  const first = await flawCmd.run(ctx);
+  assert.equal(first.result, 'appended');
+
+  const second = await flawCmd.run(ctx);
+  assert.equal(second.ok, true);
+  assert.equal(second.result, 'skipped');
+  assert.match(second.message, /já existe: nova-aberta/);
+  assert.equal(countSlug(readFalhas(root), 'nova-aberta'), 1);
+
+  const forced = await flawCmd.run(makeCtx(root, { ...FULL, slug: 'nova-aberta', sev: 'P2', force: true }));
+  assert.equal(forced.result, 'forced');
+  const content = readFalhas(root);
+  assert.equal(countSlug(content, 'nova-aberta'), 2);
+  const idxResolvidos = content.indexOf('## Resolvidos');
+  assert.ok(content.indexOf('### [P2] nova-aberta') < idxResolvidos);
+  assert.ok(content.lastIndexOf('### [P2] nova-aberta') < idxResolvidos, '--force de aberta também cai antes de ## Resolvidos');
+});
+
+test('inserção por seção: insertFlawBlock (puro) — aberta antes de Resolvidos mesmo sem heading Abertos; SIM vai pro EOF', () => {
+  const block = '### [P2] nova — Nova\n- Verificado: não\n';
+  // sem ## Abertos, mas com ## Resolvidos → insere antes de Resolvidos do mesmo jeito
+  const semAbertos = '# Falhas\n\n### [P2] velha — Velha\n- Verificado: não\n## Resolvidos\n';
+  const aberta = insertFlawBlock(semAbertos, block, 'não');
+  assert.ok(aberta.indexOf('nova — Nova') < aberta.indexOf('## Resolvidos'));
+  // separadores garantidos mesmo sem linhas em branco no original
+  assert.match(aberta, /\n\n### \[P2\] nova — Nova\n- Verificado: não\n\n## Resolvidos\n/);
+  // nao sem acento também é aberta
+  assert.ok(insertFlawBlock(semAbertos, block, 'nao').indexOf('nova — Nova') < insertFlawBlock(semAbertos, block, 'nao').indexOf('## Resolvidos'));
+  // verificada (case-insensitive) → EOF
+  for (const v of ['sim · fonte', 'SIM · fonte', 'Sim · fonte']) {
+    const out = insertFlawBlock(semAbertos, block.replace('não', v), v);
+    assert.ok(out.indexOf('## Resolvidos') < out.indexOf('nova — Nova'), `"${v}" deveria ir pro EOF`);
+    assert.ok(out.endsWith(`- Verificado: ${v}\n`));
+  }
+  // sem ## Resolvidos → EOF nos dois casos
+  const legado = '# Falhas\n\n### [P2] velha — Velha\n';
+  assert.ok(insertFlawBlock(legado, block, 'não').endsWith('- Verificado: não\n'));
 });
 
 // ─── --open-issue ──────────────────────────────────────────────────────────────
