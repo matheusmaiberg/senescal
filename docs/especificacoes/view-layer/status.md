@@ -19,7 +19,7 @@ tags: [spec, status]
 
 
 ## TL;DR
-Fase 1 entregue (TG-01..TG-08): kit `#lib/view` (`tone`/`table`/`group`/`tree`/`badges`/`kv`/`progress` sobre `colors.mjs`) + 2 pilotos migrados + testes de render TTY/pipe + doc/guia em `packages/cli/docs/view-layer.md`. Novos plugins adotam o kit por esse guia. Fase 2 (descritor declarativo `view` + renderer central) fora de escopo — exige novo milestone. Reconciliado em 2026-12-15 (TG-08, #42).
+Fase 1 entregue (TG-01..TG-08): kit `#lib/view` (`tone`/`table`/`group`/`tree`/`badges`/`kv`/`progress` sobre `colors.mjs`) + 2 pilotos migrados + testes de render TTY/pipe + doc/guia em `packages/cli/docs/view-layer.md`. Novos plugins adotam o kit por esse guia. Fase 2 (descritor declarativo `view` + renderer central) fora de escopo — exige novo milestone. Decisões D-01..D-06 registradas em `decisions.md` (#549); Definition of Done fechada (28/28). Reconciliado em 2026-12-15 (TG-08, #42).
 
 ## Feito ✅
 - [x] Spec completa (prd/ears/tasks/tests/decisions/context/status) — VIEW-001..008, TG-01..TG-08
@@ -34,7 +34,6 @@ Fase 1 entregue (TG-01..TG-08): kit `#lib/view` (`tone`/`table`/`group`/`tree`/`
 - [~] Nada em andamento — Fase 1 encerrada.
 
 ## Falta ⏳
-- [ ] Registro da decisão Fase 1 vs Fase 2 em `decisions.md` (arquivo segue template; item da Definition of Done do `tasks.md` ainda aberto)
 - [ ] Fase 2 (descritor declarativo `view` + renderer central) — backlog pós-f1, exige novo milestone
 
 ## Bloqueado 🚫

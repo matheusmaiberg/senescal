@@ -13,7 +13,7 @@ Contagens de tasks = checkboxes `[x]` / total do `tasks.md` (inclui itens de pr�
 |---|---|---|---|
 | [agent-radar-worktree-visibility](agent-radar-worktree-visibility/status.md) | — (entregue na branch `worktree-caso7-radar-worktree`) | 21/28 | nenhum — encerrado |
 | [sync-fluxo-fixes](sync-fluxo-fixes/status.md) | milestone #18 (`sync-fluxo-fixes/f1`) fechado 11/11 | 19/33 | FASES 2–3 (TG-10..TG-19) são backlog pós-f1: exigem novo milestone |
-| [view-layer](view-layer/status.md) | milestone #6 `view-layer/f1` (TG-01..TG-08 entregues) | 24/28 | nenhum — Fase 1 entregue; Fase 2 (descritor/renderer) exige novo milestone |
+| [view-layer](view-layer/status.md) | milestone #6 `view-layer/f1` (TG-01..TG-08 entregues) | 28/28 | nenhum — Fase 1 entregue; Fase 2 (descritor/renderer) exige novo milestone |
 | [workflows-v2](workflows-v2/status.md) | milestone #29 ativo (26/28) | 36/40 | nenhum — encerrado (spec já é `shipped`) |
 
 ## In-progress (4)
