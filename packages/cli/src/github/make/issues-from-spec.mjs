@@ -32,6 +32,7 @@ import {
   execGraphQLSubIssues,
 } from '../lib/github.mjs';
 import { ghCli, sh } from '../lib/sh.mjs';
+import { createSimpleIssue } from '../lib/issue-create.mjs';
 import { REPO_ID, REPO_OWNER, REPO_NAME, STATUS_OPTIONS } from '../lib/config.mjs';
 import { resolveFeatureDir } from '#lib/specs';
 import { getActiveMilestone } from '../lib/milestones.mjs';
@@ -159,28 +160,24 @@ function updateStatusFrontmatter(statusPath, { issueNumber, milestoneTitle }) {
   } catch { return false; }
 }
 
-function createIssue({ title, body, labels, assignee, milestoneTitle }) {
-  const tmp = issueBodyFile(body);
-  try {
-    const args = ['issue', 'create', '--title', title, '--body-file', tmp];
-    if (labels.length) args.push('--label', labels.join(','));
-    if (milestoneTitle) args.push('--milestone', milestoneTitle);
+function createIssue({ title, body, labels, assignee, milestoneTitle, cwd }) {
+  // createSimpleIssue: retry transiente com verify (não duplica em 5xx/corpo
+  // vazio). Antes era `gh issue create` cru, exposto ao retry genérico do sh.
+  const attempt = (a) => createSimpleIssue({ title, body, labels, assignee: a, milestone: milestoneTitle, cwd });
 
-    // Assignee é best-effort: um login inválido (ex.: nome de exibição do
-    // `owner:` da spec) NÃO deve derrubar a criação — retenta sem ele.
-    let url;
-    try {
-      url = sh('gh', assignee ? [...args, '--assignee', assignee] : args);
-    } catch (err) {
-      if (!assignee) throw err;
-      url = sh('gh', args);
-    }
-    const number = Number(url.split('/').pop());
-    const id = JSON.parse(ghCli(['issue', 'view', String(number), '--json', 'id'])).id;
-    return { number, url, id };
-  } finally {
-    try { unlinkSync(tmp); } catch { /* ignorar */ }
+  // Assignee é best-effort: um login inválido (ex.: nome de exibição do
+  // `owner:` da spec) NÃO deve derrubar a criação — retenta sem ele. Só vale
+  // para erro PERMANENTE (nada foi criado): erro transitório esgotado já
+  // passou pelo verify do createSimpleIssue — repetir duplicaria.
+  let created;
+  try {
+    created = attempt(assignee);
+  } catch (err) {
+    if (!assignee || err?.transient) throw err;
+    created = attempt(null);
   }
+  const id = JSON.parse(ghCli(['issue', 'view', String(created.number), '--json', 'id'], { cwd })).id;
+  return { number: created.number, url: created.url, id };
 }
 
 function createSubIssue({ title, body, parentIssueId }) {
@@ -193,7 +190,7 @@ function createSubIssue({ title, body, parentIssueId }) {
   `;
   const result = execGraphQLSubIssues(mutation, {
     input: { repositoryId: REPO_ID, title, body, parentIssueId },
-  });
+  }, { maxAttempts: 1 });
   if (result.errors) throw new Error(JSON.stringify(result.errors));
   return result.data.createIssue.issue;
 }
@@ -394,7 +391,7 @@ export default {
       log.info(`Issue pai existente encontrada: #${parent.number}`);
     } else {
       log.info(`Criando issue pai: "${parentTitle}"`);
-      parent = createIssue({ title: parentTitle, body: parentBody, labels, assignee, milestoneTitle });
+      parent = createIssue({ title: parentTitle, body: parentBody, labels, assignee, milestoneTitle, cwd: paths.root });
       log.info(`Issue pai criada: #${parent.number}`);
       const board = await addToBoard(parent.id, parent.number, log);
       warnings.push(...board.warnings);

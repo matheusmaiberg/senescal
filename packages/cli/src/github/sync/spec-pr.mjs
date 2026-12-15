@@ -25,6 +25,7 @@ import { join, basename } from 'node:path';
 
 import { requireToken, addItemToProject, findIssueWithMetadata } from '../lib/github.mjs';
 import { getCurrentBranch, sh, PUSH_TIMEOUT_MS } from '../lib/sh.mjs';
+import { createPullRequest } from '../lib/pr-create.mjs';
 import { resolveFeatureDir, parseFrontmatter } from '#lib/specs';
 import { getActiveMilestone, setMilestone } from '../lib/milestones.mjs';
 import { parsePrNumber, parseTasksForPR, choosePRMilestone } from '../lib/sync-helpers.mjs';
@@ -174,7 +175,8 @@ export default {
     const prArgs = ['pr', 'create', '--title', prTitle, '--body-file', bodyFile, '--base', integ];
     let prUrl;
     try {
-      prUrl = sh('gh', prArgs, { cwd: repoRoot, timeout: 30000 });
+      // createPullRequest: retry transiente com verify por head+base (sem duplicar).
+      prUrl = createPullRequest({ prArgs, branch, cwd: repoRoot, timeout: 30000 });
     } finally {
       try { unlinkSync(bodyFile); } catch { /* ignorar */ }
     }

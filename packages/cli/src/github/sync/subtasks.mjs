@@ -100,7 +100,7 @@ export default {
       `;
       const result = execGraphQLSubIssues(mutation, {
         input: { repositoryId: REPO_ID, title: createTitle, parentIssueId: issue.issueId },
-      });
+      }, { maxAttempts: 1 });
 
       if (result.errors) {
         return { ok: false, message: `GraphQL error: ${JSON.stringify(result.errors)}` };
@@ -200,7 +200,7 @@ export default {
       `;
       const result = execGraphQLSubIssues(mutation, {
         input: { issueId: issue.issueId, subIssueId: subIssue.issueId },
-      });
+      }, { maxAttempts: 1 });
 
       if (result.errors) {
         return { ok: false, message: `GraphQL error: ${JSON.stringify(result.errors)}` };

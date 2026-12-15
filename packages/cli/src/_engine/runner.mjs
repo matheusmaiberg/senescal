@@ -175,10 +175,14 @@ function computeStatus(results, severity) {
 }
 
 /**
- * Monta a resposta de erro de um throw em plugin.run(ctx).
- * ConfigError (config/env ausente — o operador conserta) → unexpected:false,
- * message real e fixHint do erro. Qualquer outro throw → comportamento
- * histórico inalterado (unexpected:true + 'Erro não mapeado no plugin').
+ * Monta a resposta de erro de um throw em plugin.run(ctx) — caminho único.
+ * - ConfigError (config/env ausente — o operador conserta) → unexpected:false,
+ *   message real e fixHint do erro.
+ * - Erro ESPERADO (`err.expected === true`, ex.: GhApiError — o GitHub recusou a
+ *   escrita): mensagem já é clara e carrega `fixHint` próprio; headline vira
+ *   message e o restante vira details/rawError. Não é bug do plugin.
+ * - Qualquer outro throw → comportamento histórico (unexpected:true +
+ *   'Erro não mapeado no plugin').
  */
 export function makePluginErrorResponse(err, meta) {
   const { domain, action, subcommand, retryCommand, startMs, dryRun } = meta;
@@ -191,6 +195,17 @@ export function makePluginErrorResponse(err, meta) {
       fixHint: err.fixHint ? err.fixHint : null,
     });
   }
+  if (err?.expected === true) {
+    const [headline, ...rest] = String(err.message).split('\n');
+    return makeErrorResponse({
+      domain, action, subcommand, retryCommand,
+      startMs, dryRun, unexpected: false,
+      message: headline,
+      rawError: rest.join('\n') || null,
+      fixHint: err.fixHint ?? err.fix_hint ?? null,
+      details: rest.map((l) => l.trim()).filter(Boolean),
+    });
+  }
   return makeErrorResponse({
     domain, action, subcommand, retryCommand,
     startMs, dryRun, unexpected: true,
@@ -200,7 +215,7 @@ export function makePluginErrorResponse(err, meta) {
   });
 }
 
-function makeErrorResponse({ domain, action, subcommand, retryCommand, startMs, dryRun, unexpected, message, rawError, fixHint }) {
+function makeErrorResponse({ domain, action, subcommand, retryCommand, startMs, dryRun, unexpected, message, rawError, fixHint, details = [] }) {
   return {
     schema_version: 1,
     domain,
@@ -215,7 +230,7 @@ function makeErrorResponse({ domain, action, subcommand, retryCommand, startMs, 
         ok:             false,
         message,
         fix_hint:       fixHint ?? null,
-        details:        [],
+        details,
         open_questions: [],
         ...(rawError ? { raw_error: rawError } : {}),
       },

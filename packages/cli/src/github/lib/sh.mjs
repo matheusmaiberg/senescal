@@ -12,6 +12,7 @@
 
 import { spawn, spawnSync } from 'node:child_process';
 import { memoizeSync } from '#lib/cache';
+import { TRANSIENT_TEXT_RE, detectGhApiWrite, runGhApiWrite } from './gh-write.mjs';
 
 const DEFAULT_TIMEOUT_MS = 30_000;
 
@@ -93,7 +94,9 @@ const TRANSIENT_BACKOFF_MS = [400, 1200]; // espera entre tentativa 1→2 e 2→
  */
 export function isTransientError(err) {
   const m = String(err?.message ?? '');
-  return /HTTP 5\d\d|invalid character '<'|Unexpected token '<'|ECONNRESET|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ENETUNREACH|socket hang up|getaddrinfo|temporary failure/i.test(m);
+  // Fonte única dos padrões: gh-write.mjs (inclui o "unexpected end of JSON
+  // input" que o gh emite ao decodificar um 5xx de corpo vazio).
+  return TRANSIENT_TEXT_RE.test(m);
 }
 
 function backoffMs(attempt) {
@@ -120,10 +123,10 @@ function sleepAsync(ms) {
 }
 
 /** Avisa no stderr a cada retry (raro; explica latência extra num outage). */
-function retryNotice(program, args, attempt, err) {
+function retryNotice(program, args, attempt, err, total = MAX_TRANSIENT_ATTEMPTS) {
   const firstLine = String(err?.message ?? '').split('\n')[0].slice(0, 100);
   const label = `${program} ${args.slice(0, 3).join(' ')}`.slice(0, 60);
-  process.stderr.write(`[sh] erro transitório em \`${label}\` (${firstLine}); retry ${attempt + 1}/${MAX_TRANSIENT_ATTEMPTS}…\n`);
+  process.stderr.write(`[sh] erro transitório em \`${label}\` (${firstLine}); retry ${attempt + 1}/${total}…\n`);
 }
 
 // ─── sh ───────────────────────────────────────────────────────────────────────
@@ -134,23 +137,23 @@ function retryNotice(program, args, attempt, err) {
  *
  * @param {string}   program            — executavel (ex.: 'git', 'gh', 'curl')
  * @param {string[]} args               — argumentos como array; nunca interpolacao
- * @param {{ cwd?: string, timeout?: number, input?: string, env?: NodeJS.ProcessEnv }} [opts]
+ * @param {{ cwd?: string, timeout?: number, input?: string, env?: NodeJS.ProcessEnv, maxAttempts?: number }} [opts]
+ *   maxAttempts (default 3) — 1 desliga o retry transiente interno (caller com recuperação própria).
  * @returns {string}                    — stdout trimado
  * @throws {Error}                      — se o processo retornar status != 0
  */
 export function sh(program, args, opts = {}) {
-  const { cwd, timeout = DEFAULT_TIMEOUT_MS, input, env } = opts;
+  // Escritas `gh api -X POST|PATCH|PUT|DELETE`: ponto único com diagnóstico
+  // claro, retry e verificação de idempotência (ver gh-write.mjs).
+  if (program === 'gh' && detectGhApiWrite(args)) {
+    return runGhApiWrite(args, opts, { exec: execOnce, sleep: sleepSync });
+  }
+
+  const { cwd, timeout = DEFAULT_TIMEOUT_MS, input, env, maxAttempts = MAX_TRANSIENT_ATTEMPTS } = opts;
   let lastErr;
-  for (let attempt = 1; attempt <= MAX_TRANSIENT_ATTEMPTS; attempt++) {
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     const t0 = PROFILE ? Date.now() : 0;
-    const result = spawnSync(program, args, {
-      encoding: 'utf-8',
-      cwd,
-      timeout,
-      input,
-      stdio: ['pipe', 'pipe', 'pipe'],
-      env: shellEnv(env),
-    });
+    const result = execOnce(program, args, { cwd, timeout, input, env });
     if (PROFILE) profileRecord(program, args, Date.now() - t0);
 
     if (result.error) {
@@ -171,11 +174,34 @@ export function sh(program, args, opts = {}) {
 
     // Não-transiente (4xx, falha lógica, signal) ou última tentativa: propaga.
     // A mensagem de erro é byte-idêntica à versão sem retry.
-    if (attempt === MAX_TRANSIENT_ATTEMPTS || !isTransientError(lastErr)) throw lastErr;
+    if (attempt === maxAttempts || !isTransientError(lastErr)) throw lastErr;
     retryNotice(program, args, attempt, lastErr);
     sleepSync(backoffMs(attempt));
   }
   throw lastErr;
+}
+
+/**
+ * Uma única execução síncrona, SEM retry nem interpretação — devolve o resultado
+ * cru do spawnSync (status/stdout/stderr/error/signal). Primitivo reutilizado
+ * por `sh` e pelos módulos de recuperação (gh-write, git-push).
+ *
+ * @param {string} program
+ * @param {string[]} args
+ * @param {{ cwd?: string, timeout?: number, input?: string, env?: NodeJS.ProcessEnv }} [opts]
+ * @returns {{ status: number|null, stdout: string, stderr: string, error?: Error, signal?: string|null }}
+ */
+export function execOnce(program, args, opts = {}) {
+  const { cwd, timeout = DEFAULT_TIMEOUT_MS, input, env } = opts;
+  const r = spawnSync(program, args, {
+    encoding: 'utf-8',
+    cwd,
+    timeout,
+    input,
+    stdio: ['pipe', 'pipe', 'pipe'],
+    env: shellEnv(env),
+  });
+  return { status: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '', error: r.error, signal: r.signal };
 }
 
 // ─── git ──────────────────────────────────────────────────────────────────────
@@ -226,16 +252,16 @@ export const getCurrentBranch = memoizeSync(function getCurrentBranch(repoRoot) 
  * @returns {Promise<string>}
  */
 export function shAsync(program, args, opts = {}) {
-  const { cwd, timeout = DEFAULT_TIMEOUT_MS, input, env } = opts;
+  const { cwd, timeout = DEFAULT_TIMEOUT_MS, input, env, maxAttempts = MAX_TRANSIENT_ATTEMPTS } = opts;
   return (async () => {
     let lastErr;
-    for (let attempt = 1; attempt <= MAX_TRANSIENT_ATTEMPTS; attempt++) {
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       try {
         return await spawnOnceAsync(program, args, { cwd, timeout, input, env });
       } catch (err) {
         lastErr = err;
-        if (attempt === MAX_TRANSIENT_ATTEMPTS || !isTransientError(err)) throw err;
-        retryNotice(program, args, attempt, err);
+        if (attempt === maxAttempts || !isTransientError(err)) throw err;
+        retryNotice(program, args, attempt, err, maxAttempts);
         await sleepAsync(backoffMs(attempt));
       }
     }
