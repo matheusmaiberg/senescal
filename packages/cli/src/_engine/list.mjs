@@ -5,6 +5,7 @@
  */
 
 import { discoverAll } from './discover.mjs';
+import { tone, tree } from '../lib/view.mjs';
 
 // ─── listPlugins ──────────────────────────────────────────────────────────────
 
@@ -42,6 +43,76 @@ export async function listPlugins({ domain, action } = {}) {
     schema_version: 1,
     commands,
   };
+}
+
+// ─── buildListLines ───────────────────────────────────────────────────────────
+
+/**
+ * Monta as linhas da listagem (modo default) como árvore
+ * domain → action → subcommand via `tree()` do kit de view (TG-06/VIEW-008).
+ *
+ * Builder puro, sem IO: ordena uma CÓPIA por (domain, action, subcommand) —
+ * determinística independente da ordem de entrada — e devolve `string[]`.
+ * `commands` vazio/não-array → `[]`.
+ *
+ * Rótulos: raiz = domínio com `tone.accent` (substitui o CYAN legado — azul
+ * em TTY, cru em pipe); folha = subcomando + descrição inline com
+ * `tone.muted('— desc')` + `[load_error]` com `tone.warn` quando aplicável
+ * (mesmos trechos/tons do legado, agora via `tone`, que já resolve
+ * pipe≡cru). Em `verbose`, a `load_error_message` vira nó filho da folha
+ * (`tone.muted(message)`) — só com `verbose && load_error &&
+ * load_error_message` (condição legada preservada).
+ *
+ * Em TTY, `tree()` usa conectores (├─/└─/│) em vez da indentação simples do
+ * legado; em pipe, indentação de 2 espaços/nível, sem ANSI e sem glifos —
+ * as mesmas linhas de dado do formato legado na nova hierarquia.
+ *
+ * @param {object[]} commands
+ * @param {{ verbose?: boolean }} [opts]
+ * @returns {string[]}
+ */
+export function buildListLines(commands, { verbose = false } = {}) {
+  if (!Array.isArray(commands) || commands.length === 0) return [];
+
+  const sorted = [...commands].sort((a, b) =>
+    String(a?.domain ?? '').localeCompare(String(b?.domain ?? ''))
+    || String(a?.action ?? '').localeCompare(String(b?.action ?? ''))
+    || String(a?.subcommand ?? '').localeCompare(String(b?.subcommand ?? '')),
+  );
+
+  const roots = [];
+  const domainNodes = new Map();
+  const actionNodes = new Map();
+
+  for (const cmd of sorted) {
+    const domain = String(cmd?.domain ?? '');
+    const action = String(cmd?.action ?? '');
+
+    if (!domainNodes.has(domain)) {
+      const node = { label: tone.accent(domain), children: [] };
+      domainNodes.set(domain, node);
+      roots.push(node);
+    }
+
+    const actionKey = `${domain}\0${action}`;
+    if (!actionNodes.has(actionKey)) {
+      const node = { label: action, children: [] };
+      actionNodes.set(actionKey, node);
+      domainNodes.get(domain).children.push(node);
+    }
+
+    const label = `${String(cmd?.subcommand ?? '')}`
+      + (cmd?.description ? ` ${tone.muted(`— ${cmd.description}`)}` : '')
+      + (cmd?.load_error ? ` ${tone.warn('[load_error]')}` : '');
+
+    const leaf = { label };
+    if (verbose && cmd?.load_error && cmd?.load_error_message) {
+      leaf.children = [{ label: tone.muted(cmd.load_error_message) }];
+    }
+    actionNodes.get(actionKey).children.push(leaf);
+  }
+
+  return tree(roots);
 }
 
 // ─── printList ────────────────────────────────────────────────────────────────
@@ -85,27 +156,13 @@ export async function printList({ domain, action, names = false, verbose = false
     return;
   }
 
-  const tty    = process.stdout.isTTY;
-  const RESET  = tty ? '\x1b[0m'  : '';
-  const BOLD   = tty ? '\x1b[1m'  : '';
-  const CYAN   = tty ? '\x1b[36m' : '';
-  const YELLOW = tty ? '\x1b[33m' : '';
-  const GRAY   = tty ? '\x1b[90m' : '';
+  const tty   = process.stdout.isTTY;
+  const RESET = tty ? '\x1b[0m' : '';
+  const BOLD  = tty ? '\x1b[1m' : '';
 
   console.log(`${BOLD}Plugins (${sorted.length}):${RESET}`);
 
-  let currentDomain = null;
-  for (const cmd of sorted) {
-    if (cmd.domain !== currentDomain) {
-      currentDomain = cmd.domain;
-      console.log(`${CYAN}${currentDomain}/${RESET}`);
-    }
-    const desc   = cmd.description ? ` ${GRAY}— ${cmd.description}${RESET}` : '';
-    const errTag = cmd.load_error ? ` ${YELLOW}[load_error]${RESET}` : '';
-    console.log(`  ${cmd.action}/${cmd.subcommand}${desc}${errTag}`);
-    // Em verbose, mostra a causa do erro de carregamento (antes engolida).
-    if (verbose && cmd.load_error && cmd.load_error_message) {
-      console.log(`    ${GRAY}${cmd.load_error_message}${RESET}`);
-    }
+  for (const line of buildListLines(sorted, { verbose })) {
+    console.log(line);
   }
 }
