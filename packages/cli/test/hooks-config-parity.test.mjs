@@ -9,6 +9,13 @@
  * as mensagens customizadas. Este teste quebra se os dois voltarem a divergir.
  *
  * Comparação por parse (deep-equal), não por bytes: tolera formatação.
+ *
+ * Estendido na #531 para `engine/runner.mjs` e `entry-points/run.mjs`
+ * (drift dessas cópias quebrou o par runner/entry-point na #427 sem teste
+ * falhar): comparação de string com normalização só de CRLF→LF — no Windows,
+ * autocrlf/checkout e a cópia materializada pelo setup podem gravar finais
+ * de linha diferentes sem drift de conteúdo; fora isso, qualquer byte a
+ * mais/a menos (inclusive deleção de um dos lados) quebra o par.
  */
 
 import { test } from 'node:test';
@@ -28,6 +35,26 @@ const LIVE_PATH = path.join(REPO_ROOT, '.claude', 'hooks', 'config.json');
 function readJson(p, label) {
   assert.ok(fs.existsSync(p), `${label} não encontrado: ${p}`);
   return JSON.parse(fs.readFileSync(p, 'utf8'));
+}
+
+// Pares template×cópia dos arquivos de engine/entry-point (#531).
+// `rel` posix só para mensagens; os paths usam path.join (Windows-safe).
+const ENGINE_PAIRS = [
+  'hooks/engine/runner.mjs',
+  'hooks/entry-points/run.mjs',
+].map((rel) => ({
+  rel,
+  template: path.join(REPO_ROOT, 'packages', 'cli', 'templates', 'claude', ...rel.split('/')),
+  live: path.join(REPO_ROOT, '.claude', ...rel.split('/')),
+}));
+
+function readNormalized(pair, p, label) {
+  assert.ok(
+    fs.existsSync(p),
+    `${label} ausente no par ${pair.rel} (template: ${pair.template} × cópia: ${pair.live}): ${p}`,
+  );
+  // Só CRLF→LF (ver cabeçalho): nenhuma outra normalização.
+  return fs.readFileSync(p, 'utf8').replaceAll('\r\n', '\n');
 }
 
 test('hooks/config.json: template e cópia instalada são deep-equal (parse)', () => {
@@ -62,3 +89,17 @@ test('hooks/config.json: toda rule enabled:true está nos dois lados (sanity)', 
   }
   assert.ok(fromTemplate.size > 0, 'esperava ao menos uma rule enabled no template');
 });
+
+for (const pair of ENGINE_PAIRS) {
+  test(`${pair.rel}: template e cópia instalada têm conteúdo igual (#531)`, () => {
+    const template = readNormalized(pair, pair.template, 'template');
+    const live = readNormalized(pair, pair.live, 'cópia instalada');
+    assert.equal(
+      live,
+      template,
+      `drift live×template em ${pair.rel} — corrija no template ` +
+      `(packages/cli/templates/claude/${pair.rel}) e regenere a cópia ` +
+      `(.claude/${pair.rel}); ver issues #531/#427`,
+    );
+  });
+}
