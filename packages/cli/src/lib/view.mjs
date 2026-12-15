@@ -5,8 +5,9 @@
  * danger (erro/falha), warn (atenção), ok (sucesso), muted (secundário/debug)
  * e accent (destaque/info) delegam aos paints de colors.mjs (red/yellow/green/
  * gray/blue), fonte única da regra TTY/NO_COLOR. TG-02 adiciona o componente
- * table() (texto puro, sem pintar); TG-03..04 adicionarão group/tree/badges/
- * kv/progress. Nenhum ANSI hardcoded neste módulo além dos paints de colors.mjs.
+ * table() (texto puro, sem pintar); TG-03 adiciona os componentes group()/tree()
+ * (texto puro); TG-04 adicionará badges/kv/progress. Nenhum ANSI hardcoded
+ * neste módulo além dos paints de colors.mjs.
  */
 
 import { blue, gray, green, makePaints, red, useColor, yellow } from './colors.mjs';
@@ -154,4 +155,121 @@ export function table(cols, rows, opts = {}) {
       .trimEnd();
 
   return [...(showHeader ? [formatLine(titles)] : []), ...body.map(formatLine)];
+}
+
+/**
+ * group(items, keyFn, opts) — seções rotuladas por grupo (VIEW-005/TG-03).
+ *
+ * Contrato: retorno sempre string[] (texto puro, ANSI-free — cor de rótulo,
+ * se um dia houver, é `tone` chamado pelo consumidor).
+ *
+ * - keyFn: função `(item) => chave` OU string com o nome da propriedade do
+ *   item (`item[keyFn]`). A chave é normalizada com `String(key ?? '')`:
+ *   `null`/`undefined` viram `''` (e colapsam no mesmo grupo sem chave);
+ *   números colapsam com sua forma string (`1` ≡ `'1'`).
+ * - Agrupa preservando a ordem de primeira aparição de cada chave (grupos) e
+ *   a ordem original dos itens dentro de cada grupo. Não-array → [].
+ * - Saída por grupo: linha do rótulo `title(key)`, seguida de cada item com
+ *   indentação de 2 espaços (`'  ' + format(item)`); resultados de
+ *   `format`/`title` passam por String(). Grupos separados por uma linha em
+ *   branco `''` — nunca antes do primeiro nem depois do último.
+ * - Chave vazia (decisão travada em teste): o rótulo é `''` e a linha é
+ *   MANTIDA, como a de qualquer grupo — um grupo '' aparece como uma linha
+ *   vazia seguida dos itens indentados (não suprimimos a linha).
+ * - opts: `{ format?, title? }` —
+ *   - `format` default: item string → ele mesmo; senão
+ *     `item.label ?? item.name ?? item.title ?? JSON.stringify(item)`
+ *     (fallback pragmático: `null`/`undefined` → '', demais sem
+ *     label/name/title viajam como JSON).
+ *   - `title` default: a própria chave (já string).
+ */
+const defaultGroupFormat = (item) => {
+  if (item == null) return '';
+  if (typeof item === 'string') return item;
+  const picked = item?.label ?? item?.name ?? item?.title;
+  if (picked != null) return String(picked);
+  const json = JSON.stringify(item);
+  return json ?? (item == null ? '' : String(item));
+};
+
+const groupKeyOf = (item, keyFn) => {
+  const raw = typeof keyFn === 'function' ? keyFn(item) : item?.[keyFn];
+  return String(raw ?? '');
+};
+
+export function group(items, keyFn, opts = {}) {
+  const options = opts ?? {};
+  const format = typeof options.format === 'function' ? options.format : defaultGroupFormat;
+  const title = typeof options.title === 'function' ? options.title : (key) => key;
+
+  const groups = new Map();
+  for (const item of Array.isArray(items) ? items : []) {
+    const key = groupKeyOf(item, keyFn);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(item);
+  }
+
+  const lines = [];
+  let first = true;
+  for (const [key, groupItems] of groups) {
+    if (!first) lines.push('');
+    first = false;
+    lines.push(String(title(key)));
+    for (const item of groupItems) lines.push(`  ${String(format(item))}`);
+  }
+  return lines;
+}
+
+/**
+ * tree(nodes, opts) — hierarquia em árvore (VIEW-006/TG-03).
+ *
+ * Contrato: retorno sempre string[] (texto puro, ANSI-free; os conectores
+ * são glifos Unicode, não cor).
+ *
+ * - nodes: Array<{ label, children? } | string> — string é folha com esse
+ *   label, equivalente a `{ label: string }`. `children` vazio/ausente =
+ *   folha; `children` não-array é ignorado. Não-array/`[]` → [].
+ * - Modo conectores (default em TTY): cada nó — raízes inclusive, pois são
+ *   irmãos entre si — sai como `prefixo + '├─ ' + label`, ou `'└─ '` se for
+ *   o último irmão; os filhos herdam o prefixo acrescido de `'│   '` (irmão
+ *   não-final continua) ou `'    '` (irmão final, sem continuação vertical):
+ *   4 colunas por nível.
+ * - Modo indentação (default em pipe): sem nenhum glifo `├└│─` — cada nível
+ *   adiciona 2 espaços e último/não-último irmãos têm a mesma forma (só a
+ *   profundidade distingue).
+ * - opts: `{ connectors? }` — default é o `useColor` resolvido no import de
+ *   colors.mjs (nada de reavaliar `process.stdout.isTTY` aqui); `true`/
+ *   `false` forçam o modo (seam p/ testabilidade sem PTY e p/ chamadores
+ *   explícitos). É o mesmo default que decide a cor, então TTY com
+ *   NO_COLOR cai no modo indentação.
+ */
+const treeLabelOf = (node) =>
+  typeof node === 'string' ? node : String(node?.label ?? '');
+
+const treeChildrenOf = (node) =>
+  node != null && typeof node === 'object' && Array.isArray(node.children) ? node.children : [];
+
+export function tree(nodes, opts = {}) {
+  const options = opts ?? {};
+  const connectors = options.connectors ?? useColor;
+  const list = Array.isArray(nodes) ? nodes : [];
+
+  const lines = [];
+  const walkIndented = (items, depth) => {
+    for (const node of items) {
+      lines.push('  '.repeat(depth) + treeLabelOf(node));
+      walkIndented(treeChildrenOf(node), depth + 1);
+    }
+  };
+  const walkConnected = (items, prefix) => {
+    items.forEach((node, index) => {
+      const last = index === items.length - 1;
+      lines.push(`${prefix}${last ? '└─ ' : '├─ '}${treeLabelOf(node)}`);
+      walkConnected(treeChildrenOf(node), prefix + (last ? '    ' : '│   '));
+    });
+  };
+
+  if (connectors) walkConnected(list, '');
+  else walkIndented(list, 0);
+  return lines;
 }
