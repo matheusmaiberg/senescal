@@ -149,6 +149,7 @@ test('table: zero ANSI e sem trailing spaces em nenhuma linha', () => {
     ],
     { width: 80 },
   );
+  // eslint-disable-next-line no-control-regex -- o teste assertivamente procura o escape ANSI para garantir ausência dele
   assert.ok(!/\x1b/.test(lines.join('\n')));
   for (const line of lines) assert.equal(line, line.trimEnd());
 });
