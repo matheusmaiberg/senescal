@@ -197,6 +197,54 @@ test('lock decide: método duplicado — o ÚLTIMO -X vence (#493 P3)', () => {
   assert.ok(lockDecide('gh api repos/o/r --method GET --method=DELETE'));
 });
 
+// ─── 3c. lock decide: mensagem de commit citando verbo sensível (#403) ─────────
+// Sondagem #403: citar verbo sensível na MENSAGEM não é executar o verbo.
+// O tokenizador mascara aspas e o lock apaga corpos de heredoc (#493), então
+// as formas literais passam — travadas abaixo. A exceção é a substituição
+// $(...) dentro de aspas duplas: o shell EXECUTA o corpo, e a máscara o
+// ocultava (falso-negativo sondado na #403, corrigido localmente no decide).
+
+test('lock decide: mensagem de commit citando verbo sensível não bloqueia (aspas duplas -m)', () => {
+  assert.equal(lockDecide('git commit -m "refactor: migrar para gh pr merge via senescal"'), null);
+});
+
+test('lock decide: mensagem de commit citando verbo sensível não bloqueia (aspas simples -m)', () => {
+  assert.equal(lockDecide("git commit -m 'fix: avoid gh pr create direct'"), null);
+});
+
+test('lock decide: mensagem de commit citando verbo sensível não bloqueia (--message=)', () => {
+  assert.equal(lockDecide('git commit --message="feat: gh issue create via helper"'), null);
+});
+
+test('lock decide: mensagem de commit citando verbo sensível não bloqueia (heredoc -F -)', () => {
+  assert.equal(lockDecide("git commit -F - <<'EOF'\nrefactor: gh pr merge\nEOF"), null);
+});
+
+test('lock decide: mensagem de commit citando verbo sensível não bloqueia (git push entre aspas duplas)', () => {
+  assert.equal(lockDecide('git commit -m "docs: git push nunca mais"'), null);
+});
+
+test('lock decide: mensagem de commit citando verbo sensível não bloqueia (token único colado sem aspas)', () => {
+  assert.equal(lockDecide('git commit -m refactor-migrar-gh-pr-merge'), null);
+});
+
+test('lock decide: BLOQUEIA substituição $(...) executada em mensagem de commit (#403)', () => {
+  // $(...) dentro de aspas duplas EXECUTA — bloquear é o comportamento correto,
+  // não falso positivo. Antes da correção local no decide, a máscara de aspas
+  // ocultava o corpo e isto retornava null (falso-negativo da sondagem #403).
+  assert.ok(lockDecide('git commit -m "$(gh pr create --title x)"'));
+});
+
+test('lock decide: mensagem de commit citando verbo sensível não bloqueia (echo entre aspas + commit)', () => {
+  assert.equal(lockDecide('echo "gh pr merge" && git commit -m ok'), null);
+});
+
+test('lock decide: PERMITE literal $(...) entre aspas simples ou escapado (#403)', () => {
+  // Aspas simples e escape tornam a substituição literal — não executa nada.
+  assert.equal(lockDecide("git commit -m '$(gh pr create --title x)'"), null);
+  assert.equal(lockDecide('git commit -m "\\$(gh pr create --title x)"'), null);
+});
+
 // ─── 4. gates dirty-tree (isRisky) / protected-branch (isStarting) ───────────
 // Eram classifyCommand() do monólito pretool-guard.mjs; a migração separou os
 // 2 gates em rules independentes. RISKY_GIT_SUBS virou privado da rule — a
