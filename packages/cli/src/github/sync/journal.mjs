@@ -1,7 +1,7 @@
 /**
  * github/sync/journal.mjs — Entrada avulsa no diário de implementação da issue
  *
- * Comando: prismanage github sync journal <#issue> --stage <estado> --text "<texto>"
+ * Comando: senescal github sync journal <#issue> --stage <estado> --text "<texto>"
  *            [--actor <papel>] [--to-decisions <feature>]
  *
  * Flags obrigatórias:
@@ -26,8 +26,8 @@ export default {
   when: ['manual'],
   supports_dry_run: true,
   usage: [
-    'prismanage github sync journal 15 --stage implementing --text "decisão de design"',
-    'prismanage github sync journal 15 --stage review --text "gates verdes" --to-decisions minha-feature',
+    'senescal github sync journal 15 --stage implementing --text "decisão de design"',
+    'senescal github sync journal 15 --stage review --text "gates verdes" --to-decisions minha-feature',
   ],
 
   async run(ctx) {
@@ -46,13 +46,13 @@ export default {
     if (!stage) {
       return fail(
         'Flag obrigatória: --stage',
-        'Uso: prismanage github sync journal <#issue> --stage <estado> --text "<texto>"',
+        'Uso: senescal github sync journal <#issue> --stage <estado> --text "<texto>"',
       );
     }
     if (!text) {
       return fail(
         'Flag obrigatória: --text',
-        'Uso: prismanage github sync journal <#issue> --stage <estado> --text "<texto>"',
+        'Uso: senescal github sync journal <#issue> --stage <estado> --text "<texto>"',
       );
     }
 

@@ -1,7 +1,7 @@
 /**
  * test/agent-state-store.test.mjs — agent/lib/state.mjs — AgentStateStore (TG-03, issue #173)
  *
- * Cobre: first run cria `.prismanage/agents-state.json` vazio (AC-013),
+ * Cobre: first run cria `.senescal/agents-state.json` vazio (AC-013),
  * fail-soft em JSON corrompido, upsert/remove/get por session_id, e a âncora
  * na worktree PRINCIPAL (mesmo racional de RAD-002 / mailbox.mjs).
  *

@@ -7,7 +7,7 @@
  * severity: 'error' — schema inválido pode prejudicar SEO
  * when: ['post-build']
  *
- * Comando: prismanage build check schemas-jsonld
+ * Comando: senescal build check schemas-jsonld
  */
 
 import nodePath from 'node:path';
@@ -106,7 +106,7 @@ export default {
       return {
         ok: false,
         message: 'Diretório dist não encontrado — execute o build primeiro',
-        fix_hint: 'Execute: node prismanage/bin/prismanage.mjs build run prerender (ou npm run build)',
+        fix_hint: 'Execute: node senescal/bin/senescal.mjs build run prerender (ou npm run build)',
         details: [`Caminho esperado: ${distDir}`],
       };
     }

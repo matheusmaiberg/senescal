@@ -24,7 +24,7 @@ export class PermissionWebview {
         if (outputChannel) {
             this.outputChannel = outputChannel;
         } else if (!this.outputChannel) {
-            this.outputChannel = vscode.window.createOutputChannel('Prismanage - Debug');
+            this.outputChannel = vscode.window.createOutputChannel('Senescal - Debug');
         }
         this.outputChannel.appendLine(
             `[PermissionWebview] createOrShow called, current state: ` +
@@ -127,7 +127,7 @@ export class PermissionWebview {
                             // 注意：不在这里关闭 webview，由 Manager 控制
                             return;
                         case 'openIssue':
-                            await vscode.env.openExternal(vscode.Uri.parse('https://github.com/matheusmaiberg/prismanage.ai/issues'));
+                            await vscode.env.openExternal(vscode.Uri.parse('https://github.com/matheusmaiberg/senescal/issues'));
                             return;
                     }
                 },

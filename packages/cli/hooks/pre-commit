@@ -1,3 +1,3 @@
 #!/bin/sh
-# Entrypoint do hook git -> delega para o .cjs (sem husky). Wirado via core.hooksPath=prismanage/hooks.
+# Entrypoint do hook git -> delega para o .cjs (sem husky). Wirado via core.hooksPath=senescal/hooks.
 exec node "$(dirname "$0")/pre-commit.cjs" "$@"

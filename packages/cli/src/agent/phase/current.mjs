@@ -1,10 +1,10 @@
 /**
  * agent/phase/current.mjs — Meta-comando: mostra fase atual da sessão.
  *
- * Comando: prismanage agent phase current
+ * Comando: senescal agent phase current
  */
 
-import { getSessionPhase, PHASES, isValidPhase, suggestNextCommand, getCurrentSessionId } from '../lib/phase-registry.mjs';
+import { getSessionPhase, PHASES, suggestNextCommand, getCurrentSessionId } from '../lib/phase-registry.mjs';
 
 export default {
   name: 'agent-phase-current',
@@ -19,7 +19,7 @@ export default {
       return {
         ok: true,
         message: 'Nenhuma fase ativa',
-        details: ['Use `prismanage agent phase discover` para iniciar'],
+        details: ['Use `senescal agent phase discover` para iniciar'],
       };
     }
 
@@ -29,7 +29,7 @@ export default {
         ok: false,
         message: `Fase inválida no registry: ${phase}`,
         details: [`Fases válidas: ${PHASES.join(', ')}`],
-        fix_hint: 'Use `prismanage agent phase <fase>` para definir uma fase válida',
+        fix_hint: 'Use `senescal agent phase <fase>` para definir uma fase válida',
       };
     }
 

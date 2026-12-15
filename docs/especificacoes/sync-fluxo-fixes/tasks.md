@@ -54,27 +54,27 @@ Plano em **grupos de tarefa (TG)**, por fase, cada um mapeado a IDs `SFF-NNN` do
 
 ### TG-06 — Estado canônico da issue nos checks  ·  EARS: SFF-001, SFF-002, SFF-003, SFF-004, SFF-005, SFF-006
 **Arquivos:** `src/github/lib/queries.mjs`, `src/github/check/context.mjs`, `src/github/check/playbook.mjs`, `src/github/sync/start.mjs`, `test/issue-state-canonical.test.mjs` (novo)
-- [ ] **Test:** meta com `state`/`pipelineState`; playbook CLOSED falha; context anota drift; start recusa CLOSED; queue exclui CLOSED (regressão)
-- [ ] **Impl:** `findIssueWithMetadata` retorna `state` + `pipelineState`; consumers checam
-- [ ] **Review:** nenhuma superfície reporta issue CLOSED como acionável
+- [x] **Test:** meta com `state`/`pipelineState`; playbook CLOSED falha; context anota drift; start recusa CLOSED; queue exclui CLOSED (regressão)
+- [x] **Impl:** `findIssueWithMetadata` retorna `state` + `pipelineState`; consumers checam
+- [x] **Review:** nenhuma superfície reporta issue CLOSED como acionável
 
 ### TG-07 — Fechamento determinístico no reconcile  ·  EARS: SFF-010, SFF-011, SFF-012
 **Arquivos:** `src/github/lib/reconcile.mjs`, `test/reconcile-linked-issues.test.mjs` (novo)
-- [ ] **Test:** PR sem refs explícitas → zero fechamentos; sub-issue não referenciada nunca fecha; label pipeline:* removida ao fechar
-- [ ] **Impl:** remover fallback fuzzy; cascata de sub-issues vira opt-in explícito; limpeza de label
-- [ ] **Review:** nenhum caminho fecha issue que o PR não referencia
+- [x] **Test:** PR sem refs explícitas → zero fechamentos; sub-issue não referenciada nunca fecha; label pipeline:* removida ao fechar
+- [x] **Impl:** remover fallback fuzzy; cascata de sub-issues vira opt-in explícito; limpeza de label
+- [x] **Review:** nenhum caminho fecha issue que o PR não referencia
 
 ### TG-08 — Precisão dos 4 hooks (tokenizador ciente de aspas)  ·  EARS: SFF-020, SFF-021, SFF-022, SFF-023, SFF-024
-**Arquivos:** `templates/claude/hooks/lib/command-verbs.mjs` (novo), `templates/claude/hooks/pretool-guard.mjs`, `pretool-prismanage-lock.mjs`, `pretool-package-manager.mjs`, `posttool-clear-hint.mjs`, `test/hooks-command-verbs.test.mjs` (novo)
-- [ ] **Test:** literal em commit -m/grep/echo não bloqueia; verbo real (inclusive `git -C`) bloqueia; `sync done --help` não sinaliza fronteira
-- [ ] **Impl:** tokenizador com máscara de aspas + verbo por segmento; 4 hooks consomem
-- [ ] **Review:** precisão sobe SEM perder proteção (recall `git -C` incluído)
+**Arquivos:** `templates/claude/hooks/lib/command-verbs.mjs` (novo), `templates/claude/hooks/pretool-guard.mjs`, `pretool-senescal-lock.mjs`, `pretool-package-manager.mjs`, `posttool-clear-hint.mjs`, `test/hooks-command-verbs.test.mjs` (novo)
+- [x] **Test:** literal em commit -m/grep/echo não bloqueia; verbo real (inclusive `git -C`) bloqueia; `sync done --help` não sinaliza fronteira
+- [x] **Impl:** tokenizador com máscara de aspas + verbo por segmento; 4 hooks consomem
+- [x] **Review:** precisão sobe SEM perder proteção (recall `git -C` incluído)
 
 ### TG-09 — sync start worktree-first  ·  EARS: SFF-030, SFF-031, SFF-032
 **Arquivos:** `src/agent/lib/provision.mjs` (novo, extraído), `src/agent/sync/start.mjs`, `src/github/sync/start.mjs`, `test/sync-start-worktree.test.mjs` (novo)
-- [ ] **Test:** no main dir → provisiona worktree `worktrees/issue-<N>`; em worktree isolada → checkout in place; provisão compartilhada única
-- [ ] **Impl:** extrair `provisionWorktree` do agent start; github sync start consome
-- [ ] **Review:** fluxo canônico `start → implement → commit` sem deadlock nem `git -C` de evasão
+- [x] **Test:** no main dir → provisiona worktree `worktrees/issue-<N>`; em worktree isolada → checkout in place; provisão compartilhada única
+- [x] **Impl:** extrair `provisionWorktree` do agent start; github sync start consome
+- [x] **Review:** fluxo canônico `start → implement → commit` sem deadlock nem `git -C` de evasão
 Depende de: TG-06
 
 ---
@@ -106,7 +106,7 @@ Depende de: TG-12
 - [ ] helper DRY compartilhado com `sync comment`
 
 ### TG-15 — Schema declarativo de flags no help  ·  EARS: SFF-045
-**Arquivos:** `bin/prismanage.mjs`, `src/_engine/discover.mjs`, `src/_engine/validate.mjs`
+**Arquivos:** `bin/senescal.mjs`, `src/_engine/discover.mjs`, `src/_engine/validate.mjs`
 - [ ] campo `flags` no contrato de plugin + render + validação
 
 ---
@@ -126,14 +126,14 @@ Depende de: TG-12
 - [ ] unlink de junction em TODO caminho de remoção; gates Windows-safe
 
 ### TG-19 — CLI global vs local  ·  EARS: SFF-055
-**Arquivos:** `bin/prismanage.mjs`, `src/_engine/`
+**Arquivos:** `bin/senescal.mjs`, `src/_engine/`
 - [ ] resolução de config/plugins consistente a partir do cwd
 
 ---
 
 ## Definition of Done (por fase)
 - [ ] Suíte `cd packages/cli && node --test` verde, sem regressão
-- [ ] `prismanage github check ears --milestone <n>` ✓ (todo SFF da fase coberto)
+- [ ] `senescal github check ears --milestone <n>` ✓ (todo SFF da fase coberto)
 - [ ] Hooks corrigidos no TEMPLATE + `setup run claude --overwrite` re-hidrata
 - [ ] decisions.md atualizado
 

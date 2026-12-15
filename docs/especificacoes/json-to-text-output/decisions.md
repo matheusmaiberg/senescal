@@ -27,7 +27,7 @@ tags: [spec, decisions]
 - **Alternativas rejeitadas:** manter `--json` só para scripts — perpetua a
   divergência de dois formatos e o custo de manutenção; a IA continuaria tentada
   a usá-lo.
-- **Impacto:** `prismanage-task.mjs`, `pretool-guard.mjs`, `session-guard.mjs`,
+- **Impacto:** `senescal-task.mjs`, `pretool-guard.mjs`, `session-guard.mjs`,
   `pre-push.cjs`; EARS JTT-031, JTT-050.
 
 ## D-06 — `--json` sai em fases, com etapa no-op (nunca big-bang)
@@ -41,7 +41,7 @@ tags: [spec, decisions]
   desconhecida" e dá janela de migração.
 - **Alternativas rejeitadas:** remover de uma vez — quebraria consumidores no
   primeiro release.
-- **Impacto:** `bin/prismanage.mjs`, `lib/args.mjs`; EARS JTT-040..043.
+- **Impacto:** `bin/senescal.mjs`, `lib/args.mjs`; EARS JTT-040..043.
 
 ## D-07 — Logs de progresso vão para stderr; stdout carrega só o contrato
 - **Data:** 2026-07-04
@@ -67,7 +67,7 @@ tags: [spec, decisions]
 
 ## D-02 — Manter `(<ms>ms)` na saída
 - **Data:** 2026-07-06 · **Tipo:** técnica · **Status:** aceita
-- **Decisão:** manter `(<ms>ms)` no fim da 1ª linha + `PRISMANAGE_NO_TIMING=1`
+- **Decisão:** manter `(<ms>ms)` no fim da 1ª linha + `SENESCAL_NO_TIMING=1`
   para saída determinística em snapshots/testes.
 - **Impacto:** TG-04 — `render.mjs`.
 
@@ -75,7 +75,7 @@ tags: [spec, decisions]
 - **Data:** 2026-07-06 · **Tipo:** dono/negócio · **Status:** aceita
 - **Decisão:** remoção dura do `--json` já num **minor** (após ≥1 release de
   no-op, por D-06) — NÃO esperar o próximo major. Escolha semver-relaxada
-  consciente: prismanage tem consumidores controlados (fimda + templates
+  consciente: senescal tem consumidores controlados (fimda + templates
   re-materializáveis), então quebrar num minor é aceitável para o dono.
 - **Alternativa rejeitada:** esperar o próximo major (semver estrito) — mais
   lento, código morto por mais tempo.

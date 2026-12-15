@@ -5,10 +5,10 @@
     "timeout": 15000
   },
   "rules": {
-    "prismanage-lock": {
+    "senescal-lock": {
       "enabled": true,
       "priority": 100,
-      "message": "Fluxo travado no prismanage: comando cru de publicacao detectado. Use: {use}. (Mantem board + review assinado + diario sincronizados. Se precisar mesmo do comando cru, edite .claude/hooks/config.json → prismanage-lock.enabled=false.)"
+      "message": "Fluxo travado no senescal: comando cru de publicacao detectado. Use: {use}. (Mantem board + review assinado + diario sincronizados. Se precisar mesmo do comando cru, edite .claude/hooks/config.json → senescal-lock.enabled=false.)"
     },
     "package-manager": {
       "enabled": true,
@@ -40,6 +40,10 @@
       "priority": 10,
       "required": ["project"]
     },
+    "release-notes": {
+      "enabled": true,
+      "priority": 10
+    },
     "session-identity": {
       "enabled": true,
       "priority": 20
@@ -60,7 +64,7 @@
       "enabled": true,
       "priority": 85,
       "branches": ["master", "main"],
-      "exemptPrefixes": [".prismanage/"]
+      "exemptPrefixes": [".senescal/"]
     }
   }
 }

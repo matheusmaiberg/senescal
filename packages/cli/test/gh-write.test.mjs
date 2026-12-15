@@ -21,7 +21,7 @@ import {
   toExpectedError,
 } from '../src/github/lib/gh-write.mjs';
 import { isTransientError } from '../src/github/lib/sh.mjs';
-import { responseFromThrown } from '../src/_engine/runner.mjs';
+import { makePluginErrorResponse } from '../src/_engine/runner.mjs';
 
 const CFG = { retries: 3, baseMs: 0 };
 const POST_ARGS = ['api', 'repos/o/r/issues/48/comments', '-X', 'POST', '-f', 'body=olá mundo'];
@@ -301,14 +301,14 @@ test('toExpectedError: remove a linha de comando gigante e destaca o stderr do g
 test('runner: erro esperado vira "✗ mensagem + Dica" (não "Erro não mapeado no plugin")', () => {
   const base = { domain: 'github', action: 'sync', subcommand: 'journal', retryCommand: 'x', startMs: Date.now(), dryRun: false };
   const err = new GhApiError('gh api POST repos/o/r/issues/1/comments falhou: HTTP 500\ntentativas: 4', { fixHint: 'tente depois' });
-  const r = responseFromThrown(err, base);
+  const r = makePluginErrorResponse(err, base);
   assert.equal(r.unexpected, false);
   assert.equal(r.status, 'error');
   assert.match(r.results[0].message, /HTTP 500/);
   assert.equal(r.results[0].fix_hint, 'tente depois');
   assert.deepEqual(r.results[0].details, ['tentativas: 4']);
 
-  const raw = responseFromThrown(new Error('boom'), base);
+  const raw = makePluginErrorResponse(new Error('boom'), base);
   assert.equal(raw.unexpected, true);
   assert.equal(raw.results[0].message, 'Erro não mapeado no plugin');
 });

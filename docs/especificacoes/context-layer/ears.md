@@ -42,7 +42,7 @@ Requisitos numerados e testáveis derivados do [prd.md](prd.md). Prefixo `CTX`.
 
 ## 6. Escrita
 
-**CTX-009** — `upsertContextComment(ref, section, payload)` deve escrever ancorado por marcador de forma idempotente (re-execução não duplica comentário) e respeitar `--dry-run`. O corpo escrito deve permanecer MARKDOWN LEGÍVEL POR HUMANO; metadados de máquina (proveniência, frescor, completude) vão no marcador invisível `<!-- prismanage:... -->` ou em bloco cercado, nunca substituindo a prosa legível (contrato de DUPLO PÚBLICO — o mesmo comentário serve máquina e humano, como o diário/review hoje).
+**CTX-009** — `upsertContextComment(ref, section, payload)` deve escrever ancorado por marcador de forma idempotente (re-execução não duplica comentário) e respeitar `--dry-run`. O corpo escrito deve permanecer MARKDOWN LEGÍVEL POR HUMANO; metadados de máquina (proveniência, frescor, completude) vão no marcador invisível `<!-- senescal:... -->` ou em bloco cercado, nunca substituindo a prosa legível (contrato de DUPLO PÚBLICO — o mesmo comentário serve máquina e humano, como o diário/review hoje).
 
 ## 7. Render por papel
 

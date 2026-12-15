@@ -103,7 +103,7 @@ export async function runReleasePipeline(ctx, { channel, dir, targetSlug, versio
         '── changelog preview ──',
         ...changelogPreview.split('\n'),
       ],
-      next_command: `prismanage release run ${channel === 'pre' ? 'pre' : 'publish'} --path ${relPath}`,
+      next_command: `senescal release run ${channel === 'pre' ? 'pre' : 'publish'} --path ${relPath}`,
     };
   }
 
@@ -204,7 +204,7 @@ export async function runReleasePipeline(ctx, { channel, dir, targetSlug, versio
   log.success(`branch e tag pushados para origin`);
 
   // ── 9. GitHub Release ─────────────────────────────────────────────────────────
-  const tmpNotes = path.join(os.tmpdir(), `prismanage-release-notes-${Date.now()}.md`);
+  const tmpNotes = path.join(os.tmpdir(), `senescal-release-notes-${Date.now()}.md`);
   try {
     writeFileSync(tmpNotes, changelogSection, 'utf-8');
 
@@ -222,7 +222,7 @@ export async function runReleasePipeline(ctx, { channel, dir, targetSlug, versio
     const pkgName = readPkgName(dir);
     const relPath = path.relative(root, dir) || '.';
     const nextCommand = channel === 'pre'
-      ? `valide: npm i -g ${pkgName}@next · depois: prismanage release run publish --path ${relPath}`
+      ? `valide: npm i -g ${pkgName}@next · depois: senescal release run publish --path ${relPath}`
       : releaseUrl.trim();
 
     return {

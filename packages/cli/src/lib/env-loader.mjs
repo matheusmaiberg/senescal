@@ -3,7 +3,7 @@
  *
  * Resolve env de três fontes, em ordem de prioridade:
  *   1. process.env (shell / CI / IDE exportada explicitamente)
- *   2. .env global do prismanage (shared entre projetos)
+ *   2. .env global do senescal (shared entre projetos)
  *   3. .env do projeto consumidor (fallback local)
  *
  * Também rastreia a origem vencedora de cada chave, para que comandos como
@@ -39,14 +39,14 @@ export function readDotEnv(root) {
   return env;
 }
 
-/** Resolve o caminho do .env global do prismanage, se existir. */
+/** Resolve o caminho do .env global do senescal, se existir. */
 function resolveCliGlobalEnvPath() {
   const candidates = [];
 
-  const explicitRoot = process.env.PRISMANAGE_CLI_ROOT;
+  const explicitRoot = process.env.SENESCAL_CLI_ROOT;
   if (explicitRoot) candidates.push(join(explicitRoot, '.env'));
 
-  candidates.push(join(homedir(), '.prismanage', '.env'));
+  candidates.push(join(homedir(), '.senescal', '.env'));
   candidates.push(join(PACKAGE_ROOT, '.env'));
 
   for (const path of candidates) {
@@ -59,7 +59,7 @@ function resolveCliGlobalEnvPath() {
  * Carrega env de todas as fontes e injeta em process.env as camadas inferiores
  * (global e projeto) sem sobrescrever o que já existe em process.env.
  *
- * @param {string} [projectRoot] — raiz do projeto consumidor (default: process.env.PRISMANAGE_ROOT)
+ * @param {string} [projectRoot] — raiz do projeto consumidor (default: process.env.SENESCAL_ROOT)
  * @returns {{ env: Record<string, string>, sources: Record<string, string>, files: { cliGlobal: string | null, project: string | null } }}
  */
 // Cache da última carga, para que _engine/context.mjs e plugins possam consultar
@@ -73,7 +73,7 @@ export function resetLoadedEnvCache() {
   _lastFiles = { cliGlobal: null, project: null };
 }
 
-export function loadEnvHierarchy(projectRoot = process.env.PRISMANAGE_ROOT) {
+export function loadEnvHierarchy(projectRoot = process.env.SENESCAL_ROOT) {
   const env = {};
   const sources = {};
   const files = { cliGlobal: null, project: null };
@@ -86,7 +86,7 @@ export function loadEnvHierarchy(projectRoot = process.env.PRISMANAGE_ROOT) {
     }
   }
 
-  // 2. .env global do prismanage — preenche chaves ausentes.
+  // 2. .env global do senescal — preenche chaves ausentes.
   const cliGlobalPath = resolveCliGlobalEnvPath();
   if (cliGlobalPath) {
     files.cliGlobal = cliGlobalPath;
@@ -153,7 +153,7 @@ export function formatEnvSource(source) {
     case ENV_SOURCES.PROCESS:
       return 'shell/env';
     case ENV_SOURCES.CLI_GLOBAL:
-      return '.env global do prismanage';
+      return '.env global do senescal';
     case ENV_SOURCES.PROJECT:
       return '.env do projeto';
     default:

@@ -1,9 +1,9 @@
 /**
  * setup/check/env — Diagnostica arquivos de ambiente e variáveis esperadas.
  * A config do projeto é resolvida como em lib/manage-config.mjs:
- * .prismanage/config.json (canônico) → manage.config.json (legado, aceito com aviso).
+ * .senescal/config.json (canônico) → manage.config.json (legado, aceito com aviso).
  *
- * Comando: prismanage setup check env
+ * Comando: senescal setup check env
  *
  * Read-only (só leitura de arquivos/env). severity: 'warn'.
  */
@@ -34,7 +34,7 @@ function describeKey(key, envSources) {
 
 export default {
   name: 'setup-check-env',
-  description: 'Diagnostica .env, .env.example, config do projeto (.prismanage/config.json, com fallback legado) e variáveis de ambiente esperadas',
+  description: 'Diagnostica .env, .env.example, config do projeto (.senescal/config.json, com fallback legado) e variáveis de ambiente esperadas',
   severity: 'warn',
   when: ['manual'],
 
@@ -52,26 +52,26 @@ export default {
     const cliGlobalEnvPath = envFiles?.cliGlobal;
     // Mesma ordem de resolução que lib/manage-config.mjs: canônico primeiro,
     // legado como fallback (aceito, mas sugere migração). Só é problema se nenhum existir.
-    const canonicalConfigPath = nodePath.join(paths.root, '.prismanage', 'config.json');
+    const canonicalConfigPath = nodePath.join(paths.root, '.senescal', 'config.json');
     const legacyConfigPath = nodePath.join(paths.root, 'manage.config.json');
 
     if (existsSync(dotEnvPath)) ok('.env do projeto encontrado');
     else ok('.env do projeto não encontrado');
 
-    if (cliGlobalEnvPath) ok(`.env global do prismanage encontrado (${cliGlobalEnvPath})`);
-    else ok('.env global do prismanage não encontrado');
+    if (cliGlobalEnvPath) ok(`.env global do senescal encontrado (${cliGlobalEnvPath})`);
+    else ok('.env global do senescal não encontrado');
 
     if (existsSync(dotEnvExamplePath)) ok('.env.example encontrado');
     else bad('.env.example não encontrado', 'crie um .env.example com as variáveis esperadas');
 
     if (existsSync(canonicalConfigPath)) {
-      ok('.prismanage/config.json encontrado');
+      ok('.senescal/config.json encontrado');
     } else if (existsSync(legacyConfigPath)) {
-      ok('manage.config.json encontrado (legado) — rode: prismanage setup run migrate-config');
+      ok('manage.config.json encontrado (legado) — rode: senescal setup run migrate-config');
     } else {
       bad(
-        'config do projeto não encontrada (.prismanage/config.json)',
-        'rode: prismanage setup run migrate-config, ou crie .prismanage/config.json',
+        'config do projeto não encontrada (.senescal/config.json)',
+        'rode: senescal setup run migrate-config, ou crie .senescal/config.json',
       );
     }
 
@@ -85,7 +85,7 @@ export default {
 
     if (present.length > 0) ok(`variáveis presentes: ${present.join(', ')}`);
     if (missing.length > 0) {
-      bad(`variáveis ausentes: ${missing.join(', ')}`, `defina ${missing.join(', ')} no .env global do prismanage, no .env do projeto ou no ambiente`);
+      bad(`variáveis ausentes: ${missing.join(', ')}`, `defina ${missing.join(', ')} no .env global do senescal, no .env do projeto ou no ambiente`);
     }
 
     return {

@@ -3,11 +3,11 @@
  *
  * FONTE ÚNICA da convenção de specs = bloco `specs` em manage.config.json (lido via
  * ctx.config). Antes a convenção vivia espalhada em .conventions.yml dentro do vault;
- * centralizar aqui deixa o comportamento do prismanage config-driven e independente
+ * centralizar aqui deixa o comportamento do senescal config-driven e independente
  * por projeto (basta mudar o bloco `specs` noutro repo).
  *
- * Os templates do núcleo vivem em prismanage/templates/specs/ — a IA preenche, não cria
- * a estrutura. Scaffolder: `prismanage docs make spec <feature>`.
+ * Os templates do núcleo vivem em senescal/templates/specs/ — a IA preenche, não cria
+ * a estrutura. Scaffolder: `senescal docs make spec <feature>`.
  */
 
 import fsSync from 'node:fs';
@@ -33,7 +33,7 @@ export function parseFrontmatter(text) {
   return fm;
 }
 
-/** Defaults seguros — espelham prismanage/templates/specs/ + o painel docs check prds. */
+/** Defaults seguros — espelham senescal/templates/specs/ + o painel docs check prds. */
 export const SPECS_DEFAULTS = {
   root: 'docs/especificacoes',
   anchor: 'prd.md',

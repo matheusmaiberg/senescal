@@ -26,7 +26,7 @@ import { withRecovery, retryConfig, toExpectedError } from './gh-write.mjs';
  * @throws {Error} se `gh issue create` falhar
  */
 export function createSimpleIssue({ title, body, labels = [], assignee = null, cwd, _sh = defaultSh, _sleep, _cfg, _notify }) {
-  const tmpPath = join(tmpdir(), `prismanage-issue-${Date.now()}-${Math.random().toString(36).slice(2)}.md`);
+  const tmpPath = join(tmpdir(), `senescal-issue-${Date.now()}-${Math.random().toString(36).slice(2)}.md`);
   const cfg = _cfg ?? retryConfig();
   const startedAt = Date.now();
   try {

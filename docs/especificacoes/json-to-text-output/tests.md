@@ -16,7 +16,7 @@ tags: [spec, tests]
 ## Estratégia
 
 Predomina **teste de unidade sobre `render.mjs`** (funções puras: objeto →
-string) + **snapshot** determinístico (com `PRISMANAGE_NO_TIMING=1`), mais um
+string) + **snapshot** determinístico (com `SENESCAL_NO_TIMING=1`), mais um
 **teste de integração** que roda o bin e valida que um **parser de referência**
 extrai status/message/fix_hint. A garantia central do épico é: "a IA consegue
 extrair status/erro/dica do texto tão bem quanto do JSON" — provamos isso com um
@@ -50,11 +50,11 @@ Cada requisito EARS de contrato é validado passando por este parser.
 | JTT-008 | unit | `test/render.test.mjs` (dry-run tag) | `[ ]` |
 | JTT-010,011 | integração | `test/render-channels.test.mjs` (stdout vs stderr) | `[ ]` |
 | JTT-012 | unit | `test/render.test.mjs` (tty=false ⇒ sem ANSI) | `[ ]` |
-| JTT-013,014 | snapshot | `test/render.test.mjs` (`PRISMANAGE_NO_TIMING`) | `[ ]` |
+| JTT-013,014 | snapshot | `test/render.test.mjs` (`SENESCAL_NO_TIMING`) | `[ ]` |
 | JTT-020,021 | snapshot | `test/render-check.test.mjs` | `[ ]` |
 | JTT-030,031 | unit | `test/render.test.mjs` (sem `JSON.stringify` no bin; funções exportadas) | `[ ]` |
 | JTT-041,042 | integração | `test/json-noop.test.mjs` (`--json` ⇒ texto + aviso stderr, sem crash) | `[ ]` |
-| JTT-043 | unit | `test/prismanage.test.mjs` (parser após remoção) | `[ ]` |
+| JTT-043 | unit | `test/senescal.test.mjs` (parser após remoção) | `[ ]` |
 | JTT-050 | integração | consumidores importam `runPlugin` (sem `JSON.parse` de stdout) | `[ ]` |
 | JTT-051 | lint/grep | teste que garante 0 `--json` em prompts (exceto gh/wrangler) | `[ ]` |
 
@@ -65,10 +65,10 @@ Cada requisito EARS de contrato é validado passando por este parser.
 node --test packages/cli/test/
 
 # Snapshot determinístico
-PRISMANAGE_NO_TIMING=1 node --test packages/cli/test/render.test.mjs
+SENESCAL_NO_TIMING=1 node --test packages/cli/test/render.test.mjs
 
 # Integração ponta-a-ponta (parser de referência sobre a saída real)
-node packages/cli/bin/prismanage.mjs docs check conventions | node scripts/parse-contract.mjs
+node packages/cli/bin/senescal.mjs docs check conventions | node scripts/parse-contract.mjs
 ```
 
 ## Fora de escopo (explícito)

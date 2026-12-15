@@ -1,7 +1,7 @@
 /**
  * github/sync/review.mjs — Comentário de review assinado (standalone, idempotente)
  *
- * Comando: prismanage github sync review <#issue>
+ * Comando: senescal github sync review <#issue>
  *            --verdict <approve|needs_fixes|reject>
  *            --cycle <n>
  *            --body-file <caminho>
@@ -9,7 +9,7 @@
  *            [--append]
  *
  * Posta um comentário standalone com header assinado + findings completos do reviewer.
- * Idempotente por ciclo: se o marker `<!-- prismanage:review c<n> -->` já existe,
+ * Idempotente por ciclo: se o marker `<!-- senescal:review c<n> -->` já existe,
  * faz PATCH (re-review), nunca duplica.
  *
  * --role <role> (default 'pr-reviewer'): resolve a assinatura/identidade via
@@ -24,7 +24,7 @@
  *
  * Próximo passo condicional:
  *   needs_fixes → sugere despachar fixer apontando para a URL do comentário
- *   approve     → sugere prismanage github sync push / sync pr
+ *   approve     → sugere senescal github sync push / sync pr
  *   reject      → sugere retornar ao spec-planner
  */
 
@@ -98,10 +98,10 @@ export default {
   when: ['manual'],
   supports_dry_run: true,
   usage: [
-    'prismanage github sync review 15 --verdict approve --cycle 1 --body-file review-c1.md',
-    'prismanage github sync review 15 --verdict needs_fixes --cycle 1 --body-file review-c1.md',
-    'prismanage github sync review 15 --verdict approve --cycle 2 --body-file review-c2.md --append',
-    'prismanage github sync review 15 --verdict approve --cycle 1 --body-file r.md --role content-reviewer',
+    'senescal github sync review 15 --verdict approve --cycle 1 --body-file review-c1.md',
+    'senescal github sync review 15 --verdict needs_fixes --cycle 1 --body-file review-c1.md',
+    'senescal github sync review 15 --verdict approve --cycle 2 --body-file review-c2.md --append',
+    'senescal github sync review 15 --verdict approve --cycle 1 --body-file r.md --role content-reviewer',
   ],
 
   async run(ctx) {
@@ -124,7 +124,7 @@ export default {
     if (!verdict) {
       return fail(
         'Flag obrigatória: --verdict',
-        `Uso: prismanage github sync review <#issue> --verdict <${VALID_VERDICTS.join('|')}> --cycle <n> --body-file <arquivo>`,
+        `Uso: senescal github sync review <#issue> --verdict <${VALID_VERDICTS.join('|')}> --cycle <n> --body-file <arquivo>`,
       );
     }
     if (!VALID_VERDICTS.includes(verdict)) {
@@ -250,7 +250,7 @@ export default {
     // ─── Próximo passo condicional ────────────────────────────────────────────
     let next_command;
     if (verdict === 'approve') {
-      next_command = `prismanage github sync push && prismanage github sync pr`;
+      next_command = `senescal github sync push && senescal github sync pr`;
     } else if (verdict === 'needs_fixes') {
       next_command = `Agent(github-implementor): "leia o comentário review c${cycleNum} da issue #${issue.number} em ${url} e aplique as correções"`;
     } else {

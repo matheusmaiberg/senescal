@@ -32,8 +32,8 @@ Ao final: **Wave final — dois checkers em paralelo:** anti-pattern + bugs.
 
 ## Pré-requisitos / correções de spec
 
-- [ ] Decisões D-01..D-04 resolvidas (porta, framework, persistência, auto-start)
-- [ ] Milestone `providers/f1` (#28) confirmado como casa das issues
+- [x] Decisões D-01..D-04 resolvidas (porta, framework, persistência, auto-start)
+- [x] Milestone `providers/f1` (#28) confirmado como casa das issues
 - [ ] Branch base: `feat/issue-NN` cortada de `master`
 
 ---
@@ -217,7 +217,7 @@ Ao final: **Wave final — dois checkers em paralelo:** anti-pattern + bugs.
 
 ---
 
-## FASE 5 — Integração Prismanage
+## FASE 5 — Integração Senescal
 
 ### TG-09 — Config generator · EARS: CR-041, CR-042
 **Arquivos:**

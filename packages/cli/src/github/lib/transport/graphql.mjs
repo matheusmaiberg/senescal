@@ -2,7 +2,7 @@
  * github/lib/transport/graphql.mjs — Camada de transporte GraphQL + REST
  *
  * Primário: fetch nativo (Node ≥18 / undici, keep-alive automático).
- *   - Zero spawn por query; GraphQL-Features como opção; PRISMANAGE_PROFILE loga ms.
+ *   - Zero spawn por query; GraphQL-Features como opção; SENESCAL_PROFILE loga ms.
  * Fallback: spawn gh (path original) com warn UMA vez por processo.
  *   - Ativado quando fetch falha (ex.: auth via socket sem token exportável).
  *
@@ -19,7 +19,7 @@ import { requireToken } from '../auth.mjs';
 
 // ─── profile ──────────────────────────────────────────────────────────────────
 
-const PROFILE = process.env.PRISMANAGE_PROFILE === '1';
+const PROFILE = process.env.SENESCAL_PROFILE === '1';
 const _profileFetch = [];
 
 function profileFetchRecord(label, durationMs) {

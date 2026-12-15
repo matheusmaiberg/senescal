@@ -41,7 +41,7 @@
 
 O prefixo `<feature>` é o slug da spec. O mapeamento spec↔milestone vira `title.split('/')[0]` — determinístico, sem heurística de frontmatter.
 
-## 4. Integração determinística no prismanage (funções .mjs puras, zero IA)
+## 4. Integração determinística no senescal (funções .mjs puras, zero IA)
 
 Novos plugins (todos parse determinístico de markdown/frontmatter — headings, IDs EARS por regex `\b[A-Z]{2,5}-\d{3}\b`, checkboxes):
 
@@ -67,7 +67,7 @@ github check ears     →  gate de fechamento do milestone: todos os requisitos 
 
 ## 5. Comparação com BMAD
 
-| BMAD | prismanage |
+| BMAD | senescal |
 |---|---|
 | Agentes Analyst/PM/Architect/SM/Dev/QA | spec-planner / github-implementor / pr-reviewer — divisão de papéis FIXA |
 | PRD/architecture/stories como arquivos md | milestone (fase) / issue-playbook (story) / sub-issue (task) — objetos GitHub nativos, com estado real (aberto/fechado/PR) |

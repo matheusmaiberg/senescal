@@ -1,20 +1,20 @@
-# prismanage CLI
+# senescal CLI
 
-CLI de gerenciamento de projetos — roteador de comandos por domínio (`prismanage.ai`).
+CLI de gerenciamento de projetos — roteador de comandos por domínio (`senescal`).
 
 ## Instalação
 
 ```bash
-# Via npm link (global) — expõe o comando `prismanage`
+# Via npm link (global) — expõe o comando `senescal`
 cd packages/cli && npm link
 
 # Ou rodar diretamente, sem instalar
-node prismanage/bin/prismanage.mjs <domain> <action> <subcommand>
+node senescal/bin/senescal.mjs <domain> <action> <subcommand>
 ```
 
 ## Arquitetura — roteamento por filesystem (3 níveis)
 
-Todo comando é `prismanage <domain> <action> <subcommand>`, mapeado direto para
+Todo comando é `senescal <domain> <action> <subcommand>`, mapeado direto para
 `scripts/src/<domain>/<action>/<subcommand>.mjs`. **O arquivo existir É o
 registro** — não há registro nem import manual.
 
@@ -37,25 +37,25 @@ Actions válidas: `check`, `make`, `run`, `sync`, `list`, `create`, `guard`.
 
 ```bash
 # Descobrir comandos
-prismanage list                      # lista todos os plugins (alias: --list)
-prismanage list github               # filtra por domain
-prismanage list --names              # só domain/action/subcommand, um por linha (roteador)
+senescal list                      # lista todos os plugins (alias: --list)
+senescal list github               # filtra por domain
+senescal list --names              # só domain/action/subcommand, um por linha (roteador)
 
 # Estado e orquestração
-prismanage status                    # git + contagem de plugins por domain
-prismanage check <domain>            # roda todos os check/ de um domain
+senescal status                    # git + contagem de plugins por domain
+senescal check <domain>            # roda todos os check/ de um domain
 
 # Exemplos reais
-prismanage github check context --json
-prismanage github sync start "feat: minha feature"
-prismanage github sync pr "feat: minha feature"
-prismanage content check frontmatter
-prismanage build run full
+senescal github check context --json
+senescal github sync start "feat: minha feature"
+senescal github sync pr "feat: minha feature"
+senescal content check frontmatter
+senescal build run full
 ```
 
 > Em automação/IA, use `--json` nos comandos que o suportam (ex.: `status`,
 > `check`) — saída estruturada, sem ruído ANSI. O `list` é a exceção: não tem
-> `--json`; seu formato compacto (`prismanage list` ou `--names`) já sai sem
+> `--json`; seu formato compacto (`senescal list` ou `--names`) já sai sem
 > ANSI quando a saída não é um TTY, e é o formato pensado para IA consumir.
 
 ## Configuração
@@ -77,22 +77,22 @@ Copie `scripts/.env.example` para `scripts/.env` e preencha os tokens:
 
 ## Hooks
 
-Os hooks de git em `prismanage/hooks/` (`pre-commit`, `pre-push`, `post-commit`)
-chamam o `prismanage` para validações automáticas. Veja cada arquivo para o
+Os hooks de git em `senescal/hooks/` (`pre-commit`, `pre-push`, `post-commit`)
+chamam o `senescal` para validações automáticas. Veja cada arquivo para o
 detalhe do que roda em cada gatilho.
 
-Ative-os uma vez por clone com `prismanage setup run hooks` (seta
-`core.hooksPath=prismanage/hooks` → branch-protection + pre-push). As guardas
+Ative-os uma vez por clone com `senescal setup run hooks` (seta
+`core.hooksPath=senescal/hooks` → branch-protection + pre-push). As guardas
 anti-colisão entre sessões do Claude Code ficam em `.claude/settings.json`
 (hooks `SessionStart`/`PreToolUse`/`PostToolUse`); cheque o risco manualmente
-com `prismanage agent check session --json`.
+com `senescal agent check session --json`.
 
-> ⚠️ Esses hooks do Claude Code invocam o comando `prismanage` via PATH
+> ⚠️ Esses hooks do Claude Code invocam o comando `senescal` via PATH
 > (`spawnSync` + `shell:true`) — não um caminho vendorizado dentro do projeto.
 > Se o CLI não estiver instalado globalmente na máquina (`npm install -g
-> prismanage` ou, a partir do monorepo, `cd packages/cli && npm link`), os
+> senescal` ou, a partir do monorepo, `cd packages/cli && npm link`), os
 > hooks carregam normalmente mas rodam mudos (fail-open) — sem nenhum aviso
-> visível. Rode `prismanage setup check cli` para diagnosticar.
+> visível. Rode `senescal setup check cli` para diagnosticar.
 
 ## Integração Claude Code (subagentes, command, skills, workflows)
 
@@ -100,7 +100,7 @@ O pacote do CLI (`bin`/`src`/`hooks`) **não** carrega os recursos do Claude Cod
 — eles vivem em `.claude/`. Para provisionar o subconjunto portável num projeto:
 
 ```bash
-prismanage setup run claude [--dry-run] [--overwrite]
+senescal setup run claude [--dry-run] [--preserve-existing]
 ```
 
 Copia de `templates/claude/` para o `.claude/` do projeto, substituindo os
@@ -110,16 +110,17 @@ workflows copiados resolvem a raiz do worktree principal em RUNTIME (`git
 worktree list --porcelain`) — um path absoluto baked ficaria preso à
 máquina/worktree que rodou este comando (ver issue #69):
 
-- **agents/**: `prismanage-orchestrator`, `github-implementor`, `pr-reviewer`
-- **commands/**: `prismanage` (slash command)
-- **skills/**: `prismanage`, `prismanage-guard`, `prismanage-orchestrator`
-- **workflows/**: `prismanage-task`, `agent-task`, `review-open-prs`, `implement-milestone-issues`
+- **agents/**: `senescal-orchestrator`, `github-implementor`, `pr-reviewer`
+- **commands/**: `senescal` (slash command)
+- **skills/**: `senescal`, `senescal-guard`, `senescal-orchestrator`
+- **workflows/**: `senescal-task`, `agent-task`, `review-open-prs`, `implement-milestone-issues`
 - **hooks/**: `session-guard` + `session-rehydrate` (SessionStart), `pretool-guard`
-  + `pretool-prismanage-lock` (PreToolUse), `posttool-clear-hint` (PostToolUse) —
+  + `pretool-senescal-lock` (PreToolUse), `posttool-clear-hint` (PostToolUse) —
   merge no `settings.json`
 
-Idempotente (pula o que já existe; `--overwrite` força). Agentes específicos de
+Sobrescreve o que já existe por padrão (força real); `--preserve-existing` pula
+os arquivos já presentes e lista os desatualizados. Agentes específicos de
 projeto (ex.: revisores de conteúdo) **não** são portáveis e ficam de fora.
 
-Pré-requisito: o comando `prismanage` precisa resolver no PATH da máquina (veja
-o aviso acima) — confirme com `prismanage setup check cli`.
+Pré-requisito: o comando `senescal` precisa resolver no PATH da máquina (veja
+o aviso acima) — confirme com `senescal setup check cli`.

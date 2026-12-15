@@ -2,7 +2,7 @@
 
 > **Pergunta-canônica:** "Como o CLI descobre, roteia e executa comandos?"
 >
-> O motor do prismanage é a camada que transforma `argv` em `plugin.run(ctx)`.
+> O motor do senescal é a camada que transforma `argv` em `plugin.run(ctx)`.
 > Vive em `packages/cli/src/_engine/` — oito arquivos com responsabilidade
 > única, nenhum registro manual. Este documento complementa o princípio
 > [`file-system-routing.md`](../principios/file-system-routing.md): lá está o
@@ -10,7 +10,7 @@
 >
 > **Replicação:** seções `[MOLDE]` são reutilizáveis por qualquer CLI que
 > adote a convenção domain/action/subcommand. Seções `[ESPECÍFICO]` descrevem
-> o prismanage.ai.
+> o senescal.
 
 ---
 
@@ -19,7 +19,7 @@
 É o **núcleo de roteamento e execução** do CLI. Recebe a linha de comando,
 resolve a raiz do projeto consumidor, descobre quais plugins existem no disco,
 monta o contexto de execução (`ctx`) e delega ao `run()` do plugin correto.
-Nenhum outro módulo do prismanage sabe "qual comando existe" — essa informação
+Nenhum outro módulo do senescal sabe "qual comando existe" — essa informação
 nasce exclusivamente aqui, por varredura de filesystem.
 
 O motor substituiu cálculos ad-hoc de raiz espalhados (`resolve(__dirname,
@@ -29,7 +29,7 @@ e consolidou três listas duplicadas de actions válidas num único set
 
 ---
 
-## 2. Os 8 arquivos `[ESPECÍFICO — prismanage]`
+## 2. Os 8 arquivos `[ESPECÍFICO — senescal]`
 
 | Arquivo | Responsabilidade | Fonte-de-verdade |
 |---|---|---|
@@ -38,7 +38,7 @@ e consolidou três listas duplicadas de actions válidas num único set
 | [`actions.mjs`](../../../packages/cli/src/_engine/actions.mjs) | Set de actions válidas. Compartilhado com `bin/` e `discover.mjs`. | `VALID_ACTIONS` |
 | [`orchestrator.mjs`](../../../packages/cli/src/_engine/orchestrator.mjs) | Roda todos os `check/*` de um domain em sequência, com timeout e fail-fast. | `runChecksForDomain()` |
 | [`context.mjs`](../../../packages/cli/src/_engine/context.mjs) | Monta o `ctx` (logger, paths, config, args, env) injetado em cada plugin. | `buildContext()` |
-| [`list.mjs`](../../../packages/cli/src/_engine/list.mjs) | Listagem de plugins/domains/actions para `prismanage list`. | `listPlugins()`, `printList()` |
+| [`list.mjs`](../../../packages/cli/src/_engine/list.mjs) | Listagem de plugins/domains/actions para `senescal list`. | `listPlugins()`, `printList()` |
 | [`status.mjs`](../../../packages/cli/src/_engine/status.mjs) | Snapshot do projeto: git, plugins por domain, wrangler, milestone ativo. | `getStatus()` |
 | [`validate.mjs`](../../../packages/cli/src/_engine/validate.mjs) | Validação de contrato de plugin (`run()`, `severity`, `when`) e de resultado. | `validatePlugin()`, `validateResultItem()` |
 
@@ -49,8 +49,8 @@ e consolidou três listas duplicadas de actions válidas num único set
 Do `argv` ao `plugin.run(ctx)`:
 
 ```
-bin/prismanage.mjs
-  │  ① seta PRISMANAGE_ROOT (resolveProjectRoot()) ANTES de qualquer import dinâmico
+bin/senescal.mjs
+  │  ① seta SENESCAL_ROOT (resolveProjectRoot()) ANTES de qualquer import dinâmico
   │  ② loadEnvHierarchy() — process.env > .env global > .env do projeto
   │  ③ heurística: argv[1] ∈ VALID_ACTIONS? → domain-first
   │     meta-comando? → list / status / check <domain>
@@ -66,14 +66,14 @@ bin/prismanage.mjs
   │                                                                     │
   │   plugin.run(ctx) ──────────────────────────────────────────────────┘
   │
-  ├─ prismanage check <domain> ─────────────────────────────────────────┐
+  ├─ senescal check <domain> ─────────────────────────────────────────┐
   │   runChecksForDomain(domain, opts)                                  │
   │     → discoverAll() filtra p.domain===domain && p.action==='check'  │
   │     → runPlugin() em sequência, timeout 120s, fail-fast em error    │
   │     → resultado agregado { ok | warn | error }                      │
   │                                                                     │
   │                                                                     │
-  └─ prismanage list [domain] ─────────────────────────────────────────┐
+  └─ senescal list [domain] ─────────────────────────────────────────┐
       listPlugins({ domain, action })                                   │
         → discoverAll() + filtros                                       │
         → printList() (TTY: cores; pipe: texto puro)                    │
@@ -83,7 +83,7 @@ bin/prismanage.mjs
 
 O entry-point **nunca** importa diretamente `discover.mjs`, `list.mjs`,
 `orchestrator.mjs` ou `status.mjs` — todos são `await import(...)` com
-`pathToFileURL`, depois que `PRISMANAGE_ROOT` já está setado. Isso garante que
+`pathToFileURL`, depois que `SENESCAL_ROOT` já está setado. Isso garante que
 o memo do `root.mjs` nasce com o valor correto.
 
 ---
@@ -95,8 +95,8 @@ resolve **uma vez por processo** e memoiza em `_rootCache`. Precedência:
 
 | # | Fonte | Condição |
 |---|---|---|
-| 1 | `process.env.PRISMANAGE_ROOT` | Absoluto e existente. O `bin/` seta isto 1x na inicialização. |
-| 2 | walk-up a partir de `process.cwd()` | 1º dir com `.prismanage/config.json` (canônico) ou `manage.config.json` (legado). |
+| 1 | `process.env.SENESCAL_ROOT` | Absoluto e existente. O `bin/` seta isto 1x na inicialização. |
+| 2 | walk-up a partir de `process.cwd()` | 1º dir com `.senescal/config.json` (canônico) ou `manage.config.json` (legado). |
 | 3 | `git rev-parse --show-toplevel` | Best-effort; retorna `null` se não for repo. |
 | 4 | fallback legado | `resolve(PACKAGE_ROOT, '..')` — UM `..` a partir do dir que contém `bin/` e `src/`. |
 
@@ -114,7 +114,7 @@ export const DEFAULT_PATHS = Object.freeze({
   content: 'app/src/content',
   docs:    'docs',
   cms:     'backend',
-  hooks:   'prismanage/hooks',
+  hooks:   'senescal/hooks',
 });
 ```
 
@@ -132,7 +132,7 @@ rastreadas.
 return {
   log:         makeLogger(jsonMode),       // info/warn/error/debug/success
   paths:       resolvePaths(root, cfg),    // { root, app, dist, data, ... }
-  config:      cfg,                        // .prismanage/config.json mergeado
+  config:      cfg,                        // .senescal/config.json mergeado
   args:        parseArgs(args),            // { positional[], flags{}, _ }
   env:         process.env,                // referência direta
   envSources:  getLoadedSources(),         // { VAR: 'file:/path/.env' | 'process' }
@@ -145,17 +145,17 @@ O logger respeita TTY: cores ANSI só quando `stdout.isTTY` — em pipe
 
 ---
 
-## 6. Ordem de inicialização `[ESPECÍFICO — prismanage]`
+## 6. Ordem de inicialização `[ESPECÍFICO — senescal]`
 
-O `bin/prismanage.mjs` executa esta sequência **antes** de qualquer import
+O `bin/senescal.mjs` executa esta sequência **antes** de qualquer import
 dinâmico do `_engine`:
 
 ```js
 // ① Resolve a raiz UMA vez e propaga via env
-process.env.PRISMANAGE_ROOT = process.env.PRISMANAGE_ROOT || resolveProjectRoot();
-process.env.PRISMANAGE_CLI_ROOT = process.env.PRISMANAGE_CLI_ROOT || PACKAGE_ROOT;
+process.env.SENESCAL_ROOT = process.env.SENESCAL_ROOT || resolveProjectRoot();
+process.env.SENESCAL_CLI_ROOT = process.env.SENESCAL_CLI_ROOT || PACKAGE_ROOT;
 
-// ② Carrega .env hierarchy (global do prismanage + do projeto)
+// ② Carrega .env hierarchy (global do senescal + do projeto)
 const { sources: _envSources } = loadEnvHierarchy();
 
 // ③ Meta-comandos (list, status, check <domain>) → import dinâmico do _engine
@@ -163,7 +163,7 @@ const { sources: _envSources } = loadEnvHierarchy();
 const DOMAIN_FIRST_ACTIONS = VALID_ACTIONS;
 ```
 
-A ordem é invariante: **PRISMANAGE_ROOT antes de qualquer `await import()`**.
+A ordem é invariante: **SENESCAL_ROOT antes de qualquer `await import()`**.
 Se alguém inverter, o `root.mjs` recalcula via walk-up em vez de reusar o valor
 do `bin/`, e o comportamento diverge entre execuções.
 
@@ -187,7 +187,7 @@ do `bin/`, e o comportamento diverge entre execuções.
 
 - ✅ Nova action → adicionar em `VALID_ACTIONS` (`actions.mjs`) + atualizar
   docs. É o **único** ponto de edição manual do vocabulário do CLI.
-- ✅ Novo meta-comando (`prismanage <algo>`) → tratar no `bin/` antes do
+- ✅ Novo meta-comando (`senescal <algo>`) → tratar no `bin/` antes do
   dispatch domain-first; o motor não precisa saber.
 - ✅ Novo campo no `ctx` → adicionar em `buildContext()` e documentar o
   contrato aqui.
@@ -195,7 +195,7 @@ do `bin/`, e o comportamento diverge entre execuções.
 
 ---
 
-## 8. Exemplos reais `[ESPECÍFICO — prismanage]`
+## 8. Exemplos reais `[ESPECÍFICO — senescal]`
 
 ### 8.1 Descoberta com cache por manifesto
 

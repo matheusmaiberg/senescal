@@ -1,7 +1,7 @@
 /**
  * github/check/status.mjs — Status do projeto GitHub Projects
  *
- * Comando: prismanage github check status
+ * Comando: senescal github check status
  *
  * Verifica se o projeto GitHub Projects está acessível e retorna
  * informações básicas (número, título).
@@ -14,7 +14,7 @@ import { REPO_OWNER, REPO_NAME, repoConfigMissing } from '../lib/config.mjs';
 
 /**
  * Guard PURO de config de repo. Devolve o resultado estruturado (ok:false) com
- * fix_hint apontando para .prismanage/config.json QUANDO owner/name faltam; ou
+ * fix_hint apontando para .senescal/config.json QUANDO owner/name faltam; ou
  * null para o run() seguir para o `gh project list`. Exportado só para teste.
  * @param {*} owner
  * @param {*} name
@@ -25,8 +25,8 @@ export function repoConfigGuard(owner, name) {
   if (!missing) return null;
   return {
     ok: false,
-    message: `Repositório não configurado: repo.${missing} vazio em .prismanage/config.json`,
-    fix_hint: 'Preencha repo.owner e repo.name em .prismanage/config.json (rode: prismanage setup check github)',
+    message: `Repositório não configurado: repo.${missing} vazio em .senescal/config.json`,
+    fix_hint: 'Preencha repo.owner e repo.name em .senescal/config.json (rode: senescal setup check github)',
     details: [
       `repo.${missing} está vazio — sem isso "gh project list --owner" falha por config, não por permissão`,
     ],

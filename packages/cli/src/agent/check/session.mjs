@@ -9,7 +9,7 @@
  *
  * Degrada gracioso: se nao for repo git / sem origin / offline, retorna ok.
  *
- * Comando: prismanage agent check session [--json] [--fast]
+ * Comando: senescal agent check session [--json] [--fast]
  *   --fast  pula o `git fetch` (sem rede) — usado pelo hook PreToolUse.
  *           Sem --fast faz fetch — usado pelo hook SessionStart.
  *
@@ -36,16 +36,16 @@ function sessionsSummary(ctx) {
   try {
     const all = listSessions(ctx);
     return {
-      prismanage: all.filter((s) => s.source === 'prismanage').length,
+      senescal: all.filter((s) => s.source === 'senescal').length,
       claude: all.filter((s) => s.source === 'claude-code').length,
     };
   } catch {
-    return { prismanage: 0, claude: 0 };
+    return { senescal: 0, claude: 0 };
   }
 }
 
 /**
- * Identidades ativas (TG-16): sessões registradas em `.prismanage/sessions.json`
+ * Identidades ativas (TG-16): sessões registradas em `.senescal/sessions.json`
  * com persona atribuída por round-robin. Read-only aqui — registro/remoção
  * vivem em `agent sync session`. Best-effort: erro degrada para lista vazia —
  * este check nunca deve lançar.
@@ -87,7 +87,7 @@ export default {
         ok: true,
         message: 'Nao e um repositorio git — sem risco de colisao',
         details: [],
-        sessions: { prismanage: 0, claude: 0 },
+        sessions: { senescal: 0, claude: 0 },
         identities: [],
         fix_hint: null,
         open_questions: [],
@@ -146,13 +146,13 @@ export default {
     //  - feature attached    → não é o lugar de trabalhar no modelo: vá p/ worktree.
     let fixHint;
     if (dirt.dirty) {
-      fixHint = 'Trabalhe numa worktree isolada: prismanage agent sync start <nome> (1 sessao por working dir).';
+      fixHint = 'Trabalhe numa worktree isolada: senescal agent sync start <nome> (1 sessao por working dir).';
     } else if (onProtected) {
-      fixHint = `Modelo master-fixo: detache o dir principal p/ liberar ${branch} aos merges de agente: prismanage agent sync detach.`;
+      fixHint = `Modelo master-fixo: detache o dir principal p/ liberar ${branch} aos merges de agente: senescal agent sync detach.`;
     } else if (detached) {
-      fixHint = `${cfg.integrationBranch} avançou — atualize a árvore principal: prismanage agent sync detach.`;
+      fixHint = `${cfg.integrationBranch} avançou — atualize a árvore principal: senescal agent sync detach.`;
     } else {
-      fixHint = `O dir principal está numa feature branch atrás de ${cfg.integrationBranch} — mova o trabalho p/ uma worktree isolada: prismanage agent sync start <nome>.`;
+      fixHint = `O dir principal está numa feature branch atrás de ${cfg.integrationBranch} — mova o trabalho p/ uma worktree isolada: senescal agent sync start <nome>.`;
     }
 
     return {

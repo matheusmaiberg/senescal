@@ -9,7 +9,7 @@
 // (--path, --target, --version, --skip-tests).
 //
 // Versão template (auto-contida — sem imports de lib/). Consumidores que
-// instalarem via `prismanage setup run claude` recebem este arquivo standalone.
+// instalarem via `senescal setup run claude` recebem este arquivo standalone.
 
 export const meta = {
   name: 'release-task',
@@ -33,7 +33,7 @@ const skipTests = args?.skipTests === true
 
 // ── helpers (inlined — template é auto-contida) ─────────────────────────────
 
-let PRISMANAGE_ENTRY = null
+let SENESCAL_ENTRY = null
 
 function safeJsonParse(raw) {
   if (!raw) return null
@@ -48,15 +48,15 @@ function firstResult(payload) {
   return payload?.results?.[0] || payload
 }
 
-async function runPrismanage(args) {
-  if (!PRISMANAGE_ENTRY) {
+async function runSenescal(args) {
+  if (!SENESCAL_ENTRY) {
     const globalRoot = String(await sh('npm', ['root', '-g'])).trim()
-    PRISMANAGE_ENTRY = `${globalRoot}/@prismanage/cli/bin/prismanage.mjs`
+    SENESCAL_ENTRY = `${globalRoot}/@senescal/cli/bin/senescal.mjs`
   }
-  const out = await sh('node', [PRISMANAGE_ENTRY, ...args, '--json'])
+  const out = await sh('node', [SENESCAL_ENTRY, ...args, '--json'])
   const parsed = safeJsonParse(out)
   if (!parsed) {
-    throw new Error(`prismanage retornou output não-JSON: ${String(out).slice(0, 200)}`)
+    throw new Error(`senescal retornou output não-JSON: ${String(out).slice(0, 200)}`)
   }
   return parsed
 }
@@ -73,7 +73,7 @@ function optionalFlags() {
 phase('Ready')
 
 const readyArgs = ['release', 'check', 'ready', '--path', relPath, '--channel', channel, ...(target ? ['--target', target] : [])]
-const readyResult = await runPrismanage(readyArgs)
+const readyResult = await runSenescal(readyArgs)
 const readyData = firstResult(readyResult)
 
 if (!readyData?.ok) {
@@ -89,7 +89,7 @@ phase('Plan')
 
 const runCmd = channel === 'pre' ? 'pre' : 'publish'
 const planArgs = ['release', 'run', runCmd, '--path', relPath, '--dry-run', ...optionalFlags()]
-const planResult = await runPrismanage(planArgs)
+const planResult = await runSenescal(planArgs)
 const planData = firstResult(planResult)
 
 if (!planData?.ok) {
@@ -120,7 +120,7 @@ const publishArgs = [
   ...optionalFlags(),
   ...(skipTests ? ['--skip-tests'] : []),
 ]
-const publishResult = await runPrismanage(publishArgs)
+const publishResult = await runSenescal(publishArgs)
 const publishData = firstResult(publishResult)
 
 if (!publishData?.ok) {

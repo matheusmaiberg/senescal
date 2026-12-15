@@ -24,16 +24,16 @@ const REPO = '{{REPO}}'
 const MAX_FIX_CYCLES = 2
 
 // WORKDIR: raiz do worktree PRINCIPAL do repo, resolvida em RUNTIME — usada só
-// pela fase Discover (read-only: gh/prismanage check, nenhuma escrita). A
+// pela fase Discover (read-only: gh/senescal check, nenhuma escrita). A
 // fase Isolate troca WORKDIR para a worktree dedicada do milestone antes de
 // qualquer implementação/commit (ver Phase 1.5 abaixo). `let` porque é
 // reatribuída ali.
 const worktreePorcelain = String(await sh('git', ['worktree', 'list', '--porcelain'])).trim()
 let WORKDIR = (worktreePorcelain.split('\n').find(line => line.startsWith('worktree ')) ?? '').replace(/^worktree\s+/, '')
 
-// ── prismanage helper (mesmo padrão de prismanage-task.mjs) ─────────────────────
+// ── senescal helper (mesmo padrão de senescal-task.mjs) ─────────────────────
 
-let PRISMANAGE_ENTRY = null // resolvido lazy, uma vez
+let SENESCAL_ENTRY = null // resolvido lazy, uma vez
 
 function safeJsonParse(raw) {
   if (!raw) return null
@@ -44,14 +44,14 @@ function firstResult(payload) {
   return payload?.results?.[0] || payload
 }
 
-async function runPrismanage(args) {
-  if (!PRISMANAGE_ENTRY) {
+async function runSenescal(args) {
+  if (!SENESCAL_ENTRY) {
     const globalRoot = String(await sh('npm', ['root', '-g'])).trim()
-    PRISMANAGE_ENTRY = `${globalRoot}/@prismanage/cli/bin/prismanage.mjs`
+    SENESCAL_ENTRY = `${globalRoot}/@senescal/cli/bin/senescal.mjs`
   }
-  const out = await sh('node', [PRISMANAGE_ENTRY, ...args, '--json'])
+  const out = await sh('node', [SENESCAL_ENTRY, ...args, '--json'])
   const parsed = safeJsonParse(out)
-  if (!parsed) throw new Error(`prismanage retornou output não-JSON: ${String(out).slice(0, 200)}`)
+  if (!parsed) throw new Error(`senescal retornou output não-JSON: ${String(out).slice(0, 200)}`)
   return parsed
 }
 
@@ -129,7 +129,7 @@ const discovery = await agent(
 
 1. Fila determinística (a ordem já vem resolvida pelo CLI — topological sort por dependências):
    \`\`\`
-   prismanage github check queue ${args?.milestone_number ? `--milestone ${args.milestone_number} ` : ''}--json
+   senescal github check queue ${args?.milestone_number ? `--milestone ${args.milestone_number} ` : ''}--json
    \`\`\`
    De \`results[0]\`: extraia \`milestone_number\`, \`milestone_title\` e \`queue\` (array já ordenado; ignore issues com \`playbook_ok: false\` — reporte-as em vez de implementá-las).
 
@@ -171,7 +171,7 @@ phase('Isolate')
 const agentName = `milestone-${discovery.milestone_number}`
 log(`Isolando o pipeline em worktree dedicada (${agentName})…`)
 
-const isolateResult = await runPrismanage([
+const isolateResult = await runSenescal([
   'agent', 'sync', 'start', agentName,
   '--task', `implementar milestone #${discovery.milestone_number} em série`,
 ])
@@ -183,7 +183,7 @@ if (!isolateData?.ok) {
     status: 'aborted',
     reason: 'milestone_already_running',
     details: isolateData?.message ?? isolateResult,
-    hint: `prismanage agent check status ${agentName}`,
+    hint: `senescal agent check status ${agentName}`,
   }
 }
 
@@ -199,7 +199,7 @@ phase('Classify')
 // Sem agents.personas configurado (ou com só 1 papel), roster retorna 0/1 item:
 // cada issue cai no papel legado único, ZERO chamada extra de classificação por
 // issue — comportamento idêntico ao anterior a esta fase existir.
-const rosterResult = await runPrismanage(['agent', 'check', 'roster', '--role-group', 'implementor'])
+const rosterResult = await runSenescal(['agent', 'check', 'roster', '--role-group', 'implementor'])
 const implementorRoles = firstResult(rosterResult)?.roster ?? []
 
 phase('Implement')
@@ -249,7 +249,7 @@ Responda só com o "role" mais adequado ao TIPO de trabalho que a issue pede.`,
   // específica quando há mais de um — por isso o role é sempre dito aqui.
   let personaData = personaCache.get(implementorRole)
   if (personaData === undefined) {
-    const personaResult = await runPrismanage(['agent', 'check', 'persona', implementorRole])
+    const personaResult = await runSenescal(['agent', 'check', 'persona', implementorRole])
     personaData = firstResult(personaResult)
     personaCache.set(implementorRole, personaData)
   }
@@ -261,7 +261,7 @@ Responda só com o "role" mais adequado ao TIPO de trabalho que a issue pede.`,
       : `git -c user.name="${personaData.persona.name}"`)
     : null
   const personaNote = personaData?.has_persona
-    ? `Identidade desta invocação: você é ${personaData.persona.name}${personaData.persona.title ? `, ${personaData.persona.title}` : ''}.${personaData.persona.voice ? ` Voz: ${personaData.persona.voice}.` : ''} Para o Passo 0 (identidade), use o papel "${implementorRole}" (não o literal do seu arquivo de definição): \`prismanage agent check persona ${implementorRole} --json\`. Commite com \`${personaIdentity}\`.`
+    ? `Identidade desta invocação: você é ${personaData.persona.name}${personaData.persona.title ? `, ${personaData.persona.title}` : ''}.${personaData.persona.voice ? ` Voz: ${personaData.persona.voice}.` : ''} Para o Passo 0 (identidade), use o papel "${implementorRole}" (não o literal do seu arquivo de definição): \`senescal agent check persona ${implementorRole} --json\`. Commite com \`${personaIdentity}\`.`
     : `Papel desta invocação: "${implementorRole}" (sem persona configurada — identidade padrão).`
 
   let impl = await agent(
@@ -272,14 +272,14 @@ papel (check packet, abaixo) — é o contrato; siga a especificação à risca;
 ambígua, retorne ok:false com a dúvida exata (NÃO improvise).
 
 CONTEXTO (carregue PRIMEIRO — montado FORA da janela do orquestrador):
-  prismanage github check packet ${issue.number} --role implementor
+  senescal github check packet ${issue.number} --role implementor
 Esse recorte por papel = body-playbook + spec + reviews + journal.
 Fallback se o comando degradar (sem auth/rede, seções marcadas [missing]):
   gh issue view ${issue.number} --repo ${REPO} --json state,body
 
 VERIFICAÇÃO OBRIGATÓRIA (você não escolhe os comandos — eles estão declarados na issue):
 após implementar e ANTES de commitar, rode:
-  prismanage github check gates ${issue.number}
+  senescal github check gates ${issue.number}
 Só finalize com ok:true se TODOS os gates passarem; se falhar, corrija e rode de novo.
 
 WORKTREE ISOLADA (leia antes do seu Passo 1 — o orquestrador JÁ isolou o
@@ -316,7 +316,7 @@ workdir: ${WORKDIR}`,
 
   // Estado do pipeline anda junto com o trabalho (CLAUDE.md: "ao terminar:
   // sync state N review --actor implementor"). Best-effort — não derruba a série.
-  const stateResult = await runPrismanage([
+  const stateResult = await runSenescal([
     'github', 'sync', 'state', String(issue.number), 'review',
     '--note', `implementação concluída — ${(impl.commits ?? []).length} commit(s)`,
     '--actor', 'implementor',
@@ -338,7 +338,7 @@ issue_number: ${issue.number}
 workdir: ${WORKDIR}
 
 O contrato (carregue PRIMEIRO — recorte por papel, FORA da janela do orquestrador):
-  prismanage github check packet ${issue.number} --role pr-reviewer
+  senescal github check packet ${issue.number} --role pr-reviewer
 Fallback se degradar (sem auth/rede): gh issue view ${issue.number} --repo ${REPO} --json state,body`,
       { agentType: 'pr-reviewer', schema: REVIEW_SCHEMA, label: `review-${issue.number}-c${cycle}`, phase: 'Review' },
     )
@@ -374,7 +374,7 @@ Bugs a corrigir (todos severity=error):
 ${JSON.stringify(errorsForPrompt, null, 2)}
 
 Contrato (carregue PRIMEIRO — recorte por papel, FORA da janela do orquestrador):
-  prismanage github check packet ${issue.number} --role implementor
+  senescal github check packet ${issue.number} --role implementor
 Fallback se degradar (sem auth/rede): gh issue view ${issue.number} --repo ${REPO} --json state,body`,
       { agentType: claudeAgentType, schema: IMPL_SCHEMA, label: `fix-${implementorRole}-${issue.number}-c${cycle}`, phase: 'Implement' },
     )
@@ -384,7 +384,7 @@ Fallback se degradar (sem auth/rede): gh issue view ${issue.number} --repo ${REP
   // IMPL_SCHEMA exige files_changed/summary/commits do implementor mas, até
   // aqui, nada no script os lia depois de pedidos (achado da mesma varredura
   // de Fix 13/14) — o implementor gastava tokens compilando essa info e ela
-  // era descartada. Diferente de prismanage-task.mjs (que tem um PR como
+  // era descartada. Diferente de senescal-task.mjs (que tem um PR como
   // "ponteiro" natural pro diff), este workflow NÃO abre PR por issue — não
   // há outro lugar pra essa info aparecer. Em vez de parar de pedir, surfaça
   // no resultado (custo zero: já foi gerado, só não estava sendo lido).
@@ -425,5 +425,5 @@ return {
   results,
   next_steps: failed > 0
     ? 'Issue reprovada volta ao spec-planner para re-especificação'
-    : `Push/PR por issue (cwd = ${WORKDIR} — a detecção de branch é pelo cwd): prismanage github sync push && prismanage github sync pr. Ao concluir a série: prismanage agent sync finish ${agentName}`,
+    : `Push/PR por issue (cwd = ${WORKDIR} — a detecção de branch é pelo cwd): senescal github sync push && senescal github sync pr. Ao concluir a série: senescal agent sync finish ${agentName}`,
 }

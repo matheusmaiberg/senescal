@@ -2,17 +2,17 @@
  * lib/agents-registry.mjs — Registro versionado de personas (TG-02, issue #173).
  *
  * Migra a FONTE PRIMÁRIA de `agents.personas` de dentro do bloco genérico
- * `.prismanage/config.json` para um arquivo dedicado e VERSIONADO —
- * `.prismanage/agents.json` — que fica sob controle do domínio `agent`, não
+ * `.senescal/config.json` para um arquivo dedicado e VERSIONADO —
+ * `.senescal/agents.json` — que fica sob controle do domínio `agent`, não
  * misturado ao config geral do projeto. `agents.personas` do config.json
  * continua funcionando como FALLBACK (emite 1 warning de depreciação por
  * processo), preservando 100% de backward-compat com projetos que ainda não
  * migraram — mesmo padrão de fallback+warning já usado por
- * lib/manage-config.mjs (manage.config.json legado → .prismanage/config.json).
+ * lib/manage-config.mjs (manage.config.json legado → .senescal/config.json).
  *
  * ── DESVIO DO SHAPE DESCRITO NA ISSUE (documentado, ver relatório do
  * implementador na issue #173) ──────────────────────────────────────────────
- * A issue #173 descreve o shape de `.prismanage/agents.json` como
+ * A issue #173 descreve o shape de `.senescal/agents.json` como
  * `{ nome, papel, modelo, voice }`. O shape REAL já em uso neste repositório
  * (lib/personas.mjs, github/lib/github.mjs, agent/check/persona.mjs,
  * agent/check/roster.mjs, lib/models.mjs, test/personas.test.mjs) é
@@ -41,7 +41,7 @@ import nodePath from 'node:path';
 import fsSync from 'node:fs';
 import { resolveProjectRoot } from '../_engine/root.mjs';
 
-const AGENTS_JSON_RELPATH = nodePath.join('.prismanage', 'agents.json');
+const AGENTS_JSON_RELPATH = nodePath.join('.senescal', 'agents.json');
 
 // Warn de depreciação emitido no MÁXIMO 1x por processo (mesmo padrão de
 // manage-config.mjs: _legacyWarnEmitted).
@@ -52,7 +52,7 @@ function agentsJsonPath() {
 }
 
 /**
- * Lê `.prismanage/agents.json` cru. `null` se o arquivo não existir
+ * Lê `.senescal/agents.json` cru. `null` se o arquivo não existir
  * (fail-soft, mesmo comportamento de loadManageConfig para o config ausente).
  * Fail-loud (lança) se o arquivo existir mas for JSON inválido — evita
  * mascarar um arquivo versionado corrompido como "simplesmente ausente".
@@ -80,9 +80,9 @@ export function readAgentsJson() {
 /**
  * Resolve o mapa de personas efetivo com a precedência:
  *
- *   1. `.prismanage/agents.json` (campo `personas`) — fonte primária,
+ *   1. `.senescal/agents.json` (campo `personas`) — fonte primária,
  *      versionada, se o arquivo existir.
- *   2. `agents.personas` de `.prismanage/config.json` — fallback legado,
+ *   2. `agents.personas` de `.senescal/config.json` — fallback legado,
  *      emite warning de depreciação (1x/processo).
  *   3. `{}` — nenhuma das duas fontes configurada (comportamento atual
  *      preservado: single-identity).
@@ -103,8 +103,8 @@ export function resolvePersonasSource(cfg = {}) {
     if (!_deprecationWarnEmitted) {
       _deprecationWarnEmitted = true;
       console.warn(
-        '\x1b[33m[prismanage] agents.personas em .prismanage/config.json esta DEPRECIADO — ' +
-        'migre para .prismanage/agents.json (arquivo versionado dedicado, campo "personas")\x1b[0m',
+        '\x1b[33m[senescal] agents.personas em .senescal/config.json esta DEPRECIADO — ' +
+        'migre para .senescal/agents.json (arquivo versionado dedicado, campo "personas")\x1b[0m',
       );
     }
     return { personas: fromConfig, source: 'config.json' };

@@ -41,7 +41,7 @@ export function requireAuth() {
  *
  * @returns {{ number?: number, title?: string|null, fail?: object }}
  */
-export function resolveMilestoneArg(args, { flagName = 'milestone', usageHint = 'prismanage github <cmd> --milestone <n>' } = {}) {
+export function resolveMilestoneArg(args, { flagName = 'milestone', usageHint = 'senescal github <cmd> --milestone <n>' } = {}) {
   const flag = args.flags?.[flagName];
   if (flag != null && flag !== true) return { number: Number(flag), title: null };
 
@@ -50,7 +50,7 @@ export function resolveMilestoneArg(args, { flagName = 'milestone', usageHint = 
     return {
       fail: fail(
         `Nenhum milestone ativo e --${flagName} não informado`,
-        `${usageHint} (ou ative um: prismanage github sync milestone-activate)`,
+        `${usageHint} (ou ative um: senescal github sync milestone-activate)`,
       ),
     };
   }
@@ -72,7 +72,7 @@ export function requireIssueArg(args, commandLabel, { withBody = false } = {}) {
     return {
       fail: fail(
         'Argumento obrigatório: número (#N), substring do título ou --issue <n>',
-        `Uso: prismanage github ${commandLabel} <#issue>`,
+        `Uso: senescal github ${commandLabel} <#issue>`,
       ),
     };
   }
@@ -104,7 +104,7 @@ export function requireOpenIssue(meta, commandLabel) {
   return {
     fail: fail(
       `Issue #${meta.number} está CLOSED — ${commandLabel} não se aplica a issue fechada`,
-      'Escolha a próxima da fila: prismanage github check queue',
+      'Escolha a próxima da fila: senescal github check queue',
       { issue_state: 'closed' },
     ),
   };

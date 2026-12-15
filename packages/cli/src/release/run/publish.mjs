@@ -5,11 +5,11 @@
  * Em modo dry-run retorna o plano sem executar efeitos.
  *
  * Uso:
- *   prismanage release run publish
- *   prismanage release run publish --path packages/cli
- *   prismanage release run publish --skip-tests
- *   prismanage release run publish --dry-run
- *   prismanage release run publish --version 1.2.0
+ *   senescal release run publish
+ *   senescal release run publish --path packages/cli
+ *   senescal release run publish --skip-tests
+ *   senescal release run publish --dry-run
+ *   senescal release run publish --version 1.2.0
  */
 
 import path from 'node:path';
@@ -21,12 +21,12 @@ export default {
   when: ['manual'],
   supports_dry_run: true,
   usage: [
-    'prismanage release run publish                            # detecta target, raiz do repo',
-    'prismanage release run publish --path packages/cli       # subpacote específico',
-    'prismanage release run publish --target npm              # target explícito',
-    'prismanage release run publish --version 1.2.0          # versão sobrescrita',
-    'prismanage release run publish --skip-tests             # pula testes (não recomendado)',
-    'prismanage release run publish --dry-run                # plano sem executar',
+    'senescal release run publish                            # detecta target, raiz do repo',
+    'senescal release run publish --path packages/cli       # subpacote específico',
+    'senescal release run publish --target npm              # target explícito',
+    'senescal release run publish --version 1.2.0          # versão sobrescrita',
+    'senescal release run publish --skip-tests             # pula testes (não recomendado)',
+    'senescal release run publish --dry-run                # plano sem executar',
   ],
 
   async run(ctx) {

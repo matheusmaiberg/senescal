@@ -5,7 +5,7 @@
  * execRESTAsync: testa caminhos de erro HTTP e fallback de rede via mock de fetch.
  */
 
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { parseLinkNext } from '../src/github/lib/transport/graphql.mjs';
@@ -188,5 +188,12 @@ test('execRESTAsync: falha de rede (ECONNREFUSED) aciona fallback gh', async () 
 // (node:test não tem afterAll — restauramos inline no finally de cada teste;
 //  env é restaurado ao fim do processo normalmente, mas limpamos para higiene)
 if (!_originalToken) {
-  delete process.env.GITHUB_TOKEN;
+  // Restaura o env APÓS os testes, não no carregamento do módulo: se rodar no
+  // load, o token placeholder some antes de requireToken() e o teste passa a
+  // depender do `gh auth token` do ambiente (verde só onde o gh está autenticado,
+  // vermelho no CI). Envolver num `after` mantém o token durante os testes e
+  // limpa depois.
+  after(() => {
+    delete process.env.GITHUB_TOKEN;
+  });
 }

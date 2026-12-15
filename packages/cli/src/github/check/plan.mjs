@@ -1,7 +1,7 @@
 /**
  * github/check/plan.mjs — Dashboard de plano do milestone ativo
  *
- * Comando: prismanage github check plan
+ * Comando: senescal github check plan
  *
  * Mostra em uma tela:
  *   - milestone ativo e progresso
@@ -93,7 +93,7 @@ export default {
       return {
         ok: false,
         message: 'Nenhum milestone ativo',
-        fix_hint: 'Ative um milestone: prismanage github sync milestone-activate [query]',
+        fix_hint: 'Ative um milestone: senescal github sync milestone-activate [query]',
       };
     }
 

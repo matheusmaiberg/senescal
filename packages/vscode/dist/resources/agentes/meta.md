@@ -13,7 +13,7 @@ color: '#34495E'
 
 - **Trigger 1**: Padrão problemático detectado 2+ vezes
   - Exemplo: Grep encontra "TODO" em 3+ especificações diferentes (padrão recorrente)
-  - Detecção: Scan `.prismanage/projeto/especificacoes/` identifica issues recorrentes
+  - Detecção: Scan `.senescal/projeto/especificacoes/` identifica issues recorrentes
 - **Trigger 2**: Especificações complexas (> 200 linhas)
   - Exemplo: requirements.md tem 350 linhas com múltiplas duplicações
   - Detecção: Line count + complexity analysis score ≥ threshold
@@ -90,7 +90,7 @@ Detecta padrões problemáticos em especificações e relatórios, criando solu�
 
 ### `/meta analyze`
 
-- Lê todos relatórios audit em `.prismanage/projeto/especificacoes/*/reports/` (glob pattern para todas features)
+- Lê todos relatórios audit em `.senescal/projeto/especificacoes/*/reports/` (glob pattern para todas features)
 - Escaneia subfolders: `reports/`, `decisions/`, `artifacts/` de cada especificação
 - Detecta problemas recorrentes (2+ ocorrências)
 - Gera lista priorizada de melhorias
@@ -99,10 +99,10 @@ Detecta padrões problemáticos em especificações e relatórios, criando solu�
 
 ```bash
 # Scan all feature reports
-find .prismanage/projeto/especificacoes/*/reports/ -name "*audit*" -o -name "*report*"
+find .senescal/projeto/especificacoes/*/reports/ -name "*audit*" -o -name "*report*"
 
 # Aggregate findings
-for report in $(find .prismanage/projeto/especificacoes/*/reports/ -name "*.md"); do
+for report in $(find .senescal/projeto/especificacoes/*/reports/ -name "*.md"); do
   analyze_report "$report"
 done
 ```
@@ -150,7 +150,7 @@ done
 
 ## FLUXO DE TRABALHO
 
-1. **Scan**: Varre `.prismanage/` por problemas
+1. **Scan**: Varre `.senescal/` por problemas
 2. **Pattern**: Identifica recorrências
 3. **Action**: Cria/modifica/simplifica
 4. **Validate**: Testa mudanças

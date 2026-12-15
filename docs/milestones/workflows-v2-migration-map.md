@@ -1,7 +1,7 @@
 # F0 — Mapeamento de migração: workflows → instructions/personas/schemas
 
 > Documento de inventário e plano de migração da arquitetura de automação do
-> prismanage. Entrada da F1 (migração efetiva). Sem ele, a F1 trabalha no escuro.
+> senescal. Entrada da F1 (migração efetiva). Sem ele, a F1 trabalha no escuro.
 >
 > **Milestone:** #29 — workflows-deterministicos-v2
 > **Issue:** #349
@@ -32,18 +32,18 @@ por `loadInstruction('<nome>', vars)`.
 | Instruction | Frontmatter chave | Espelha prompt hardcoded de | Ação |
 |---|---|---|---|
 | branch-reviewer.md | vars.required: branch, issueNumber | órfão | manter |
-| classifier.md | vars.required: rolesList, issueTitle | prismanage-task.mjs L210-214 | migrar |
+| classifier.md | vars.required: rolesList, issueTitle | senescal-task.mjs L210-214 | migrar |
 | code-reviewer-task.md | vars.required: task, summary, branch | agent-task.mjs L142-177 | migrar |
 | discover-milestone.md | vars.required: repo | implement-milestone-issues.mjs ~L140-170 | migrar |
 | executor.md | vars.required: task; isolation: worktree | agent-task.mjs L84-112 | migrar (prioridade alta) |
 | generate-milestone.md | vars.required: feature, fase | plan-milestone.mjs L74-79 | migrar |
 | issue-fixer.md | vars.required: issueNumber, branch, bugsJson | implement-milestone-issues.mjs (fix cycle) | migrar |
-| issue-implementor.md | vars.required: task, issueNumber, branch | prismanage-task.mjs L247-278 | migrar (prioridade alta) |
+| issue-implementor.md | vars.required: task, issueNumber, branch | senescal-task.mjs L247-278 | migrar (prioridade alta) |
 | issue-replanner.md | vars.required: feature, fase, problems | plan-milestone.mjs L166-182 | migrar |
 | pipeline-implementor.md | vars.required: issueNumber, issueTitle | implement-milestone-issues.mjs (Phase 4) | migrar |
 | planner.md | vars.required: feature, fase, milestoneNumber | plan-milestone.mjs L92-146 | migrar |
 | pr-reviewer.md | vars.required: prNumber, diffCmd | review-open-prs.mjs L80-104 | migrar |
-| pr-reviewer-publish.md | vars.required: prNumber, branch | prismanage-task.mjs L339-355 | migrar (prioridade alta) |
+| pr-reviewer-publish.md | vars.required: prNumber, branch | senescal-task.mjs L339-355 | migrar (prioridade alta) |
 | verify-plan.md | vars.required: milestoneNumber, issuesList | plan-milestone.mjs L147-165 | migrar |
 
 ### branch-reviewer.md
@@ -74,7 +74,7 @@ por `loadInstruction('<nome>', vars)`.
   - `version: 2`
   - `vars.required: rolesList, issueTitle`
   - `vars.optional: context, issueNumber, repo`
-- **Consumido por:** órfão. Conteúdo replicado em `prismanage-task.mjs` linhas
+- **Consumido por:** órfão. Conteúdo replicado em `senescal-task.mjs` linhas
   211-214 (classificação multi-papel inline).
 - **Ação:** **migrar** — substituir a string inline no workflow por
   `loadInstruction('classifier', { rolesList, issueTitle, context, ... })`.
@@ -186,7 +186,7 @@ por `loadInstruction('<nome>', vars)`.
   - `vars.optional: context, personaPreamble`
   - `agents: github-implementor`
 - **Consumido por:** órfão. Prompt replicado **literalmente** em
-  `prismanage-task.mjs` linhas 247-278 (Phase 2: Implement).
+  `senescal-task.mjs` linhas 247-278 (Phase 2: Implement).
 - **Ação:** **migrar (prioridade alta)** — substituir a string de ~30 linhas
   por `loadInstruction('issue-implementor', { task, issueNumber, branch,
   context, personaPreamble })`.
@@ -229,7 +229,7 @@ por `loadInstruction('<nome>', vars)`.
   `loadInstruction('pipeline-implementor', { issueNumber, issueTitle, workdir,
   repo, personaNote, milestoneTitle })`.
 - **Justificativa:** o instruction já inclui `VERIFICAÇÃO OBRIGATÓRIA` com
-  `prismanage github check gates <N>` — gate que o inline atual não chama antes
+  `senescal github check gates <N>` — gate que o inline atual não chama antes
   de commitar. Migrar introduz o gate de forma consistente.
 
 ### planner.md
@@ -278,7 +278,7 @@ por `loadInstruction('<nome>', vars)`.
   - `vars.required: prNumber, branch, issueNumber`
   - `vars.optional: packetBlock`
   - `agents: pr-reviewer`
-- **Consumido por:** órfão. Prompt replicado em `prismanage-task.mjs` linhas
+- **Consumido por:** órfão. Prompt replicado em `senescal-task.mjs` linhas
   339-355 (Phase 5: Review).
 - **Ação:** **migrar (prioridade alta)** — substituir a string inline por
   `loadInstruction('pr-reviewer-publish', { prNumber, branch, issueNumber,
@@ -314,14 +314,14 @@ importa esses schemas** — cada um re-declara sua cópia inline.
 
 | Schema | Canônico | Cópias | Drift | Unificação |
 |---|---|---|---|---|
-| REVIEW_SCHEMA | lib/schemas.mjs L13-34 | 4x (agent-task, prismanage-task, review-open-prs, implement-milestone) | sem comentário | import canônico |
+| REVIEW_SCHEMA | lib/schemas.mjs L13-34 | 4x (agent-task, senescal-task, review-open-prs, implement-milestone) | sem comentário | import canônico |
 | EXECUTION_SCHEMA | lib/schemas.mjs L37-48 | 1x (agent-task) | risco de drift | import canônico |
-| IMPL_SCHEMA | lib/schemas.mjs L54-66 | 2x (prismanage-task, implement-milestone) | comentário canônico ausente nas cópias | import canônico |
+| IMPL_SCHEMA | lib/schemas.mjs L54-66 | 2x (senescal-task, implement-milestone) | comentário canônico ausente nas cópias | import canônico |
 | GEN_SCHEMA | lib/schemas.mjs L69-76 | 1x (plan-milestone) | 1:1 | import canônico |
 | PLAN_SCHEMA | lib/schemas.mjs L79-87 | 1x (plan-milestone) | 1:1 | import canônico |
 | VERIFY_SCHEMA | lib/schemas.mjs L90-99 | 1x (plan-milestone) | 1:1 | import canônico |
 | DISCOVERY_SCHEMA | lib/schemas.mjs L102-120 | 1x (implement-milestone) | comentário `body` só na cópia | import + mover comentário |
-| CLASSIFY_SCHEMA | — (dinâmico) | 2x (prismanage-task L205-209, implement-milestone L227-231) | enum do roster | documentar em schemas.mjs |
+| CLASSIFY_SCHEMA | — (dinâmico) | 2x (senescal-task L205-209, implement-milestone L227-231) | enum do roster | documentar em schemas.mjs |
 
 ### REVIEW_SCHEMA
 
@@ -330,7 +330,7 @@ importa esses schemas** — cada um re-declara sua cópia inline.
   (array de {file, line, description, severity, fix}), `summary`
 - **Usado por (inline, duplicado):**
   - `agent-task.mjs` linhas 31-52
-  - `prismanage-task.mjs` linhas 48-70
+  - `senescal-task.mjs` linhas 48-70
   - `review-open-prs.mjs` linhas 14-35
   - `implement-milestone-issues.mjs` linhas 98-118
 - **Ação:** **consolidar** — os 4 workflows devem importar
@@ -357,7 +357,7 @@ importa esses schemas** — cada um re-declara sua cópia inline.
   (`issue_number` é optional — usado pelo `implement-milestone-issues` para
   cross-talk check)
 - **Usado por (inline, duplicado):**
-  - `prismanage-task.mjs` linhas 30-46
+  - `senescal-task.mjs` linhas 30-46
   - `implement-milestone-issues.mjs` linhas 84-97
 - **Ação:** **consolidar** — ambos workflows devem importar
   `import { IMPL_SCHEMA } from './lib/schemas.mjs'`.
@@ -409,9 +409,9 @@ importa esses schemas** — cada um re-declara sua cópia inline.
 
 ### CLASSIFY_SCHEMA (só inline — não tem versão canônica)
 
-- **Linhas inline:** `prismanage-task.mjs` 205-209
+- **Linhas inline:** `senescal-task.mjs` 205-209
 - **Campos required:** `role` (enum: dinâmico, vem do roster)
-- **Usado por:** `prismanage-task.mjs` L205-209, `implement-milestone-issues.mjs` L227-231
+- **Usado por:** `senescal-task.mjs` L205-209, `implement-milestone-issues.mjs` L227-231
 - **Ação:** **avaliar** — schema dinâmico (enum construído em runtime a partir
   do roster). Não faz sentido centralizar em `schemas.mjs` porque o enum muda
   a cada chamada. **Manter inline** é aceitável; documentar em `schemas.mjs`
@@ -435,9 +435,9 @@ o inventário real revela a superfície completa de migração).
 | plan-milestone · Generate | L74-79 | generate-milestone.md | — | GEN_SCHEMA |
 | plan-milestone · Plan | L92-146 | planner.md | — | PLAN_SCHEMA |
 | plan-milestone · Verify | L147-165 | verify-plan.md | — | VERIFY_SCHEMA |
-| prismanage-task · Classify | L210-214 | classifier.md | — | CLASSIFY_SCHEMA |
-| prismanage-task · Implement | L247-278 | issue-implementor.md | personaPreamble | IMPL_SCHEMA |
-| prismanage-task · Review | L339-355 | pr-reviewer-publish.md | — | REVIEW_SCHEMA |
+| senescal-task · Classify | L210-214 | classifier.md | — | CLASSIFY_SCHEMA |
+| senescal-task · Implement | L247-278 | issue-implementor.md | personaPreamble | IMPL_SCHEMA |
+| senescal-task · Review | L339-355 | pr-reviewer-publish.md | — | REVIEW_SCHEMA |
 | review-open-prs · Review | L80-104 | pr-reviewer.md | — | REVIEW_SCHEMA |
 
 ### agent-task.mjs
@@ -469,9 +469,9 @@ o inventário real revela a superfície completa de migração).
   - Phase 5 (Review + fix cycle): prompt do issue-fixer (até 2 ciclos)
 - **Schemas duplicados:** `DISCOVERY_SCHEMA` (58-82), `IMPL_SCHEMA` (84-97),
   `REVIEW_SCHEMA` (98-118)
-- **Helpers duplicados:** `safeJsonParse`, `firstResult`, `runPrismanage` —
+- **Helpers duplicados:** `safeJsonParse`, `firstResult`, `runSenescal` —
   cópias locais de funções que estão em `lib/parsers.mjs` (safeJsonParse,
-  firstResult) e que o `prismanage-task.mjs` também re-declara.
+  firstResult) e que o `senescal-task.mjs` também re-declara.
 - **Instructions que poderia usar:** `discover-milestone`, `pipeline-implementor`,
   `issue-fixer`, `classifier`
 - **Ação:** **refatorar** — importar parsers de `lib/parsers.mjs`, schemas de
@@ -502,9 +502,9 @@ o inventário real revela a superfície completa de migração).
   migração. Além disso, o `issue-replanner.md` tem instruções de `sync update-desc`
   que o inline atual não usa — migrar corrige uma lacuna funcional.
 
-### prismanage-task.mjs
+### senescal-task.mjs
 
-- **Path:** `.claude/workflows/prismanage-task.mjs`
+- **Path:** `.claude/workflows/senescal-task.mjs`
 - **Linhas:** 409
 - **Fases (meta.phases):** Classify → Implement → Push → PR → Review → Done
 - **Prompts hardcoded:**
@@ -553,14 +553,14 @@ workflows em runtime (os workflows usam `agentType` como string, e o Agent SDK
 resolve o `.md` correspondente).
 
 > Arquivo `.claude/agents.md` é AUTO-GENERATED (`<!-- AUTO-GENERATED by
-> prismanage setup run claude; DO NOT EDIT MANUALLY -->`) — não é inventariado
+> senescal setup run claude; DO NOT EDIT MANUALLY -->`) — não é inventariado
 > aqui porque é artefato de build, não fonte.
 
 | Agent | Papel | Persona | Ação |
 |---|---|---|---|
 | analista.md | meta-melhoria pós-merge | analista genérico | manter |
 | github-implementor.md | implementação de issue | Bruno Teixeira | manter |
-| prismanage-orchestrator.md | orquestração de ciclo | Otto Rios | manter |
+| senescal-orchestrator.md | orquestração de ciclo | Otto Rios | manter |
 | pr-reviewer.md | revisão de PR | Rita Salles | manter |
 | spec-planner.md | planejamento/arquitetura | Ada Prado | manter |
 | test-author.md | TDD (condicional) | test-author genérico | manter |
@@ -571,9 +571,9 @@ resolve o `.md` correspondente).
 - **Linhas:** 56
 - **Tools:** Read, Grep, Glob, Bash (read-only + execução de comandos)
 - **Descrição:** subagente de meta-melhoria pós-merge. Roda DEPOIS de
-  `prismanage github sync done` — nunca antes, nunca bloqueia. Analisa o ciclo
-  encerrado em busca de gaps no PRÓPRIO prismanage (CLI, hooks, docs), NUNCA
-  no código de produção do consumidor. Registra achados com `prismanage tools
+  `senescal github sync done` — nunca antes, nunca bloqueia. Analisa o ciclo
+  encerrado em busca de gaps no PRÓPRIO senescal (CLI, hooks, docs), NUNCA
+  no código de produção do consumidor. Registra achados com `senescal tools
   make flaw`.
 - **Persona correspondente:** nenhuma persona nomeada no roster atual (é o
   papel "analista" genérico, cor amarela).
@@ -602,16 +602,16 @@ resolve o `.md` correspondente).
   arquitetura e regras de isolamento — conhecimento permanente. As instructions
   têm o contexto da tarefa específica (issue, branch, vars). Camadas separadas.
 
-### prismanage-orchestrator.md
+### senescal-orchestrator.md
 
-- **Path:** `.claude/agents/prismanage-orchestrator.md`
+- **Path:** `.claude/agents/senescal-orchestrator.md`
 - **Linhas:** 214
 - **Tools:** Read, Write, Edit, Bash, Glob, Grep
-- **Descrição:** orquestrador enxuto do fluxo prismanage. Coordena o ciclo
-  issue → branch → implementação → PR → merge usando o CLI prismanage.
+- **Descrição:** orquestrador enxuto do fluxo senescal. Coordena o ciclo
+  issue → branch → implementação → PR → merge usando o CLI senescal.
   Funciona no Claude Code e serve de referência para o Kimi Code CLI.
 - **Persona correspondente:** **Otto Rios** (Orquestrador, group `orchestrator`,
-  claudeAgent `prismanage-orchestrator`).
+  claudeAgent `senescal-orchestrator`).
 - **Ação:** **manter** — agent template do orquestrador. Não há instruction
   correspondente (o orquestrador é o caller dos workflows, não um executante).
 - **Justificativa:** o system prompt do orquestrador tem a política de papéis,
@@ -625,7 +625,7 @@ resolve o `.md` correspondente).
 - **Tools:** Read, Grep, Glob, Edit, Write, Bash
 - **Descrição:** revisor de PR especialista. Faz diff, identifica bugs e
   retorna verdict (approve/needs_fixes/reject). NÃO mergeia — a mergeagem é
-  responsabilidade do orquestrador via `prismanage github sync done`.
+  responsabilidade do orquestrador via `senescal github sync done`.
 - **Persona correspondente:** **Rita Salles** (Revisora, group `reviewer`,
   claudeAgent `pr-reviewer`).
 - **Ação:** **manter** — agent template do revisor. As instructions
@@ -677,8 +677,8 @@ precedência técnica (o que precisa estar pronto antes).
 |------|-----------|---------------|------------|------------|
 | `REVIEW_SCHEMA` inline em `agent-task.mjs` (31-52) | duplicado | `import { REVIEW_SCHEMA } from './lib/schemas.mjs'` | — | F1 |
 | `EXECUTION_SCHEMA` inline em `agent-task.mjs` (18-29) | duplicado | `import { EXECUTION_SCHEMA } from './lib/schemas.mjs'` | — | F1 |
-| `IMPL_SCHEMA` inline em `prismanage-task.mjs` (30-46) | duplicado | `import { IMPL_SCHEMA } from './lib/schemas.mjs'` | — | F1 |
-| `REVIEW_SCHEMA` inline em `prismanage-task.mjs` (48-70) | duplicado | `import { REVIEW_SCHEMA } from './lib/schemas.mjs'` | — | F1 |
+| `IMPL_SCHEMA` inline em `senescal-task.mjs` (30-46) | duplicado | `import { IMPL_SCHEMA } from './lib/schemas.mjs'` | — | F1 |
+| `REVIEW_SCHEMA` inline em `senescal-task.mjs` (48-70) | duplicado | `import { REVIEW_SCHEMA } from './lib/schemas.mjs'` | — | F1 |
 | `REVIEW_SCHEMA` inline em `review-open-prs.mjs` (14-35) | duplicado | `import { REVIEW_SCHEMA } from './lib/schemas.mjs'` | — | F1 |
 | `DISCOVERY_SCHEMA` inline em `implement-milestone-issues.mjs` (58-82) | duplicado | `import { DISCOVERY_SCHEMA } from './lib/schemas.mjs'`; mover comentário `body` p/ canônico | — | F1 |
 | `IMPL_SCHEMA` inline em `implement-milestone-issues.mjs` (84-97) | duplicado | `import { IMPL_SCHEMA } from './lib/schemas.mjs'` | — | F1 |
@@ -688,9 +688,9 @@ precedência técnica (o que precisa estar pronto antes).
 | `VERIFY_SCHEMA` inline em `plan-milestone.mjs` (57-66) | duplicado | `import { VERIFY_SCHEMA } from './lib/schemas.mjs'` | — | F1 |
 | Prompt inline `agent-task.mjs` 84-112 (Execute phase) | hardcoded | `loadInstruction('executor', { task, context, issue, packetBlock })` | F1 (schemas importados) | F2 |
 | Prompt inline `agent-task.mjs` 142-177 (Review phase) | hardcoded | `loadInstruction('code-reviewer-task', { task, summary, branch, filesChanged, commits, warnings, packetBlock })` | F1 | F2 |
-| Prompt inline `prismanage-task.mjs` 247-278 (Implement phase) | hardcoded | `loadInstruction('issue-implementor', { task, issueNumber, branch, context, personaPreamble })` | F1 | F2 |
-| Prompt inline `prismanage-task.mjs` 339-355 (Review phase) | hardcoded | `loadInstruction('pr-reviewer-publish', { prNumber, branch, issueNumber, packetBlock })` | F1 | F2 |
-| Prompt inline `prismanage-task.mjs` 210-214 (Classify phase) | hardcoded | `loadInstruction('classifier', { rolesList, issueTitle, context, issueNumber, repo })` | F1 | F3 |
+| Prompt inline `senescal-task.mjs` 247-278 (Implement phase) | hardcoded | `loadInstruction('issue-implementor', { task, issueNumber, branch, context, personaPreamble })` | F1 | F2 |
+| Prompt inline `senescal-task.mjs` 339-355 (Review phase) | hardcoded | `loadInstruction('pr-reviewer-publish', { prNumber, branch, issueNumber, packetBlock })` | F1 | F2 |
+| Prompt inline `senescal-task.mjs` 210-214 (Classify phase) | hardcoded | `loadInstruction('classifier', { rolesList, issueTitle, context, issueNumber, repo })` | F1 | F3 |
 | Prompt inline `review-open-prs.mjs` 80-104 (Review phase) | hardcoded | `loadInstruction('pr-reviewer', { prNumber, prTitle, branch, repo, diffCmd, packetBlock, issueNumber })` | F1 | F3 |
 | Prompt inline `plan-milestone.mjs` 74-79 (Generate phase) | hardcoded | `loadInstruction('generate-milestone', { feature, fase })` | F1 | F3 |
 | Prompt inline `plan-milestone.mjs` 92-146 (Plan phase) | hardcoded | `loadInstruction('planner', { feature, fase, milestoneNumber, milestoneTitle })` | F1 | F3 |
@@ -701,12 +701,12 @@ precedência técnica (o que precisa estar pronto antes).
 | Prompt inline `implement-milestone-issues.mjs` (fix cycle) | hardcoded | `loadInstruction('issue-fixer', { issueNumber, branch, repo, bugsJson, personaNote, workdir })` | F1 | F4 |
 | Helpers `safeJsonParse`/`firstResult` em `implement-milestone-issues.mjs` | duplicado local | `import { safeJsonParse, firstResult } from './lib/parsers.mjs'` | — | F4 |
 | `packetBlock` ×2 (`agent-task.mjs` L65, `review-open-prs.mjs` L73) | inline | `lib/packet.mjs` (helper único: monta bloco de contexto por papel) | F1 | F2 |
-| `personaPreamble`/`personaNote` ×2 (`prismanage-task.mjs` L230-240, `implement-milestone-issues.mjs`) | inline | `lib/persona.mjs` (helper único: resolve persona do roster e formata preâmbulo) | F1 | F2 |
-| `CLASSIFY_SCHEMA` inline em `implement-milestone-issues.mjs` (227-231) | duplicado | alinhar com `prismanage-task.mjs` L205-209 (mesmo enum dinâmico do roster) | — | F4 |
+| `personaPreamble`/`personaNote` ×2 (`senescal-task.mjs` L230-240, `implement-milestone-issues.mjs`) | inline | `lib/persona.mjs` (helper único: resolve persona do roster e formata preâmbulo) | F1 | F2 |
+| `CLASSIFY_SCHEMA` inline em `implement-milestone-issues.mjs` (227-231) | duplicado | alinhar com `senescal-task.mjs` L205-209 (mesmo enum dinâmico do roster) | — | F4 |
 | Documentar `CLASSIFY_SCHEMA` em `lib/schemas.mjs` | inline (dinâmico) | comentário canônico: "enum dinâmico, não centralizar" | — | F5 |
 
 > **Legenda de prioridade:** F1 = schemas; F2 = workflows principais
-> (`agent-task`, `prismanage-task`); F3 = workflows secundários
+> (`agent-task`, `senescal-task`); F3 = workflows secundários
 > (`review-open-prs`, `plan-milestone`); F4 = workflow pipeline
 > (`implement-milestone-issues`); F5 = documentação residual.
 
@@ -740,7 +740,7 @@ exceção dinâmica).
 
 ### F2 — Migração de prompts nos workflows principais
 
-**Objetivo:** `agent-task.mjs` e `prismanage-task.mjs` usam `loadInstruction`
+**Objetivo:** `agent-task.mjs` e `senescal-task.mjs` usam `loadInstruction`
 em vez de strings inline.
 
 **Escopo:** 4 prompts a substituir (`executor`, `code-reviewer-task`,
@@ -752,7 +752,7 @@ mesmo arquivo).
 
 **Gates:** snapshot tests dos prompts renderizados (já existem em
 `.claude/workflows/__tests__/instructions.test.mjs`); teste manual do fluxo
-`agent-task` e `prismanage-task` (rodar o workflow numa issue real).
+`agent-task` e `senescal-task` (rodar o workflow numa issue real).
 
 **Critério de sucesso:** zero strings de prompt > 10 linhas em `.mjs`; todo
 prompt > 10 linhas vive em `.claude/instructions/*.md`.
@@ -823,18 +823,18 @@ visualizar o "de → para" de cada migração.
 | Instruction | Workflow atual (inline) | Fase no workflow |
 |-------------|------------------------|------------------|
 | `branch-reviewer.md` | (sem correspondente) | — |
-| `classifier.md` | `prismanage-task.mjs` 210-214 | Classify |
+| `classifier.md` | `senescal-task.mjs` 210-214 | Classify |
 | `code-reviewer-task.md` | `agent-task.mjs` 142-177 | Review |
 | `discover-milestone.md` | `implement-milestone-issues.mjs` ~140-170 | Discover |
 | `executor.md` | `agent-task.mjs` 84-112 | Execute |
 | `generate-milestone.md` | `plan-milestone.mjs` 74-79 | Generate |
 | `issue-fixer.md` | `implement-milestone-issues.mjs` (fix cycle) | Review (fix) |
-| `issue-implementor.md` | `prismanage-task.mjs` 247-278 | Implement |
+| `issue-implementor.md` | `senescal-task.mjs` 247-278 | Implement |
 | `issue-replanner.md` | `plan-milestone.mjs` 166-182 | Plan (escalated) |
 | `pipeline-implementor.md` | `implement-milestone-issues.mjs` (Phase 4) | Implement |
 | `planner.md` | `plan-milestone.mjs` 92-146 | Plan |
 | `pr-reviewer.md` | `review-open-prs.mjs` 80-104 | Review |
-| `pr-reviewer-publish.md` | `prismanage-task.mjs` 339-355 | Review |
+| `pr-reviewer-publish.md` | `senescal-task.mjs` 339-355 | Review |
 | `verify-plan.md` | `plan-milestone.mjs` 147-165 | Verify |
 
 > **Cobertura:** 13 de 14 instructions têm correspondente inline em algum

@@ -3,7 +3,7 @@
  *
  * Toda execução de processo externo passa por sh() de lib/sh.mjs (sem spawnSync direto).
  *
- * Comando: prismanage github make issue [flags]
+ * Comando: senescal github make issue [flags]
  *
  * Flags:
  *   --title <string>       Título da issue (obrigatório)
@@ -36,10 +36,10 @@ export default {
   when: ['manual'],
   supports_dry_run: true,
   usage: [
-    'prismanage github make issue --title "Bug: X" [--severity error|warn|info]',
-    'prismanage github make issue --title "..." --body-file ./playbook.md --milestone <n|titulo>',
-    'prismanage github make issue --title "..." --body-file ./pb.md --depends-on "#12,#13"',
-    'prismanage github make issue --title "..." --labels l1,l2 --assignee user --dry-run',
+    'senescal github make issue --title "Bug: X" [--severity error|warn|info]',
+    'senescal github make issue --title "..." --body-file ./playbook.md --milestone <n|titulo>',
+    'senescal github make issue --title "..." --body-file ./pb.md --depends-on "#12,#13"',
+    'senescal github make issue --title "..." --labels l1,l2 --assignee user --dry-run',
   ],
 
   async run(ctx) {
@@ -54,7 +54,7 @@ export default {
       return {
         ok: false,
         message: titleCheck.message,
-        fix_hint: 'Uso: prismanage github make issue --title "Título da issue"',
+        fix_hint: 'Uso: senescal github make issue --title "Título da issue"',
       };
     }
 
@@ -94,7 +94,7 @@ export default {
         return {
           ok: false,
           message: err.message,
-          fix_hint: 'Liste os milestones: prismanage github check milestones',
+          fix_hint: 'Liste os milestones: senescal github check milestones',
         };
       }
     }

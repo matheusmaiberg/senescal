@@ -48,7 +48,7 @@ export default {
     for (let i = 0; i < PLUGIN_STEPS.length; i++) {
       const [d, a, s] = PLUGIN_STEPS[i];
       if (dryRun) {
-        log.warn(`[dry-run] prismanage ${d} ${a} ${s}`);
+        log.warn(`[dry-run] senescal ${d} ${a} ${s}`);
         steps.push({ key: stepKey(d, a, s), status: 'skipped' });
       } else {
         log.info(`Passo ${2 + i}/${total}: ${d} ${a} ${s}`);

@@ -1,9 +1,9 @@
-# Prismanage
+# Senescal
 
-[![Visual Studio Marketplace](https://img.shields.io/vscode-marketplace/v/matheusmaiberg.prismanage.svg?style=flat-square)](https://marketplace.visualstudio.com/items?itemName=matheusmaiberg.prismanage)
-[![Downloads](https://img.shields.io/vscode-marketplace/d/matheusmaiberg.prismanage.svg?style=flat-square)](https://marketplace.visualstudio.com/items?itemName=matheusmaiberg.prismanage)
-[![GitHub stars](https://img.shields.io/github/stars/matheusmaiberg/prismanage.ai.svg?style=flat-square)](https://github.com/matheusmaiberg/prismanage.ai/stargazers)
-[![GitHub issues](https://img.shields.io/github/issues/matheusmaiberg/prismanage.ai.svg?style=flat-square)](https://github.com/matheusmaiberg/prismanage.ai/issues)
+[![Visual Studio Marketplace](https://img.shields.io/vscode-marketplace/v/matheusmaiberg.senescal.svg?style=flat-square)](https://marketplace.visualstudio.com/items?itemName=matheusmaiberg.senescal)
+[![Downloads](https://img.shields.io/vscode-marketplace/d/matheusmaiberg.senescal.svg?style=flat-square)](https://marketplace.visualstudio.com/items?itemName=matheusmaiberg.senescal)
+[![GitHub stars](https://img.shields.io/github/stars/matheusmaiberg/senescal.svg?style=flat-square)](https://github.com/matheusmaiberg/senescal/stargazers)
+[![GitHub issues](https://img.shields.io/github/issues/matheusmaiberg/senescal.svg?style=flat-square)](https://github.com/matheusmaiberg/senescal/issues)
 
 ## 📖 Traduções
 
@@ -14,7 +14,7 @@
 
 > [!IMPORTANT]
 > **🎉 Novo: Prisma CLI para Sincronização de Arquivos!**
-> Inclui uma poderosa ferramenta CLI para sincronizar arquivos de `.prismanage/` para o diretório `.claude/`, com rastreamento e recursos de limpeza.
+> Inclui uma poderosa ferramenta CLI para sincronizar arquivos de `.senescal/` para o diretório `.claude/`, com rastreamento e recursos de limpeza.
 
 Uma extensão VSCode que traz desenvolvimento orientado a especificações para o Claude Code com sincronização integrada de arquivos. Gerencie suas specs, documentos de steering e configurações do Prisma visualmente enquanto aproveita os poderosos recursos de IA do Claude Code.
 
@@ -22,7 +22,7 @@ Uma extensão VSCode que traz desenvolvimento orientado a especificações para 
 
 ### 🔄 Prisma CLI
 
-- **Comando Sync**: Copia todos os arquivos de `.prismanage/` para `.claude/` com rastreamento
+- **Comando Sync**: Copia todos os arquivos de `.senescal/` para `.claude/` com rastreamento
 - **Comando Cleanup**: Remove todos os arquivos sincronizados com confirmação
 - **Rastreamento de Arquivos**: Rastreamento baseado em JSON para operações reversíveis
 - **Exclusões Inteligentes**: Exclui automaticamente `.git`, `node_modules` e `.vscode`
@@ -92,38 +92,38 @@ prisma cleanup
 
 1. Abra o VSCode
 2. Vá para Extensões (Cmd+Shift+X)
-3. Procure por "Prismanage"
+3. Procure por "Senescal"
 4. Clique em Instalar
 
 Ou via linha de comando:
 
 ```bash
-code --install-extension matheusmaiberg.prismanage
+code --install-extension matheusmaiberg.senescal
 ```
 
 **Usuários do Cursor:**
 A extensão está disponível no OpenVSX Registry. No Cursor:
 
 1. Vá para Extensões
-2. Procure por "Prismanage"
+2. Procure por "Senescal"
 3. Clique em Instalar
 
 Ou via linha de comando:
 
 ```bash
-cursor --install-extension matheusmaiberg.prismanage
+cursor --install-extension matheusmaiberg.senescal
 ```
 
 ### Do arquivo VSIX
 
-Baixe o arquivo `.vsix` mais recente dos [GitHub Releases](https://github.com/matheusmaiberg/prismanage.ai/releases/latest), então:
+Baixe o arquivo `.vsix` mais recente dos [GitHub Releases](https://github.com/matheusmaiberg/senescal/releases/latest), então:
 
 ```bash
 # VSCode
-code --install-extension prismanage-{versao-mais-recente}.vsix
+code --install-extension senescal-{versao-mais-recente}.vsix
 
 # Cursor
-cursor --install-extension prismanage-{versao-mais-recente}.vsix
+cursor --install-extension senescal-{versao-mais-recente}.vsix
 ```
 
 Substitua `{versao-mais-recente}` pelo número real da versão.
@@ -146,7 +146,7 @@ prisma sync
 
 Isso irá:
 
-1. Copiar todos os arquivos de `.prismanage/` para `.claude/`
+1. Copiar todos os arquivos de `.senescal/` para `.claude/`
 2. Criar um arquivo de rastreamento em `.vscode/scripts/prisma-files.json`
 3. Mostrar progresso detalhado com contagens de arquivos e tamanhos
 
@@ -204,7 +204,7 @@ Crie orientação específica do projeto:
 
 ## Configuração
 
-As configurações são armazenadas em `.claude/settings/prismanage.settings.json`:
+As configurações são armazenadas em `.claude/settings/senescal.settings.json`:
 
 ```json
 {
@@ -245,7 +245,7 @@ A extensão cria a seguinte estrutura no seu workspace:
 │       ├── design.md        # Como construir
 │       └── tasks.md         # Passos de implementação
 ├── agents/                  # Agentes do Claude Code
-│   └── prismanage/          # Agentes integrados (auto-inicializados)
+│   └── senescal/          # Agentes integrados (auto-inicializados)
 │       ├── spec-requirements.md
 │       ├── spec-design.md
 │       ├── spec-tasks.md
@@ -258,9 +258,9 @@ A extensão cria a seguinte estrutura no seu workspace:
 │   ├── tech.md             # Padrões técnicos
 │   └── structure.md        # Organização de código
 └── settings/
-    └── prismanage.settings.json # Configurações da extensão
+    └── senescal.settings.json # Configurações da extensão
 
-.prismanage/                     # Seus arquivos fonte do Prisma (não modificados)
+.senescal/                     # Seus arquivos fonte do Prisma (não modificados)
 └── ...                      # Qualquer estrutura que você quiser
 
 .vscode/
@@ -304,7 +304,7 @@ Para mais detalhes da CLI, veja [src/cli/README.md](src/cli/README.md)
 
 ```bash
 # Clone o repositório
-git clone https://github.com/matheusmaiberg/prismanage.ai.git
+git clone https://github.com/matheusmaiberg/senescal.git
 cd prisma
 
 # Instale as dependências
@@ -332,7 +332,7 @@ npm link
 # Build do pacote VSIX
 npm run package
 
-# Saída: prismanage-{versao-mais-recente}.vsix
+# Saída: senescal-{versao-mais-recente}.vsix
 ```
 
 ### Gerenciamento de Changelog
@@ -390,4 +390,4 @@ Licença MIT - veja [LICENSE](./LICENSE) para detalhes
 
 ---
 
-**Prismanage** - Inspirado em [Kiro for Claude Code](https://github.com/notdp/kiro-for-cc)
+**Senescal** - Inspirado em [Kiro for Claude Code](https://github.com/notdp/kiro-for-cc)

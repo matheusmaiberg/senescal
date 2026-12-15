@@ -1,6 +1,6 @@
 # Git Hooks for Changelog Management
 
-This directory contains git hooks and scripts to automate changelog management for the Prismanage project.
+This directory contains git hooks and scripts to automate changelog management for the Senescal project.
 
 ## Features
 

@@ -2,7 +2,7 @@
  * lib/issues.mjs — Config + helpers para criação automática de issues GitHub.
  *
  * FONTE ÚNICA da convenção de issues = bloco `issues` em manage.config.json (lido via
- * ctx.config). Centralizar aqui deixa o comportamento do prismanage config-driven e
+ * ctx.config). Centralizar aqui deixa o comportamento do senescal config-driven e
  * independente por projeto (basta mudar o bloco `issues` noutro repo).
  *
  * Os check plugins retornam objetos `{ ok, message, severity, fix_hint, details,
@@ -48,7 +48,7 @@ export function issueBody(result, { plugin = null, repo = null } = {}) {
   lines.push('## Contexto');
   lines.push('');
 
-  const pluginPart = plugin ? `\`prismanage ${plugin}\`` : null;
+  const pluginPart = plugin ? `\`senescal ${plugin}\`` : null;
   const repoPart = repo ? `\`${repo.owner}/${repo.name}\`` : null;
 
   if (pluginPart && repoPart) {
@@ -58,7 +58,7 @@ export function issueBody(result, { plugin = null, repo = null } = {}) {
   } else if (repoPart) {
     lines.push(`Detectado em ${repoPart}.`);
   } else {
-    lines.push('Detectado pelo prismanage.');
+    lines.push('Detectado pelo senescal.');
   }
 
   lines.push('');

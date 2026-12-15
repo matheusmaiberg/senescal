@@ -1,7 +1,7 @@
 /**
  * setup/run/coolify — Valida o acesso e detecta/atualiza recursos no Coolify.
  *
- * Comando: prismanage setup run coolify [--dry-run]
+ * Comando: senescal setup run coolify [--dry-run]
  *
  * Valida o token, lista os recursos e detecta o do PocketBase (reservas).
  * Se o recurso EXISTE: dispara um redeploy (efeito real). --dry-run só reporta.
@@ -15,6 +15,7 @@
  */
 
 import { COOLIFY } from '../../config/index.mjs';
+import { ConfigError, requireEnv } from '#lib/errors';
 
 const PB_HINT = 'reservas';
 
@@ -47,14 +48,17 @@ export default {
     const { args } = ctx;
     const { dryRun } = args;
     const base = COOLIFY.baseUrl.replace(/\/$/, '');
-    const token = process.env.COOLIFY_API_TOKEN || '';
     const steps = [];
 
     if (!base) {
-      return { ok: false, message: 'COOLIFY_BASE_URL não configurado', fix_hint: 'defina COOLIFY_BASE_URL no .env ou infra.coolify.baseUrl no .prismanage/config.json', steps };
+      return { ok: false, message: 'COOLIFY_BASE_URL não configurado', fix_hint: 'defina COOLIFY_BASE_URL no .env ou infra.coolify.baseUrl no .senescal/config.json', steps };
     }
 
-    if (!token) {
+    let token = '';
+    try {
+      token = requireEnv('COOLIFY_API_TOKEN');
+    } catch (err) {
+      if (!(err instanceof ConfigError)) throw err;
       return { ok: false, message: 'COOLIFY_API_TOKEN ausente', fix_hint: 'defina COOLIFY_API_TOKEN no .env', steps };
     }
 

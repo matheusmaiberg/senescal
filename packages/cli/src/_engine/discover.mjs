@@ -1,7 +1,7 @@
 /**
  * _engine/discover.mjs — File-system routing
  *
- * Mapeia `prismanage <domain> <action> <subcommand>` para
+ * Mapeia `senescal <domain> <action> <subcommand>` para
  * `scripts/src/<domain>/<action>/<subcommand>.mjs`.
  *
  * Nenhum registro manual. O arquivo existir é o registro.

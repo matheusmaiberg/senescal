@@ -82,7 +82,7 @@ test('first-run: primeiro register cria o arquivo com a sessão', () => {
 
 test('sessions.json corrompido degrada para vazio (nunca lança)', () => {
   const root = tmpRoot();
-  fsSync.mkdirSync(nodePath.join(root, '.prismanage'), { recursive: true });
+  fsSync.mkdirSync(nodePath.join(root, '.senescal'), { recursive: true });
   fsSync.writeFileSync(sessionsFilePath(root), '{corrupt', 'utf-8');
   const reg = makeRegistry(root);
   assert.deepEqual(reg.list(), []);

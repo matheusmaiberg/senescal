@@ -11,7 +11,7 @@
  *      bloqueado no Windows e deixou resíduo).
  *   3. Worktrees git REAIS mas fora da convenção `agent/*`, criadas ad hoc em
  *      `.claude/worktrees/` por outros agentes (ex.:
- *      templates/claude/agents/pr-reviewer.md cria
+ *      templates/claude/personas/pr-reviewer.md cria
  *      `.claude/worktrees/review-pr-<n>` direto via `git worktree add`) — nunca
  *      entram no registry e não casam com o filtro de branch de
  *      `listAgents()`, então ficam invisíveis pra sempre.
@@ -243,7 +243,7 @@ export function reconcileWorktrees(input = {}) {
           root,
           // Wording honesto (#398, review c1 F3): detecção ≠ fato ontológico —
           // o detector casa o path contra o argv, não vê cwd (ver flaw
-          // `win32-detector-cwd-invisivel` em .prismanage/falhas.md).
+          // `win32-detector-cwd-invisivel` em .senescal/falhas.md).
           reason: `sessão SDK morta em "${wt.path}" (branch "${branch}" mergeada, nenhum processo Claude detectado com este path no argv) — encerre com: git worktree remove "${wt.path}"`,
         });
       } else {
@@ -280,7 +280,7 @@ export function reconcileWorktrees(input = {}) {
         branch,
         registered,
         root,
-        reason: `branch "${branch}" já mergeada em "${integrationBranch}" — pode encerrar: prismanage agent sync finish ${name} (ou remove)`,
+        reason: `branch "${branch}" já mergeada em "${integrationBranch}" — pode encerrar: senescal agent sync finish ${name} (ou remove)`,
       });
     } else if (isAgentBranch && registered) {
       items.push({
@@ -364,7 +364,7 @@ export function reconcileWorktrees(input = {}) {
     const existing = metaKey ? items.find((it) => it.name === name && K(it.path) === metaKey) : undefined;
     if (existing) {
       existing.registered = true;
-      existing.reason += ` — e o registro ainda referencia este caminho (entrada fantasma; rode "prismanage agent sync remove ${name}" ou limpe o registro manualmente)`;
+      existing.reason += ` — e o registro ainda referencia este caminho (entrada fantasma; rode "senescal agent sync remove ${name}" ou limpe o registro manualmente)`;
       continue;
     }
     items.push({

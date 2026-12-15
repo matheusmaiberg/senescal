@@ -47,7 +47,7 @@ User: Quero adicionar suporte para exportar workflows em formato Markdown
 Prisma: Entendi. Sugiro o nome: `workflow-markdown-export`
 
 Vou criar a estrutura:
-.prismanage/projeto/especificacoes/workflow-markdown-export/
+.senescal/projeto/especificacoes/workflow-markdown-export/
 ├── requirements.md (pendente)
 ├── design.md (pendente)
 ├── tasks.md (pendente)
@@ -72,7 +72,7 @@ Prisma: Perfeito! Invocando 3 analistas em paralelo...
 Você deve invocar o agente **prisma** usando o Task tool:
 
 - subagent_type: "prisma"
-- prompt: "O usuário solicitou criar uma nova especificação. Por favor, assuma o papel de orquestrador e inicie o workflow completo conforme definido em .prismanage/agentes/prisma.md"
+- prompt: "O usuário solicitou criar uma nova especificação. Por favor, assuma o papel de orquestrador e inicie o workflow completo conforme definido em .senescal/agentes/prisma.md"
 ```
 
 ## Why This Approach?
@@ -84,6 +84,6 @@ Você deve invocar o agente **prisma** usando o Task tool:
 
 ## Related Files
 
-- [Agente Prisma](.prismanage/agentes/prisma.md) - Especificação completa do orquestrador
-- [Comando /iniciar](.prismanage/comandos/iniciar.md) - Comando alternativo caso projeto não tenha .prismanage/projeto configurado
-- [Workflow Config](.prismanage/configuracoes/prisma.yaml) - Configurações do workflow para entender linguagem do usuário e outras configurações
+- [Agente Prisma](.senescal/agentes/prisma.md) - Especificação completa do orquestrador
+- [Comando /iniciar](.senescal/comandos/iniciar.md) - Comando alternativo caso projeto não tenha .senescal/projeto configurado
+- [Workflow Config](.senescal/configuracoes/prisma.yaml) - Configurações do workflow para entender linguagem do usuário e outras configurações

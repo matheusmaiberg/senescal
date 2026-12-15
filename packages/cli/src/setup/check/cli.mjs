@@ -1,11 +1,11 @@
 /**
- * setup/check/cli — Diagnostica se o comando `prismanage` resolve no PATH.
+ * setup/check/cli — Diagnostica se o comando `senescal` resolve no PATH.
  *
- * Comando: prismanage setup check cli
+ * Comando: senescal setup check cli
  *
  * Os hooks do Claude Code provisionados por `setup run claude`
  * (.claude/hooks/session-guard.mjs, session-rehydrate.mjs, pretool-guard.mjs,
- * pretool-prismanage-lock.mjs) invocam `prismanage` via PATH (spawnSync +
+ * pretool-senescal-lock.mjs) invocam `senescal` via PATH (spawnSync +
  * shell:true) — se o comando não resolver nesta máquina, os hooks carregam
  * normalmente e rodam mudos (fail-open por design), sem nenhum sinal visível
  * na sessão. Esse silêncio é fácil de confundir com "os hooks não existem".
@@ -19,8 +19,8 @@ import nodePath from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { PACKAGE_ROOT } from '../../_engine/root.mjs';
 
-function resolvePrismanage() {
-  const r = spawnSync('prismanage --version', { shell: true, encoding: 'utf8', timeout: 5000 });
+function resolveSenescal() {
+  const r = spawnSync('senescal --version', { shell: true, encoding: 'utf8', timeout: 5000 });
   const ok = !r.error && r.status === 0 && !!r.stdout;
   if (!ok) return { ok: false, version: null };
   const m = r.stdout.match(/(\d+\.\d+\.\d+)/);
@@ -29,7 +29,7 @@ function resolvePrismanage() {
 
 export default {
   name: 'setup-check-cli',
-  description: 'Diagnostica se o comando `prismanage` resolve no PATH (pré-requisito dos hooks do Claude Code)',
+  description: 'Diagnostica se o comando `senescal` resolve no PATH (pré-requisito dos hooks do Claude Code)',
   severity: 'warn',
   when: ['manual'],
 
@@ -40,29 +40,29 @@ export default {
     if (!hooksMarker || !existsSync(hooksMarker)) {
       return {
         ok: true,
-        message: '.claude/hooks/session-guard.mjs não encontrado — projeto não provisionou os hooks do prismanage (nada a checar)',
+        message: '.claude/hooks/session-guard.mjs não encontrado — projeto não provisionou os hooks do senescal (nada a checar)',
         fix_hint: null,
         details: [],
         open_questions: [],
       };
     }
 
-    const resolved = resolvePrismanage();
+    const resolved = resolveSenescal();
 
     if (!resolved.ok) {
       return {
         ok: false,
-        message: '`prismanage` não resolve no PATH desta máquina',
-        fix_hint: 'npm install -g prismanage  (ou, a partir do monorepo: cd packages/cli && npm link)',
+        message: '`senescal` não resolve no PATH desta máquina',
+        fix_hint: 'npm install -g senescal  (ou, a partir do monorepo: cd packages/cli && npm link)',
         details: [
-          '✗ .claude/hooks/session-guard.mjs, session-rehydrate.mjs, pretool-guard.mjs e pretool-prismanage-lock.mjs invocam `prismanage` via PATH',
+          '✗ .claude/hooks/session-guard.mjs, session-rehydrate.mjs, pretool-guard.mjs e pretool-senescal-lock.mjs invocam `senescal` via PATH',
           '✗ sem o comando resolvível, esses hooks carregam e rodam mudos (fail-open) — nenhum aviso aparece na sessão',
         ],
         open_questions: [],
       };
     }
 
-    const details = [`✓ prismanage resolve no PATH (versão ${resolved.version})`];
+    const details = [`✓ senescal resolve no PATH (versão ${resolved.version})`];
 
     let pkgVersion = null;
     try {
@@ -76,7 +76,7 @@ export default {
 
     return {
       ok: true,
-      message: `prismanage resolve no PATH (${resolved.version})`,
+      message: `senescal resolve no PATH (${resolved.version})`,
       fix_hint: null,
       details,
       open_questions: [],

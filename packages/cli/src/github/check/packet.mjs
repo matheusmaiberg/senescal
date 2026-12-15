@@ -1,7 +1,7 @@
 /**
  * github/check/packet.mjs — Recorte determinístico de contexto POR PAPEL.
  *
- * Comando: prismanage github check packet <ref> --role <role>
+ * Comando: senescal github check packet <ref> --role <role>
  *
  * Wire fino sobre a Context Layer (até aqui DORMENTE): resolve a issue
  * (`<ref>` posicional — número/substring — ou `--issue <n>`), monta o
@@ -60,8 +60,8 @@ export default {
   when: ['manual'],
   supports_dry_run: false, // read-only — dry-run não se aplica
   usage: [
-    'prismanage github check packet 196 --role implementor',
-    'prismanage github check packet "titulo da issue" --role pr-reviewer',
+    'senescal github check packet 196 --role implementor',
+    'senescal github check packet "titulo da issue" --role pr-reviewer',
   ],
 
   async run(ctx) {

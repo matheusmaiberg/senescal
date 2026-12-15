@@ -1,7 +1,7 @@
 /**
  * agent/phase/commit.mjs — Fase 8: commit das mudanças.
  *
- * Comando: prismanage agent phase commit
+ * Comando: senescal agent phase commit
  *
  * Faz `git add` dos arquivos especificados + `git commit` com mensagem convencional.
  * Avança a fase de gates → commit.
@@ -24,7 +24,7 @@ export default {
         ok: false,
         message: `Fase atual (${currentPhase}) não é gates nem commit`,
         details: [
-          'Use `prismanage agent phase current` para verificar',
+          'Use `senescal agent phase current` para verificar',
           'O commit só pode ser executado após gates passar',
         ],
         fix_hint: 'Complete a fase gates antes de commitar',

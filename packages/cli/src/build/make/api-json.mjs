@@ -4,7 +4,7 @@
  * (As APIs de categoria de turismo saíram — a pousada não tem catálogo de
  * praias/trilhas. O conteúdo é o blog.)
  *
- * Comando: prismanage build make api-json
+ * Comando: senescal build make api-json
  */
 
 import nodePath from 'node:path';

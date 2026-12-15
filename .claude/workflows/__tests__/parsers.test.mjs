@@ -1,4 +1,4 @@
-// Testes das pure functions de parsing. Baseline extraído de prismanage-task.mjs
+// Testes das pure functions de parsing. Baseline extraído de senescal-task.mjs
 // e implement-milestone-issues.mjs — zero regressão exige que os casos abaixo
 // cubram TODOS os caminhos que os workflows usam hoje (campos estruturados
 // + fallback regex). Se um workflow novo usar um caminho que não está aqui,

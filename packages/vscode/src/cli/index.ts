@@ -6,13 +6,13 @@ import { CleanupCommand } from './commands/cleanup';
 import { logger } from './utils/logger';
 
 const COMMANDS = {
-    init: 'Inicializar estrutura do Prismanage (.prismanage/)',
-    sync: 'Sincronizar arquivos do Prismanage (.prismanage/ → .claude/)',
+    init: 'Inicializar estrutura do Senescal (.senescal/)',
+    sync: 'Sincronizar arquivos do Senescal (.senescal/ → .claude/)',
     cleanup: 'Limpar arquivos sincronizados',
     help: 'Mostrar ajuda'
 };
 
-class PrismanageCLI {
+class SenescalCLI {
     async run(args: string[]): Promise<void> {
         const command = args[2];
 
@@ -74,10 +74,10 @@ class PrismanageCLI {
     private showHelp(): void {
         console.log(`
 ╔═══════════════════════════════════════════════╗
-║      Prismanage CLI - Claude Code Tools       ║
+║      Senescal CLI - Claude Code Tools       ║
 ╚═══════════════════════════════════════════════╝
 
-Uso: prismanage <comando>
+Uso: senescal <comando>
 
 Comandos disponíveis:
 `);
@@ -88,19 +88,19 @@ Comandos disponíveis:
 
         console.log(`
 Exemplos:
-  $ prismanage init        # Inicializar estrutura do Prismanage
-  $ prismanage sync        # Sincronizar arquivos
-  $ prismanage cleanup     # Limpar arquivos sincronizados
-  $ prismanage help        # Mostrar esta ajuda
+  $ senescal init        # Inicializar estrutura do Senescal
+  $ senescal sync        # Sincronizar arquivos
+  $ senescal cleanup     # Limpar arquivos sincronizados
+  $ senescal help        # Mostrar esta ajuda
 
 Mais informações:
-  https://github.com/matheusmaiberg/prismanage.ai
+  https://github.com/matheusmaiberg/senescal
 `);
     }
 }
 
 // Executar CLI
-const cli = new PrismanageCLI();
+const cli = new SenescalCLI();
 cli.run(process.argv).catch(error => {
     logger.error(`Erro fatal: ${error.message}`);
     process.exit(1);

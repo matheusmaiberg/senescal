@@ -1,7 +1,7 @@
 /**
  * setup/check/cloudflare — Diagnostica o setup do Cloudflare Pages.
  *
- * Comando: prismanage setup check cloudflare
+ * Comando: senescal setup check cloudflare
  *
  * Read-only (só I/O de diagnóstico). Compara o estado real (wrangler) com o
  * wrangler.jsonc/wrangler.toml (prioridade: raiz do projeto, depois app/).
@@ -77,7 +77,7 @@ export default {
         return cols[1] === expectedName;
       });
       if (hasProject) ok(`Pages project "${expectedName}" existe`);
-      else bad(`Pages project "${expectedName ?? '?'}" nao encontrado`, 'prismanage setup run cloudflare');
+      else bad(`Pages project "${expectedName ?? '?'}" nao encontrado`, 'senescal setup run cloudflare');
     } catch {
       skip('Pages project: nao foi possivel listar (permissao/API)');
     }

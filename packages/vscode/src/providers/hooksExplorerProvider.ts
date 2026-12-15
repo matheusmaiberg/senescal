@@ -133,7 +133,7 @@ export class HooksExplorerProvider implements vscode.TreeDataProvider<HookItem> 
                             'hook-command', // 使用特定的 contextValue
                             `${element.id}-command-${index}`,
                             {
-                                command: 'prismanage.hooks.copyCommand',
+                                command: 'senescal.hooks.copyCommand',
                                 title: getTranslations().titles.copyCommand,
                                 arguments: [hook.command]
                             },

@@ -302,10 +302,10 @@ test('createAgentStep: extraOpts como função recebe vars e meta', async () => 
 
 // ── createCliStep ────────────────────────────────────────────────────────────
 
-test('createCliStep: factory com ctx, run chama runPrismanage com args', async () => {
+test('createCliStep: factory com ctx, run chama runSenescal com args', async () => {
   const factory = createCliStep((vars) => ['docs', 'make', 'spec', vars.feature])
   const mockCtx = {
-    runPrismanage: async (args) => ({ results: [{ ok: true, path: `docs/${args[3]}` }] }),
+    runSenescal: async (args) => ({ results: [{ ok: true, path: `docs/${args[3]}` }] }),
     firstResult: (p) => p.results?.[0] ?? p,
   }
   const run = factory(mockCtx)
@@ -320,7 +320,7 @@ test('createCliStep: commandBuilder como objeto com args e parser', async () => 
     parser: (raw) => ({ status: raw.results[0].data }),
   }))
   const mockCtx = {
-    runPrismanage: async () => ({ results: [{ data: 'ok' }] }),
+    runSenescal: async () => ({ results: [{ data: 'ok' }] }),
     firstResult: (p) => p.results?.[0] ?? p,
   }
   const run = factory(mockCtx)

@@ -4,7 +4,7 @@
  * Substitui o "agente de discovery": a ordem de implementação é calculada por
  * código, não decidida por IA. Mesmo estado do GitHub → mesma fila.
  *
- * Comando: prismanage github check queue [--milestone <n>]
+ * Comando: senescal github check queue [--milestone <n>]
  *
  * Regras:
  *   - issues guarda-chuva (com sub-issues) são excluídas da fila
@@ -78,11 +78,11 @@ export function buildQueueNextCommand({ needsDepsSync, milestoneNumber, mileston
   const ms = milestoneTitle
     ? `milestone #${milestoneNumber} "${truncTitle(milestoneTitle)}"`
     : `milestone #${milestoneNumber}`;
-  if (needsDepsSync) return `prismanage github sync deps --milestone ${milestoneNumber}`;
+  if (needsDepsSync) return `senescal github sync deps --milestone ${milestoneNumber}`;
   if (firstBroken) {
     return `spec-planner completa a issue ${issueRef(firstBroken.number, firstBroken.title)}: falta ${firstBroken.playbook_missing.join('; ')} — ${ms}`;
   }
-  if (next) return `prismanage github check playbook ${next.number} — alvo: ${issueRef(next.number, next.title)} · ${ms}`;
+  if (next) return `senescal github check playbook ${next.number} — alvo: ${issueRef(next.number, next.title)} · ${ms}`;
   if (allInFlight) return `todas as issues prontas estão em andamento por outra sessão — ${ms}`;
   if (queue.length) {
     const blockers = queue[0].open_blockers.map((d) => issueRef(d, titleOf(d))).join(', ');
@@ -155,10 +155,10 @@ export default {
   when: ['manual'],
   supports_dry_run: false,
   usage: [
-    'prismanage github check queue                  # milestone ativo',
-    'prismanage github check queue --milestone 2    # milestone específico',
-    'prismanage github check queue --milestone 5 --why        # + bloco Porquê (próxima + 2 fechadas)',
-    'prismanage github check queue --why 3                    # N fechadas customizado (0-5)',
+    'senescal github check queue                  # milestone ativo',
+    'senescal github check queue --milestone 2    # milestone específico',
+    'senescal github check queue --milestone 5 --why        # + bloco Porquê (próxima + 2 fechadas)',
+    'senescal github check queue --why 3                    # N fechadas customizado (0-5)',
   ],
 
   async run(ctx) {
@@ -167,7 +167,7 @@ export default {
     const auth = requireAuth();
     if (auth.fail) return auth.fail;
 
-    const ms = resolveMilestoneArg(args, { usageHint: 'prismanage github check queue --milestone <n>' });
+    const ms = resolveMilestoneArg(args, { usageHint: 'senescal github check queue --milestone <n>' });
     if (ms.fail) return ms.fail;
     const milestoneNumber = ms.number;
     const milestoneTitle = ms.title;

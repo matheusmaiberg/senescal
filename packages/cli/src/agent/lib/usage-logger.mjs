@@ -2,7 +2,7 @@
  * agent/lib/usage-logger.mjs — Logger de uso para comandos "stale" (--legacy).
  *
  * Comandos antigos marcados com flag --legacy são logados em
- * .prismanage/registry/usage.log para análise de depreciação.
+ * .senescal/registry/usage.log para análise de depreciação.
  *
  * Critério: após 60 dias, se comando tem <5 usos/mês → candidato a deprecar.
  *
@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = nodePath.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = nodePath.resolve(__dirname, '../../../../..');
-const REGISTRY_DIR = nodePath.join(REPO_ROOT, '.prismanage', 'registry');
+const REGISTRY_DIR = nodePath.join(REPO_ROOT, '.senescal', 'registry');
 const USAGE_LOG = nodePath.join(REGISTRY_DIR, 'usage.log');
 
 /**

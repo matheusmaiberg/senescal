@@ -8,6 +8,7 @@
 import { discoverPlugin } from './discover.mjs';
 import { buildContext } from './context.mjs';
 import { validatePlugin, validateResultItem } from './validate.mjs';
+import { ConfigError } from '../lib/errors.mjs';
 
 // ─── runPlugin ────────────────────────────────────────────────────────────────
 
@@ -35,7 +36,7 @@ import { validatePlugin, validateResultItem } from './validate.mjs';
  * }>}
  */
 export async function runPlugin(domain, action, subcommand, args = [], opts = {}) {
-  const retryCommand = `prismanage ${domain} ${action} ${subcommand}`;
+  const retryCommand = `senescal ${domain} ${action} ${subcommand}`;
   const jsonMode = opts.jsonMode ?? args.includes('--json');
   const ctx = buildContext(args, { jsonMode });
   const startMs = Date.now();
@@ -50,7 +51,7 @@ export async function runPlugin(domain, action, subcommand, args = [], opts = {}
       startMs, dryRun: ctx.args.dryRun, unexpected: true,
       message: `Falha ao carregar plugin: ${err.message}`,
       rawError: err.message,
-      fixHint: `Erro ao importar o módulo do plugin. Verifique o arquivo do plugin; \`prismanage list ${domain}\` lista os plugins válidos de ${domain}.`,
+      fixHint: `Erro ao importar o módulo do plugin. Verifique o arquivo do plugin; \`senescal list ${domain}\` lista os plugins válidos de ${domain}.`,
     });
   }
 
@@ -58,9 +59,9 @@ export async function runPlugin(domain, action, subcommand, args = [], opts = {}
     return makeErrorResponse({
       domain, action, subcommand, retryCommand,
       startMs, dryRun: ctx.args.dryRun, unexpected: false,
-      message: `Plugin não encontrado: prismanage ${domain} ${action} ${subcommand}`,
+      message: `Plugin não encontrado: senescal ${domain} ${action} ${subcommand}`,
       rawError: null,
-      fixHint: `\`prismanage list ${domain}\` lista os subcommands disponíveis de ${domain}.`,
+      fixHint: `\`senescal list ${domain}\` lista os subcommands disponíveis de ${domain}.`,
     });
   }
 
@@ -82,7 +83,7 @@ export async function runPlugin(domain, action, subcommand, args = [], opts = {}
   try {
     pluginResult = await plugin.run(ctx);
   } catch (err) {
-    return responseFromThrown(err, { domain, action, subcommand, retryCommand, startMs, dryRun: ctx.args.dryRun });
+    return makePluginErrorResponse(err, { domain, action, subcommand, retryCommand, startMs, dryRun: ctx.args.dryRun });
   }
 
   // Normaliza resultado do plugin
@@ -174,34 +175,43 @@ function computeStatus(results, severity) {
 }
 
 /**
- * Resposta de erro para uma exceção lançada por `plugin.run`.
- *
- * Erro ESPERADO (`err.expected === true`, ex.: GhApiError — o GitHub recusou a
- * escrita): a mensagem já é clara e carrega `fixHint` próprio; não é bug do
- * plugin nem "erro não mapeado". Demais exceções seguem como inesperadas.
- *
- * @param {any} err
- * @param {{ domain: string, action: string, subcommand: string, retryCommand: string, startMs: number, dryRun?: boolean }} base
+ * Monta a resposta de erro de um throw em plugin.run(ctx) — caminho único.
+ * - ConfigError (config/env ausente — o operador conserta) → unexpected:false,
+ *   message real e fixHint do erro.
+ * - Erro ESPERADO (`err.expected === true`, ex.: GhApiError — o GitHub recusou a
+ *   escrita): mensagem já é clara e carrega `fixHint` próprio; headline vira
+ *   message e o restante vira details/rawError. Não é bug do plugin.
+ * - Qualquer outro throw → comportamento histórico (unexpected:true +
+ *   'Erro não mapeado no plugin').
  */
-export function responseFromThrown(err, base) {
+export function makePluginErrorResponse(err, meta) {
+  const { domain, action, subcommand, retryCommand, startMs, dryRun } = meta;
+  if (err instanceof ConfigError) {
+    return makeErrorResponse({
+      domain, action, subcommand, retryCommand,
+      startMs, dryRun, unexpected: false,
+      message: err.message,
+      rawError: err.message,
+      fixHint: err.fixHint ? err.fixHint : null,
+    });
+  }
   if (err?.expected === true) {
     const [headline, ...rest] = String(err.message).split('\n');
     return makeErrorResponse({
-      ...base,
-      unexpected: false,
+      domain, action, subcommand, retryCommand,
+      startMs, dryRun, unexpected: false,
       message: headline,
       rawError: rest.join('\n') || null,
-      fixHint: err.fixHint ?? null,
+      fixHint: err.fixHint ?? err.fix_hint ?? null,
       details: rest.map((l) => l.trim()).filter(Boolean),
     });
   }
-  const { domain, action, subcommand } = base;
   return makeErrorResponse({
-    ...base,
-    unexpected: true,
+    domain, action, subcommand, retryCommand,
+    startMs, dryRun, unexpected: true,
     message: 'Erro não mapeado no plugin',
-    rawError: err.message,
-    fixHint: `Erro inesperado dentro do plugin ${domain}/${action}/${subcommand} — veja rawError para o stack. Se persistir, é bug do prismanage; abra uma issue.`,
+    rawError: err instanceof Error ? err.message : String(err),
+    fixHint: `Erro inesperado dentro do plugin ${domain}/${action}/${subcommand} — veja rawError para o stack. Se persistir, é bug do senescal; abra uma issue.`,
   });
 }
 

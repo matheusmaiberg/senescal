@@ -9,7 +9,7 @@ Você é um executor de comandos — NÃO tome nenhuma decisão. Execute e retor
 
 1. Fila determinística (a ordem já vem resolvida pelo CLI — topological sort por dependências):
    ```
-   prismanage github check queue {{#if milestoneNumber}}--milestone {{milestoneNumber}} {{/if}}--json
+   senescal github check queue {{#if milestoneNumber}}--milestone {{milestoneNumber}} {{/if}}--json
    ```
    De `results[0]`: extraia `milestone_number`, `milestone_title` e `queue` (array já ordenado; ignore issues com `playbook_ok: false` — reporte-as em vez de implementá-las).
 

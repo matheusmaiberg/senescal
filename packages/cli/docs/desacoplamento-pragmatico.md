@@ -34,6 +34,8 @@ Tamanho de arquivo e acoplamento são eixos **independentes**. A proposta origin
   - Existem arquivos **abaixo de 500 linhas que misturam 2+ tipos de I/O** e passariam batido: `src/lib/github-secrets.mjs` (~70 linhas, rede+shell), `src/setup/check/cli.mjs` (~85, shell+disco), `src/agent/lib/provision.mjs` (~254, shell+disco), `src/github/make/issue.mjs` (~266, shell+disco).
 - **O buraco de testabilidade é real, apesar dos 77 testes:** dos 77 arquivos de teste, **1** usa `mock.fn`/`mock.method` (mock de porta). ~38 são puros, ~34 tocam disco real, ~11 sobem processo/rede/`gh` real. Os hotspots de I/O (`github.mjs`, `queries.mjs`, `issues-from-spec.mjs`) **não têm teste unitário dedicado** — só integração lenta ou nenhum. O que já é testado é a lógica pura já extraída (parsing, resolver, sessions).
 
+> **Domínio removido — providers:** `src/lib/providers-toml.mjs` e `src/lib/providers.mjs` existiram até `c84541d` (2026-08-06) e saíram da lista de hotspots porque já não estão na árvore — o histórico e o padrão desenhado a partir deles estão em §6.
+
 **Conclusão:** o alvo não é "arquivos menores". É **isolar rede/shell/disco atrás de contrato nos poucos hotspots que realmente acoplam**, tornando-os mockáveis e legíveis por interface.
 
 ---
@@ -55,14 +57,14 @@ O repo **já pratica** Ports & Adapters — em estilo funcional, não em classe.
 
 ## 3. Ordem de execução — por FOLHA, não pela raiz
 
-O erro mais caro da proposta original era começar pelo router (`bin/prismanage.mjs` + `_engine/`): big-bang no ponto de maior blast radius, num repo com agentes em worktrees paralelas. Aqui a raiz é **a última coisa**, se é que se toca nela.
+O erro mais caro da proposta original era começar pelo router (`bin/senescal.mjs` + `_engine/`): big-bang no ponto de maior blast radius, num repo com agentes em worktrees paralelas. Aqui a raiz é **a última coisa**, se é que se toca nela.
 
 | Passo | Alvo | Ação | Rede de segurança |
 |---|---|---|---|
 | 1 | `src/agent/lib/worktree.mjs` (26 shell + 10 disco) | Extrair `ShellPort` / `GitPort` (typedef + assert); worktree passa a **receber** o adapter. | Já tem integração `sync-start-worktree.test.mjs`. Maior ganho, risco isolado. |
 | 2 | `src/github/lib/github.mjs` (723, facade sem port) | Definir `github.port` (typedef) e o facade implementá-lo; os 9 consumidores dependem do **contrato**. `queries.mjs` **fica como está** (dado puro). | Novo teste unitário mockando o port (usa o 1 mock existente como molde). |
 | 3 | `src/github/make/issues-from-spec.mjs` (trinca) | Separar leitura de spec (disco) / criação de issue (rede) / git (shell) atrás dos ports dos passos 1–2. | Reaproveita os ports já criados. |
-| 4 | `_engine/` + `bin/prismanage.mjs` | **Só se** os passos 1–3 provarem ganho. E ainda assim **preservando** o file-system routing — sem factory de DI central. | — |
+| 4 | `_engine/` + `bin/senescal.mjs` | **Só se** os passos 1–3 provarem ganho. E ainda assim **preservando** o file-system routing — sem factory de DI central. | — |
 
 **Regra de strangler seguro:** nunca deixar dois arquivos resolvendo para o **mesmo path de rota** ao mesmo tempo (o auto-discovery colide). Migração de um comando = mover o comportamento para o adapter e **apagar o legado no mesmo PR**, não "na última etapa".
 
@@ -90,19 +92,162 @@ O erro mais caro da proposta original era começar pelo router (`bin/prismanage.
 
 **Verificação (não só testes):**
 - `node --test` verde (rodar como `cd packages/cli && node --test` — o literal do bloco de gates quebra no Windows).
-- Exercício real do fluxo: `prismanage agent sync start issue-N` cria/remove worktree igual a antes.
+- Exercício real do fluxo: `senescal agent sync start issue-N` cria/remove worktree igual a antes.
 - Diff não introduz `class` nova nem mexe em `_engine/`.
 
 Este PR prova o padrão num caso, no dialeto do repo, com risco isolado — e habilita os passos 2–3 sem comprometer a arquitetura inteira de antemão.
 
 ---
 
-## 6. Perguntas que continuam abertas (a responder antes de escalar além do passo 1)
+## 6. Caso de estudo: providers (histórico)
+
+Esta seção é **histórico**, não roadmap. Linha do tempo:
+
+1. **Existiu** um domínio de providers (`src/lib/providers.mjs`, `src/lib/providers-toml.mjs`, `src/lib/models.mjs`, `agent/check/providers.mjs`, `setup/run/providers.mjs`) — endpoints Anthropic Messages mockáveis via registry + overrides TOML em `~/.prismanage`.
+2. **O PR #329 (auto-discovery TOML) expôs os gaps** desse domínio: o `mergeProviders`/`resolveProvider` **throwava** em vez de retornar erros, e o throw subia ao catch genérico do engine (`"Erro não mapeado no plugin"`, `unexpected: true` — §6.3), apresentando erro de config como bug do produto; `providers-toml.mjs` reportava erro de parse via **`console.error` direto** (invisível em hooks); `detectProvider` retornava **string** sem diagnóstico (§6.4).
+3. **O padrão das §6.2–6.5 foi desenhado a partir desses gaps**: ports que retornam `diagnostics[]`/`errors[]` em vez de throw/`console.error`, DTO `Diagnostic`, error classification por `err.kind`, detection rica e ordem por folha.
+4. **O domínio foi removido em `c84541d` (2026-08-06, "substituído pelo CCR")** — 22 arquivos, −3487 linhas, incluindo os cinco módulos acima. O código atual prioriza `'ccr'` na detecção (`session-registry.mjs:34-45`) e não tem registry de providers; `src/lib/platform.mjs:5-6` registra que "providers foram removidos".
+5. **Os ports de §6.2 seguem como padrão reaproveitável, condicionais a uma nova decisão de reintrodução** — nada aqui é uma recomendação default de recriar o domínio. Se um domínio de config similar voltar, ele precisará justificar-se frente ao CCR; §6.5 descreve a ordem em que o padrão seria reaplicado nesse cenário hipotético.
+
+### 6.1 Domínio e hotspots (era do domínio removido)
+
+Hotspots tal como existiam antes de `c84541d` (medição atual na árvore: todos ausentes):
+
+| Hotspot | Tipo de I/O | Acoplamento à época |
+|---|---|---|
+| `src/lib/providers-toml.mjs` | disco (`fs`: `readdirSync`/`readFileSync`) + parse TOML | `console.error` direto em erro de leitura/parse (invisível em hooks) em vez de `diagnostics[]` |
+| `src/lib/providers.mjs` | nenhum I/O próprio | `mergeProviders`/`resolveProvider` via validação que **throwa** — o erro subia ao catch genérico do engine (§6.3) e se apresentava como bug do produto; sem proveniência (bundled/config/toml) |
+| `src/agent/lib/session-registry.mjs` — `detectProvider` (único sobrevivente) | nenhum I/O na detecção | Retorna **string** (`'ccr'` / `'custom'` / `'anthropic'` / `'unknown'`, `session-registry.mjs:42-50`) sem `reason`, `confidence` nem candidatos — ver §6.4. (O restante do arquivo faz o I/O de disco do registry de sessões: 9 ocorrências de `fs.*` por grep — 8 chamadas + 1 em comentário —, 0 `console.error`, 0 `throw`.) |
+
+`agent/check/providers.mjs` montava a inspeção manualmente, sem proveniência nem diagnostics do TOML; removido em `c84541d`, restou só a menção stale em `src/lib/env-loader.mjs:9-11`.
+
+### 6.2 Ports desenhados (dialeto canônico)
+
+Ports no dialeto da §2: `@typedef` JSDoc + função `assert*`, zero classe nova. Desenhados a partir dos gaps do PR #329 (§6.1) e **não implementados** — o domínio foi removido antes de o padrão ser aplicado; valem como desenho reaproveitável (§6.5).
+
+Tipo mínimo usado pelos ports (campos observados no domínio removido; detalhes finais a definir numa eventual reintrodução):
+
+```js
+/**
+ * @typedef {object} Provider
+ * @property {string} protocol — ex.: 'anthropic' (Anthropic Messages)
+ * @property {string|null} baseUrl — null = endpoint oficial
+ * @property {string} apiKeyEnv — NOME da env var da chave (nunca o valor)
+ * @property {Record<string, string|null>} models — alias → modelo (ex.: default)
+ */
+/**
+ * @typedef {object} ValidationError
+ * @property {string} code — ex.: 'provider.invalid', 'registry.incomplete'
+ * @property {string} message — legível pro humano
+ * @property {string} [providerId] — provider afetado (quando aplicável)
+ */
+```
+
+**Port `ProviderSource`** (typedef JSDoc + `assertProviderSource`):
+
+```js
+/**
+ * @typedef {object} ProviderLoadResult
+ * @property {Record<string, Provider>} providers
+ * @property {Diagnostic[]} diagnostics — NUNCA throw; erros vão aqui
+ */
+/**
+ * @typedef {object} ProviderSource
+ * @property {(home?: string) => ProviderLoadResult} loadProviders
+ */
+```
+
+**Port `ProviderRegistry`** (typedef JSDoc + `assertProviderRegistry`):
+
+```js
+/**
+ * @typedef {object} RegistryResult
+ * @property {Record<string, Provider>} providers
+ * @property {ValidationError[]} errors — NUNCA throw; erros vão aqui
+ * @property {Record<string, 'bundled'|'config'|'toml'>} provenance
+ */
+/**
+ * @typedef {object} ProviderRegistry
+ * @property {(config?) => RegistryResult} resolveProviders
+ * @property {(id, providers?) => Provider} resolveProvider
+ */
+```
+
+**DTO `Diagnostic`** — tipo de dado transversal que flui entre camadas, **não é um port** (se merece port próprio, ex.: um `DiagnosticSink`, é a pergunta aberta §7, item 5):
+
+```js
+/**
+ * @typedef {object} Diagnostic
+ * @property {'warn'|'error'} severity
+ * @property {string} code — ex: 'toml.invalid', 'toml.schema', 'registry.incomplete'
+ * @property {string} message — legível pro humano
+ * @property {string} [file] — arquivo TOML (quando aplicável)
+ * @property {string} [field] — campo do schema (quando aplicável)
+ */
+```
+
+### 6.3 Error classification no engine
+
+Hoje **não há classificação**: o catch de execução de plugin (`src/_engine/runner.mjs:84-91`) devolve sempre `unexpected: true`, `"Erro não mapeado no plugin"` e fix hint de bug do senescal ("abra uma issue"), e nenhum erro de domínio carrega `err.kind` (grep `err.kind` em `src/`: 0 ocorrências). Todo throw vira "bug do produto" — foi assim que o throw do registry do domínio removido (§6.1) se apresentou ao usuário.
+
+Desenho (trecho abreviado — a assinatura real de `makeErrorResponse` exige também `domain`/`action`/`subcommand`/`retryCommand`/`startMs`/`dryRun`/`rawError`, cf. `runner.mjs:85-91`):
+
+```js
+catch (err) {
+  if (err.kind === 'config') {
+    return makeErrorResponse({
+      unexpected: false,  // ← NÃO é bug do produto
+      message: err.message,
+      fixHint: err.fixHint,  // vem do próprio erro classificado
+    });
+  }
+  // fallback genérico (bug real)
+  return makeErrorResponse({ unexpected: true, /* ...campos atuais... */ });
+}
+```
+
+**Ponte `errors[]` → catch (quem converte): ninguém, por desenho.** Coerente com §6.2 ("registry NUNCA throwa"): o `ProviderRegistry` retorna `errors[]` e **nunca alcança este catch** — quem consome o registry trata `errors[]` como resultado normal (status `error` com as mensagens, sem exceção). O ramo `err.kind === 'config'` vale apenas para adapters/use-cases que **optem por lançar** um erro já classificado (ex.: um adapter de I/O que falha de forma irrecuperável e prefere throw a diagnostics): nesse caso, quem lança carrega `err.kind = 'config'` e `err.fixHint` no próprio erro, e o engine apenas repassa. Sem conversor implícito entre `errors[]` e throw — as duas vias são alternativas declaradas, não uma ponte automática.
+
+`err.kind` (string no erro) em vez de subclasse de `Error` — subclasse colidiria com o princípio "zero classe nova" da §2.
+
+### 6.4 Detection rica
+
+Hoje `detectProvider(env = process.env)` (`session-registry.mjs:42-50`) tem **um** parâmetro (`env`) e retorna só a string do provider (`'ccr'` prioritário, `session-registry.mjs:34-45`); `'unknown'` não explica o porquê. Desenho: passar de `string` para um resultado com diagnóstico:
+
+```js
+/**
+ * @typedef {object} DetectionResult
+ * @property {string} providerId
+ * @property {'exact'|'prefix'|'fallback'|'unknown'} confidence
+ * @property {string} reason — por quê esse provider (ou por quê unknown)
+ * @property {string[]} candidates — providers parcialmente compatíveis
+ */
+```
+
+**Breaking change** (não é drop-in): o retorno muda de `string` para `DetectionResult`, e **todo consumidor precisa migrar** — em especial o único atual, `agent/sync/session.mjs:96-105`, que faz `provider = detectProvider(ctx.env)` (linha 99) e passa `provider` direto a `registry.register(sessionId, { provider, ... })` (linha 105). Migração: capturar o objeto e extrair a string — `const provider = detectProvider(ctx.env).providerId` (idem no ramo `--provider`, que seguiria string pura) — mantendo `register` recebendo string. O `providerId` carrega exatamente a string de hoje (`'ccr'` / `'custom'` / `'anthropic'` / `'unknown'`), então a migração é mecânica, mas é uma mudança de contrato: quem chamava `detectProvider` esperando string quebra sem ela.
+
+### 6.5 Ordem condicional de reaproveitamento (por folha)
+
+**Condicional, não prescritiva:** nada abaixo manda recriar o domínio — ele foi removido em `c84541d` em favor do CCR (§6, abertura). Se — e só se — uma **nova decisão** reintroduzir um domínio de config similar (justificando frente ao CCR), aplicar o padrão nesta ordem, mesma regra da §3: adapter de I/O primeiro (a folha), engine por último.
+
+| Passo | Alvo | Mudança (se reintroduzido) |
+|---|---|---|
+| 1 | adapter de I/O (ex.: o antigo `providers-toml.mjs`) | Adapter + port `ProviderSource` (§6.2); erros de parse/validação vão para `diagnostics[]`, nunca `console.error` direto |
+| 2 | registry (ex.: o antigo `providers.mjs`) | Adapter + port `ProviderRegistry` (§6.2); em vez de throw, `errors[]` + `provenance` (bundled/config/toml) |
+| 3 | consumidores (ex.: o antigo `models.mjs` e use-cases) | Consomem os ports de §6.2; sem imports diretos dos adapters |
+| 4 | use-case de inspeção (ex.: o antigo `agent/check/providers.mjs`) | Exibe proveniência + diagnostics + errors |
+| 5 | `_engine/runner.mjs` (existente) | Error classification (§6.3): `err.kind === 'config'` ⇒ `unexpected: false` — por último, só se os passos 1–4 provarem ganho |
+| 6 | Scaffold + robustez | Setup de provider, regex de `apiKeyEnv`, VS Code profiles — só depois dos passos 1–5 |
+
+---
+
+## 7. Perguntas que continuam abertas (a responder antes de escalar além do passo 1)
 
 1. **Critério objetivo de parada:** até onde vale isolar I/O? A linha proposta é "hotspots com 2+ tipos de I/O acoplado"; confirmar que `github.mjs`/`worktree.mjs`/`issues-from-spec.mjs` são a lista fechada.
 2. **Gate de acoplamento na prática:** como a Revisora detecta "shell/rede/disco direto num use-case" de forma determinística (grep de `spawn`/`fetch`/`writeFileSync` fora de `adapters/`)?
 3. **Convivência durante a migração:** confirmado que cada passo apaga o legado no mesmo PR (sem colisão de rota no auto-discovery)?
 4. **Ganho medido:** definir a métrica de sucesso do passo 1 (ex.: nº de casos de I/O agora mockáveis; redução de tokens no handoff que só carrega o port).
+5. **Critério para Diagnostic DTO:** quando um tipo de dado transversal (diagnostics, validation errors) precisa de port próprio vs ser só DTO? (Aberto em §6.2: `Diagnostic` está documentado como DTO, não como port — um port próprio, ex. `DiagnosticSink`, só entra se aparecer um segundo consumidor de diagnostics além dos adapters.)
 
 ---
 

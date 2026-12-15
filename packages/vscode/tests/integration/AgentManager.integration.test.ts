@@ -13,7 +13,7 @@ jest.mock('../../src/constants', () => ({
         prompts: '.claude/system-prompts',
         commands: '.claude/commands/prisma',
         templates: '.claude/templates',
-        specs: '.prismanage/projeto/especificacoes',
+        specs: '.senescal/projeto/especificacoes',
         steering: '.claude/steering',
         settings: '.claude/settings'
     },
@@ -185,7 +185,7 @@ describe('AgentManager Integration with YAML Config', () => {
 
         it('should resolve project agents path correctly with custom configuration', async () => {
             // Given: Custom agents path configured
-            const customPath = '.prismanage/agentes';
+            const customPath = '.senescal/agentes';
             jest.spyOn(configManager, 'getPath').mockReturnValue(customPath);
 
             // Mock readDirectory to simulate agents directory
@@ -237,20 +237,20 @@ describe('AgentManager Integration with YAML Config', () => {
             await configManager.loadSettings();
 
             // Mock para retornar YAML path
-            jest.spyOn(configManager, 'getPath').mockReturnValue('.prismanage/agentes');
+            jest.spyOn(configManager, 'getPath').mockReturnValue('.senescal/agentes');
 
             // When: getPath('agents')
             const agentsPath = configManager.getPath('agents' as any);
 
             // Then: retorna path do YAML
-            expect(agentsPath).toBe('.prismanage/agentes');
+            expect(agentsPath).toBe('.senescal/agentes');
         });
 
         it('should fallback to defaults if YAML not found', async () => {
             // Given: YAML não encontrado (retorna null)
             jest.spyOn(configManager as any, 'loadSettings').mockResolvedValue({
                 paths: {
-                    specs: '.prismanage/projeto/especificacoes',
+                    specs: '.senescal/projeto/especificacoes',
                     steering: '.claude/steering',
                     settings: '.claude/settings'
                 },

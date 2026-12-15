@@ -2,7 +2,7 @@
 /**
  * scripts/scripts/generate-plugin-manifest.mjs
  *
- * Gera o manifesto de metadados dos plugins do prismanage.
+ * Gera o manifesto de metadados dos plugins do senescal.
  * É executado em postinstall e pode ser rodado manualmente sempre que
  * novos plugins forem criados ou metadados forem alterados.
  *

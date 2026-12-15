@@ -67,7 +67,7 @@ emitir a saída sem nenhum código de escape ANSI.
 **JTT-013** — O sistema deve produzir bytes idênticos para entradas idênticas,
 exceto o campo de tempo `(<ms>ms)`.
 
-**JTT-014** — QUANDO `PRISMANAGE_NO_TIMING` está setada, o sistema deve omitir o
+**JTT-014** — QUANDO `SENESCAL_NO_TIMING` está setada, o sistema deve omitir o
 sufixo `(<ms>ms)`, tornando a saída 100% determinística para snapshots.
 
 ## 3. Orquestrador (`check <domain>`)
@@ -82,7 +82,7 @@ ordem determinística de execução, cada bloco começando por `<STATUS> <subcom
 
 **JTT-030** — O sistema deve renderizar toda saída de comando por um único módulo
 `_engine/render.mjs` (`renderResult`/`renderCheck`/`renderStatus`), sem nenhum
-`console.log(JSON.stringify(...))` de envelope no `bin/prismanage.mjs`.
+`console.log(JSON.stringify(...))` de envelope no `bin/senescal.mjs`.
 
 **JTT-031** — O sistema deve manter as funções do engine (`runPlugin`,
 `getStatus`, `listPlugins`) retornando o objeto estruturado, para consumo
@@ -105,16 +105,16 @@ help e da documentação, registrando a remoção no changelog com bump de vers�
 ## 6. Consumidores e prompts
 
 **JTT-050** — Antes de qualquer mudança em `--json` (Fase ≤ 4), os consumidores
-programáticos (`prismanage-task.mjs`, `pretool-guard.mjs`, `session-guard.mjs`,
+programáticos (`senescal-task.mjs`, `pretool-guard.mjs`, `session-guard.mjs`,
 `pre-push.cjs` reviews) devem ser migrados para import direto das funções do
 engine.
 
-**JTT-051** — QUANDO a Fase 4 concluir, os prompts para IA (`skills/prismanage.md`,
-`commands/prismanage.md`, `agents/*.md`) e workflows não devem mais instruir o uso
+**JTT-051** — QUANDO a Fase 4 concluir, os prompts para IA (`skills/senescal.md`,
+`commands/senescal.md`, `agents/*.md`) e workflows não devem mais instruir o uso
 de `--json`.
 
 **JTT-052** — O sistema deve fornecer um guia de migração para repos consumidores
-(ex.: fimdatrilha), incluindo re-materialização via `prismanage setup run claude`.
+(ex.: fimdatrilha), incluindo re-materialização via `senescal setup run claude`.
 
 ---
 
@@ -124,8 +124,8 @@ de `--json`.
 |---|---|---|
 | JTT-001..008 | contrato texto | `packages/cli/src/_engine/render.mjs` (novo) |
 | JTT-010..014 | canais/determinismo | `render.mjs`, `src/_engine/context.mjs` (logger→stderr) |
-| JTT-020..021 | orquestrador | `render.mjs`, `src/_engine/orchestrator.mjs`, `bin/prismanage.mjs` |
-| JTT-030..031 | helper central | `render.mjs`, `bin/prismanage.mjs`, `src/_engine/runner.mjs` |
-| JTT-040..043 | remoção `--json` | `src/lib/args.mjs`, `bin/prismanage.mjs` |
+| JTT-020..021 | orquestrador | `render.mjs`, `src/_engine/orchestrator.mjs`, `bin/senescal.mjs` |
+| JTT-030..031 | helper central | `render.mjs`, `bin/senescal.mjs`, `src/_engine/runner.mjs` |
+| JTT-040..043 | remoção `--json` | `src/lib/args.mjs`, `bin/senescal.mjs` |
 | JTT-050 | consumidores | `templates/claude/workflows/*.mjs`, `templates/claude/hooks/*.mjs`, `packages/cli/hooks/pre-push.cjs` |
 | JTT-051..052 | prompts/migração | `templates/claude/skills\|commands\|agents/*` + guia |

@@ -3,14 +3,14 @@
 > **Status:** accepted
 > **Data:** 2026-08-02
 > **Decisores:** Matheus (orquestrador), Bruno Teixeira (implementor)
-> **Issue:** [#355](https://github.com/matheusmaiberg/prismanage.ai/issues/355)
+> **Issue:** [#355](https://github.com/matheusmaiberg/senescal/issues/355)
 
 ## Contexto
 
-Os agents do prismanage (subagentes Claude Code) vivem em
+Os agents do senescal (subagentes Claude Code) vivem em
 `packages/cli/templates/claude/agents/*.md` e são provisionados no `.claude/agents/`
 do projeto consumidor via `setup run claude`. Cada agent é um markdown com
-frontmatter (`name`, `description`, `color`, `tools`, `prismanage_version`,
+frontmatter (`name`, `description`, `color`, `tools`, `senescal_version`,
 `agent_revision`) e um corpo em prosa que é o system prompt do agente.
 
 Com o crescimento do pipeline (orquestrador, spec-planner, implementor,
@@ -18,7 +18,7 @@ reviewer, test-author, analista), o boilerplate comum foi duplicado entre os
 arquivos:
 
 - Todos repetem a seção "Leitura obrigatória" (`desacoplamento-pragmatico.md`).
-- Todos repetem a "Regra de ambiguidade" (`prismanage github sync journal ... --actor <papel>`).
+- Todos repetem a "Regra de ambiguidade" (`senescal github sync journal ... --actor <papel>`).
 - Todos repetem convenções de commit/stage (`Nunca git add -A`, Conventional Commits).
 - Implementor e reviewer mencionam ambos a divisão tripartida de papéis.
 

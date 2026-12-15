@@ -2,7 +2,7 @@
  * hooks/lib/command-verbs.mjs — Tokenizador compartilhado ciente de aspas.
  *
  * Substitui os regex sobre o comando CRU nos 4 hooks (pretool-guard,
- * pretool-prismanage-lock, pretool-package-manager, posttool-clear-hint) por
+ * pretool-senescal-lock, pretool-package-manager, posttool-clear-hint) por
  * parsing determinístico. Mata falsos positivos diários (literal em mensagem de
  * commit, pattern de grep, echo) E fecha a evasão `git -C <path>` que o guard
  * não enxergava. Zero deps — roda em hook (sem node_modules garantido).
@@ -136,26 +136,26 @@ export function nextWordAfterSub(seg) {
 }
 
 /**
- * Algum segmento invoca o prismanage? Formas reconhecidas: ver
- * prismanageTokens (prismanage, node …/prismanage.mjs, pnpm exec/dlx/
+ * Algum segmento invoca o senescal? Formas reconhecidas: ver
+ * senescalTokens (senescal, node …/senescal.mjs, pnpm exec/dlx/
  * fallthrough). Literais entre aspas NÃO contam (mascarados).
  * @param {string} cmd
  * @returns {boolean}
  */
-export function invokesPrismanage(cmd) {
-  return parseCommand(cmd).some((s) => prismanageTokens(s) !== null);
+export function invokesSenescal(cmd) {
+  return parseCommand(cmd).some((s) => senescalTokens(s) !== null);
 }
 
 /**
  * O comando OBSERVA uma chamada CRUA a `git` ou `gh` — algum segmento cujo verbo
  * real (fora de aspas) é `git` ou `gh`? Fonte ÚNICA da detecção para o log
- * determinístico de git/gh cru (`.prismanage/git-gh-cru.log`, issue #189):
+ * determinístico de git/gh cru (`.senescal/git-gh-cru.log`, issue #189):
  * o lock hook reusa isto em vez de duplicar regex.
  *
  * Literais entre aspas (echo/commit/grep) NÃO contam — o tokenizador já os
- * mascara antes de segmentar. Invocações do prismanage (`prismanage …`,
- * `node …/prismanage.mjs`, `pnpm exec prismanage`) têm `cmd` ≠ git/gh → `false`
- * naturalmente, pois o prismanage é dono desses verbos (não é chamada crua).
+ * mascara antes de segmentar. Invocações do senescal (`senescal …`,
+ * `node …/senescal.mjs`, `pnpm exec senescal`) têm `cmd` ≠ git/gh → `false`
+ * naturalmente, pois o senescal é dono desses verbos (não é chamada crua).
  * @param {string} cmd
  * @returns {boolean}
  */
@@ -164,17 +164,17 @@ export function observesRawGitGh(cmd) {
 }
 
 /**
- * Tokens do prismanage num segmento (os args APÓS o binário), ou null se o
- * segmento não invoca o prismanage. Fonte ÚNICA das formas reconhecidas
- * (consumida por invokesPrismanage e isPrismanageInvocation — DRY):
+ * Tokens do senescal num segmento (os args APÓS o binário), ou null se o
+ * segmento não invoca o senescal. Fonte ÚNICA das formas reconhecidas
+ * (consumida por invokesSenescal e isSenescalInvocation — DRY):
  *
- *   - `prismanage <args…>`                        → args a partir do 2º token
- *   - `node <path>/prismanage.mjs <args…>`        → args após o script
- *   - `pnpm exec prismanage <args…>`              → args após o bin (review #174 E1)
- *   - `pnpm dlx prismanage[@ver] <args…>`         → args após o bin (review #174 E1)
- *   - `pnpm prismanage <args…>` (bin fallthrough) → args após o bin (review #174 E1)
+ *   - `senescal <args…>`                        → args a partir do 2º token
+ *   - `node <path>/senescal.mjs <args…>`        → args após o script
+ *   - `pnpm exec senescal <args…>`              → args após o bin (review #174 E1)
+ *   - `pnpm dlx senescal[@ver] <args…>`         → args após o bin (review #174 E1)
+ *   - `pnpm senescal <args…>` (bin fallthrough) → args após o bin (review #174 E1)
  *
- * As formas pnpm toleram flags intercaladas (`pnpm -s exec prismanage …`).
+ * As formas pnpm toleram flags intercaladas (`pnpm -s exec senescal …`).
  * pnpm é o manager sancionado do repo — e o hint de deny do
  * pretool-package-manager sugere "pnpm exec <cmd>" a quem for bloqueado no
  * npx; essas formas EXECUTAM o binário real, então precisam contar como
@@ -183,10 +183,10 @@ export function observesRawGitGh(cmd) {
  * @param {{ cmd: string, words: string[] }|null} seg — segmento de segmentVerb
  * @returns {string[]|null}
  */
-export function prismanageTokens(seg) {
+export function senescalTokens(seg) {
   if (!seg) return null;
-  if (seg.cmd === 'prismanage') return seg.words.slice(1);
-  if (seg.cmd === 'node' && seg.words.some((w) => /prismanage\.mjs$/i.test(w))) {
+  if (seg.cmd === 'senescal') return seg.words.slice(1);
+  if (seg.cmd === 'node' && seg.words.some((w) => /senescal\.mjs$/i.test(w))) {
     return seg.words.slice(2);
   }
   if (seg.cmd === 'pnpm') {
@@ -197,14 +197,14 @@ export function prismanageTokens(seg) {
       while (i < seg.words.length && seg.words[i].startsWith('-')) i++; // flags do exec/dlx
     }
     const bin = seg.words[i];
-    if (bin === 'prismanage' || /^prismanage@/.test(bin ?? '')) return seg.words.slice(i + 1);
+    if (bin === 'senescal' || /^senescal@/.test(bin ?? '')) return seg.words.slice(i + 1);
   }
   return null;
 }
 
 /**
- * O comando é uma invocação `prismanage <requiredArgs…>` REAL — sem flags de
- * não-execução (--help/--dry-run)? Formas aceitas: ver prismanageTokens
+ * O comando é uma invocação `senescal <requiredArgs…>` REAL — sem flags de
+ * não-execução (--help/--dry-run)? Formas aceitas: ver senescalTokens
  * (inclui os wrappers pnpm exec/dlx/fallthrough). `requiredArgs` devem
  * aparecer consecutivos no início dos tokens após o binário.
  * @param {string} cmd
@@ -212,9 +212,9 @@ export function prismanageTokens(seg) {
  * @param {{ excludeFlags?: string[] }} [opts] — flags que invalidam (não é execução real)
  * @returns {boolean}
  */
-export function isPrismanageInvocation(cmd, requiredArgs, { excludeFlags = [] } = {}) {
+export function isSenescalInvocation(cmd, requiredArgs, { excludeFlags = [] } = {}) {
   for (const s of parseCommand(cmd)) {
-    const tokens = prismanageTokens(s);
+    const tokens = senescalTokens(s);
     if (tokens === null) continue;
     if (excludeFlags.length && tokens.some((t) => excludeFlags.includes(t))) continue;
     let ok = true;

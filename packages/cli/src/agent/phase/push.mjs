@@ -1,9 +1,9 @@
 /**
  * agent/phase/push.mjs — Fase 9: push para o remoto.
  *
- * Comando: prismanage agent phase push
+ * Comando: senescal agent phase push
  *
- * Executa `prismanage github sync push` para enviar as mudanças para o remoto.
+ * Executa `senescal github sync push` para enviar as mudanças para o remoto.
  * Avança a fase de commit → push.
  */
 
@@ -12,7 +12,7 @@ import { setSessionPhase, getSessionPhase, suggestNextCommand, getCurrentSession
 
 export default {
   name: 'agent-phase-push',
-  description: 'Fase 9 — push para o remoto (prismanage github sync push) e avança de commit → push',
+  description: 'Fase 9 — push para o remoto (senescal github sync push) e avança de commit → push',
   when: ['manual'],
 
   async run() {
@@ -24,7 +24,7 @@ export default {
         ok: false,
         message: `Fase atual (${currentPhase}) não é commit nem push`,
         details: [
-          'Use `prismanage agent phase current` para verificar',
+          'Use `senescal agent phase current` para verificar',
           'O push só pode ser executado após commit',
         ],
         fix_hint: 'Complete o commit antes de fazer push',
@@ -59,7 +59,7 @@ export default {
 
     let pushOutput;
     try {
-      pushOutput = execSync('prismanage github sync push', {
+      pushOutput = execSync('senescal github sync push', {
         encoding: 'utf-8',
         stdio: ['pipe', 'pipe', 'pipe'],
       });

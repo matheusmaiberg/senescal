@@ -14,7 +14,7 @@ O PR #442 entregou o sistema de fases (11 fases: discover → context → create
 
 **Gap identificado:** o sistema de fases foi desenhado para **uma issue por vez**. Não há conceito de **modo milestone** (orquestrar múltiplas issues do milestone em sequência ou paralelo).
 
-**Estado atual do prismanage:**
+**Estado atual do senescal:**
 - `check queue` — mostra fila ordenada de issues do milestone (por dependências)
 - `check plan` — dashboard do milestone (progresso, issues, PRs)
 - `sync start <issue>` — inicia uma issue específica
@@ -22,9 +22,9 @@ O PR #442 entregou o sistema de fases (11 fases: discover → context → create
 
 **Fluxo atual (manual):**
 ```
-1. humano roda: prismanage github check queue
+1. humano roda: senescal github check queue
 2. humano vê: próxima READY é #436
-3. humano roda: prismanage github sync start 436
+3. humano roda: senescal github sync start 436
 4. humano implementa #436 (fases 3-11)
 5. humano mergeia #436
 6. humano repete: volta ao passo 1 para próxima issue
@@ -48,7 +48,7 @@ O PR #442 entregou o sistema de fases (11 fases: discover → context → create
 **Fase 1 (discover) — escolha do modo:**
 
 ```bash
-prismanage agent phase discover
+senescal agent phase discover
 # Sistema pergunta: "issue única ou milestone?"
 # Opção A: issue única → humano fornece substring/número
 # Opção B: milestone → sistema carrega fila do milestone
@@ -126,7 +126,7 @@ export default {
         next_issue: ready[0]?.number,
         message: `Milestone #${milestone.number} "${milestone.title}" detectado: ${ready.length}/${queue.length} issues prontas`,
         auto_invoke: {
-          command: 'prismanage agent phase context',
+          command: 'senescal agent phase context',
           context: { mode: 'milestone', milestone: milestone.number }
         }
       };
@@ -137,7 +137,7 @@ export default {
       mode: 'single-issue',
       message: 'Nenhum milestone ativo. Modo single-issue.',
       auto_invoke: {
-        command: 'prismanage agent phase context',
+        command: 'senescal agent phase context',
         context: { mode: 'single-issue' }
       }
     };
@@ -343,7 +343,7 @@ export default {
 ### 4.2 Fluxo com automações
 
 ```bash
-prismanage agent phase milestone-run --parallel 2
+senescal agent phase milestone-run --parallel 2
 
 # Sistema:
 # 1. Carrega milestone ativo
@@ -487,7 +487,7 @@ export function detectIndependentGroups(queue) {
 | Risco | Probabilidade | Impacto | Mitigação |
 |---|---|---|---|
 | Loop infinito (issue não completa) | Baixa | Alto | Timeout: se issue ficou >2h em fase, para e avisa |
-| Paralelismo causa conflito de worktree | Média | Alto | Worktrees isoladas (já garantido pelo prismanage) |
+| Paralelismo causa conflito de worktree | Média | Alto | Worktrees isoladas (já garantido pelo senescal) |
 | Milestone tem issue bloqueada indefinidamente | Média | Médio | Detectar: se issue bloqueada >24h, sugere pular ou re-especificar |
 | Sistema avança para próxima issue sem humano perceber | Baixa | Médio | Notificação: "Issue #436 completa. Avançando para #437" |
 | Paralelismo consome muitos recursos (CPU/memória) | Baixa | Baixo | Limitar: `--parallel N` com max 3 (configurável) |
@@ -504,7 +504,7 @@ export function detectIndependentGroups(queue) {
    Próxima: #436 "Criar phase-context.mjs" (READY)
    
    Modo: milestone (loop de fases para cada issue)
-   Comando: `prismanage agent phase milestone-run`
+   Comando: `senescal agent phase milestone-run`
 ```
 
 ### 8.2 Fase context — contexto do milestone
@@ -591,4 +591,4 @@ export function detectIndependentGroups(queue) {
 
 ---
 
-**Próximo passo:** humano revisa §6 (decisões pendentes) → aprova proposta → orquestrador cria worktree isolada (`prismanage agent sync start milestone-fases-f1`) → inicia Wave 1 (TG-01 + TG-02).
+**Próximo passo:** humano revisa §6 (decisões pendentes) → aprova proposta → orquestrador cria worktree isolada (`senescal agent sync start milestone-fases-f1`) → inicia Wave 1 (TG-01 + TG-02).

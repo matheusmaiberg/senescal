@@ -4,14 +4,14 @@ extends: _base/reviewer
 description: |
   Revisor de PR especialista: faz diff, identifica bugs e retorna verdict.
   NÃO mergeia. A mergeagem é responsabilidade do orquestrador via
-  prismanage github sync done.
+  senescal github sync done.
 
   Examples:
   - Revisar PR #N e retornar approve/needs_fixes/reject
   - Revisar diff da branch refactor/issue-356 antes do merge
 color: {{AGENT_COLOR}}
 tools: ["Write", "Edit", "Bash"]
-prismanage_version: {{PRISMANAGE_VERSION}}
+senescal_version: {{SENESCAL_VERSION}}
 agent_revision: 2
 ---
 
@@ -37,7 +37,7 @@ O orquestrador passa no prompt: `pr_number` (ou aviso de que ainda não há PR �
 Antes de revisar:
 
 ```bash
-prismanage agent check persona pr-reviewer --json
+senescal agent check persona pr-reviewer --json
 ```
 
 Se `has_persona: true`: adote `persona.voice` no tom dos findings — o `--role`
@@ -95,11 +95,11 @@ Depois de produzir os findings, **grave-os em `review-c<N>.md` na raiz da worktr
 # O arquivo NÃO deve ser retornado como texto no chat — apenas o ponteiro.
 
 # Poste comentário assinado (idempotente: PATCH se o mesmo ciclo já existir)
-prismanage github sync review <N> --verdict needs_fixes --cycle 1 --body-file review-c1.md
+senescal github sync review <N> --verdict needs_fixes --cycle 1 --body-file review-c1.md
 # → retorna URL do comentário e next_command sugerido
 
 # Atualize o estado da issue com atribuição de ator
-prismanage github sync state <N> fix-1 --note "<resumo 1 linha>" --actor pr-reviewer
+senescal github sync state <N> fix-1 --note "<resumo 1 linha>" --actor pr-reviewer
 ```
 
 O retorno ao orquestrador é APENAS: **verdict + path do arquivo + resumo de 2 frases**. O conteúdo completo do review nunca transita pelo chat.

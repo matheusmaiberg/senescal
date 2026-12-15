@@ -1,20 +1,20 @@
 /**
- * tools/make/flaw.mjs — Registra UMA falha estruturada em `.prismanage/falhas.md`.
+ * tools/make/flaw.mjs — Registra UMA falha estruturada em `.senescal/falhas.md`.
  *
- * Comando: prismanage tools make flaw --slug <s> --titulo <t> --onde <a:l> \
+ * Comando: senescal tools make flaw --slug <s> --titulo <t> --onde <a:l> \
  *            --sintoma <s> --fix <f> --casa <#N> [--sev P0|P1|P2|surface] \
  *            [--origem cru-direto|handoff-humano|resultado-errado] \
  *            [--verificado "sim · fonte/data"] [--force] [--dry-run]
  *
- * Substitui o `cat >> .prismanage/falhas.md` cru documentado no topo do próprio
+ * Substitui o `cat >> .senescal/falhas.md` cru documentado no topo do próprio
  * inventário: valida o formato canônico, dedup por <slug> e é idempotente.
  *
  * `--origem` (opcional, sem default forçado): classifica a NATUREZA do buraco,
  * não a gravidade (isso já é `--sev`). Três valores reconhecidos:
  *
  *   - cru-direto:       o próprio agente rodou git/gh cru via Bash — o hook
- *                       `pretool-prismanage-lock.mjs` OBSERVA isso e grava em
- *                       `.prismanage/git-gh-cru.log` (rastro determinístico).
+ *                       `pretool-senescal-lock.mjs` OBSERVA isso e grava em
+ *                       `.senescal/git-gh-cru.log` (rastro determinístico).
  *   - handoff-humano:   o agente pediu para o HUMANO rodar via `! <comando>`
  *                       (ou colar manualmente) em vez de rodar ele mesmo. Este
  *                       caso é MAIS perigoso que cru-direto: passa por FORA do
@@ -23,7 +23,7 @@
  *                       com `gh` (auth interativo, mas também usado às vezes
  *                       como atalho pra escapar do lock hook) — tratar isso
  *                       como "normal" é o próprio buraco não estar coberto.
- *   - resultado-errado: um comando `prismanage` existente devolveu resultado
+ *   - resultado-errado: um comando `senescal` existente devolveu resultado
  *                       incorreto (não é ausência de comando, é bug no wrapper).
  *
  * Nota de rota: `make` é a action válida do file-system routing (ver
@@ -67,17 +67,17 @@ const OPEN_ISSUE_SEVS = new Set(['P0', 'P1']);
  * (só a 1ª, ver run() abaixo).
  */
 export const DEFAULT_HEADER =
-  '# Falhas do prismanage — inventário (append-only)\n\n' +
+  '# Falhas do senescal — inventário (append-only)\n\n' +
   '> Cada entrada é um comando que um agente precisou rodar cru (git/gh direto ou\n' +
-  '> pedido ao humano via `!`) por falta de equivalente `prismanage`, ou um comando\n' +
-  '> `prismanage` que devolveu resultado errado.\n\n' +
+  '> pedido ao humano via `!`) por falta de equivalente `senescal`, ou um comando\n' +
+  '> `senescal` que devolveu resultado errado.\n\n' +
   '## Origem (`--origem`, opcional)\n\n' +
-  '- cru-direto: agente rodou git/gh cru via Bash (rastro determinístico em `.prismanage/git-gh-cru.log`).\n' +
+  '- cru-direto: agente rodou git/gh cru via Bash (rastro determinístico em `.senescal/git-gh-cru.log`).\n' +
   '- handoff-humano: agente pediu pro HUMANO rodar via `! <comando>` em vez de rodar ele mesmo —\n' +
   '  passa por FORA do Bash tool, nenhum hook vê, não entra no log. Registre na hora, não dá pra reler depois.\n' +
-  '- resultado-errado: um comando `prismanage` existente devolveu resultado incorreto.\n\n' +
+  '- resultado-errado: um comando `senescal` existente devolveu resultado incorreto.\n\n' +
   '## Comando de append\n\n' +
-  '    prismanage tools make flaw --sev <P0|P1|P2|surface> --slug <s> --titulo "..." \\\n' +
+  '    senescal tools make flaw --sev <P0|P1|P2|surface> --slug <s> --titulo "..." \\\n' +
   '      --origem <cru-direto|handoff-humano|resultado-errado> \\\n' +
   '      --onde "arquivo:linha" --sintoma "..." --fix "..." --casa "<#issue>"\n';
 
@@ -136,7 +136,7 @@ export function validateFlaw(entry) {
       ok: false,
       message: `Campos obrigatórios ausentes: ${missing.join(', ')}`,
       fix_hint:
-        'Uso: prismanage tools make flaw --slug s --titulo t --onde a:l --sintoma s --fix f --casa #N',
+        'Uso: senescal tools make flaw --slug s --titulo t --onde a:l --sintoma s --fix f --casa #N',
     };
   }
   if (!/^[a-z0-9][a-z0-9-]*$/i.test(entry.slug)) {
@@ -223,18 +223,18 @@ export function entryFromFlags(flags = {}) {
 
 export default {
   name: 'tools-make-flaw',
-  description: 'Registra uma falha estruturada em .prismanage/falhas.md (dedup por slug, idempotente)',
+  description: 'Registra uma falha estruturada em .senescal/falhas.md (dedup por slug, idempotente)',
   when: ['manual'],
   supports_dry_run: true,
   usage: [
-    'prismanage tools make flaw --slug s --titulo "t" --onde a.mjs:12 --sintoma "s" --fix "f" --casa "#180"',
-    'prismanage tools make flaw --slug s ... --sev P0 --verificado "sim · verificador 2026-07-19"',
-    'prismanage tools make flaw --slug s ... --origem handoff-humano   # IA pediu pro humano rodar via ! — bypassa o lock hook, registre na hora',
-    'prismanage tools make flaw --slug s ... --origem cru-direto        # agente rodou git/gh cru via Bash (já visto em git-gh-cru.log)',
-    'prismanage tools make flaw --slug s ... --origem resultado-errado  # comando prismanage existente devolveu resultado incorreto',
-    'prismanage tools make flaw --slug s ... --force   # reescreve mesmo se o slug já existe',
-    'prismanage tools make flaw --slug s ... --dry-run # imprime o bloco sem gravar',
-    'prismanage tools make flaw --slug s ... --sev P0 --open-issue  # cria issue GitHub automática (só P0/P1)',
+    'senescal tools make flaw --slug s --titulo "t" --onde a.mjs:12 --sintoma "s" --fix "f" --casa "#180"',
+    'senescal tools make flaw --slug s ... --sev P0 --verificado "sim · verificador 2026-07-19"',
+    'senescal tools make flaw --slug s ... --origem handoff-humano   # IA pediu pro humano rodar via ! — bypassa o lock hook, registre na hora',
+    'senescal tools make flaw --slug s ... --origem cru-direto        # agente rodou git/gh cru via Bash (já visto em git-gh-cru.log)',
+    'senescal tools make flaw --slug s ... --origem resultado-errado  # comando senescal existente devolveu resultado incorreto',
+    'senescal tools make flaw --slug s ... --force   # reescreve mesmo se o slug já existe',
+    'senescal tools make flaw --slug s ... --dry-run # imprime o bloco sem gravar',
+    'senescal tools make flaw --slug s ... --sev P0 --open-issue  # cria issue GitHub automática (só P0/P1)',
   ],
 
   async run(ctx) {
@@ -248,7 +248,7 @@ export default {
     const valid = validateFlaw(entry);
     if (!valid.ok) return valid;
 
-    const file = join(paths.root, '.prismanage', 'falhas.md');
+    const file = join(paths.root, '.senescal', 'falhas.md');
     const rel = relative(paths.root, file).split('\\').join('/');
 
     // Preview (fora do lock): só usado pra compor a mensagem de dry-run e o
@@ -313,7 +313,7 @@ export default {
       return {
         ok: false,
         message: `Falha ao gravar em ${rel}: ${err.message}`,
-        fix_hint: 'Confira permissões/existência de .prismanage/ na raiz do projeto.',
+        fix_hint: 'Confira permissões/existência de .senescal/ na raiz do projeto.',
       };
     }
 

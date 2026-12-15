@@ -5,7 +5,7 @@ API Anthropic Messages, consumidos pelo Claude Code via `ANTHROPIC_BASE_URL` +
 `ANTHROPIC_AUTH_TOKEN`. Novo provider = **uma entrada no registry** (+ override
 opcional no config) — **zero `if (provider === 'x')`** nos consumers.
 
-> O prismanage **não faz chamadas LLM** (só GitHub/Coolify/PocketBase/IndexNow).
+> O senescal **não faz chamadas LLM** (só GitHub/Coolify/PocketBase/IndexNow).
 > O roteamento é expresso em **tempo de geração de settings** e em resolvers
 > **read-only** (`agent check`) — não há novo call-site de SDK.
 
@@ -73,16 +73,16 @@ fala com **um** provider; o que varia por subagente é o **modelo**, via
 
 ```bash
 # 1) inspecionar (read-only): providers + papel→provider→modelo (mostra key presente, sem o valor)
-prismanage agent check providers
+senescal agent check providers
 
 # 1b) inspecionar + probe de conectividade (--ping): HEAD/GET na baseUrl de cada provider,
 #     valida auth e extrai rate-limit headers. Timeout 5s por provider.
 #     Nao ecoa a apiKey em mensagens/erros.
-prismanage agent check providers --ping
+senescal agent check providers --ping
 
 # 2) gerar settings (modo A) — escreve .claude/providers/active.json e mescla env em settings.json
-prismanage setup run providers --provider zai        # ou --provider kimi-code
-prismanage setup run providers --provider zai --dry-run
+senescal setup run providers --provider zai        # ou --provider kimi-code
+senescal setup run providers --provider zai --dry-run
 
 # 3) exportar o token NO SHELL (nunca entra no settings.json — segredo)
 export ANTHROPIC_AUTH_TOKEN="$ZAI_API_KEY"
@@ -94,7 +94,7 @@ quando `defaultProvider !== 'anthropic'` (one-shot com o resto do `.claude/`).
 
 ### O que é escrito (nenhum segredo versionado)
 
-- `.claude/providers/active.json` — `{ provider, protocol, baseUrl, apiKeyEnv, contextWindow, models, prismanage_version, generated_at }`.
+- `.claude/providers/active.json` — `{ provider, protocol, baseUrl, apiKeyEnv, contextWindow, models, senescal_version, generated_at }`.
 - `.claude/settings.json` → `env`: `ANTHROPIC_BASE_URL`, `ANTHROPIC_MODEL`,
   `ANTHROPIC_DEFAULT_*_MODEL`, `CLAUDE_CODE_AUTO_COMPACT_WINDOW` (quando o provider
   declara `contextWindow`), `CLAUDE_CODE_SUBAGENT_MODEL=inherit`.
@@ -114,20 +114,20 @@ persistido em arquivo versionado.
 O CLI carrega variáveis de ambiente de três fontes, com precedência fixa:
 
 1. **`process.env`** — shell/CI/IDE exportada explicitamente (sempre vence).
-2. **`~/.prismanage/.env`** — env global do prismanage, compartilhado entre projetos.
-3. **`.env do projeto`** — fallback final (`<PRISMANAGE_ROOT>/.env`).
+2. **`~/.senescal/.env`** — env global do senescal, compartilhado entre projetos.
+3. **`.env do projeto`** — fallback final (`<SENESCAL_ROOT>/.env`).
 
 A ordem intencional é **shell > global > projeto**: uma chave exportada no shell
-sobrescreve qualquer `.env`, e o `.env` global do prismanage sobrescreve o `.env`
+sobrescreve qualquer `.env`, e o `.env` global do senescal sobrescreve o `.env`
 do projeto. Isso permite manter tokens de LLM providers (ex.: `ZAI_API_KEY`,
-`KIMI_API_KEY`) num único lugar (`~/.prismanage/.env`) e usá-los em qualquer
+`KIMI_API_KEY`) num único lugar (`~/.senescal/.env`) e usá-los em qualquer
 repositório sem duplicar segredos.
 
 ### Onde colocar cada chave
 
 | Tipo de variável | Local recomendado |
 |---|---|
-| Tokens de providers de IA usados pelo Claude Code (`ZAI_API_KEY`, `KIMI_API_KEY`, `ANTHROPIC_API_KEY`, …) | `~/.prismanage/.env` |
+| Tokens de providers de IA usados pelo Claude Code (`ZAI_API_KEY`, `KIMI_API_KEY`, `ANTHROPIC_API_KEY`, …) | `~/.senescal/.env` |
 | Variáveis específicas de um projeto (`DATABASE_URL`, `CLOUDFLARE_API_TOKEN`, etc.) | `.env do projeto` |
 | Override pontual / CI / secrets do IDE | `process.env` (shell) |
 
@@ -135,15 +135,15 @@ repositório sem duplicar segredos.
 
 O CLI procura o `.env` global nesta ordem:
 
-1. `$PRISMANAGE_CLI_ROOT/.env` — override explícito (útil em dev ou testes).
-2. `~/.prismanage/.env` — local canônico.
+1. `$SENESCAL_CLI_ROOT/.env` — override explícito (útil em dev ou testes).
+2. `~/.senescal/.env` — local canônico.
 3. `<PACKAGE_ROOT>/.env` — fallback de desenvolvimento (não confiável quando o
    CLI é instalado globalmente; use apenas para testes locais).
 
 ### Rastreamento de origem
 
-Comandos como `prismanage agent check providers` e `prismanage setup check env`
-mostram de onde cada variável veio (ex.: `key=presente (.env global do prismanage)`),
+Comandos como `senescal agent check providers` e `senescal setup check env`
+mostram de onde cada variável veio (ex.: `key=presente (.env global do senescal)`),
 sem expor o valor. O rastreamento vive em `src/lib/env-loader.mjs`.
 
 ## Fase 2 (futuro, sem rewrite)
@@ -157,7 +157,7 @@ nenhuma reescrita dos consumers será necessária.
 
 ## Semântica de merge do `settings.json` (e troca de provider)
 
-As chaves de `env` que o prismanage gerencia (`ANTHROPIC_BASE_URL`, `ANTHROPIC_MODEL`,
+As chaves de `env` que o senescal gerencia (`ANTHROPIC_BASE_URL`, `ANTHROPIC_MODEL`,
 `ANTHROPIC_DEFAULT_*_MODEL`, `CLAUDE_CODE_AUTO_COMPACT_WINDOW`, `CLAUDE_CODE_SUBAGENT_MODEL`)
 são **sempre refrescadas** a cada `setup run providers`/`setup run claude` — trocar de provider
 atualiza o `baseUrl` e **remove** as chaves que o novo provider não emite (ex.: voltar para

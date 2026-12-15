@@ -38,7 +38,7 @@ tags: [spec, decisions]
 - **Data:** 2026-08-06
 - **Tipo:** técnica
 - **Status:** aceita
-- **Decisão:** Migrar dados existentes (sessions.json, agents-state.json, agents.json) para `.prismanage/registry/`, deletar antigos após 60 dias
+- **Decisão:** Migrar dados existentes (sessions.json, agents-state.json, agents.json) para `.senescal/registry/`, deletar antigos após 60 dias
 - **Contexto / porquê:** Preserva dados existentes, zero perda. 60 dias de compatibilidade dá tempo para usuários migrarem.
 - **Alternativas rejeitadas:**
   - Opção B (começar do zero) — perda de dados, necessidade de recriar manualmente
@@ -115,7 +115,7 @@ tags: [spec, decisions]
 - **Tipo:** técnica
 - **Status:** aceita
 - **Decisão:** Criar módulos NOVOS (`registry-sessions.mjs`, `registry-worktrees.mjs`, `registry-agents.mjs`, `registry-milestones.mjs`) que SUBSTITUEM os antigos (session-registry.mjs, state.mjs, agents-registry.mjs). Deletar antigos após 60 dias.
-- **Contexto / porquê:** Consolidar TUDO no registry novo (decisão do usuário). Módulos antigos são deletados, não estendidos. Fonte única de verdade em `.prismanage/registry/`.
+- **Contexto / porquê:** Consolidar TUDO no registry novo (decisão do usuário). Módulos antigos são deletados, não estendidos. Fonte única de verdade em `.senescal/registry/`.
 - **Alternativas rejeitadas:**
   - Opção A (extender módulos antigos) — não consolida no registry novo
   - Opção B (manter módulos antigos e novos paralelos) — gera fontes de verdade concorrentes

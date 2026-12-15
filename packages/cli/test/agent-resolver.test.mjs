@@ -8,8 +8,8 @@
  *
  * Combina os dois padrões já estabelecidos no repo:
  *   - repos git TEMPORÁRIOS reais (test/agent-sessions.test.mjs) p/ listSessions;
- *   - isolamento de PRISMANAGE_ROOT (test/personas.test.mjs) p/ a leitura de
- *     .prismanage/agents.json via lib/agents-registry.mjs (que resolve o root
+ *   - isolamento de SENESCAL_ROOT (test/personas.test.mjs) p/ a leitura de
+ *     .senescal/agents.json via lib/agents-registry.mjs (que resolve o root
  *     via process.env, independente de ctx.paths.root).
  */
 
@@ -61,18 +61,18 @@ function addAgent(ctx, root, name) {
   registrySet(ctx, name, { path: worktreePath(ctx, name), branch: `agent/${name}`, base: 'master' });
 }
 
-/** Isola PRISMANAGE_ROOT (leitura de .prismanage/agents.json pelo resolver). */
+/** Isola SENESCAL_ROOT (leitura de .senescal/agents.json pelo resolver). */
 function withIsolatedRoot(root, fn) {
-  const originalRoot = process.env.PRISMANAGE_ROOT;
+  const originalRoot = process.env.SENESCAL_ROOT;
   resetProjectRootCache();
   invalidateManageConfig();
   resetAgentsRegistryWarn();
-  process.env.PRISMANAGE_ROOT = root;
+  process.env.SENESCAL_ROOT = root;
   try {
     return fn();
   } finally {
-    if (originalRoot === undefined) delete process.env.PRISMANAGE_ROOT;
-    else process.env.PRISMANAGE_ROOT = originalRoot;
+    if (originalRoot === undefined) delete process.env.SENESCAL_ROOT;
+    else process.env.SENESCAL_ROOT = originalRoot;
     resetProjectRootCache();
     invalidateManageConfig();
     resetAgentsRegistryWarn();
@@ -118,10 +118,10 @@ test('resolveAssignments: agente sem entrada em agents-state.json -> role/person
 test('resolveAssignments: mergeia persona (agents.json) + active_issue/heartbeat (state.json) via worktree_path', () => {
   const root = repoOnMaster('resolver-merge-');
   try {
-    const prismanageDir = nodePath.join(root, '.prismanage');
-    fsSync.mkdirSync(prismanageDir, { recursive: true });
+    const senescalDir = nodePath.join(root, '.senescal');
+    fsSync.mkdirSync(senescalDir, { recursive: true });
     fsSync.writeFileSync(
-      nodePath.join(prismanageDir, 'agents.json'),
+      nodePath.join(senescalDir, 'agents.json'),
       JSON.stringify({ personas: { implementor: { name: 'Bruno Teixeira', title: 'Implementação' } } }),
       'utf8',
     );

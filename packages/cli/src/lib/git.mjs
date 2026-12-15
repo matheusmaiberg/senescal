@@ -1,5 +1,5 @@
 /**
- * lib/git.mjs — Helpers de git compartilhados entre dominios do `prismanage`.
+ * lib/git.mjs — Helpers de git compartilhados entre dominios do `senescal`.
  *
  * Regra de ouro da sincronizacao automatica (multi-agente):
  *   AUTO-FETCH sim, AUTO-PULL/CHECKOUT no working dir principal JAMAIS.

@@ -8,7 +8,7 @@
  * severity: 'warn' — dado incompleto não quebra o site imediatamente
  * when: ['manual']
  *
- * Comando: prismanage build check api-json
+ * Comando: senescal build check api-json
  */
 
 import nodePath from 'node:path';
@@ -110,7 +110,7 @@ export default {
       return {
         ok: false,
         message: 'Diretório api/ não encontrado',
-        fix_hint: 'Execute: node prismanage/bin/prismanage.mjs build make api-json',
+        fix_hint: 'Execute: node senescal/bin/senescal.mjs build make api-json',
         details: [
           `Procurado em: ${APP_DIST}/api/`,
           `Procurado em: ${APP_PUBLIC}/api/`,
@@ -128,7 +128,7 @@ export default {
       return {
         ok: false,
         message: 'Nenhum arquivo JSON encontrado em api/',
-        fix_hint: 'Execute: node prismanage/bin/prismanage.mjs build make api-json',
+        fix_hint: 'Execute: node senescal/bin/senescal.mjs build make api-json',
         details: [`Diretório: ${apiDir}`],
       };
     }
@@ -176,7 +176,7 @@ export default {
         ok: false,
         message: `${errors.length} problema(s) encontrado(s) em api/*.json`,
         fix_hint:
-          'Verifique as factories de dados e regenere: node prismanage/bin/prismanage.mjs build make api-json',
+          'Verifique as factories de dados e regenere: node senescal/bin/senescal.mjs build make api-json',
         details: [
           ...details,
           '',

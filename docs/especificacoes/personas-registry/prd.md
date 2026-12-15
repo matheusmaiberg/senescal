@@ -6,7 +6,7 @@ status: draft
 owner: "Matheus Maiberg"
 updated: "2026-07-17"
 created: "2026-07-17"
-scope: "packages/cli/src/lib/roles.mjs (novo) + lib/{personas,roster}.mjs + github/lib/{actors,github}.mjs + lib/context/render.mjs + github/sync/{journal,state}.mjs + setup/run/claude.mjs + agent/check/{persona,roster}.mjs + .prismanage/config.json (schema agents.roles)"
+scope: "packages/cli/src/lib/roles.mjs (novo) + lib/{personas,roster}.mjs + github/lib/{actors,github}.mjs + lib/context/render.mjs + github/sync/{journal,state}.mjs + setup/run/claude.mjs + agent/check/{persona,roster}.mjs + .senescal/config.json (schema agents.roles)"
 aliases: ["personas-registry-prd"]
 cssclasses: [spec, spec-prd]
 tags: [spec, prd]
@@ -14,7 +14,7 @@ tags: [spec, prd]
 
 # PRD — Registry unificado de personas e roles
 
-O sistema de papéis do prismanage está **fragmentado em 3 registries frozen e divergentes**
+O sistema de papéis do senescal está **fragmentado em 3 registries frozen e divergentes**
 (`ROSTER`/`ACTORS`/`ROLE_VIEWS`), com **cor trancada em código** e **enums de erro
 hardcoded sujeitos a drift**. Esta feature os unifica num único `RoleSpec` por papel —
 default em código + override por config + validação por schema declarativo — de modo que
@@ -117,7 +117,7 @@ Registro unificado em `packages/cli/src/lib/roles.mjs`, **paralelo** a `personas
 ```
                     ┌─────────────────────────────────────────┐
    config           │  agents.roles  (override, opcional)     │
-   (.prismanage/)   └──────────────────┬──────────────────────┘
+   (.senescal/)   └──────────────────┬──────────────────────┘
                                         │ merge recursivo
                                         ▼
    núcleo     ┌─────────────────────────────────────────────────┐  (lib/roles.mjs)
@@ -183,7 +183,7 @@ Funcionais e não-funcionais (determinismo, backward-compat, zero-regression) de
 |---|---|
 | Regressão em `agent check roster/persona` (output muda) | Snapshot do output atual antes/depois (TG-07) |
 | `resolveRoles()` quebra invariantes de camada (importar config em `lib/`) | `roles.mjs` fica puro (defaults só); `resolveRoles(cfg)` recebe cfg INJETADO (não chama `loadManageConfig`); o ponto de mescla fica em `github/lib/github.mjs` como `resolvePersonas` já faz |
-| Schema rejeita config de hoje (falso positivo) | Teste de backward-compat: `.prismanage/config.json` atual passa limpo pelo schema (AP-019) |
+| Schema rejeita config de hoje (falso positivo) | Teste de backward-compat: `.senescal/config.json` atual passa limpo pelo schema (AP-019) |
 | Performance — projeções recalculadas em toda chamada | `resolveRoles()` memoiza por `cfg` reference (igual ao cache implícito de `resolveActors`) |
 | Adicionar dep (zod) incha o CLI publicado | Preferir hand-rolled (D-01); se zod, justificar no PR |
 

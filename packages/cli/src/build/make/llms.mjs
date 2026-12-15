@@ -6,7 +6,7 @@
  * praias/trilhas; o conteúdo é o blog.)
  * Ref: scripts/src/factories/llms.mjs
  *
- * Comando: prismanage build make llms
+ * Comando: senescal build make llms
  */
 
 import nodePath from 'node:path';

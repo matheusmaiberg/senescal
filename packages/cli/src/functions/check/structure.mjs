@@ -10,7 +10,7 @@
  * No Cloudflare Pages o CAMINHO do arquivo = a rota pública; pastas `_`-prefixadas
  * (ex.: _lib/) NÃO viram rota. Este check trava regressão da reorganização.
  *
- * Comando: prismanage functions check structure
+ * Comando: senescal functions check structure
  * severity: 'warn' — educa, não bloqueia.
  */
 

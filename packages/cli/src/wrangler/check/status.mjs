@@ -1,7 +1,7 @@
 /**
  * wrangler/check/status — Diagnóstico completo dos ambientes wrangler.
  *
- * Comando: prismanage wrangler check status [--json]
+ * Comando: senescal wrangler check status [--json]
  *
  * Lê app/wrangler.toml e reporta:
  *   - wrangler CLI instalado/autenticado

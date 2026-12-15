@@ -2,7 +2,7 @@
  * wrangler/lib/env.mjs — Parser do app/wrangler.toml.
  *
  * Usa `smol-toml` (parser TOML real) para extrair as seções relevantes aos
- * comandos prismanage wrangler. Mantém compatibilidade com o shape antigo.
+ * comandos senescal wrangler. Mantém compatibilidade com o shape antigo.
  */
 
 import { readFileSync, statSync } from 'node:fs';

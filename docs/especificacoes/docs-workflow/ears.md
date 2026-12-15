@@ -87,4 +87,4 @@ tags: [spec, requirements]
 | DOC-008..DOC-011 | Integração GitHub | `packages/cli/src/docs/check/prds.mjs`, `packages/cli/src/github/make/issues-from-spec.mjs`, `packages/cli/src/github/sync/pr.mjs`, `packages/cli/src/github/sync/deps.mjs` |
 | DOC-012..DOC-013 | Gates de merge | `packages/cli/src/agent/sync/finish.mjs`, `packages/cli/src/github/sync/done.mjs` |
 | DOC-014..DOC-015 | CI/Auditoria | `.github/workflows/docs-gate.yml`, `.github/workflows/docs-audit.yml` |
-| DOC-016..DOC-018 | Arquitetura | `packages/cli/src/lib/frontmatter.mjs`, `packages/cli/src/lib/spec-reader.mjs`, `.prismanage/config.json` |
+| DOC-016..DOC-018 | Arquitetura | `packages/cli/src/lib/frontmatter.mjs`, `packages/cli/src/lib/spec-reader.mjs`, `.senescal/config.json` |

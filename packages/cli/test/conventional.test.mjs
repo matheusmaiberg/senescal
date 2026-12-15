@@ -18,7 +18,10 @@ import {
   nextPrereleaseVersion,
   renderChangelogSection,
   prependChangelog,
+  extractChangelogSection,
+  extractChangelogRange,
 } from '../src/release/lib/conventional.mjs';
+import { frontmatterVersion } from '../src/lib/agent-versioning.mjs';
 
 // ─── parseCommitLine ─────────────────────────────────────────────────────────
 
@@ -406,4 +409,112 @@ test('prependChangelog: sem linha em branco após header não produz triple newl
   const section = '## v0.1.0\nnew\n';
   const result = prependChangelog(existing, section);
   assert.ok(!result.includes('\n\n\n'), 'sem blank line após header: resultado correto');
+});
+
+// ─── extractChangelogSection / extractChangelogRange ─────────────────────────
+
+const CHANGELOG_FIXTURE = [
+  '# Changelog',
+  '',
+  '## v0.12.0 — 2026-03-01',
+  '',
+  '### Features',
+  '',
+  '- feature doze',
+  '',
+  '## v0.11.0 — 2026-02-01',
+  '',
+  '### Features',
+  '',
+  '- feature onze',
+  '',
+  '## v0.10.0 — 2026-01-01',
+  '',
+  '### Features',
+  '',
+  '- feature dez',
+  '',
+].join('\n');
+
+test('extractChangelogSection: extrai a seção do meio', () => {
+  const section = extractChangelogSection(CHANGELOG_FIXTURE, '0.11.0');
+  assert.ok(section.startsWith('## v0.11.0 — 2026-02-01'));
+  assert.ok(section.includes('- feature onze'));
+  assert.ok(!section.includes('feature doze'));
+  assert.ok(!section.includes('feature dez'));
+});
+
+test('extractChangelogSection: versão inexistente → null', () => {
+  assert.equal(extractChangelogSection(CHANGELOG_FIXTURE, '9.9.9'), null);
+});
+
+test('extractChangelogSection: não casa versão-prefixo (0.9.0 ≠ 0.9.01)', () => {
+  const fixture = [
+    '## v0.9.01 — 2026-02-02', '', '- patch melhorado', '',
+    '## v0.9.0 — 2026-02-01', '', '- nove zero', '',
+  ].join('\n');
+  const s90 = extractChangelogSection(fixture, '0.9.0');
+  assert.ok(s90.startsWith('## v0.9.0 — 2026-02-01'));
+  assert.ok(s90.includes('- nove zero'));
+  assert.ok(!s90.includes('patch melhorado'));
+  const s901 = extractChangelogSection(fixture, '0.9.01');
+  assert.ok(s901.startsWith('## v0.9.01 — 2026-02-02'));
+  assert.ok(s901.includes('- patch melhorado'));
+});
+
+test('extractChangelogRange: entre versões — from exclusive, to inclusive', () => {
+  const range = extractChangelogRange(CHANGELOG_FIXTURE, '0.10.0', '0.12.0');
+  assert.ok(range.includes('## v0.12.0'));
+  assert.ok(range.includes('- feature doze'));
+  assert.ok(range.includes('## v0.11.0'));
+  assert.ok(range.includes('- feature onze'));
+  assert.ok(!range.includes('## v0.10.0'), 'fromVersion é exclusive');
+  assert.ok(!range.includes('feature dez'));
+});
+
+test('extractChangelogRange: fromVersion inexistente → do início até toVersion (inclusive)', () => {
+  const range = extractChangelogRange(CHANGELOG_FIXTURE, '0.1.0', '0.12.0');
+  assert.ok(range.startsWith('# Changelog'), 'começa no início do arquivo');
+  assert.ok(range.includes('## v0.12.0'));
+  assert.ok(range.includes('- feature doze'));
+  assert.ok(!range.includes('feature onze'), 'para no fim da seção toVersion');
+});
+
+test('extractChangelogRange: toVersion inexistente → null', () => {
+  assert.equal(extractChangelogRange(CHANGELOG_FIXTURE, '0.10.0', '9.9.9'), null);
+});
+
+test('extractChangelogRange: from == to → null', () => {
+  assert.equal(extractChangelogRange(CHANGELOG_FIXTURE, '0.11.0', '0.11.0'), null);
+});
+
+test('extractChangelogRange: from antes de to no arquivo → null', () => {
+  assert.equal(extractChangelogRange(CHANGELOG_FIXTURE, '0.12.0', '0.10.0'), null);
+});
+
+// ─── frontmatterVersion (lib/agent-versioning) ───────────────────────────────
+
+test('frontmatterVersion: chave nova senescal_version', () => {
+  const content = '---\nname: x\nsenescal_version: 0.9.0\nagent_revision: 3\n---\n';
+  assert.deepEqual(frontmatterVersion(content), { version: '0.9.0', revision: 3 });
+});
+
+test('frontmatterVersion: chave legada prismanage_version (agents pré-rename)', () => {
+  const content = '---\nname: x\nprismanage_version: 0.8.0\nagent_revision: 2\n---\n';
+  assert.deepEqual(frontmatterVersion(content), { version: '0.8.0', revision: 2 });
+});
+
+test('frontmatterVersion: chave nova vazia não captura a linha seguinte → fallback p/ legada', () => {
+  const content = '---\nsenescal_version:\nprismanage_version: 0.8.0\n---\n';
+  assert.deepEqual(frontmatterVersion(content), { version: '0.8.0', revision: 1 });
+});
+
+test('frontmatterVersion: ambas as chaves presentes → nova vence', () => {
+  const content = '---\nsenescal_version: 0.9.0\nprismanage_version: 0.8.0\n---\n';
+  assert.deepEqual(frontmatterVersion(content), { version: '0.9.0', revision: 1 });
+});
+
+test('frontmatterVersion: sem agent_revision → revision 1; sem versão → null', () => {
+  assert.deepEqual(frontmatterVersion('senescal_version: 0.9.0\n'), { version: '0.9.0', revision: 1 });
+  assert.equal(frontmatterVersion('name: x\n'), null);
 });

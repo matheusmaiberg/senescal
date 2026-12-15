@@ -44,13 +44,13 @@ for (const cmd of BLOCK) {
 const ALLOW = [
   'pnpm install', //                              pnpm não é capturado
   'pnpm add foo',
-  'npm install -g prismanage', //                 install global de ferramenta
+  'npm install -g senescal', //                 install global de ferramenta
   'npm i -g foo',
   'npm install --global bar',
   'npm publish', //                               release
   'yarn publish',
   'npx only-allow pnpm', //                       guard do preinstall
-  'npm view prismanage version', //               read-only
+  'npm view senescal version', //               read-only
   'npm ls', //                                    read-only
   'git commit -m "build: migra o monorepo de npm para pnpm"', // npm em PROSA
   'git commit -m "fix npm audit warning"',
@@ -76,7 +76,7 @@ test('exceção de outro segmento NÃO desbloqueia npm local', () => {
 });
 
 test('npm install -g no MESMO segmento é permitido (install de ferramenta)', () => {
-  assert.equal(decide('npm install -g prismanage && echo ok'), null);
+  assert.equal(decide('npm install -g senescal && echo ok'), null);
 });
 
 // ── precisão token-based (refactor) ──────────────────────────────────────────

@@ -2,7 +2,7 @@
  * github/lib/journal.mjs — Diário de implementação mantido como comentário fixo na issue
  *
  * Cada issue tem UM comentário-diário identificado pelo marker HTML
- * `<!-- prismanage:journal -->`. Entradas são acrescentadas ao final do body
+ * `<!-- senescal:journal -->`. Entradas são acrescentadas ao final do body
  * existente (append), nunca recriadas.
  *
  * Camada 2: recebe owner/repo como parâmetros — NÃO importa config.mjs.

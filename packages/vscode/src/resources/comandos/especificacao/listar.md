@@ -26,7 +26,7 @@ Lista todas as especificações disponíveis com status, progresso e próximas a
 
 ## What It Does
 
-1. Escaneia `.prismanage/projeto/especificacoes/` por todas as features
+1. Escaneia `.senescal/projeto/especificacoes/` por todas as features
 2. Lê status de cada especificação
 3. Calcula progresso e health
 4. Lista com formato visual
@@ -62,7 +62,7 @@ Assistant: 📊 Especificações Disponíveis (3 especificações)
 │ Health: Healthy                                 │
 │ Tasks: 8/10 complete                            │
 │ Next: Complete task 2.3                         │
-│ Files: .prismanage/projeto/especificacoes/export-markdown/           │
+│ Files: .senescal/projeto/especificacoes/export-markdown/           │
 └─────────────────────────────────────────────────┘
 
 ┌─────────────────────────────────────────────────┐
@@ -73,7 +73,7 @@ Assistant: 📊 Especificações Disponíveis (3 especificações)
 │ Health: Warning                                 │
 │ Blocker: Design approval pending                │
 │ Next: Resolve OAuth provider selection          │
-│ Files: .prismanage/projeto/especificacoes/auth-integration/          │
+│ Files: .senescal/projeto/especificacoes/auth-integration/          │
 └─────────────────────────────────────────────────┘
 
 ┌─────────────────────────────────────────────────┐
@@ -84,7 +84,7 @@ Assistant: 📊 Especificações Disponíveis (3 especificações)
 │ Health: Blocked                                 │
 │ Blocker: 2 security concerns                    │
 │ Next: Schedule security review                  │
-│ Files: .prismanage/projeto/especificacoes/payment-gateway/           │
+│ Files: .senescal/projeto/especificacoes/payment-gateway/           │
 └─────────────────────────────────────────────────┘
 
 Summary:

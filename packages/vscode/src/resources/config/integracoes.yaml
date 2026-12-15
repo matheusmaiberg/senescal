@@ -1,4 +1,4 @@
-# Configuração de Integrações - Prismanage
+# Configuração de Integrações - Senescal
 
 claude:
   # Modo de invocação: 'cli' (Claude CLI) ou 'extension' (API futura)

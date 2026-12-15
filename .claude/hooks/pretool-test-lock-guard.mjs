@@ -7,7 +7,7 @@
  *
  * Lógica:
  * 1. Extrai número da issue do nome da branch (fix/issue-<N>, feat/issue-<N>, etc.)
- * 2. Roda `prismanage github check test-lock <N> --json`
+ * 2. Roda `senescal github check test-lock <N> --json`
  * 3. Se test-lock ativo E o arquivo sendo editado é *.test.* → deny
  */
 
@@ -38,7 +38,7 @@ function getCurrentBranch() {
 function checkTestLock(issueNumber) {
   try {
     const result = spawnSync(
-      'prismanage',
+      'senescal',
       ['github', 'check', 'test-lock', issueNumber, '--json'],
       {
         encoding: 'utf8',
@@ -99,7 +99,7 @@ function main() {
     // Test-lock ativo + editando arquivo de teste → DENY
     const reason = `TEST-LOCK VIOLATION: A issue #${issueNumber} tem fase TDD ativa (test-lock: ${testLockResult.sha?.substring(0, 7) || 'desconhecido'}). ` +
       `Arquivo de teste "${targetFile}" NÃO pode ser editado após o test-author commitar os testes. ` +
-      `Se o teste parece incorreto, PARE e registre no diário: prismanage github sync journal ${issueNumber} --stage implementing --text "teste X parece incorreto" --actor implementor`;
+      `Se o teste parece incorreto, PARE e registre no diário: senescal github sync journal ${issueNumber} --stage implementing --text "teste X parece incorreto" --actor implementor`;
 
     process.stdout.write(JSON.stringify({
       permissionDecision: 'deny',

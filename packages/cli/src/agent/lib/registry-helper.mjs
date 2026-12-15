@@ -18,7 +18,7 @@ import { getCurrentSessionId, suggestNextCommand } from './phase-registry.mjs';
 
 const __dirname = nodePath.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = nodePath.resolve(__dirname, '../../../../..');
-const REGISTRY_DIR = nodePath.join(REPO_ROOT, '.prismanage', 'registry');
+const REGISTRY_DIR = nodePath.join(REPO_ROOT, '.senescal', 'registry');
 
 // Re-exporta para conveniência dos hooks
 export { suggestNextCommand };

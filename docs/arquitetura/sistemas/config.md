@@ -3,13 +3,13 @@
 > **Pergunta canônica:** "Como o config é carregado, mergeado e como defaults ×
 > overrides funcionam?"
 >
-> O sistema de config do prismanage tem **3 camadas** (defaults → config do
+> O sistema de config do senescal tem **3 camadas** (defaults → config do
 > projeto → estado efêmero) e um invariante duro: **config versiona, estado não**.
 > Todo módulo que precise de `owner`/`repo`/`site`/`paths` lê do mesmo objeto
 > resolvido por `loadManageConfig()` — nada de hardcoded espalhado.
 >
 > **Replicação:** seções `[MOLDE]` são reutilizáveis por qualquer projeto
-> consumidor do CLI. Seções `[ESPECÍFICO]` descrevem o prismanage.ai — outros
+> consumidor do CLI. Seções `[ESPECÍFICO]` descrevem o senescal — outros
 > repos as reescrevem com os próprios blocos/caminhos/contratos.
 >
 > **Relação com outros docs:** este documento foca no **carregamento e merge**
@@ -23,7 +23,7 @@
 
 ## 1. O que é `[MOLDE]`
 
-O **config** do prismanage é o **arquivo JSON versionado** que descreve o
+O **config** do senescal é o **arquivo JSON versionado** que descreve o
 projeto consumidor para o CLI: quem é o dono do repo, qual o site, quais os
 paths de `app/`/`docs/`/`hooks/`, como o board do GitHub está mapeado, quais
 labels de issue usar, etc. Ele vive **ao lado do código** (commitado no git do
@@ -44,10 +44,10 @@ Invariante canônico — quebrar isto é a causa-raiz da maioria dos bugs de
 
 | Tipo | Onde vive | Versionado? | Exemplos |
 |---|---|---|---|
-| **Config** | `.prismanage/config.json` | **sim** (commitado) | `repo.owner`, `paths.docs`, `issues.labels`, `specs.status_enum` |
-| **Config local** | `.prismanage/config.local.json` | **não** (gitignored) | overrides de máquina (timezone, worktreesDir absoluto) |
-| **Estado efêmero** | `.prismanage/sessions.json`, `.prismanage/agents-state.json`, `.prismanage/.milestone-active.json` | **não** (gitignored) | sessão ativa, lock de agente, milestone em uso |
-| **Segredos** | `.env` (projeto) / `~/.prismanage/.env` (global CLI) | **não** (gitignored) | tokens de GitHub, API keys, URLs de infra |
+| **Config** | `.senescal/config.json` | **sim** (commitado) | `repo.owner`, `paths.docs`, `issues.labels`, `specs.status_enum` |
+| **Config local** | `.senescal/config.local.json` | **não** (gitignored) | overrides de máquina (timezone, worktreesDir absoluto) |
+| **Estado efêmero** | `.senescal/sessions.json`, `.senescal/agents-state.json`, `.senescal/.milestone-active.json` | **não** (gitignored) | sessão ativa, lock de agente, milestone em uso |
+| **Segredos** | `.env` (projeto) / `~/.senescal/.env` (global CLI) | **não** (gitignored) | tokens de GitHub, API keys, URLs de infra |
 
 **Regra-resumo:** config = histórico do produto (commita); estado = máquina
 (não commita). `git status` do projeto deve mostrar apenas trabalho de código,
@@ -67,8 +67,8 @@ genérica):
 ```
 ┌───────────────────────────────────────────────────────────────┐
 │ 1. process.env  (shell / CI / IDE)         ← maior precedência│
-│ 2. .prismanage/config.local.json           ← overrides máquina│
-│ 3. .prismanage/config.json (base)          ← contrato do time │
+│ 2. .senescal/config.local.json           ← overrides máquina│
+│ 3. .senescal/config.json (base)          ← contrato do time │
 │ 4. DEFAULT_PATHS + defaults embutidos      ← fallback do CLI  │
 └───────────────────────────────────────────────────────────────┘
 ```
@@ -79,9 +79,9 @@ bloco `paths`). Detalhes em §5 e §6.
 
 ---
 
-## 4. Estrutura do config `[ESPECÍFICO — prismanage]`
+## 4. Estrutura do config `[ESPECÍFICO — senescal]`
 
-O `.prismanage/config.json` organiza-se em blocos de topo. Cada bloco tem
+O `.senescal/config.json` organiza-se em blocos de topo. Cada bloco tem
 responsabilidade definida; novos blocos são aditivos (o CLI fail-soft por
 campo):
 
@@ -120,7 +120,7 @@ fluxo completo:
 
 ```
 resolveConfigPath()
-  ├─ existe .prismanage/config.json?  → canônico (legacy=false)
+  ├─ existe .senescal/config.json?  → canônico (legacy=false)
   ├─ existe manage.config.json?       → legado   (legacy=true, warn 1x)
   └─ nenhum                           → aponta pro canônico (fail-soft)
 
@@ -162,7 +162,7 @@ export const DEFAULT_PATHS = Object.freeze({
   content: 'app/src/content',
   docs:    'docs',
   cms:     'backend',
-  hooks:   'prismanage/hooks',
+  hooks:   'senescal/hooks',
 });
 
 export function resolvePaths(root, cfg = {}) {
@@ -191,7 +191,7 @@ carregamento é hierárquico via
 ```
 ┌────────────────────────────────────────────────────────────────┐
 │ 1. process.env  (shell/CI/IDE export)     ← vence tudo        │
-│ 2. ~/.prismanage/.env  (global CLI)       ← shared entre repos│
+│ 2. ~/.senescal/.env  (global CLI)       ← shared entre repos│
 │ 3. <root>/.env  (projeto consumidor)      ← fallback local    │
 └────────────────────────────────────────────────────────────────┘
 ```
@@ -207,22 +207,22 @@ providers` mostram de onde a variável veio **sem expor o valor**.
 
 **Resolução do `.env` global** (primeiro que existir):
 
-1. `$PRISMANAGE_CLI_ROOT/.env` (se definido)
-2. `~/.prismanage/.env` (convenção do usuário)
+1. `$SENESCAL_CLI_ROOT/.env` (se definido)
+2. `~/.senescal/.env` (convenção do usuário)
 3. `<packageRoot>/.env` (dev do próprio CLI)
 
 ---
 
 ## 7. Config local `[MOLDE]`
 
-`.prismanage/config.local.json` é o **escape-hatch por máquina**. Ele existe
+`.senescal/config.local.json` é o **escape-hatch por máquina**. Ele existe
 para que overrides que **não fazem sentido para o time** (caminhos absolutos de
 worktree, board pessoal de teste, timezone) vivam fora do config versionado.
 
 **Regras de uso:**
 
-- **GITIGNORED** — o `.gitignore` canônico do prismanage já exclui
-  `.prismanage/config.local.json`. Nunca commitar.
+- **GITIGNORED** — o `.gitignore` canônico do senescal já exclui
+  `.senescal/config.local.json`. Nunca commitar.
 - **Merge profundo sobre a base** — objetos mesclam recursivo; arrays e
   escalares **substituem** (não concatenam). Exemplo: se a base tem
   `agents.personas.implementor` e o local também, o local vence inteiro.
@@ -230,7 +230,7 @@ worktree, board pessoal de teste, timezone) vivam fora do config versionado.
   o descarta e usa o da base (protege contra override acidental da raiz).
 - **Local sem base funciona** — se só o local existir, o loader trata a base
   como `{}` e emite warn 1x por processo lembrando de criar
-  `.prismanage/config.json`.
+  `.senescal/config.json`.
 
 **Quando usar:**
 
@@ -247,19 +247,19 @@ Template de referência:
 
 ---
 
-## 8. Exemplo real `[ESPECÍFICO — prismanage]`
+## 8. Exemplo real `[ESPECÍFICO — senescal]`
 
-Trecho do `.prismanage/config.json` **deste próprio repositório** (vals
+Trecho do `.senescal/config.json` **deste próprio repositório** (vals
 reduzidos para clareza):
 
 ```jsonc
 {
   "site": {
-    "url": "https://github.com/matheusmaiberg/prismanage.ai",
-    "name": "prismanage.ai",
+    "url": "https://github.com/matheusmaiberg/senescal",
+    "name": "senescal",
     "description": "CLI de gestão de projetos GitHub com orquestração de agentes"
   },
-  "repo": { "owner": "matheusmaiberg", "name": "prismanage.ai" },
+  "repo": { "owner": "matheusmaiberg", "name": "senescal" },
   "paths": {
     "docs":  "docs",
     "hooks": "packages/cli/hooks"
@@ -302,7 +302,7 @@ reduzidos para clareza):
   `in_progress`, `done`) para os IDs hex do board real do GitHub — isso é o
   que permite ao CLI atualizar status de card sem hardcoded.
 
-Fonte completa: [`.prismanage/config.json`](../../../.prismanage/config.json).
+Fonte completa: [`.senescal/config.json`](../../../.senescal/config.json).
 
 ---
 
@@ -310,12 +310,12 @@ Fonte completa: [`.prismanage/config.json`](../../../.prismanage/config.json).
 
 Para adotar o mesmo sistema de config num outro projeto consumidor:
 
-1. **Crie `.prismanage/config.json`** na raiz do repo com os blocos que o CLI
+1. **Crie `.senescal/config.json`** na raiz do repo com os blocos que o CLI
    espera (use `manage.config.example.json` como checklist). Commit.
-2. **Nunca commite `.prismanage/config.local.json`** — o template já vem com
+2. **Nunca commite `.senescal/config.local.json`** — o template já vem com
    `_note` indicando que é gitignored. Use para overrides de máquina.
 3. **Segredos em `.env`**, nunca no config. O CLI carrega
-   `~/.prismanage/.env` (global) e `<root>/.env` (projeto) automaticamente.
+   `~/.senescal/.env` (global) e `<root>/.env` (projeto) automaticamente.
 4. **Para mudar paths**, declare só os que divergem do `DEFAULT_PATHS` — o
    merge raso completa o resto. `scripts` não é configurável.
 5. **`_root` é sagrado** — nunca declare no config (nem no local). É derivado

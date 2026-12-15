@@ -4,9 +4,9 @@
  * Cada worktree criada por `agent sync start` recebe um UUID (nonce) gravado em
  * duas partes:
  *   1. <worktree>/.agent-owner  — legível pela worktree (não commitado)
- *   2. ~/.prismanage/sessions/<nonce>  — legível pela MESMA máquina/usuário
+ *   2. ~/.senescal/sessions/<nonce>  — legível pela MESMA máquina/usuário
  *
- * O pre-commit cruza os dois: se o arquivo em ~/.prismanage/sessions/<nonce>
+ * O pre-commit cruza os dois: se o arquivo em ~/.senescal/sessions/<nonce>
  * não existir, a sessão não é a dona da worktree → commit BLOQUEADO.
  *
  * Resultado: apenas a sessão que chamou `agent sync start` pode commitar nessa
@@ -19,11 +19,23 @@ import { join } from 'node:path';
 import { homedir } from 'node:os';
 
 function sessionsDir() {
-  return join(homedir(), '.prismanage', 'sessions');
+  return join(homedir(), '.senescal', 'sessions');
 }
 
 function sessionPath(nonce) {
   return join(sessionsDir(), nonce);
+}
+
+const NONCE_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * O nonce é interpolado em path (`join(sessionsDir(), nonce)`) — sem
+ * validação, um `.agent-owner` com nonce `../x` faria revoke/claim operar
+ * FORA de ~/.senescal/sessions/. Nonces legítimos são sempre UUIDs
+ * (generateNonce); qualquer outro formato é inválido.
+ */
+function isValidNonce(nonce) {
+  return typeof nonce === 'string' && NONCE_RE.test(nonce);
 }
 
 /** Gera um UUID de posse para a worktree. */
@@ -32,13 +44,16 @@ export function generateNonce() {
 }
 
 /**
- * Registra a posse na máquina atual. Cria ~/.prismanage/sessions/<nonce>.
+ * Registra a posse na máquina atual. Cria ~/.senescal/sessions/<nonce>.
  * Deve ser chamado pela sessão que criou a worktree (agent sync start).
  */
 export function claimSession(nonce) {
+  if (!isValidNonce(nonce)) return false;
   try {
     mkdirSync(sessionsDir(), { recursive: true });
-    writeFileSync(sessionPath(nonce), '', 'utf-8');
+    // 'wx': nonce já reivindicado (colisão/retentativa) falha em vez de
+    // sobrescrever silenciosamente.
+    writeFileSync(sessionPath(nonce), '', { encoding: 'utf-8', flag: 'wx' });
     return true;
   } catch {
     return false;
@@ -50,6 +65,7 @@ export function claimSession(nonce) {
  * Silencioso se o arquivo não existir.
  */
 export function revokeSession(nonce) {
+  if (!isValidNonce(nonce)) return false;
   try {
     const p = sessionPath(nonce);
     if (existsSync(p)) unlinkSync(p);
@@ -61,10 +77,10 @@ export function revokeSession(nonce) {
 
 /**
  * Verifica se esta sessão (máquina/usuário) possui o nonce.
- * Retorna true se o arquivo ~/.prismanage/sessions/<nonce> existe.
+ * Retorna true se o arquivo ~/.senescal/sessions/<nonce> existe.
  */
 export function hasSession(nonce) {
-  return existsSync(sessionPath(nonce));
+  return isValidNonce(nonce) && existsSync(sessionPath(nonce));
 }
 
 /**

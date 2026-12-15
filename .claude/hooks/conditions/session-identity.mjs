@@ -2,7 +2,7 @@
  * conditions/session-identity.mjs — Identidade da sessão (persona, registry).
  *
  * Resolve a persona da sessão atual via registry de personas
- * (.prismanage/sessions.json), sem rede. Fail-open: qualquer erro → null.
+ * (.senescal/sessions.json), sem rede. Fail-open: qualquer erro → null.
  *
  * Também expõe: validação de session_id (regex anti-injeção) e helpers para
  * o session-guard (register, terminal-title).
@@ -26,7 +26,7 @@ export function normalizeCwdKey(cwd) {
 
 /**
  * Resolve a persona da sessão pelo registry consolidado
- * (<mainWorktree>/.prismanage/registry/agents.json). Fail-open → null.
+ * (<mainWorktree>/.senescal/registry/agents.json). Fail-open → null.
  * @param {string} cwd
  * @returns {{ role: string, personaName: string|null, provider: string|null, personaObj: object|null }|null}
  */
@@ -34,7 +34,7 @@ export function resolvePersonaFromRegistry(cwd) {
   const main = mainWorktreePath();
   if (!main || !cwd) return null;
   try {
-    const file = nodePath.join(main, '.prismanage', 'registry', 'agents.json');
+    const file = nodePath.join(main, '.senescal', 'registry', 'agents.json');
     const data = JSON.parse(fs.readFileSync(file, 'utf8'));
     const entry = data.agents?.[normalizeCwdKey(cwd)];
     if (!entry || !entry.persona) return null;
@@ -62,7 +62,7 @@ export function resolveSessionPersona(sessionId, cwd = null) {
     const reg = resolvePersonaFromRegistry(cwd);
     if (reg) return reg.role;
   }
-  const r = spawnSync('prismanage agent sync session list --json', {
+  const r = spawnSync('senescal agent sync session list --json', {
     shell: true, encoding: 'utf8', timeout: 8000,
   });
   try {
@@ -82,7 +82,7 @@ export function resolveSessionPersona(sessionId, cwd = null) {
  */
 export function registerIdentity(sessionId, cwd) {
   if (!sessionId || !SESSION_ID_RE.test(sessionId)) return null;
-  let cmd = 'prismanage agent sync session register ' + sessionId + ' --json';
+  let cmd = 'senescal agent sync session register ' + sessionId + ' --json';
   if (cwd && !cwd.includes('"')) cmd += ' --worktree "' + cwd + '"';
   const r = spawnSync(cmd, { shell: true, encoding: 'utf8', timeout: 15000 });
   try {
@@ -99,18 +99,18 @@ export function registerIdentity(sessionId, cwd) {
  */
 export function removeSession(sessionId) {
   if (!sessionId || !SESSION_ID_RE.test(sessionId)) return false;
-  const r = spawnSync('prismanage agent sync session remove ' + sessionId + ' --json', {
+  const r = spawnSync('senescal agent sync session remove ' + sessionId + ' --json', {
     shell: true, encoding: 'utf8', timeout: 10000,
   });
   return r.status === 0;
 }
 
 /**
- * O CLI prismanage está disponível no PATH?
+ * O CLI senescal está disponível no PATH?
  * @returns {boolean}
  */
-export function isPrismanageAvailable() {
-  const r = spawnSync('prismanage --version', { shell: true, encoding: 'utf8', timeout: 5000 });
+export function isSenescalAvailable() {
+  const r = spawnSync('senescal --version', { shell: true, encoding: 'utf8', timeout: 5000 });
   if (r.error) return false;
   if (r.status !== 0 && !r.stdout) return false;
   return true;

@@ -5,8 +5,8 @@
  * textual: o board mostra o bloqueio, e `check queue` passa a ler da API.
  * Idempotente: só adiciona o que falta.
  *
- * Comando: prismanage github sync deps --milestone <n>
- *          prismanage github sync deps <#issue>
+ * Comando: senescal github sync deps --milestone <n>
+ *          senescal github sync deps <#issue>
  */
 
 import nodePath from 'node:path';
@@ -129,10 +129,10 @@ export default {
   when: ['manual'],
   supports_dry_run: true,
   usage: [
-    'prismanage github sync deps --milestone 2      # todas as issues do milestone',
-    'prismanage github sync deps 16                 # uma issue',
-    'prismanage github sync deps --milestone 2 --from-specs  # usa depends_on das specs',
-    'prismanage github sync deps --milestone 2 --dry-run',
+    'senescal github sync deps --milestone 2      # todas as issues do milestone',
+    'senescal github sync deps 16                 # uma issue',
+    'senescal github sync deps --milestone 2 --from-specs  # usa depends_on das specs',
+    'senescal github sync deps --milestone 2 --dry-run',
   ],
 
   async run(ctx) {
@@ -148,7 +148,7 @@ export default {
     let milestoneNumber = null;
 
     if (fromSpecs) {
-      const ms = resolveMilestoneArg(args, { usageHint: 'prismanage github sync deps --milestone <n> --from-specs' });
+      const ms = resolveMilestoneArg(args, { usageHint: 'senescal github sync deps --milestone <n> --from-specs' });
       if (ms.fail) return ms.fail;
       milestoneNumber = ms.number;
       log.info(`Sincronizando dependências a partir das specs do milestone #${milestoneNumber}…`);
@@ -161,7 +161,7 @@ export default {
         if (res.fail) return res.fail;
         targets = [{ number: res.issue.number, title: res.issue.title, body: res.meta.body ?? '' }];
       } else {
-        const ms = resolveMilestoneArg(args, { usageHint: 'prismanage github sync deps --milestone <n>' });
+        const ms = resolveMilestoneArg(args, { usageHint: 'senescal github sync deps --milestone <n>' });
         if (ms.fail) return ms.fail;
         milestoneNumber = ms.number;
         log.info(`Lendo issues do milestone #${milestoneNumber}…`);
@@ -189,7 +189,7 @@ export default {
         ok: true,
         message: 'Nada a sincronizar — dependências nativas já refletem o texto',
         details,
-        next_command: milestoneNumber != null ? `prismanage github check queue --milestone ${milestoneNumber}` : null,
+        next_command: milestoneNumber != null ? `senescal github check queue --milestone ${milestoneNumber}` : null,
       };
     }
 
@@ -220,7 +220,7 @@ export default {
       ok: true,
       message: `${added} dependência(s) nativa(s) criadas em ${planned.length} issue(s)`,
       details,
-      next_command: milestoneNumber != null ? `prismanage github check queue --milestone ${milestoneNumber}` : null,
+      next_command: milestoneNumber != null ? `senescal github check queue --milestone ${milestoneNumber}` : null,
     };
   },
 };

@@ -1,11 +1,11 @@
 /**
  * setup/check/coolify — Diagnostica o acesso ao Coolify (host do PocketBase/infra).
  *
- * Comando: prismanage setup check coolify
+ * Comando: senescal setup check coolify
  *
  * Read-only (só sondagem). severity: 'error'.
  * COOLIFY_API_TOKEN (env). Base URL: env COOLIFY_BASE_URL → infra.coolify.baseUrl
- * (.prismanage/config.json). Sem host hardcoded — vazio = não configurado.
+ * (.senescal/config.json). Sem host hardcoded — vazio = não configurado.
  */
 
 import { COOLIFY } from '../../config/index.mjs';
@@ -40,7 +40,7 @@ export default {
     const bad = (m, hint) => { details.push(`✗ ${m}`); problems.push(m); if (hint) hints.push(hint); };
 
     if (!base) {
-      bad('COOLIFY_BASE_URL não configurado', 'defina COOLIFY_BASE_URL no .env ou infra.coolify.baseUrl no .prismanage/config.json');
+      bad('COOLIFY_BASE_URL não configurado', 'defina COOLIFY_BASE_URL no .env ou infra.coolify.baseUrl no .senescal/config.json');
       return finalize();
     }
     ok(`base: ${base}`);

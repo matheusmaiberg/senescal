@@ -8,7 +8,7 @@
  *     obrigatório no `frontmatter_file` (status.md). FONTE ÚNICA = bloco `specs`
  *     — antes a convenção vivia em .conventions.yml espalhados (validava ~nada).
  *
- * Comando: prismanage docs check conventions
+ * Comando: senescal docs check conventions
  * severity: 'warn' por padrão; violações de valores de frontmatter são 'error'.
  * when: ['manual', 'pre-commit']
  */
@@ -305,7 +305,7 @@ export default {
       return {
         ok: false,
         message: `${errors.length} violação(ões) de convenção`,
-        fix_hint: 'núcleo incompleto → prismanage docs make spec <feature>; frontmatter → preencha o status.md',
+        fix_hint: 'núcleo incompleto → senescal docs make spec <feature>; frontmatter → preencha o status.md',
         results,
         details: [
           ...errors,

@@ -1,14 +1,14 @@
 /**
  * github/check/pre-push.mjs — Gate de qualidade pré-push.
  *
- * Comando: prismanage github check pre-push
+ * Comando: senescal github check pre-push
  *
  * Disparado automaticamente pelo hook `packages/cli/hooks/pre-push.cjs` (que
- * descobre plugins com `when: ['pre-push']`). No monorepo do prismanage.ai
- * (detectado por `package.json#name === 'prismanage-monorepo'` na raiz do
+ * descobre plugins com `when: ['pre-push']`). No monorepo do senescal
+ * (detectado por `package.json#name === 'senescal-monorepo'` na raiz do
  * repo) roda o pipeline fixo dos workspaces:
- *   - pnpm --filter prismanage lint
- *   - pnpm --filter prismanage test
+ *   - pnpm --filter senescal lint
+ *   - pnpm --filter senescal test
  *   - pnpm --filter vscode exec tsc --noEmit
  *
  * Em qualquer OUTRO repo (consumidor do CLI) esses filtros de workspace não
@@ -121,19 +121,19 @@ function hasScript(pkg, name) {
 }
 
 /**
- * É a raiz do monorepo prismanage.ai (não um repo consumidor)? Detecção
- * estrutural via `package.json#name` — não depende de `.prismanage/config.json`
+ * É a raiz do monorepo senescal (não um repo consumidor)? Detecção
+ * estrutural via `package.json#name` — não depende de `.senescal/config.json`
  * (que é por-clone e pode estar vazio mesmo neste próprio repo).
  * @param {string} cwd
  * @returns {boolean}
  */
-export function isPrismanageMonorepo(cwd) {
-  return readRootPackageJson(cwd)?.name === 'prismanage-monorepo';
+export function isSenescalMonorepo(cwd) {
+  return readRootPackageJson(cwd)?.name === 'senescal-monorepo';
 }
 
 /**
  * Monta o plano de checks [name, command, args][] pro repo em `cwd`.
- * No monorepo do prismanage.ai: pipeline fixo dos workspaces (comportamento
+ * No monorepo do senescal: pipeline fixo dos workspaces (comportamento
  * histórico). Em qualquer outro repo: só os scripts que existem no
  * `package.json` da raiz (+ tsc se houver tsconfig.json) — nunca hardcoda
  * filtros de workspace que não existem lá.
@@ -141,11 +141,11 @@ export function isPrismanageMonorepo(cwd) {
  * @param {{ monorepo?: boolean }} [opts] — override de detecção (testes)
  * @returns {Array<[string, string, string[]]>}
  */
-export function planChecks(cwd, { monorepo = isPrismanageMonorepo(cwd) } = {}) {
+export function planChecks(cwd, { monorepo = isSenescalMonorepo(cwd) } = {}) {
   if (monorepo) {
     return [
-      ['lint', 'pnpm', ['--filter', 'prismanage', 'lint']],
-      ['test', 'pnpm', ['--filter', 'prismanage', 'test']],
+      ['lint', 'pnpm', ['--filter', 'senescal', 'lint']],
+      ['test', 'pnpm', ['--filter', 'senescal', 'test']],
       ['tsc (vscode)', 'pnpm', ['--filter', 'vscode', 'exec', 'tsc', '--noEmit']],
     ];
   }

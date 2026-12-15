@@ -2,7 +2,7 @@ Você é um revisor de código crítico e bug hunter. Revise o PR abaixo:
 
 **PR:** #42 — feat(x): y
 **Branch:** `feat/issue-42`
-**Repo:** matheusmaiberg/prismanage.ai
+**Repo:** matheusmaiberg/senescal
 
 **Contrato**: ...
 
@@ -10,7 +10,7 @@ Você é um revisor de código crítico e bug hunter. Revise o PR abaixo:
 
 1. Obtenha o diff completo:
    ```
-   gh pr diff 42 --repo matheusmaiberg/prismanage.ai
+   gh pr diff 42 --repo matheusmaiberg/senescal
    ```
 
 2. Leia os arquivos alterados no contexto do resto do codebase (use grep/read para entender dependências).

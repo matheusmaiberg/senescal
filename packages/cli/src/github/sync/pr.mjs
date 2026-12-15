@@ -1,7 +1,7 @@
 /**
  * github/sync/pr.mjs — Push da branch e abertura de PR
  *
- * Comando: prismanage github sync pr [substring-do-titulo]
+ * Comando: senescal github sync pr [substring-do-titulo]
  *
  * Fluxo:
  *   1. Resolve a Issue: pelo número da branch (<tipo>/issue-<N>-...) quando
@@ -36,17 +36,29 @@ import { resolveFeatureDir } from '#lib/specs';
 import { getActiveMilestone, setMilestone } from '../lib/milestones.mjs';
 import { parsePrNumber, parseTasksForPR, choosePRMilestone } from '../lib/sync-helpers.mjs';
 import { buildSpecChecklist } from '../../lib/spec-to-pr.mjs';
+import { parseIssueWorktreeName } from '../../agent/lib/worktree.mjs';
 
 /**
- * Extrai o número da issue do nome da branch, seguindo o padrão do projeto
- * `<tipo>/issue-<N>[-descrição]`. Retorna null se a branch não casar.
+ * Extrai o número da issue do nome da branch. Aceita os dois namings em uso:
+ *   - novo (#327, `github sync start`): `i<N>[-slug]`, com ou sem prefixo
+ *     `<tipo>/` — delega ao parser de nome de worktree (basename, via
+ *     parseIssueWorktreeName, case-insensitive pela lowercased aqui);
+ *   - legacy: `issue-<N>` puro como segmento `[/-]issue-<N>[-/_sufixo]`
+ *     (ex.: `feat/issue-42-fix`, `agent/issue-42`, `issue-42` puro).
+ * Retorna null se a branch não casar (ex.: `i18n-fix`, `idea-42`, `issue-x`,
+ * `agent/42` — número cru sem marcador NÃO é issue).
  * Fonte de verdade da resolução de issue no sync pr — evita match por título.
  *
  * @param {string} branch
  * @returns {number|null}
  */
 export function parseIssueNumberFromBranch(branch) {
-  const m = String(branch ?? '').match(/[/-]issue-(\d+)(?:[-_]|$)/i);
+  const s = String(branch ?? '').trim();
+  if (!s) return null;
+  const base = s.split('/').pop() ?? '';
+  const fromWorktreeName = parseIssueWorktreeName(base.toLowerCase());
+  if (fromWorktreeName !== null) return fromWorktreeName;
+  const m = s.match(/[/-]issue-(\d+)(?:[-_]|$)/i) ?? s.match(/^issue-(\d+)(?:[-_]|$)/i);
   return m ? Number(m[1]) : null;
 }
 
@@ -132,7 +144,7 @@ export default {
         message: `Não foi possível identificar a issue: a branch "${branch}" não segue o padrão issue-<N> e nenhum título foi informado`,
         fix_hint: [
           `Renomeie a branch: git branch -m <tipo>/issue-<N>-<slug>`,
-          `Ou informe o título: prismanage github sync pr "<substring>"`,
+          `Ou informe o título: senescal github sync pr "<substring>"`,
         ].join(' | '),
       };
     }
@@ -166,7 +178,7 @@ export default {
         return {
           ok: false,
           message: `Inconsistência: a branch aponta para #${branchIssueNumber} ("${meta.title}"), mas o título informado "${titleQuery}" não casa`,
-          fix_hint: 'Para usar a issue da branch, rode sem argumento: prismanage github sync pr',
+          fix_hint: 'Para usar a issue da branch, rode sem argumento: senescal github sync pr',
         };
       }
       issue = { number: meta.number, title: meta.title, itemId: meta.itemId };
@@ -252,7 +264,7 @@ export default {
           ok: false,
           message: pushed.message,
           fix_hint: pushed.fixHint ??
-            'Rode "prismanage github sync push" pra diagnosticar isoladamente, ou verifique branch protection/permissões no remoto',
+            'Rode "senescal github sync push" pra diagnosticar isoladamente, ou verifique branch protection/permissões no remoto',
         };
       }
     }
@@ -321,7 +333,7 @@ export default {
       ok: true,
       message: `PR aberto para #${issue.number}`,
       // Campos estruturados (preservados pelo runner) — consumidores não devem
-      // parsear `message`/`details` por regex. Ver workflow prismanage-task.mjs.
+      // parsear `message`/`details` por regex. Ver workflow senescal-task.mjs.
       pr_number: Number(prNumber),
       pr_url: prUrl,
       issue_number: Number(issue.number),
@@ -330,7 +342,7 @@ export default {
         `Labels: ${meta.labels.join(', ') || '(nenhum)'}`,
         `Assignees: ${meta.assignees.join(', ') || '(nenhum)'}`,
         `Status: ${STATUS_OPTIONS.review ? 'Review' : 'In Progress (Review nao configurado)'}`,
-        `Próximo: Aguarde aprovação, depois rode: prismanage github sync done <titulo>`,
+        `Próximo: Aguarde aprovação, depois rode: senescal github sync done <titulo>`,
       ],
     };
   },

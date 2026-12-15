@@ -1,8 +1,8 @@
 /**
  * setup/run/wrangler-coolify — Alias backward-compat para sync-secrets.
  *
- * Comando original: prismanage setup run wrangler-coolify
- * Novo comando:     prismanage setup run sync-secrets
+ * Comando original: senescal setup run wrangler-coolify
+ * Novo comando:     senescal setup run sync-secrets
  */
 
 import syncSecrets from './sync-secrets.mjs';

@@ -1,17 +1,17 @@
 /**
- * github/lib/markers.mjs — Util canônico de marcador HTML invisível `<!-- prismanage:... -->`
+ * github/lib/markers.mjs — Util canônico de marcador HTML invisível `<!-- senescal:... -->`
  *
  * Todo estado idempotente do domínio github/ (diário, review, spec) é ancorado
  * num comentário HTML invisível no formato:
  *
- *   <!-- prismanage:<namespace>[ <token>][ <chave>=<valor> ...] -->
+ *   <!-- senescal:<namespace>[ <token>][ <chave>=<valor> ...] -->
  *
  * Exemplos reais já em produção (formatos ON-DISK, preservados byte-a-byte):
- *   <!-- prismanage:journal -->
- *   <!-- prismanage:review c1 -->
- *   <!-- prismanage:spec spec=view-layer role=parent -->
- *   <!-- prismanage:spec spec=view-layer tg=TG-01 -->
- *   <!-- prismanage:spec spec=view-layer role=sub -->
+ *   <!-- senescal:journal -->
+ *   <!-- senescal:review c1 -->
+ *   <!-- senescal:spec spec=view-layer role=parent -->
+ *   <!-- senescal:spec spec=view-layer tg=TG-01 -->
+ *   <!-- senescal:spec spec=view-layer role=sub -->
  *
  * Este módulo é o ÚNICO lugar que sabe construir/reconhecer/parsear esse
  * formato. ZERO migração de dados: buildMarker() reproduz os 3 formatos
@@ -51,10 +51,10 @@ function escapeRegex(str) {
  *
  * @param {string} namespace — ex.: 'journal', 'review', 'spec'
  * @param {{ token?: string|number, attrs?: Record<string, string> }} [opts]
- * @returns {string} ex.: '<!-- prismanage:journal -->'
+ * @returns {string} ex.: '<!-- senescal:journal -->'
  */
 export function buildMarker(namespace, { token, attrs } = {}) {
-  const segments = [`prismanage:${namespace}`];
+  const segments = [`senescal:${namespace}`];
   if (token !== undefined && token !== null) segments.push(String(token));
   if (attrs) {
     for (const [key, value] of Object.entries(attrs)) {
@@ -82,7 +82,7 @@ export function buildMarker(namespace, { token, attrs } = {}) {
  * @returns {RegExp}
  */
 export function markerRegex(namespace, { token } = {}) {
-  const ns = escapeRegex(`prismanage:${namespace}`);
+  const ns = escapeRegex(`senescal:${namespace}`);
   if (token !== undefined && token !== null) {
     const tok = escapeRegex(String(token));
     return new RegExp(`<!--\\s*${ns}\\s+${tok}\\s*-->`, 'i');

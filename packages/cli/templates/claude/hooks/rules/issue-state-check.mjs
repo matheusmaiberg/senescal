@@ -1,12 +1,12 @@
 /**
- * rules/issue-state-check.mjs — Verifica estado da issue antes de comandos prismanage.
+ * rules/issue-state-check.mjs — Verifica estado da issue antes de comandos senescal.
  *
  * PROBLEMA: 2 incidentes documentados (MEMORY.md: "Re-cheque estado da issue antes
  * de delegar") de delegar implementação/PR para issue já CLOSED. O pipeline label
  * (stale) não reflete o estado real — sync state mostra "implementing" mas a issue
  * foi fechada por outra sessão/PR.
  *
- * SOLUÇÃO: intercepta `prismanage github sync start <N>` e `sync state <N> <estado>`,
+ * SOLUÇÃO: intercepta `senescal github sync start <N>` e `sync state <N> <estado>`,
  * extrai o número da issue, consulta `gh issue view <N> --json state,closedAt`. Se
  * state !== 'OPEN', bloqueia com deny específico.
  *
@@ -17,31 +17,31 @@
  * - `sync pr <substring>` NÃO é coberto — substring de título exige lookup por
  *   substring antes do check de state (complexidade alta). O caso de uso mais comum
  *   (roteção no PR) fica sem proteção. Futuro: implementar lookup via
- *   `prismanage github check pr-issues` ou `gh issue list --search`.
+ *   `senescal github check pr-issues` ou `gh issue list --search`.
  * - `sync done` — não tem número, e o comando já falha naturalmente se a issue não existe.
  *
  * ═══════════════════════════════════════════════════════════════════════════
  * PARA AGENTES — COMO SE PORTAR:
  * ═══════════════════════════════════════════════════════════════════════════
  *
- * ⚠️ Este hook bloqueia APENAS 2 comandos `prismanage` (se issue CLOSED):
- *    - prismanage github sync start <N>
- *    - prismanage github sync state <N> <estado>
+ * ⚠️ Este hook bloqueia APENAS 2 comandos `senescal` (se issue CLOSED):
+ *    - senescal github sync start <N>
+ *    - senescal github sync state <N> <estado>
  *
- * ✅ Todos os OUTROS comandos `prismanage` passam livremente.
+ * ✅ Todos os OUTROS comandos `senescal` passam livremente.
  * 💡 Se recebeu deny: a issue está CLOSED — não trabalhe nela.
  * Ver cheatsheet completo: .claude/hooks/HOOKS-CHEATSHEET.md
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
 import { spawnSync } from 'node:child_process';
-import { parseCommand, prismanageTokens } from '../lib/command-verbs.mjs';
+import { parseCommand, senescalTokens } from '../lib/command-verbs.mjs';
 import { deny } from '../actions/deny.mjs';
 
 export const meta = {
   name: 'issue-state-check',
   events: ['PreToolUse'],
-  priority: 160, // acima de prismanage-lock (100)
+  priority: 160, // acima de senescal-lock (100)
 };
 
 // Cache TTL 30s (in-memory, por processo)
@@ -49,19 +49,19 @@ const cache = new Map();
 const CACHE_TTL_MS = 30_000;
 
 /**
- * Extrai o número da issue de comandos prismanage github sync start/state.
+ * Extrai o número da issue de comandos senescal github sync start/state.
  * Retorna null se não for um desses comandos ou se não tiver número.
  *
  * Detecta:
- * - prismanage github sync start <N>
- * - prismanage github sync state <N> <estado>
+ * - senescal github sync start <N>
+ * - senescal github sync state <N> <estado>
  *
  * @param {string} cmd
  * @returns {string|null} — número da issue (sem '#'), ou null
  */
 export function extractIssueNumber(cmd) {
   for (const seg of parseCommand(cmd)) {
-    const tokens = prismanageTokens(seg);
+    const tokens = senescalTokens(seg);
     if (!tokens || tokens.length < 4) continue;
 
     // tokens = ['github', 'sync', 'start', '<N>', ...]
@@ -147,7 +147,7 @@ export function execute(input) {
 
   if (state.state !== 'OPEN') {
     const closedAt = state.closedAt ? ` (fechada em ${state.closedAt})` : '';
-    const reason = `prismanage: issue #${issueNumber} está ${state.state}${closedAt}. Pipeline label pode estar stale.\nConfirme antes de prosseguir: gh issue view ${issueNumber} --json state,title,closedAt`;
+    const reason = `senescal: issue #${issueNumber} está ${state.state}${closedAt}. Pipeline label pode estar stale.\nConfirme antes de prosseguir: gh issue view ${issueNumber} --json state,title,closedAt`;
     return deny(reason);
   }
 

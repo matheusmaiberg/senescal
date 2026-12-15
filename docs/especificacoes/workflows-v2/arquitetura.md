@@ -12,7 +12,7 @@
 
 ## Seção 1: Visão geral
 
-**Objetivo do milestone #29:** tornar os workflows do prismanage determinísticos
+**Objetivo do milestone #29:** tornar os workflows do senescal determinísticos
 e livres de duplicação, com três pilares: **personas** nomeadas (identidade de
 papel com herança), **instructions** como fonte única de prompts (nada de
 strings inline nos workflows) e **schemas** centralizados (uma definição, um
@@ -127,26 +127,26 @@ do roster de papéis de implementor. Cada chamada produz o schema com os papéis
 disponíveis naquele momento.
 
 **Drifts resolvidos na F1:**
-- `message` em `REVIEW_SCHEMA` promovido a opcional (antes só na cópia do prismanage-task)
+- `message` em `REVIEW_SCHEMA` promovido a opcional (antes só na cópia do senescal-task)
 - `extendSchema` criado p/ variações (antes cada workflow re-declarava)
 
 ### Helpers compartilhados
 
-**`lib/cli.mjs`** — adapter único para invocar o CLI `prismanage`:
+**`lib/cli.mjs`** — adapter único para invocar o CLI `senescal`:
 ```javascript
-import { runPrismanage } from './lib/cli.mjs'
+import { runSenescal } from './lib/cli.mjs'
 
-// Roda prismanage <args> --json e retorna payload parseado
-const result = await runPrismanage(['github', 'sync', 'push'], { dryRun: false })
+// Roda senescal <args> --json e retorna payload parseado
+const result = await runSenescal(['github', 'sync', 'push'], { dryRun: false })
 ```
-Resolução do entrypoint: `npm root -g` + `@prismanage/cli/bin/prismanage.mjs`.
+Resolução do entrypoint: `npm root -g` + `@senescal/cli/bin/senescal.mjs`.
 Spawn via `node` (portável, evita shim `.cmd` do Windows).
 
 **`lib/packet.mjs`** — helper p/ montar bloco de auto-carga de contexto por papel:
 ```javascript
 import { packetBlock } from './lib/packet.mjs'
 
-// Monta bloco markdown p/ subagente carregar contexto via prismanage github check packet
+// Monta bloco markdown p/ subagente carregar contexto via senescal github check packet
 const block = packetBlock(issueRef, 'pr-reviewer', { repo: 'owner/repo' })
 // Retorna '' se issueRef falsy (workflow sem issue vinculada)
 ```
@@ -162,7 +162,7 @@ workflows/*.mjs
   ├──→ lib/schemas.mjs          (REVIEW_SCHEMA, IMPL_SCHEMA, EXECUTION_SCHEMA, ...)
   ├──→ lib/instructions.mjs     (loadInstruction, getInstructionMeta)
   │    └──→ lib/template.mjs    (renderTemplate)
-  ├──→ lib/cli.mjs              (runPrismanage)
+  ├──→ lib/cli.mjs              (runSenescal)
   │    └──→ lib/parsers.mjs     (safeJsonParse)
   ├──→ lib/packet.mjs           (packetBlock)
   └──→ lib/parsers.mjs          (firstResult, readIssueNumber, readBranch, readPrNumber)
@@ -173,8 +173,8 @@ workflows/*.mjs
 | Workflow | Imports da lib |
 |---|---|
 | **agent-task.mjs** | `EXECUTION_SCHEMA`, `REVIEW_SCHEMA`, `loadInstruction`, `getInstructionMeta`, `packetBlock` |
-| **prismanage-task.mjs** | `IMPL_SCHEMA`, `REVIEW_SCHEMA`, `classifySchema`, `loadInstruction`, `getInstructionMeta`, `runPrismanage`, parsers |
-| **implement-milestone-issues.mjs** | `IMPL_SCHEMA`, `REVIEW_SCHEMA`, `DISCOVERY_SCHEMA`, `classifySchema`, `extendSchema`, `loadInstruction`, `runPrismanage`, parsers |
+| **senescal-task.mjs** | `IMPL_SCHEMA`, `REVIEW_SCHEMA`, `classifySchema`, `loadInstruction`, `getInstructionMeta`, `runSenescal`, parsers |
+| **implement-milestone-issues.mjs** | `IMPL_SCHEMA`, `REVIEW_SCHEMA`, `DISCOVERY_SCHEMA`, `classifySchema`, `extendSchema`, `loadInstruction`, `runSenescal`, parsers |
 | **plan-milestone.mjs** | `GEN_SCHEMA`, `PLAN_SCHEMA`, `VERIFY_SCHEMA`, `DISCOVERY_SCHEMA`, `loadInstruction` |
 | **review-open-prs.mjs** | `REVIEW_SCHEMA`, `loadInstruction`, `packetBlock` |
 
@@ -379,8 +379,8 @@ não o agent.
 .claude/instructions/              (source of truth dos prompts)
 ├── classify/  ──→ classifier        (decide agentType por issue)
 ├── implement/ ──→ executor          (agent-task: task única)
-│                issue-implementor   (prismanage-task: issue específica)
-│                issue-fixer         (prismanage-task: fix pós-review)
+│                issue-implementor   (senescal-task: issue específica)
+│                issue-fixer         (senescal-task: fix pós-review)
 │                pipeline-implementor (implement-milestone-issues: lote)
 ├── plan/      ──→ planner           (spec-planner: issue-playbook)
 │                issue-replanner     (re-especificação após reprovação)
@@ -395,7 +395,7 @@ não o agent.
 workflows/*.mjs ──→ lib/instructions.mjs (loader recursivo)
                   lib/personas.mjs     (resolvePersona — merge base+concreta)
                   lib/schemas.mjs        (schemas centralizados)
-                  lib/cli.mjs            (adapter prismanage)
+                  lib/cli.mjs            (adapter senescal)
                   lib/packet.mjs         (bloco de auto-carga)
                   lib/parsers.mjs        (parsers puros)
                   lib/template.mjs       (render {{var}}, {{#if}}, {{#each}})
@@ -412,7 +412,7 @@ workflows/*.mjs ──→ lib/instructions.mjs (loader recursivo)
 > **Nota:** a F4 (#357) ainda não foi implementada. Esta seção documenta o
 > **contrato** da arquitetura de recipes — o que a implementação deve entregar.
 
-Os 5 workflows atuais (`agent-task`, `prismanage-task`,
+Os 5 workflows atuais (`agent-task`, `senescal-task`,
 `implement-milestone-issues`, `plan-milestone`, `review-open-prs`) misturam
 lógica de orquestração com lógica de fase única. A F4 decompõe em:
 
@@ -433,7 +433,7 @@ lógica de orquestração com lógica de fase única. A F4 decompõe em:
 │   └── classify.mjs         (agente classifica papel)
 ├── recipes/                 (orquestradores compostos)
 │   ├── agent-task.mjs       (execute + review)
-│   ├── prismanage-task.mjs  (classify + plan + execute + review + fix)
+│   ├── senescal-task.mjs  (classify + plan + execute + review + fix)
 │   └── implement-milestone.mjs (discover + plan + execute + review lote)
 └── lib/recipe.mjs           (compose, gate runner)
 ```
@@ -519,7 +519,7 @@ recipes/*.mjs ──→ lib/recipe.mjs (compose, gate runner, interpolação)
 workflows/*.mjs ──→ lib/instructions.mjs (loader recursivo)
                   lib/personas.mjs     (resolvePersona)
                   lib/schemas.mjs        (schemas centralizados)
-                  lib/cli.mjs            (adapter prismanage)
+                  lib/cli.mjs            (adapter senescal)
                   lib/packet.mjs         (bloco de auto-carga)
                   lib/parsers.mjs        (parsers puros)
                   lib/template.mjs       (render {{var}}, {{#if}}, {{#each}})
@@ -550,7 +550,7 @@ ou similar) detecta:
 | Personas duplicadas | Duas personas com o mesmo `name` em paths diferentes | Apontar ambos os paths |
 | Instructions duplicadas | Duas instructions com o mesmo `name` em subpastas diferentes | Apontar ambos os paths |
 | `.claude/agents/` redundante | Agents que duplicam capability já coberta por persona + agent canônico | Apontar agente |
-| Templates desalinhados | `.claude/agents/*.md` (source) vs agents instalados em outros repos | Sugerir `prismanage setup run claude --overwrite` |
+| Templates desalinhados | `.claude/agents/*.md` (source) vs agents instalados em outros repos | Sugerir `senescal setup run claude --overwrite` |
 
 **Saída:** JSON com lista de violações (`{ type, file, line?, detail }`). Zero
 violações = migração completa.
@@ -570,14 +570,14 @@ remove automaticamente.
 
 #### Validação de consistência templates vs instalados
 
-O prismanage instala agents em outros repos via `prismanage setup run claude`.
+O senescal instala agents em outros repos via `senescal setup run claude`.
 A F5 adiciona um check que compara o **template** (`.claude/agents/*.md` no
 repo fonte) com os agents **instalados** (em repos consumidores). Se o template
 mudou e o consumer não rodou `setup run`, aponta drift.
 
 **Comando associado:**
 ```bash
-prismanage setup check drift   # compara template vs instalado
+senescal setup check drift   # compara template vs instalado
 ```
 
 #### Diagrama atualizado (pós-F5-alvo)

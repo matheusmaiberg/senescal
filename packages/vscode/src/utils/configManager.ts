@@ -156,7 +156,7 @@ export class ConfigManager {
      * Get excluded agents list
      */
     getExcludedAgents(): string[] {
-        return this.settings?.agents?.exclude || ['prismanage'];
+        return this.settings?.agents?.exclude || ['senescal'];
     }
 
     /**
@@ -203,7 +203,7 @@ export class ConfigManager {
                 cliPath: 'claude'
             },
             agents: {
-                exclude: ['prismanage']
+                exclude: ['senescal']
             },
             notifications: DEFAULT_NOTIFICATION_SETTINGS
         };

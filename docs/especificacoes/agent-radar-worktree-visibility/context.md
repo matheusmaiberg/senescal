@@ -32,7 +32,7 @@ Coleta impura ÚNICA + classificação pura: `gatherGcInput(ctx)` (fs/git) →
 mesma filosofia: descoberta num ponto só, consumidores burros.
 
 ## Glossário do domínio
-- **Agente (prismanage)** — worktree em `worktrees/<nome>` + branch `agent/<nome>`, criada
+- **Agente (senescal)** — worktree em `worktrees/<nome>` + branch `agent/<nome>`, criada
   por `agent sync start`, com entrada no `.registry.json`.
 - **Sessão Claude Code** — worktree em `.claude/worktrees/<nome>` + branch
   `worktree-<nome>`, criada pelo harness (`EnterWorktree`/`--worktree`); NUNCA está no
@@ -46,7 +46,7 @@ mesma filosofia: descoberta num ponto só, consumidores burros.
 ## Invariantes inquebráveis
 - `reconcileWorktrees` permanece PURA: zero fs/git/rede dentro dela.
 - Fluxos destrutivos (`sync remove/finish/merge`, `PRUNABLE_KINDS`) NUNCA alcançam uma
-  worktree do Claude Code — o prismanage enxerga, não gerencia.
+  worktree do Claude Code — o senescal enxerga, não gerencia.
 - A `message` de `agent check list` preserva a substring `agente(s) ativo` (o hook
   `templates/claude/hooks/session-rehydrate.mjs` greppa esse literal).
 - Comparação de paths no Windows: sempre via normalização case-insensitive (ver `keyOf` em
@@ -54,17 +54,17 @@ mesma filosofia: descoberta num ponto só, consumidores burros.
 - Dinheiro/datas/enums não se aplicam aqui; a moeda desta feature é PATH — normalize sempre.
 
 ## Do / Don't
-- ✅ Testar com o bin LOCAL: `node packages/cli/bin/prismanage.mjs agent check ...`
+- ✅ Testar com o bin LOCAL: `node packages/cli/bin/senescal.mjs agent check ...`
 - ✅ Repo temp por teste (mkdtemp) como em `agent-sync-prune.test.mjs`.
-- ❌ Não usar o `prismanage` global (pnpm) — não vê a worktree (memória do repo).
+- ❌ Não usar o `senescal` global (pnpm) — não vê a worktree (memória do repo).
 - ❌ Não gravar sessões claude-code no `.registry.json` (D-01 alternativa b, rejeitada).
 - ❌ Não duplicar filtro de branch/path num check — tudo vem de `listSessions`.
 
 ## Comandos úteis
 - Suite do pacote: `cd packages/cli && node --test`
 - Um arquivo: `cd packages/cli && node --test test/agent-sessions.test.mjs`
-- Gate de specs: `node packages/cli/bin/prismanage.mjs docs check conventions`
-- Reprodução do gap: `node packages/cli/bin/prismanage.mjs agent check list --json` de
+- Gate de specs: `node packages/cli/bin/senescal.mjs docs check conventions`
+- Reprodução do gap: `node packages/cli/bin/senescal.mjs agent check list --json` de
   dentro de uma worktree `.claude/worktrees/` (gc vazio) vs da principal.
 
 ## Links externos
@@ -73,5 +73,5 @@ mesma filosofia: descoberta num ponto só, consumidores burros.
 ## Fonte de verdade
 A existência de worktrees/sessões é SEMPRE `git worktree list` (parseado em
 `packages/cli/src/lib/git.mjs::listWorktrees`); o `.registry.json` é só metadata de agentes
-prismanage. Quando esta spec e o código divergirem após a implementação, o contrato vivo é
+senescal. Quando esta spec e o código divergirem após a implementação, o contrato vivo é
 `packages/cli/src/agent/lib/worktree.mjs`.

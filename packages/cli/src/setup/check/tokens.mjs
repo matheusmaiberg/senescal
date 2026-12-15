@@ -5,10 +5,10 @@
  * auth quebrada no meio de uma operação. Checks canônicos em lib/tokens.mjs
  * (compartilhados com release/lib/ready).
  *
- * Comando: prismanage setup check tokens
+ * Comando: senescal setup check tokens
  */
 
-import { checkGhAsync, checkNpmAsync, checkPersonaTokens } from '../../lib/tokens.mjs';
+import { checkGhAsync, checkNpmAsync, checkPersonaTokens, checkSettingsProviderEnv } from '../../lib/tokens.mjs';
 
 export default {
   name: 'setup-check-tokens',
@@ -16,19 +16,20 @@ export default {
   severity: 'error',
   when: ['manual'],
   supports_dry_run: false,
-  usage: ['prismanage setup check tokens'],
+  usage: ['senescal setup check tokens'],
 
   async run(ctx) {
     const { log, paths } = ctx;
 
     log.info('Validando credenciais…');
     // gh ∥ npm são independentes (sem dado compartilhado) → rodam concorrentes;
-    // personas são leitura síncrona de config (instantâneas), envoltas em
-    // Promise.resolve só para manter o array homogêneo. Ordem preservada para
-    // output byte-idêntico (gh, npm, …personas).
+    // settings:provider-env e personas são leituras síncronas (instantâneas),
+    // envoltas em Promise.resolve só para manter o array homogêneo. Ordem:
+    // gh, npm, settings:provider-env, …personas.
     const results = await Promise.all([
       checkGhAsync(),
       checkNpmAsync(paths.root),
+      Promise.resolve(checkSettingsProviderEnv(paths.root)),
       ...checkPersonaTokens().map((p) => Promise.resolve(p)),
     ]);
 

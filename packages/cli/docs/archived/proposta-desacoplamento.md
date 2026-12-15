@@ -27,7 +27,7 @@ Para não cairmos no erro de super-engenharia (overengineering) ou de acoplament
 
 ## 1. Visão Geral e Motivação
 
-O `prismanage` cresceu organicamente para orquestrar fluxos complexos, unindo GitHub, Claude Code, FileSystem local, e gestão de contexto determinístico para agentes de IA. Atualmente, a lógica de negócio (o "como o agente deve se comportar") se mistura com a infraestrutura (chamadas à API do GitHub, manipulação de shell, leitura de arquivos).
+O `senescal` cresceu organicamente para orquestrar fluxos complexos, unindo GitHub, Claude Code, FileSystem local, e gestão de contexto determinístico para agentes de IA. Atualmente, a lógica de negócio (o "como o agente deve se comportar") se mistura com a infraestrutura (chamadas à API do GitHub, manipulação de shell, leitura de arquivos).
 
 **Objetivos desta refatoração:**
 1. **Inteligência Artificial Friendly:** Arquivos com limite estrito de **500 linhas**. Arquivos pequenos, coesos e focados em uma única responsabilidade reduzem a perda de contexto por LLMs.
@@ -147,7 +147,7 @@ export class DelegateTaskService {
 
 1. Criar a estrutura base de módulos (ex: `src/modules/github/`, `src/modules/agents/`).
 2. Mover as implementações legadas de `packages/cli/src/lib/` para os `adapters/` dos seus respectivos módulos (ex: `sh.mjs` para `shared/`, `github.mjs` para `modules/github/adapters/`).
-3. Refatorar o roteador CLI em `packages/cli/bin/prismanage.mjs` e `src/_engine/` para montar a "Árvore de Dependências" (Factory) de cada módulo e injetar nos serviços de Application.
+3. Refatorar o roteador CLI em `packages/cli/bin/senescal.mjs` e `src/_engine/` para montar a "Árvore de Dependências" (Factory) de cada módulo e injetar nos serviços de Application.
 4. Migrar os comandos de `src/github/sync/` gradativamente para `modules/github/application/`.
 
 ---
@@ -161,7 +161,7 @@ A estratégia envolve o **paralelismo temporário** (Strangler Fig Pattern): o f
 ### Passo a Passo da Implementação por Feature:
 
 #### 1. Ada Prado (Planejadora / `spec-planner`)
-- Analisa a feature a ser migrada (ex: migrar a lógica de `prismanage github sync start` e `prismanage github sync pr`).
+- Analisa a feature a ser migrada (ex: migrar a lógica de `senescal github sync start` e `senescal github sync pr`).
 - Escreve um documento de spec/playbook detalhado apontando exatamente:
   1. Quais `Ports` (contratos) devem ser criados/atualizados (ex: `src/modules/github/ports/`).
   2. Quais `Adapters` (implementações) serão criados (ex: `src/modules/github/adapters/`).
@@ -170,7 +170,7 @@ A estratégia envolve o **paralelismo temporário** (Strangler Fig Pattern): o f
   5. Quais arquivos legados em `src/<domain>/<action>/` deverão ser apagados ao final.
 
 #### 2. Bruno Teixeira (Implementador / `github-implementor`)
-- Inicia a worktree com o comando `prismanage agent sync start issue-N`.
+- Inicia a worktree com o comando `senescal agent sync start issue-N`.
 - Implementa a arquitetura de **Módulos**, de baixo para cima:
   1. Cria/atualiza os contratos em `ports/` do módulo.
   2. Implementa os adaptadores em `adapters/`.
@@ -181,12 +181,12 @@ A estratégia envolve o **paralelismo temporário** (Strangler Fig Pattern): o f
 
 #### 3. Fase de "Exclusão Segura e Limpeza" (Bruno Teixeira)
 Uma vez que os serviços da camada de Application cobrem perfeitamente a responsabilidade do plugin antigo (e os gates passam), o implementador **DEVE**:
-1. Atualizar o roteador principal `prismanage.mjs` ou a `_engine` para apontar exclusivamente para o novo módulo.
+1. Atualizar o roteador principal `senescal.mjs` ou a `_engine` para apontar exclusivamente para o novo módulo.
 2. **Deletar definitivamente** os arquivos legados (`src/<domain>/<action>/<subcommand>.mjs`) listados no playbook.
 3. Se métodos de utilidade em `src/lib/` ficarem órfãos, apague-os. O código limpo não possui código morto.
 
-#### 4. Rita Salles (Revisora / `pr-reviewer`) e Otto Rios (Orquestrador / `prismanage-orchestrator`)
-- Bruno envia o PR (`prismanage github sync pr`).
+#### 4. Rita Salles (Revisora / `pr-reviewer`) e Otto Rios (Orquestrador / `senescal-orchestrator`)
+- Bruno envia o PR (`senescal github sync pr`).
 - **Rita Salles (Revisora)** inspeciona o diff. O checklist arquitetural (além de lint/testes) agora inclui:
   - **Limite de 500 linhas:** Algum arquivo novo excede isso? (Rita deve exigir refatoração caso exceda).
   - **Isolamento de Side-Effects:** Algum serviço de `application` faz chamadas diretas a shell, rede, disco, ou `process.exit()`? (Devem estar contidos em Adapters).
@@ -240,7 +240,7 @@ Para executar o desacoplamento de forma contínua e segura, a tabela abaixo list
 
 | Ordem | Componente / Arquivo Atual | Novo Módulo (Application / Adapter) | Descrição do Desacoplamento |
 |---|---|---|---|
-| 1 | `bin/prismanage.mjs` e `_engine/` | `shared/delivery/CLIRouter` | Ponto de entrada principal. Precisa ser refatorado para usar Injeção de Dependência (DI) e chamar os novos Use Cases em vez de rotear scripts estáticos. |
+| 1 | `bin/senescal.mjs` e `_engine/` | `shared/delivery/CLIRouter` | Ponto de entrada principal. Precisa ser refatorado para usar Injeção de Dependência (DI) e chamar os novos Use Cases em vez de rotear scripts estáticos. |
 | 2 | `src/github/lib/graphql.mjs` | `github/adapters/GraphQLClient` | A fonte de dados principal do GitHub. Isolar side-effects de rede para trás de um `GithubPort`. |
 | 3 | `src/github/lib/github.mjs` | `github/adapters/GithubFacade` | Os wrappers de 1-arg devem implementar a interface definida pelo `GithubPort` sem acoplar a lógica de negócio. |
 | 4 | `src/lib/git.mjs` | `shared/adapters/GitAdapter` | Centraliza todas as chamadas ao binário `git` (spawn/exec) em uma classe concreta injetável. |
@@ -257,7 +257,7 @@ Para executar o desacoplamento de forma contínua e segura, a tabela abaixo list
 | 15 | `templates/claude/hooks/lib/command-verbs.mjs` | `agents/core/CommandTokenizer` | Parser determinístico de comandos shell. Lógica de Domínio (Core), 0% dependências, altamente testável. |
 | 16 | `templates/claude/hooks/pretool-guard.mjs` | `agents/application/GuardToolUse` | Use Case (Hook): Validação de segurança antes do uso de tools pelo Claude. |
 | 17 | `templates/claude/hooks/session-guard.mjs` | `agents/application/GuardSession` | Use Case (Hook): Prevenção de colisões em ambiente multissessão e checagem de lock. |
-| 18 | `templates/claude/hooks/pretool-prismanage-lock.mjs` | `agents/application/CheckLockState` | Use Case (Hook): Impede ações destrutivas quando as worktrees estão defasadas. |
+| 18 | `templates/claude/hooks/pretool-senescal-lock.mjs` | `agents/application/CheckLockState` | Use Case (Hook): Impede ações destrutivas quando as worktrees estão defasadas. |
 | 19 | `src/github/lib/journal.mjs` | `github/application/ManageJournal` | Lógica de autocompactação e leitura do diário de implementação da issue. |
 | 20 | `src/github/sync/journal.mjs` | `github/application/AppendJournal` | Use Case: Adição de interações de agentes e logs no comentário fixo da issue. |
 | 21 | `src/docs/make/spec.mjs` | `docs/application/ScaffoldSpec` | Use Case: Leitura de templates e criação de arquivos base de Especificação de Requisitos. |

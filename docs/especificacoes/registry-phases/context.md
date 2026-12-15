@@ -16,8 +16,8 @@ tags: [spec, context]
 1. **`packages/cli/docs/desacoplamento-pragmatico.md`** — plano canônico de arquitetura/desacoplamento (LEITURA OBRIGATÓRIA, precede esta spec)
 2. **`docs/arquitetura/operacoes/gates-e-hooks.md`** — gates e hooks atuais (o que vamos integrar com registry)
 3. **`docs/arquitetura/operacoes/gates-e-hooks.md`** — entry-point da arquitetura de operações
-4. **`.prismanage/agents.json`** — estado atual de personas (o que vamos migrar para registry/agents.json)
-5. **`.prismanage/agents-state.json`** — estado atual de agentes ativos (o que vamos migrar para registry/agents.json)
+4. **`.senescal/agents.json`** — estado atual de personas (o que vamos migrar para registry/agents.json)
+5. **`.senescal/agents-state.json`** — estado atual de agentes ativos (o que vamos migrar para registry/agents.json)
 6. **`.claude/hooks/config.json`** — hooks atuais (o que vamos integrar com registry)
 7. **`packages/cli/src/agent/lib/session-registry.mjs`** — módulo existente que será substituído por registry-sessions.mjs
 8. **`packages/cli/src/agent/lib/state.mjs`** — módulo existente que será substituído por registry-agents.mjs
@@ -53,7 +53,7 @@ tags: [spec, context]
 
 ## Glossário do domínio
 
-- **Registry** — fonte única de verdade para estado de sessões, worktrees, agents, milestones (`.prismanage/registry/`)
+- **Registry** — fonte única de verdade para estado de sessões, worktrees, agents, milestones (`.senescal/registry/`)
 - **Phase** — uma das 11 fases do ciclo de vida (discover, context, create, validate, start, implement, gates, commit, push, pr, review). "done" NÃO é fase (é estado final). "current" e "next" são meta-comandos, não fases.
 - **Session** — instância de trabalho ativa (linkada a worktree, agent, milestone, issue)
 - **Stale** — comando antigo marcado com flag `--legacy` para monitoramento de uso (candidato a deprecar após 60 dias se <5 usos/mês)
@@ -74,7 +74,7 @@ tags: [spec, context]
 
 ## Do / Don't
 
-- ✅ Criar registry como fonte única de verdade (`.prismanage/registry/`)
+- ✅ Criar registry como fonte única de verdade (`.senescal/registry/`)
 - ✅ Criar módulos novos (`registry-*.mjs`) que substituem antigos (session-registry.mjs, state.mjs, agents-registry.mjs)
 - ✅ Implementar `agent phase` como complemento (não substituição) de comandos existentes
 - ✅ Usar estratégia "stale" com critérios objetivos ("<5 usos/mês após 60 dias = candidato a deprecar")
@@ -92,14 +92,14 @@ tags: [spec, context]
 
 - Typecheck: `cd packages/cli && pnpm exec tsc -b`
 - Testes do CLI: `cd packages/cli && pnpm exec vitest run`
-- Validar registry: `cat .prismanage/registry/sessions.json | jq .`
+- Validar registry: `cat .senescal/registry/sessions.json | jq .`
 - Listar worktrees: `git worktree list`
 - Ver hooks: `cat .claude/hooks/config.json | jq .`
 - Ver módulos existentes: `ls packages/cli/src/agent/lib/` (session-registry.mjs, state.mjs)
 
 ## Links externos
 
-- Issue #436 — https://github.com/matheusmaiberg/prismanage.ai/issues/436
+- Issue #436 — https://github.com/matheusmaiberg/senescal/issues/436
 - Docs de operações — `docs/arquitetura/operacoes/`
 - Sistema de hooks — `.claude/hooks/*.mjs`
 - Plano de desacoplamento — `packages/cli/docs/desacoplamento-pragmatico.md`
@@ -107,7 +107,7 @@ tags: [spec, context]
 ## Fonte de verdade
 
 Quando doc e código divergem:
-- **Schema do registry:** `.prismanage/registry/*.json` (código é a verdade)
+- **Schema do registry:** `.senescal/registry/*.json` (código é a verdade)
 - **Módulos registry:** `packages/cli/src/agent/phase/registry-*.mjs` (código é a verdade)
 - **Comandos agent phase:** `packages/cli/src/agent/phase/phase.mjs` (código é a verdade)
 - **Hooks:** `.claude/hooks/*.mjs` (código é a verdade)
@@ -119,4 +119,4 @@ Todos os paths de código usam prefixo `packages/cli/src/`:
 - **Módulos registry:** `packages/cli/src/agent/phase/registry-*.mjs` (NÃO `src/agent/phase/`)
 - **Módulos antigos:** `packages/cli/src/agent/lib/session-registry.mjs` (NÃO `src/agent/lib/`)
 - **Hooks:** `.claude/hooks/*.mjs` (NÃO config.json — hooks são arquivos .mjs)
-- **Registry:** `.prismanage/registry/*.json` (NÃO `.prismanage/*.json`)
+- **Registry:** `.senescal/registry/*.json` (NÃO `.senescal/*.json`)

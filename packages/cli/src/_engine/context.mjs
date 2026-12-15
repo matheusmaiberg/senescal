@@ -24,7 +24,7 @@ function makeLogger(jsonMode = false) {
       if (!jsonMode) console.error(`${red('[ERROR]')} ${msg}`, ...args);
     },
     debug: (msg, ...args) => {
-      if (!jsonMode && process.env.PRISMANAGE_DEBUG) {
+      if (!jsonMode && process.env.SENESCAL_DEBUG) {
         console.log(`${gray('[DEBUG]')} ${msg}`, ...args);
       }
     },

@@ -2,7 +2,7 @@
 /**
  * agent/guard/here.mjs — Guarda local anti-colisao multi-sessao.
  *
- * Comando: prismanage agent guard here [--fast] [--json]
+ * Comando: senescal agent guard here [--fast] [--json]
  *
  * Inspeciona o diretorio de trabalho atual (principal ou worktree isolada) e
  * reporta risco de colisao. Compativel com uso manual, com skill do Kimi e com
@@ -88,7 +88,7 @@ export default {
       details,
       signals: { isMain, dirty: dirt.dirty, behind, onProtected, branch },
       fix_hint:
-        'Trabalhe numa worktree isolada: prismanage agent sync start <nome> (1 sessao por working dir).',
+        'Trabalhe numa worktree isolada: senescal agent sync start <nome> (1 sessao por working dir).',
     };
   },
 };

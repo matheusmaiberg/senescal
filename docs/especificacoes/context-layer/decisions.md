@@ -20,7 +20,7 @@ tags: [spec, decisions]
 - **Tipo:** técnica
 - **Status:** aceita
 - **Decisão:** a Context Layer ancora seus comentários duráveis num 4º namespace de
-  marcador, `ctx`, com a seção como atributo: `<!-- prismanage:ctx section=<section> -->`
+  marcador, `ctx`, com a seção como atributo: `<!-- senescal:ctx section=<section> -->`
   (emitido/reconhecido EXCLUSIVAMENTE via `markers.mjs` — CTX-001/002). Um comentário
   por par (issue, section), SEM filtro de autor: escritores distintos que fazem upsert
   da mesma seção atualizam o MESMO comentário (diferente do diário, que é por autor).

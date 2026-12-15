@@ -54,7 +54,7 @@ describe('YamlConfigLoader', () => {
     describe('loadAll', () => {
         it('should load valid YAMLs correctly', async () => {
             // Given: workspace com 3 YAMLs válidos
-            const configDir = path.join(mockWorkspaceRoot, '.prismanage/configuracoes/prisma');
+            const configDir = path.join(mockWorkspaceRoot, '.senescal/configuracoes/prisma');
 
             // Mock directory exists
             (vscode.workspace.fs.stat as jest.Mock).mockResolvedValue({ type: vscode.FileType.Directory });
@@ -123,11 +123,11 @@ describe('YamlConfigLoader', () => {
                 const filePath = uri.fsPath;
                 if (filePath.includes('caminhos.yaml')) {
                     return Promise.resolve(Buffer.from(`paths:
-  agents: .claude/agents/prismanage
+  agents: .claude/agents/senescal
   prompts: .claude/system-prompts
-  commands: .claude/commands/prismanage
+  commands: .claude/commands/senescal
   templates: .claude/templates
-  specs: .prismanage/projeto/especificacoes
+  specs: .senescal/projeto/especificacoes
   steering: .claude/steering
   settings: .claude/settings`, 'utf8'));
                 } else if (filePath.includes('integracoes.yaml')) {
@@ -153,7 +153,7 @@ describe('YamlConfigLoader', () => {
             expect(createDirMock).toHaveBeenCalled();
             expect(writeFileMock).toHaveBeenCalledTimes(3); // 3 YAML files
             expect(configs).not.toBeNull();
-            expect(configs?.paths.agents).toBe('.claude/agents/prismanage');
+            expect(configs?.paths.agents).toBe('.claude/agents/senescal');
         });
 
         it('should return null if YAML parsing fails', async () => {

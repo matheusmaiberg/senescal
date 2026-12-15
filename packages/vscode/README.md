@@ -1,7 +1,7 @@
 <!-- pnpm-note -->
 > **Gerenciador de pacotes: use pnpm** (nao use npm/yarn). pnpm economiza espaco em disco via store global com hardlinks.
 
-# Prismanage
+# Senescal
 
 <p align="center">
   <img src="icon.png" width="160" height="160" alt="Prisma Logo">
@@ -12,16 +12,16 @@
 </p>
 
 <p align="center">
-  <a href="https://marketplace.visualstudio.com/items?itemName=matheusmaiberg.prismanage"><img src="https://img.shields.io/visual-studio-marketplace/v/matheusmaiberg.prismanage?color=blue&label=VS%20Code%20Marketplace" alt="Version"></a>
-  <a href="https://marketplace.visualstudio.com/items?itemName=matheusmaiberg.prismanage"><img src="https://img.shields.io/visual-studio-marketplace/i/matheusmaiberg.prismanage?color=success" alt="Installs"></a>
-  <a href="https://github.com/matheusmaiberg/prismanage.ai"><img src="https://img.shields.io/github/license/matheusmaiberg/prismanage.ai" alt="License"></a>
+  <a href="https://marketplace.visualstudio.com/items?itemName=matheusmaiberg.senescal"><img src="https://img.shields.io/visual-studio-marketplace/v/matheusmaiberg.senescal?color=blue&label=VS%20Code%20Marketplace" alt="Version"></a>
+  <a href="https://marketplace.visualstudio.com/items?itemName=matheusmaiberg.senescal"><img src="https://img.shields.io/visual-studio-marketplace/i/matheusmaiberg.senescal?color=success" alt="Installs"></a>
+  <a href="https://github.com/matheusmaiberg/senescal"><img src="https://img.shields.io/github/license/matheusmaiberg/senescal" alt="License"></a>
 </p>
 
 ---
 
 ## ðŸ“– Sobre
 
-**Prismanage** Ã© uma extensÃ£o VSCode profissional que oferece ferramentas completas para gerenciar especificaÃ§Ãµes, agentes customizados, steering e configuraÃ§Ãµes do Claude Code.
+**Senescal** Ã© uma extensÃ£o VSCode profissional que oferece ferramentas completas para gerenciar especificaÃ§Ãµes, agentes customizados, steering e configuraÃ§Ãµes do Claude Code.
 
 Desenvolvida com foco em produtividade e organizaÃ§Ã£o, a extensÃ£o inclui 20 agentes especializados em portuguÃªs, sistema de internacionalizaÃ§Ã£o completo e interface intuitiva.
 
@@ -42,13 +42,13 @@ Desenvolvida com foco em produtividade e organizaÃ§Ã£o, a extensÃ£o inclui
 
 1. Abra o VSCode
 2. Acesse Extensions (Ctrl/Cmd + Shift + X)
-3. Busque por "Prismanage"
+3. Busque por "Senescal"
 4. Clique em "Install"
 
 ### Via VSIX
 
 ```bash
-code --install-extension prismanage-0.0.1.vsix
+code --install-extension senescal-0.0.1.vsix
 ```
 
 ---
@@ -57,7 +57,7 @@ code --install-extension prismanage-0.0.1.vsix
 
 ### Agentes Prisma
 
-A extensÃ£o inclui 20 agentes especializados que sÃ£o automaticamente copiados para `.claude/agents/prismanage/` ao abrir um workspace:
+A extensÃ£o inclui 20 agentes especializados que sÃ£o automaticamente copiados para `.claude/agents/senescal/` ao abrir um workspace:
 
 - **analista**: Cria e refina documentos de requisitos usando formato EARS
 - **arquiteto**: Documenta arquitetura tÃ©cnica automaticamente
@@ -140,18 +140,18 @@ A extensÃ£o adiciona uma seÃ§Ã£o "PRISMA" na sidebar com:
 
 ### ConfiguraÃ§Ã£o YAML (Recomendado)
 
-A partir da v1.0.0, Prisma suporta configuraÃ§Ã£o via arquivos YAML modulares em `.prismanage/configuracoes/prisma/`:
+A partir da v1.0.0, Prisma suporta configuraÃ§Ã£o via arquivos YAML modulares em `.senescal/configuracoes/prisma/`:
 
 #### Arquivos de ConfiguraÃ§Ã£o
 
 **caminhos.yaml** - Paths relativos ao workspace root
 ```yaml
 paths:
-  agents: .claude/agents/prismanage
+  agents: .claude/agents/senescal
   prompts: .claude/system-prompts
-  commands: .claude/commands/prismanage
+  commands: .claude/commands/senescal
   templates: .claude/templates
-  specs: .prismanage/projeto/especificacoes
+  specs: .senescal/projeto/especificacoes
   steering: .claude/steering
   settings: .claude/settings
 ```
@@ -176,8 +176,8 @@ validation:
 
 #### PrecedÃªncia de ConfiguraÃ§Ã£o
 
-1. **YAML** (`.prismanage/configuracoes/prisma/*.yaml`) - Prioridade mÃ¡xima
-2. **JSON** (`.claude/settings/prismanage.settings.json`) - Fallback
+1. **YAML** (`.senescal/configuracoes/prisma/*.yaml`) - Prioridade mÃ¡xima
+2. **JSON** (`.claude/settings/senescal.settings.json`) - Fallback
 3. **Defaults** - Valores padrÃ£o internos
 
 #### SeguranÃ§a (ADR-001)
@@ -191,13 +191,13 @@ Paths invÃ¡lidos sÃ£o automaticamente substituÃ­dos por defaults seguros.
 
 ### Migrando de JSON para YAML (v1.0 â†’ v1.1+)
 
-Se vocÃª jÃ¡ usa Prisma v1.0 com configuraÃ§Ã£o JSON (`.claude/settings/prismanage.settings.json`), pode migrar gradualmente para YAML:
+Se vocÃª jÃ¡ usa Prisma v1.0 com configuraÃ§Ã£o JSON (`.claude/settings/senescal.settings.json`), pode migrar gradualmente para YAML:
 
 #### MigraÃ§Ã£o AutomÃ¡tica (Recomendado)
 
 O Prisma detecta automaticamente configuraÃ§Ãµes YAML e usa-as com prioridade sobre JSON:
 
-1. Crie `.prismanage/configuracoes/prisma/` na raiz do workspace
+1. Crie `.senescal/configuracoes/prisma/` na raiz do workspace
 2. Copie os arquivos YAML default da extensÃ£o (aparecerÃ£o automaticamente na primeira execuÃ§Ã£o)
 3. Edite os YAMLs conforme necessÃ¡rio
 4. Mantenha o JSON como backup (fallback automÃ¡tico)
@@ -208,7 +208,7 @@ O Prisma detecta automaticamente configuraÃ§Ãµes YAML e usa-as com prioridad
 ```json
 {
   "paths": {
-    "specs": ".prismanage/projeto/especificacoes",
+    "specs": ".senescal/projeto/especificacoes",
     "steering": ".claude/steering",
     "settings": ".claude/settings"
   },
@@ -224,11 +224,11 @@ O Prisma detecta automaticamente configuraÃ§Ãµes YAML e usa-as com prioridad
 **caminhos.yaml:**
 ```yaml
 paths:
-  agents: .claude/agents/prismanage
+  agents: .claude/agents/senescal
   prompts: .claude/system-prompts
-  commands: .claude/commands/prismanage
+  commands: .claude/commands/senescal
   templates: .claude/templates
-  specs: .prismanage/projeto/especificacoes  # â† Copiado do JSON
+  specs: .senescal/projeto/especificacoes  # â† Copiado do JSON
   steering: .claude/steering              # â† Copiado do JSON
   settings: .claude/settings              # â† Copiado do JSON
 ```
@@ -283,7 +283,7 @@ Para verificar que YAML estÃ¡ sendo usado:
 ```
 .claude/
 â”œâ”€â”€ agents/
-â”‚   â””â”€â”€ prismanage/       # 20 agentes customizados
+â”‚   â””â”€â”€ senescal/       # 20 agentes customizados
 â”œâ”€â”€ especificacoes/       # Specs (PT) ou specs/ (EN)
 â”œâ”€â”€ system-prompts/       # Prompts de sistema
 â”œâ”€â”€ commands/             # Comandos slash
@@ -303,7 +303,7 @@ Para verificar que YAML estÃ¡ sendo usado:
 
 ```bash
 # Clone o repositÃ³rio
-git clone https://github.com/matheusmaiberg/prismanage.ai.git
+git clone https://github.com/matheusmaiberg/senescal.git
 cd prisma
 
 # Instale dependÃªncias
@@ -357,7 +357,7 @@ Este projeto estÃ¡ sob a licenÃ§a MIT. Veja [LICENSE](LICENSE) para detalhes
 
 ## ðŸ™ CrÃ©ditos
 
-**Prismanage** - Inspirado em [Kiro for Claude Code](https://github.com/notdp/kiro-for-cc)
+**Senescal** - Inspirado em [Kiro for Claude Code](https://github.com/notdp/kiro-for-cc)
 
 Desenvolvido com â¤ï¸ por [Matheus Maiberg](https://github.com/matheusmaiberg)
 
@@ -365,9 +365,9 @@ Desenvolvido com â¤ï¸ por [Matheus Maiberg](https://github.com/matheusma
 
 ## ðŸ“¬ Suporte
 
-- ðŸ› [Reportar Bug](https://github.com/matheusmaiberg/prismanage.ai/issues)
-- ðŸ’¡ [Solicitar Feature](https://github.com/matheusmaiberg/prismanage.ai/issues)
-- ðŸ“– [DocumentaÃ§Ã£o](https://github.com/matheusmaiberg/prismanage.ai#readme)
+- ðŸ› [Reportar Bug](https://github.com/matheusmaiberg/senescal/issues)
+- ðŸ’¡ [Solicitar Feature](https://github.com/matheusmaiberg/senescal/issues)
+- ðŸ“– [DocumentaÃ§Ã£o](https://github.com/matheusmaiberg/senescal#readme)
 
 ---
 

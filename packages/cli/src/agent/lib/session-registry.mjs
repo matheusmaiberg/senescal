@@ -3,7 +3,7 @@
  *
  * TG-16 (spec agent-comms, decisão D-06): cada janela/sessão do Claude assume
  * automaticamente uma persona via round-robin, registrada num arquivo local
- * (`.prismanage/sessions.json`, gitignored) compartilhado por todas as
+ * (`.senescal/sessions.json`, gitignored) compartilhado por todas as
  * worktrees do repositório.
  *
  * Arquitetura — ports & adapters (ISP):
@@ -40,13 +40,36 @@ import { withFileLock } from '#lib/file-lock';
  * @returns {string}
  */
 export function detectProvider(env = process.env) {
-  const baseUrl = env.ANTHROPIC_BASE_URL;
+  const baseUrl = env?.ANTHROPIC_BASE_URL;
   if (baseUrl) {
     if (/3456|ccr/i.test(baseUrl)) return 'ccr';
     return 'custom';
   }
-  if (Object.keys(env).some((k) => k.startsWith('ANTHROPIC_') && env[k])) return 'anthropic';
+  if (env && Object.keys(env).some((k) => k.startsWith('ANTHROPIC_') && env[k])) return 'anthropic';
   return 'unknown';
+}
+
+/**
+ * Sanitiza o array cru do arquivo: só objetos simples com `id`/`persona`
+ * strings não-vazias sobrevivem, deduplicados por `id` (fica o heartbeat mais
+ * recente). Sem isto, UMA entrada podre (`null`, sem id) lançava em
+ * `_pruneStale`/`_assignFrom` para sempre — register capturava e devolvia
+ * fail-open, bricando o registry inteiro até alguém apagar o arquivo na mão.
+ * @param {unknown} raw
+ * @returns {SessionRecord[]}
+ */
+function sanitizeSessions(raw) {
+  if (!Array.isArray(raw)) return [];
+  const byId = new Map();
+  for (const s of raw) {
+    if (!s || typeof s !== 'object' || Array.isArray(s)) continue;
+    if (typeof s.id !== 'string' || !s.id || typeof s.persona !== 'string' || !s.persona) continue;
+    const prev = byId.get(s.id);
+    if (!prev) { byId.set(s.id, s); continue; }
+    const beat = (x) => { const t = Date.parse(x?.last_heartbeat ?? x?.started_at ?? ''); return Number.isFinite(t) ? t : -Infinity; };
+    if (beat(s) > beat(prev)) byId.set(s.id, s);
+  }
+  return [...byId.values()];
 }
 
 // ─── Schema ──────────────────────────────────────────────────────────────────
@@ -138,11 +161,16 @@ export class JsonFileSessionRegistry {
     this.lockOpts = lockOpts;
   }
 
-  /** @returns {SessionRecord[]} — arquivo ausente/corrompido ⇒ [] (first-run) */
+  /**
+   * @returns {SessionRecord[]} — arquivo ausente/corrompido/shape errado ⇒ []
+   * (first-run); entradas malformadas/duplicadas são filtradas/dedupadas
+   * (ver sanitizeSessions). NÃO aplica TTL — quem decide a view é o chamador
+   * (list/isActive podam; register poda antes de atribuir).
+   */
   _read() {
     try {
       const parsed = JSON.parse(fs.readFileSync(this.filePath, 'utf-8'));
-      return Array.isArray(parsed?.sessions) ? parsed.sessions : [];
+      return sanitizeSessions(parsed?.sessions);
     } catch {
       return [];
     }
@@ -166,7 +194,7 @@ export class JsonFileSessionRegistry {
   _pruneStale(sessions) {
     const cutoff = this.now() - this.ttlMs;
     return sessions.filter((s) => {
-      const beat = Date.parse(s.last_heartbeat ?? s.started_at ?? '');
+      const beat = Date.parse(s?.last_heartbeat ?? s?.started_at ?? '');
       return Number.isFinite(beat) && beat >= cutoff;
     });
   }
@@ -186,7 +214,7 @@ export class JsonFileSessionRegistry {
    * sumiu do config" não pode reentrar no mesmo lock (deadlock).
    *
    * `withFileLock` só cria o arquivo `.lock`, não o diretório pai — no first-run
-   * (`.prismanage/` ainda não existe) o `fs.openSync(lockPath, 'wx')` lançaria
+   * (`.senescal/` ainda não existe) o `fs.openSync(lockPath, 'wx')` lançaria
    * ENOENT antes mesmo de tentar o lock. Garante o diretório ANTES de adquirir
    * o lock (mesma responsabilidade que `_write()` já tinha).
    *
@@ -259,14 +287,20 @@ export class JsonFileSessionRegistry {
     }
   }
 
-  /** @returns {SessionRecord[]} */
+  /**
+   * Sessões VIVAS (poda de TTL aplicada à VIEW, sem escrever no disco — leitura
+   * continua pura). Antes, só register/assignRoundRobin podavam: list/isActive
+   * (o radar de `agent check session` e `sync session list`) mostravam sessão
+   * morta como ativa para sempre se ninguém registrasse de novo.
+   * @returns {SessionRecord[]}
+   */
   list() {
-    return this._read();
+    return this._pruneStale(this._read());
   }
 
-  /** @param {string} sessionId @returns {boolean} */
+  /** @param {string} sessionId @returns {boolean} — stale conta como inativa */
   isActive(sessionId) {
-    return this._read().some((s) => s.id === sessionId);
+    return this.list().some((s) => s.id === sessionId);
   }
 
   /**
@@ -279,6 +313,8 @@ export class JsonFileSessionRegistry {
    * @returns {boolean} true se removeu; false se não existia (ou lock indisponível)
    */
   remove(sessionId) {
+    // Mesmo cuidado do register(): o lock não cria o diretório pai.
+    try { fs.mkdirSync(path.dirname(this.filePath), { recursive: true }); } catch { /* withFileLock/reporta abaixo */ }
     try {
       return withFileLock(this.filePath, () => this._removeLocked(sessionId), this.lockOpts);
     } catch {
@@ -316,7 +352,9 @@ export class JsonFileSessionRegistry {
     const free = this.personaSource.list().filter((p) => !inUse.has(p.role));
     if (free.length === 0) return null;
     if (providerHint && providerHint !== 'unknown') {
-      const preferred = free.find((p) => p.preferred_provider === providerHint);
+      // Case-insensitive: config é YAML/JSON escrito à mão ('Anthropic' ≠ 'anthropic' não pode virar hint inútil).
+      const hint = String(providerHint).toLowerCase();
+      const preferred = free.find((p) => String(p.preferred_provider ?? '').toLowerCase() === hint);
       if (preferred) return preferred;
     }
     return free[0];
@@ -325,14 +363,14 @@ export class JsonFileSessionRegistry {
 
 // ─── Factory (wiring padrão para plugins do CLI) ─────────────────────────────
 
-/** Caminho canônico do registry: `<worktree principal>/.prismanage/sessions.json`. */
+/** Caminho canônico do registry: `<worktree principal>/.senescal/sessions.json`. */
 export function sessionsFilePath(rootPath) {
-  return path.join(rootPath, '.prismanage', 'sessions.json');
+  return path.join(rootPath, '.senescal', 'sessions.json');
 }
 
 /**
  * Cria o registry padrão do projeto: personas de `config.agents.personas`,
- * arquivo em `<rootPath>/.prismanage/sessions.json`.
+ * arquivo em `<rootPath>/.senescal/sessions.json`.
  *
  * `rootPath` deve ser a worktree PRINCIPAL (decisão D-02: um repo, um registry —
  * todas as sessões/worktrees compartilham o mesmo arquivo). Os plugins resolvem

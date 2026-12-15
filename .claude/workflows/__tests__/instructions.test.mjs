@@ -89,8 +89,8 @@ test('snapshot: pr-reviewer', async () => {
     prNumber: 42,
     prTitle: 'feat(x): y',
     branch: 'feat/issue-42',
-    repo: 'matheusmaiberg/prismanage.ai',
-    diffCmd: 'gh pr diff 42 --repo matheusmaiberg/prismanage.ai',
+    repo: 'matheusmaiberg/senescal',
+    diffCmd: 'gh pr diff 42 --repo matheusmaiberg/senescal',
     packetBlock: '**Contrato**: ...',
     issueNumber: 42,
   })
@@ -104,7 +104,7 @@ test('snapshot: branch-reviewer', async () => {
     branch: 'feat/issue-100',
     issueNumber: 100,
     workdir: '/tmp/worktrees/milestone-9',
-    repo: 'matheusmaiberg/prismanage.ai',
+    repo: 'matheusmaiberg/senescal',
     packetBlock: '**Contrato**: ...',
   })
   const r = await matchSnapshot('branch-reviewer', rendered)
@@ -142,7 +142,7 @@ test('snapshot: pipeline-implementor', async () => {
     issueNumber: 100,
     issueTitle: 'Implementar X',
     workdir: '/tmp/worktrees/milestone-9',
-    repo: 'matheusmaiberg/prismanage.ai',
+    repo: 'matheusmaiberg/senescal',
     personaNote: 'Você é Fulano.',
     milestoneTitle: 'app-layer/f1',
   })
@@ -156,7 +156,7 @@ test('snapshot: issue-fixer', async () => {
     issueNumber: 100,
     branch: 'feat/issue-100',
     workdir: '/tmp/worktrees/milestone-9',
-    repo: 'matheusmaiberg/prismanage.ai',
+    repo: 'matheusmaiberg/senescal',
     bugsJson: '[{"file":"a.mjs","line":10,"description":"bug","fix":"trocar X por Y"}]',
     personaNote: 'Você é Fulano.',
   })
@@ -170,7 +170,7 @@ test('snapshot: classifier', async () => {
     rolesList: 'implementor, schema-implementor',
     issueTitle: 'Adicionar tabela X',
     issueNumber: 100,
-    repo: 'matheusmaiberg/prismanage.ai',
+    repo: 'matheusmaiberg/senescal',
   })
   const r = await matchSnapshot('classifier', rendered)
   if (r.created) return
@@ -179,7 +179,7 @@ test('snapshot: classifier', async () => {
 
 test('snapshot: discover-milestone (com milestoneNumber)', async () => {
   const rendered = await loadInstruction('discover-milestone', {
-    repo: 'matheusmaiberg/prismanage.ai',
+    repo: 'matheusmaiberg/senescal',
     milestoneNumber: 9,
   })
   const r = await matchSnapshot('discover-milestone', rendered)
@@ -189,7 +189,7 @@ test('snapshot: discover-milestone (com milestoneNumber)', async () => {
 
 test('snapshot: discover-milestone (sem milestoneNumber)', async () => {
   const rendered = await loadInstruction('discover-milestone', {
-    repo: 'matheusmaiberg/prismanage.ai',
+    repo: 'matheusmaiberg/senescal',
   })
   const r = await matchSnapshot('discover-milestone-no-milestone', rendered)
   if (r.created) return

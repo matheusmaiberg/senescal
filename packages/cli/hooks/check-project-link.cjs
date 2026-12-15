@@ -116,11 +116,11 @@ function main() {
     log.error("COMMIT BLOQUEADO — Commits direto na '" + branch + "' são proibidos.");
     log.info("");
     log.info("O fluxo correto é:");
-    log.info("  1. Criar draft:   node prismanage/bin/prismanage.mjs github create \"prefix: descricao\"");
+    log.info("  1. Criar draft:   node senescal/bin/senescal.mjs github create \"prefix: descricao\"");
     log.info("  2. Aprovar no GitHub Project");
-    log.info("  3. Iniciar:       node prismanage/bin/prismanage.mjs github start \"substring\"");
+    log.info("  3. Iniciar:       node senescal/bin/senescal.mjs github start \"substring\"");
     log.info("  4. Commitar na branch feat/* gerada");
-    log.info("  5. Abrir PR:      node prismanage/bin/prismanage.mjs github pr \"substring\"");
+    log.info("  5. Abrir PR:      node senescal/bin/senescal.mjs github pr \"substring\"");
     log.info("");
     log.info("Para HOTFIX de produção (somente emergências):");
     log.info("   git commit --no-verify  # pula hooks intencionalmente");
@@ -154,10 +154,10 @@ function main() {
   log.info("O que fazer:");
   log.info("");
   log.info("1. Issue existe? Inicie por ela (branch determinística):");
-  log.info("   prismanage github sync start <numero-da-issue>");
+  log.info("   senescal github sync start <numero-da-issue>");
   log.info("");
   log.info("2. Issue não existe? Crie a issue-playbook primeiro:");
-  log.info('   prismanage github make issue --title "..." --milestone <n>');
+  log.info('   senescal github make issue --title "..." --milestone <n>');
   log.info("");
   log.info("3. Para pular esta verificação (não recomendado):");
   log.info("   git commit --no-verify");

@@ -1,5 +1,5 @@
 /**
- * lib/args.mjs — Parser deterministico de argv para o prismanage.
+ * lib/args.mjs — Parser deterministico de argv para o senescal.
  *
  * Regras:
  *   - `--` termina o parsing de flags; tudo depois vai para positional.
@@ -35,8 +35,14 @@ const BOOLEAN_FLAGS = new Set([
   'json',
   'list',
   'local',
+  'no-activate',
+  'no-cleanup',
   'no-close',
+  'no-env',
+  'no-node-modules',
+  'no-sync',
   'overwrite',
+  'preserve-existing',
   'skip-protection',
   'verbose',
   'vscode',

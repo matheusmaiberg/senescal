@@ -19,7 +19,7 @@ export const meta = {
 }
 
 // args = { repo?: string }
-const REPO = args?.repo ?? 'matheusmaiberg/prismanage.ai'
+const REPO = args?.repo ?? 'matheusmaiberg/senescal'
 
 const ctx = { agent, loadInstruction, getInstructionMeta, sh }
 

@@ -14,7 +14,7 @@ tags: [spec, prd]
 
 # PRD — Context Layer
 
-Metade desta arquitetura já existe no prismanage — só não está unificada. `github check context --agent-format` já cospe contexto em texto plano pra injetar num subagente; `sync journal` e `sync review` já são contexto durável no GitHub (marcadores `prismanage:journal` e `prismanage:review c<N>`); `issues-from-spec` já ancora por marcador `prismanage:spec`; e o hook `session-rehydrate` já re-injeta ponteiros no clear/compact. Os tijolos existem. Falta o cimento: um módulo que esconde o **formato** dos arquivos/comentários atrás de **tipos**, para que ninguém a jusante — nem agente, nem hook — dependa do texto de saída de um comando. Esta feature extrai essa Context Layer e a valida em cima de dois contratos que decidem se ela funciona com agentes em paralelo: **concorrência de escrita** e **proveniência do contexto**.
+Metade desta arquitetura já existe no senescal — só não está unificada. `github check context --agent-format` já cospe contexto em texto plano pra injetar num subagente; `sync journal` e `sync review` já são contexto durável no GitHub (marcadores `senescal:journal` e `senescal:review c<N>`); `issues-from-spec` já ancora por marcador `senescal:spec`; e o hook `session-rehydrate` já re-injeta ponteiros no clear/compact. Os tijolos existem. Falta o cimento: um módulo que esconde o **formato** dos arquivos/comentários atrás de **tipos**, para que ninguém a jusante — nem agente, nem hook — dependa do texto de saída de um comando. Esta feature extrai essa Context Layer e a valida em cima de dois contratos que decidem se ela funciona com agentes em paralelo: **concorrência de escrita** e **proveniência do contexto**.
 
 ## 1. Problema e contexto
 - Cada agente (reviewer, implementor, planner) redescobre o repo do zero e o prompt de contexto é escrito na mão.
@@ -33,10 +33,10 @@ Metade desta arquitetura já existe no prismanage — só não está unificada. 
 
 ## 3. Estado atual (factual, com base no código)
 - `src/github/check/context.mjs` — agregador de sessão; `--agent-format` emite `KEY: value` pra injetar em subagente; importa `HEADER_RE` de `sync/review.mjs` pra classificar reviews.
-- `src/github/lib/journal.mjs` — CRUD de comentário + parse de diário; marcador `prismanage:journal`; append idempotente; PATCH é **last-write-wins** (sem ETag).
+- `src/github/lib/journal.mjs` — CRUD de comentário + parse de diário; marcador `senescal:journal`; append idempotente; PATCH é **last-write-wins** (sem ETag).
 - `src/github/lib/github.mjs` — barril camada-3; **GitHub só aqui**, `src/lib/` é cross-domain sem chamada de rede.
 - `templates/claude/hooks/session-rehydrate.mjs` — SessionStart em `clear|compact`, role-scoped, fail-open; **raspa stdout** de 3 comandos.
-- Marcadores: `prismanage:spec` (issues-from-spec), `prismanage:journal`, `prismanage:review c<N>` — 3 parses independentes.
+- Marcadores: `senescal:spec` (issues-from-spec), `senescal:journal`, `senescal:review c<N>` — 3 parses independentes.
 
 ## 4. Solução proposta
 Split respeitando a camada existente: **tipos/render/ponteiros** genéricos em `src/lib/context/`; **leitura/escrita de comentário** (toca GitHub) em `src/github/lib/`. `readContext(ref)` junta body+journal+reviews+spec num `ContextPacket` degradável (`Promise.allSettled`, completude marcada por seção). `renderForRole(packet, role)` deriva o papel do registry de **personas** existente (não um enum novo) e emite o texto injetável. `upsertContextComment` reusa o padrão de marcador âncora, agora vindo de um util único. Escrita sob contrato de concorrência (compare-and-set ou append-only), nunca last-write-wins silencioso.

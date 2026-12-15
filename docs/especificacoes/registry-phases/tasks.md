@@ -39,25 +39,25 @@ Cada **TG** passa por 3 waves antes do próximo começar:
 ## FASE 1 — Schema do Registry (baixo risco)
 
 ### TG-01 — Criar schema sessions.json  ·  EARS: RP-001, RP-005, RP-016
-**Arquivos:** `.prismanage/registry/sessions.json`
+**Arquivos:** `.senescal/registry/sessions.json`
 - [ ] **Test:** schema validation (JSON Schema), first-run cria arquivo vazio
 - [ ] **Impl:** criar arquivo com schema (version: 1, sessions: {}, estrutura de SessionRecord)
 - [ ] **Review:** schema correto? Campos obrigatórios vs opcionais? Write atômico (tmp+rename+lock)?
 
 ### TG-02 — Criar schema worktrees.json  ·  EARS: RP-002, RP-017
-**Arquivos:** `.prismanage/registry/worktrees.json`
+**Arquivos:** `.senescal/registry/worktrees.json`
 - [ ] **Test:** schema validation, first-run cria arquivo vazio
 - [ ] **Impl:** criar arquivo com schema (version: 1, worktrees: {}, estrutura de WorktreeRecord)
 - [ ] **Review:** status enum correto? Link para session funciona?
 
 ### TG-03 — Criar schema agents.json  ·  EARS: RP-003, RP-018
-**Arquivos:** `.prismanage/registry/agents.json`
+**Arquivos:** `.senescal/registry/agents.json`
 - [ ] **Test:** schema validation, first-run cria arquivo vazio
 - [ ] **Impl:** criar arquivo com schema (version: 1, agents: {}, personas: {})
 - [ ] **Review:** personas existentes preservadas? Agents ativos linkados a sessions?
 
 ### TG-04 — Criar schema milestones.json  ·  EARS: RP-004, RP-019
-**Arquivos:** `.prismanage/registry/milestones.json`
+**Arquivos:** `.senescal/registry/milestones.json`
 - [ ] **Test:** schema validation, first-run cria arquivo vazio
 - [ ] **Impl:** criar arquivo com schema (version: 1, milestones: {}, estrutura de MilestoneRecord)
 - [ ] **Review:** fases trackeadas corretamente? Link para sessions funciona?
@@ -67,19 +67,19 @@ Cada **TG** passa por 3 waves antes do próximo começar:
 ## FASE 2 — Migração de dados (risco médio)
 
 ### TG-05 — Migrar sessions.json para registry  ·  EARS: RP-032, RP-035
-**Arquivos:** `.prismanage/sessions.json`, `.prismanage/registry/sessions.json`, `packages/cli/src/agent/phase/migrate.mjs`
+**Arquivos:** `.senescal/sessions.json`, `.senescal/registry/sessions.json`, `packages/cli/src/agent/phase/migrate.mjs`
 - [ ] **Test:** migração não perde dados, campos phase/type/links defaults
 - [ ] **Impl:** ler sessions.json antigo, criar registry/sessions.json com defaults (phase: "discover", type: "issue")
 - [ ] **Review:** dados preservados? Comandos antigos continuam funcionando (60 dias)?
 
 ### TG-06 — Migrar agents-state.json para registry  ·  EARS: RP-033, RP-035
-**Arquivos:** `.prismanage/agents-state.json`, `.prismanage/registry/agents.json`, `packages/cli/src/agent/phase/migrate.mjs`
+**Arquivos:** `.senescal/agents-state.json`, `.senescal/registry/agents.json`, `packages/cli/src/agent/phase/migrate.mjs`
 - [ ] **Test:** migração não perde dados, personas preservadas
 - [ ] **Impl:** ler agents-state.json antigo, criar registry/agents.json com agents ativos
 - [ ] **Review:** dados preservados? Comandos antigos continuam funcionando?
 
 ### TG-07 — Migrar agents.json (personas) para registry  ·  EARS: RP-034, RP-035
-**Arquivos:** `.prismanage/agents.json`, `.prismanage/registry/agents.json`, `packages/cli/src/agent/phase/migrate.mjs`
+**Arquivos:** `.senescal/agents.json`, `.senescal/registry/agents.json`, `packages/cli/src/agent/phase/migrate.mjs`
 - [ ] **Test:** migração não perde personas, fallback para config.json preservado
 - [ ] **Impl:** ler agents.json antigo (campo personas), criar registry/agents.json (campo personas)
 - [ ] **Review:** personas preservadas? Fallback para config.json ainda funciona?
@@ -114,9 +114,9 @@ Cada **TG** passa por 3 waves antes do próximo começar:
 
 ### TG-12 — Criar registry-helper.mjs (leitura lazy para hooks)  ·  EARS: RP-015
 **Arquivos:** `packages/cli/src/agent/phase/registry-helper.mjs`
-- [ ] **Test:** leitura lazy de registry, performance < 100ms, fallback se registry não existe
-- [ ] **Impl:** helper lê registry (sessions.json) e retorna fase atual + próximo comando
-- [ ] **Review:** performance ok? Fallback funciona? Hooks podem consumir?
+- [x] **Test:** leitura lazy de registry, performance < 100ms, fallback se registry não existe
+- [x] **Impl:** helper lê registry (sessions.json) e retorna fase atual + próximo comando
+- [x] **Review:** performance ok? Fallback funciona? Hooks podem consumir?
 
 ---
 
@@ -124,15 +124,15 @@ Cada **TG** passa por 3 waves antes do próximo começar:
 
 ### TG-13 — Criar phase.mjs (enum de fases + transições)  ·  EARS: RP-008, RP-020..RP-022
 **Arquivos:** `packages/cli/src/agent/phase/phase.mjs`
-- [ ] **Test:** enum fechado (11 fases), tabela de transições válidas, next sugere próximo comando
-- [ ] **Impl:** criar módulo com enum de fases + tabela de transições + função `next()`
-- [ ] **Review:** 11 fases corretas? "done" não é fase? "current"/"next" são meta-comandos?
+- [x] **Test:** enum fechado (11 fases), tabela de transições válidas, next sugere próximo comando
+- [x] **Impl:** criar módulo com enum de fases + tabela de transições + função `next()`
+- [x] **Review:** 11 fases corretas? "done" não é fase? "current"/"next" são meta-comandos?
 
 ### TG-14 — Criar comando CLI `agent phase <fase>`  ·  EARS: RP-007..RP-010
 **Arquivos:** `packages/cli/src/agent/phase/index.mjs`
-- [ ] **Test:** 11 subcomandos + current + next, integração com registry
-- [ ] **Impl:** criar comando CLI que atualiza fase em sessions.json via registry-sessions.mjs
-- [ ] **Review:** comandos funcionam? Fase atualizada corretamente? Mensagens contextuais?
+- [x] **Test:** 11 subcomandos + current + next, integração com registry
+- [x] **Impl:** criar comando CLI que atualiza fase em sessions.json via registry-sessions.mjs
+- [x] **Review:** comandos funcionam? Fase atualizada corretamente? Mensagens contextuais?
 
 ---
 
@@ -155,7 +155,7 @@ Cada **TG** passa por 3 waves antes do próximo começar:
 - [ ] **Review:** comandos marcados corretamente? Zero quebras?
 
 ### TG-17 — Criar usage-logger.mjs  ·  EARS: RP-024, RP-026, RP-027
-**Arquivos:** `.prismanage/registry/usage.log`, `packages/cli/src/agent/phase/usage-logger.mjs`
+**Arquivos:** `.senescal/registry/usage.log`, `packages/cli/src/agent/phase/usage-logger.mjs`
 - [ ] **Test:** todo comando com `--legacy` loga uso, formato correto
 - [ ] **Impl:** criar helper de logging, integrar em comandos com `--legacy`
 - [ ] **Review:** logs são úteis? Formato correto? Critério "<5 usos/mês após 60 dias" documentado?
@@ -171,7 +171,7 @@ Cada **TG** passa por 3 waves antes do próximo começar:
 - [ ] **Review:** todos consumidores atualizados? Zero imports quebrados?
 
 ### TG-19 — Deletar arquivos antigos (após 60 dias)  ·  EARS: RP-035
-**Arquivos:** `.prismanage/sessions.json`, `.prismanage/agents-state.json`, `.prismanage/agents.json`
+**Arquivos:** `.senescal/sessions.json`, `.senescal/agents-state.json`, `.senescal/agents.json`
 - [ ] **Test:** 60 dias se passaram, zero comandos usando arquivos antigos
 - [ ] **Impl:** deletar arquivos antigos, remover fallback em módulos novos
 - [ ] **Review:** 60 dias se passaram? Zero comandos quebrados?
@@ -203,11 +203,11 @@ Cada **TG** passa por 3 waves antes do próximo começar:
 ## Resumo de arquivos
 
 **Criar:**
-- `.prismanage/registry/sessions.json`
-- `.prismanage/registry/worktrees.json`
-- `.prismanage/registry/agents.json`
-- `.prismanage/registry/milestones.json`
-- `.prismanage/registry/usage.log`
+- `.senescal/registry/sessions.json`
+- `.senescal/registry/worktrees.json`
+- `.senescal/registry/agents.json`
+- `.senescal/registry/milestones.json`
+- `.senescal/registry/usage.log`
 - `packages/cli/src/agent/phase/registry-sessions.mjs`
 - `packages/cli/src/agent/phase/registry-worktrees.mjs`
 - `packages/cli/src/agent/phase/registry-agents.mjs`
@@ -232,9 +232,9 @@ Cada **TG** passa por 3 waves antes do próximo começar:
 - `packages/cli/src/agent/lib/session-registry.mjs`
 - `packages/cli/src/agent/lib/state.mjs`
 - `packages/cli/src/lib/agents-registry.mjs`
-- `.prismanage/sessions.json`
-- `.prismanage/agents-state.json`
-- `.prismanage/agents.json`
+- `.senescal/sessions.json`
+- `.senescal/agents-state.json`
+- `.senescal/agents.json`
 
 ---
 

@@ -17,22 +17,22 @@ function tmpDir(prefix) {
 }
 
 function writeCanonical(dir, obj = {}) {
-  const prismanageDir = nodePath.join(dir, '.prismanage');
-  fsSync.mkdirSync(prismanageDir, { recursive: true });
-  fsSync.writeFileSync(nodePath.join(prismanageDir, 'config.json'), JSON.stringify(obj), 'utf8');
+  const senescalDir = nodePath.join(dir, '.senescal');
+  fsSync.mkdirSync(senescalDir, { recursive: true });
+  fsSync.writeFileSync(nodePath.join(senescalDir, 'config.json'), JSON.stringify(obj), 'utf8');
 }
 
 function withIsolatedEnv(root, fn) {
-  const originalRoot = process.env.PRISMANAGE_ROOT;
+  const originalRoot = process.env.SENESCAL_ROOT;
   resetProjectRootCache();
   invalidateManageConfig();
-  if (root !== undefined) process.env.PRISMANAGE_ROOT = root;
-  else delete process.env.PRISMANAGE_ROOT;
+  if (root !== undefined) process.env.SENESCAL_ROOT = root;
+  else delete process.env.SENESCAL_ROOT;
   try {
     return fn();
   } finally {
-    if (originalRoot === undefined) delete process.env.PRISMANAGE_ROOT;
-    else process.env.PRISMANAGE_ROOT = originalRoot;
+    if (originalRoot === undefined) delete process.env.SENESCAL_ROOT;
+    else process.env.SENESCAL_ROOT = originalRoot;
     resetProjectRootCache();
     invalidateManageConfig();
   }
@@ -88,7 +88,7 @@ test('checkPersonaTokens: persona com tokenEnv sem githubLogin — ok:false cita
   try {
     writeCanonical(dir, {
       repo: { owner: 'a', name: 'b' },
-      agents: { personas: { 'pr-reviewer': { name: 'Eduardo', tokenEnv: 'PRISMANAGE_TEST_CPT_EDUARDO' } } },
+      agents: { personas: { 'pr-reviewer': { name: 'Eduardo', tokenEnv: 'SENESCAL_TEST_CPT_EDUARDO' } } },
     });
     withIsolatedEnv(dir, () => {
       const results = checkPersonaTokens();
@@ -121,10 +121,10 @@ test('checkPersonaTokens: token env ausente — ok:false com fix', () => {
   try {
     writeCanonical(dir, {
       repo: { owner: 'a', name: 'b' },
-      agents: { personas: { 'pr-reviewer': { name: 'Beatriz', githubLogin: 'x', tokenEnv: 'PRISMANAGE_TEST_CPT_MISSING' } } },
+      agents: { personas: { 'pr-reviewer': { name: 'Beatriz', githubLogin: 'x', tokenEnv: 'SENESCAL_TEST_CPT_MISSING' } } },
     });
     withIsolatedEnv(dir, () => {
-      withEnvVar('PRISMANAGE_TEST_CPT_MISSING', undefined, () => {
+      withEnvVar('SENESCAL_TEST_CPT_MISSING', undefined, () => {
         const results = checkPersonaTokens();
         assert.equal(results[0].ok, false);
         assert.ok(results[0].detail.includes('ausente'));
@@ -141,10 +141,10 @@ test('checkPersonaTokens: token env presente — ok:true', () => {
   try {
     writeCanonical(dir, {
       repo: { owner: 'a', name: 'b' },
-      agents: { personas: { 'pr-reviewer': { name: 'Beatriz', githubLogin: 'x', tokenEnv: 'PRISMANAGE_TEST_CPT_PRESENT' } } },
+      agents: { personas: { 'pr-reviewer': { name: 'Beatriz', githubLogin: 'x', tokenEnv: 'SENESCAL_TEST_CPT_PRESENT' } } },
     });
     withIsolatedEnv(dir, () => {
-      withEnvVar('PRISMANAGE_TEST_CPT_PRESENT', 'ghp_fake', () => {
+      withEnvVar('SENESCAL_TEST_CPT_PRESENT', 'ghp_fake', () => {
         const results = checkPersonaTokens();
         assert.equal(results[0].ok, true);
         assert.ok(results[0].detail.includes('Beatriz'));
@@ -163,8 +163,8 @@ test('checkPersonaTokens: múltiplas personas — 1 item por role', () => {
       repo: { owner: 'a', name: 'b' },
       agents: {
         personas: {
-          'pr-reviewer': { name: 'Beatriz', githubLogin: 'x', tokenEnv: 'PRISMANAGE_TEST_CPT_A' },
-          'orquestrador': { name: 'Camila', githubLogin: 'y', tokenEnv: 'PRISMANAGE_TEST_CPT_B' },
+          'pr-reviewer': { name: 'Beatriz', githubLogin: 'x', tokenEnv: 'SENESCAL_TEST_CPT_A' },
+          'orquestrador': { name: 'Camila', githubLogin: 'y', tokenEnv: 'SENESCAL_TEST_CPT_B' },
         },
       },
     });

@@ -6,10 +6,10 @@ issue_number: 42
 
 **Contrato**: ...
 
-NÃO chame prismanage done e NÃO mergeie. Siga seu workflow completo (Passos 1-5
+NÃO chame senescal done e NÃO mergeie. Siga seu workflow completo (Passos 1-5
 do seu system prompt) — incluindo publicar o review como comentário assinado na
-issue #42 (`prismanage github sync review 42 --verdict <v> --cycle 1 --body-file review-c1.md`)
-e atualizar o estado dela (`prismanage github sync state 42 <próximo-estado> --actor pr-reviewer`).
+issue #42 (`senescal github sync review 42 --verdict <v> --cycle 1 --body-file review-c1.md`)
+e atualizar o estado dela (`senescal github sync state 42 <próximo-estado> --actor pr-reviewer`).
 NÃO pare em só retornar o verdict — isso é o Passo 5 do seu papel, não um extra.
 
 Ao orquestrador, retorne apenas:

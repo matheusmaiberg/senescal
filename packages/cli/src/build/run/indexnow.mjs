@@ -1,7 +1,7 @@
 /**
  * build run indexnow — Submete as URLs ao IndexNow (indexação rápida Bing/Yandex).
  *
- * Comando: prismanage build run indexnow [--dry-run]
+ * Comando: senescal build run indexnow [--dry-run]
  *
  * Domínio-agnóstico: lê as URLs do sitemap canônico (dist/sitemap.xml, gerado
  * pelo build do app) e usa host/baseUrl do config (SITE.url). A key vem de

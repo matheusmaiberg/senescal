@@ -2,8 +2,8 @@
  * github/lib/cycle.mjs — Parsing puro para `github check cycle <n>`
  *
  * Extrai timeline, durações, verdicts de review e resumo de ciclo a partir
- * do diário (marker prismanage:journal) e comentários de review
- * (marker prismanage:review c<N>).
+ * do diário (marker senescal:journal) e comentários de review
+ * (marker senescal:review c<N>).
  *
  * Funções PURAS — sem rede, sem importações de config.
  * Todas as funções aqui são testáveis via fixture.
@@ -77,7 +77,7 @@ export function formatDuration(ms) {
  * Extrai entradas do diário a partir do body do comentário-diário.
  * Retorna array de entradas na ordem em que aparecem.
  *
- * @param {string} journalBody — body completo do comentário com marker prismanage:journal
+ * @param {string} journalBody — body completo do comentário com marker senescal:journal
  * @returns {JournalEntry[]}
  */
 export function parseJournalEntries(journalBody) {
@@ -117,7 +117,7 @@ export function parseJournalEntries(journalBody) {
 
 /**
  * Extrai os ciclos de review a partir da lista de comentários da issue.
- * Identifica comentários com marker `<!-- prismanage:review c<N> -->` e
+ * Identifica comentários com marker `<!-- senescal:review c<N> -->` e
  * extrai o verdict do header `## 🔍 Review c<N> — pr-reviewer · opus — <verdict>`.
  *
  * @param {Array<{ body: string }>} comments — lista de comentários da issue

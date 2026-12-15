@@ -15,7 +15,7 @@ export default function Sidebar({ tree, selectedPath, onSelect }: SidebarProps) 
         <div className="h-10 w-10 rounded-lg bg-zinc-900 flex items-center justify-center text-white font-mono font-bold text-xl shadow-sm">
           P
         </div>
-        <h2 className="text-sm font-semibold text-zinc-900">Prismanage</h2>
+        <h2 className="text-sm font-semibold text-zinc-900">Senescal</h2>
       </div>
 
       <div className="flex-1 overflow-y-auto p-4 space-y-1">

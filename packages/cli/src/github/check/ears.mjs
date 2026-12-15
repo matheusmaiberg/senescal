@@ -5,7 +5,7 @@
  * EARS (`PMS-010`, `BE-001`, …) declarados nela devem estar cobertos por ≥1
  * issue do milestone, e nenhuma issue deve citar ID que a fase não declara.
  *
- * Comando: prismanage github check ears [--milestone <n>]
+ * Comando: senescal github check ears [--milestone <n>]
  */
 
 import { listMilestoneIssues, expandEarsRanges } from '../lib/github.mjs';
@@ -81,8 +81,8 @@ export default {
   when: ['manual'],
   supports_dry_run: false,
   usage: [
-    'prismanage github check ears                   # milestone ativo',
-    'prismanage github check ears --milestone 2',
+    'senescal github check ears                   # milestone ativo',
+    'senescal github check ears --milestone 2',
   ],
 
   async run(ctx) {
@@ -91,7 +91,7 @@ export default {
     const auth = requireAuth();
     if (auth.fail) return auth.fail;
 
-    const ms = resolveMilestoneArg(args, { usageHint: 'prismanage github check ears --milestone <n>' });
+    const ms = resolveMilestoneArg(args, { usageHint: 'senescal github check ears --milestone <n>' });
     if (ms.fail) return ms.fail;
     const milestoneNumber = ms.number;
 

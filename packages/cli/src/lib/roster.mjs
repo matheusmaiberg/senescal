@@ -22,7 +22,7 @@ import { resolveRoles, project } from './roles.mjs';
 /**
  * @typedef {object} RosterEntry
  * @property {string} color - cor do chip no frontmatter do agent .md
- * @property {string|null} claudeAgent - basename do .md em templates/claude/agents (null = sem subagente)
+ * @property {string|null} claudeAgent - basename do .md de agent renderizado a partir das personas em templates/claude/personas (null = sem subagente)
  * @property {'llm'|'gate'} kind - llm: subagente Claude Code; gate: nó determinístico
  */
 

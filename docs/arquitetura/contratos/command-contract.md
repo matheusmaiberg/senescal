@@ -49,7 +49,7 @@ Construído em `_engine/context.mjs → buildContext()`.
 |---|---|---|
 | `log` | `{ info, warn, error, debug, success }` | `makeLogger(jsonMode)` — silencia em `--json` |
 | `paths` | `object` | `resolvePaths(root, cfg)` — raízes, workdirs, config |
-| `config` | `object` | `loadManageConfig()` — `.prismanage/config.json` |
+| `config` | `object` | `loadManageConfig()` — `.senescal/config.json` |
 | `args` | `{ positional: string[], flags: object, raw: string[] }` | `parseArgs(argv)` |
 | `env` | `object` | `process.env` (referência direta) |
 | `envSources` | `object` | mapa `{ VAR: 'file:/path/.env' \| 'process' }` — origem vencedora de cada variável |
@@ -90,7 +90,7 @@ export default {
     // ...
     if (agents.length === 0 && debris.length === 0) {
       return { ok: true, message: 'Nenhum agente ativo.',
-               details: ['Crie um: prismanage agent sync start <nome>'],
+               details: ['Crie um: senescal agent sync start <nome>'],
                agents: [], gc: { items: gcItems, summary: gcSummary } };
     }
     return { ok: true, message, details, agents, collisions,
@@ -107,8 +107,8 @@ export default {
 check | make | sync | run | list | create | guard
 ```
 
-O dispatch (`bin/prismanage.mjs`) mapeia
-`prismanage <domain> <action> <subcommand>` para
+O dispatch (`bin/senescal.mjs`) mapeia
+`senescal <domain> <action> <subcommand>` para
 `src/<domain>/<action>/<subcommand>.mjs`. Actions fora desse set não roteiam.
 
 ## Fontes canônicas

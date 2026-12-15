@@ -18,7 +18,7 @@ tags: [spec, context]
 1. `packages/cli/src/_engine/list.mjs` — **o piloto**. `printList()` é o molde do
    contrato: ordenação determinística, agrupado, ANSI só em TTY, `--names`;
    `listPlugins()` fica exportada p/ consumo programático. Espelhe este estilo.
-2. `packages/cli/bin/prismanage.mjs` — onde o `--json` é emitido (`:209` status,
+2. `packages/cli/bin/senescal.mjs` — onde o `--json` é emitido (`:209` status,
    `:258` check, `:320` dispatch) **e** onde vivem os ramos human-readable
    divergentes. É o arquivo que mais muda (vira chamadas a `render.mjs`).
 3. `packages/cli/src/_engine/runner.mjs` — monta o **envelope** (`schema_version,
@@ -51,23 +51,23 @@ a generalização disso para `check/sync/run/make/status`.
 ## Do / Don't
 - ✅ Centralizar a render em UM módulo (`_engine/render.mjs`).
 - ✅ Migrar consumidor para import direto ANTES de mexer no `--json`.
-- ✅ Testar o contrato com `PRISMANAGE_NO_TIMING=1` (determinismo).
+- ✅ Testar o contrato com `SENESCAL_NO_TIMING=1` (determinismo).
 - ❌ NÃO editar `gh --json` / `wrangler --json` (CLIs de terceiros).
 - ❌ NÃO tratar os "~79 arquivos" como 79 edições — a maioria é falso positivo.
 - ❌ NÃO fazer plugin emitir JSON próprio.
 
 ## Consumidores conhecidos (migrar — ver tasks TG-06..08)
-- `templates/claude/workflows/prismanage-task.mjs` (`JSON.parse`, `throw` se não-JSON)
+- `templates/claude/workflows/senescal-task.mjs` (`JSON.parse`, `throw` se não-JSON)
 - `templates/claude/workflows/{plan-milestone,implement-milestone-issues}.mjs` (`--json`)
 - `templates/claude/hooks/{pretool-guard,session-guard}.mjs` (`signals.isMain/dirty`)
 - `packages/cli/hooks/pre-push.cjs` (reviews + pre-push plugins; `listPlugins` já migrado)
-- Repos externos (ex.: fimdatrilha `.claude/skills/prismanage.md`, materializado do template)
+- Repos externos (ex.: fimdatrilha `.claude/skills/senescal.md`, materializado do template)
 
 ## Comandos úteis
-- Rodar um comando: `node packages/cli/bin/prismanage.mjs docs check conventions`
+- Rodar um comando: `node packages/cli/bin/senescal.mjs docs check conventions`
 - Ver o envelope atual: `… docs check conventions --json`
 - Testes: `node --test packages/cli/test/`
-- Piloto de referência: `node packages/cli/bin/prismanage.mjs list --names`
+- Piloto de referência: `node packages/cli/bin/senescal.mjs list --names`
 
 ## Fonte de verdade
 O contrato de texto é definido por `_engine/render.mjs` + os snapshots em

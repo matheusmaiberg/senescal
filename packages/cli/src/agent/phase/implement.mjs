@@ -1,7 +1,7 @@
 /**
  * agent/phase/implement.mjs — Fase 6: implementação em andamento.
  *
- * Comando: prismanage agent phase implement
+ * Comando: senescal agent phase implement
  *
  * Marca que a implementação está em andamento (delegada ao implementador).
  * Avança a fase de start → implement.
@@ -23,7 +23,7 @@ export default {
         ok: false,
         message: 'Nenhuma fase ativa',
         details: [
-          'Use `prismanage agent phase discover` para iniciar',
+          'Use `senescal agent phase discover` para iniciar',
           'Complete as fases: discover → context → create → validate → start',
         ],
         fix_hint: 'Siga a ordem antes de implementar',
@@ -35,7 +35,7 @@ export default {
         ok: false,
         message: `Fase atual (${currentPhase}) já passou de implement`,
         details: ['O implement só pode ser executado após start'],
-        fix_hint: 'Use `prismanage agent phase current` para verificar o estado',
+        fix_hint: 'Use `senescal agent phase current` para verificar o estado',
       };
     }
 
@@ -45,7 +45,7 @@ export default {
         message: `Fase atual (${currentPhase}) não é start`,
         details: [
           'O implement requer que a implementação tenha sido iniciada',
-          'Use `prismanage agent phase start` primeiro',
+          'Use `senescal agent phase start` primeiro',
         ],
         fix_hint: 'Inicie a implementação antes de marcar como em andamento',
       };
@@ -61,7 +61,7 @@ export default {
       details: [
         'Implementação em andamento. O implementador está codificando.',
         'Quando terminar, avance para gates:',
-        '  prismanage agent phase next',
+        '  senescal agent phase next',
         `Próximo comando sugerido: ${suggestNextCommand('implement')}`,
       ],
     };

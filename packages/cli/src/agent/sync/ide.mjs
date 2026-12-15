@@ -3,19 +3,19 @@
  * de master, para o usuário abrir no VS Code sem ver "detached HEAD" no dir
  * principal (modelo master-fixo).
  *
- * Comando: prismanage agent sync ide [--dry-run] [--workspace] [--force] [--editor <name>]
+ * Comando: senescal agent sync ide [--dry-run] [--workspace] [--force] [--editor <name>]
  *
  * Fluxo:
  *   1. Cria/atualiza worktrees/ide com checkout da branch de integração (master)
- *   2. Registra em .prismanage/ide-worktree.json ({ path, branch, editor? }) — runtime, gitignored
+ *   2. Registra em .senescal/ide-worktree.json ({ path, branch, editor? }) — runtime, gitignored
  *   3. Abre o editor na worktree (--editor <name> → específico; sem flag → auto-detect)
  *   4. Se já existe e está em master: só imprime o path (refresh idempotente)
  *   5. Se já existe mas está atrás: faz pull/rebase (fast-forward)
  *   6. Se já existe em outra branch/detached: reposiciona em master (se árvore limpa)
  *   7. Se --workspace: gera .vscode/settings.json + tasks.json na worktree
  *
- * Bypass do hook lock: o comando é prismanage (não cru), então o hook permite
- * mesmo quando o dir principal está sujo (pretool-prismanage-lock).
+ * Bypass do hook lock: o comando é senescal (não cru), então o hook permite
+ * mesmo quando o dir principal está sujo (pretool-senescal-lock).
  *
  * severity: 'error'  ·  when: ['manual']
  */
@@ -33,7 +33,7 @@ export const IDE_NAME = 'ide';
 
 /** Caminho do marker runtime (gitignored). */
 export function ideMarkerPath(ctx) {
-  return path.join(mainWorktreePath(ctx), '.prismanage', 'ide-worktree.json');
+  return path.join(mainWorktreePath(ctx), '.senescal', 'ide-worktree.json');
 }
 
 /** Caminho da worktree IDE (derivado da mesma raiz das worktrees de agente). */
@@ -230,7 +230,7 @@ export default {
       if (!existingWt) {
         return {
           ok: false,
-          message: 'Worktree IDE não existe. Rode `prismanage agent sync ide` primeiro para criá-la.',
+          message: 'Worktree IDE não existe. Rode `senescal agent sync ide` primeiro para criá-la.',
           fix_hint: 'O watcher requer a worktree IDE já criada.',
         };
       }

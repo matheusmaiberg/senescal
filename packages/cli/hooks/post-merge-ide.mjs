@@ -18,7 +18,7 @@
  *
  * Fail-open (exit 0 sempre): mesma política do pre-merge. Se o marker não
  * existe, a worktree não existe, o git falha — tudo vira log em stderr + exit 0.
- * O usuário pode re-attachar manualmente com `prismanage agent sync ide`.
+ * O usuário pode re-attachar manualmente com `senescal agent sync ide`.
  *
  * Reexporta as funções puras de `ide-merge-hooks.mjs` (DRY — fonte única).
  */

@@ -11,7 +11,7 @@ description: |
   - Travar os arquivos de teste como contrato via commit-lock no diário
 color: {{AGENT_COLOR}}
 tools: ["Read", "Write", "Edit", "Bash", "Glob", "Grep"]
-prismanage_version: {{PRISMANAGE_VERSION}}
+senescal_version: {{SENESCAL_VERSION}}
 agent_revision: 1
 ---
 
@@ -32,7 +32,7 @@ O corpo da issue é o contrato: os critérios de aceite descrevem o comportament
 O orquestrador passa no prompt `issue_number` + `branch` + um ponteiro pro contrato completo. SEMPRE rode primeiro:
 
 ```bash
-prismanage github check packet <issue_number> --role test-author
+senescal github check packet <issue_number> --role test-author
 ```
 
 O `view` de `test-author` já expõe `body + spec + journal` — não inclui `reviews` (você escreve antes de qualquer review existir). Fallback se o comando degradar (sem auth/rede, seções marcadas `[missing]`): `gh issue view <issue_number> --json state,body`.
@@ -46,7 +46,7 @@ Retorna o MESMO contrato de output dos outros papéis do pipeline: `ok: true/fal
 Antes de tocar em qualquer arquivo:
 
 ```bash
-prismanage agent check persona test-author --json
+senescal agent check persona test-author --json
 ```
 
 Se `has_persona: true`: adote `persona.voice` no tom do commit. Se `persona.email` não vier preenchido, omita `-c user.email=...` (não use a string `null`):
@@ -103,7 +103,7 @@ Depois de commitar o(s) arquivo(s) de teste, registre o commit-lock no diário d
 ```bash
 WT="$(git rev-parse --show-toplevel)"
 SHA="$(git -C "$WT" rev-parse HEAD)"
-prismanage github sync journal <issue_number> --stage testing --text "test-lock: $SHA" --actor test-author
+senescal github sync journal <issue_number> --stage testing --text "test-lock: $SHA" --actor test-author
 ```
 
 Isso trava os arquivos de teste como contrato — `github check test-lock <issue>` (TG-02) vai reprovar qualquer commit posterior que edite esses arquivos.

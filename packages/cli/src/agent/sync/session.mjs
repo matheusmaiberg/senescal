@@ -4,13 +4,13 @@
  * TG-16/TG-17 (spec agent-comms, D-06): os hooks SessionStart/Stop do Claude
  * Code chamam este plugin para (a) registrar a sessão e receber a persona
  * atribuída por round-robin, e (b) remover a sessão ao encerrar (libera a
- * persona). O estado vive em `.prismanage/sessions.json` (gitignored) na
+ * persona). O estado vive em `.senescal/sessions.json` (gitignored) na
  * worktree PRINCIPAL — um repo, um registry (D-02).
  *
  * Comandos:
- *   prismanage agent sync session register <session-id> [--provider <id>] [--worktree <path>] [--json]
- *   prismanage agent sync session remove   <session-id> [--json]
- *   prismanage agent sync session list     [--json]
+ *   senescal agent sync session register <session-id> [--provider <id>] [--worktree <path>] [--json]
+ *   senescal agent sync session remove   <session-id> [--json]
+ *   senescal agent sync session list     [--json]
  *
  * Fail-open por design: consumido por hooks — sem persona livre ou sem
  * personas configuradas devolve ok com persona null (o hook degrada mudo),
@@ -23,21 +23,24 @@ import { mainWorktreePath } from '../lib/worktree.mjs';
 import { createSessionRegistry, detectProvider } from '../lib/session-registry.mjs';
 
 const USAGE = [
-  'prismanage agent sync session register <session-id> [--provider <id>] [--worktree <path>] [--json]',
-  'prismanage agent sync session remove <session-id> [--json]',
-  'prismanage agent sync session list [--json]',
+  'senescal agent sync session register <session-id> [--provider <id>] [--worktree <path>] [--json]',
+  'senescal agent sync session remove <session-id> [--json]',
+  'senescal agent sync session list [--json]',
 ];
 
 export default {
   name: 'agent-sync-session',
   description:
-    'Registra/remove sessões no registry de personas (.prismanage/sessions.json) com round-robin automático',
+    'Registra/remove sessões no registry de personas (.senescal/sessions.json) com round-robin automático',
   severity: 'info',
   when: ['manual'],
   usage: USAGE,
 
   async run(ctx) {
-    const [verb, sessionId] = ctx.args.positional;
+    const [verb, rawSessionId] = ctx.args.positional;
+    // Trim: id só com espaços é argumento AUSENTE, não sessão válida — sem
+    // isto o hook registrava '   ' como identidade e nunca casava de novo.
+    const sessionId = typeof rawSessionId === 'string' ? rawSessionId.trim() : rawSessionId;
     const registry = createSessionRegistry(mainWorktreePath(ctx), ctx.config);
 
     if (verb === 'list') {
@@ -48,7 +51,9 @@ export default {
           ? `${sessions.length} sessão(ões) ativa(s) no registry`
           : 'Nenhuma sessão ativa no registry',
         details: sessions.map(
-          (s) => `${s.persona_name} (${s.persona}) · provider=${s.provider} · id=${s.id.slice(0, 8)}…`,
+          // Defensivo: registry já sanitiza, mas este comando é consumido por
+          // hook — formatação nunca pode lançar por campo ausente.
+          (s) => `${s.persona_name ?? s.persona ?? '?'} (${s.persona ?? '?'}) · provider=${s.provider ?? 'unknown'} · id=${String(s.id ?? '').slice(0, 8)}…`,
         ),
         sessions,
         fix_hint: null,
@@ -110,7 +115,7 @@ export default {
         persona: null,
         provider,
         fix_hint:
-          'Adicione personas em agents.personas no .prismanage/config.json ou encerre sessões antigas (agent sync session list).',
+          'Adicione personas em agents.personas no .senescal/config.json ou encerre sessões antigas (agent sync session list).',
         open_questions: [],
       };
     }

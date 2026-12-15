@@ -1,11 +1,11 @@
 /**
  * github/check/cycle.mjs — Mede o ciclo de uma issue por leitura do diário
  *
- * Comando: prismanage github check cycle <n>
+ * Comando: senescal github check cycle <n>
  *
  * Parsing puro sobre dados do GitHub:
- *   - Diário via marker `prismanage:journal`
- *   - Comentários de review via marker `prismanage:review c<N>`
+ *   - Diário via marker `senescal:journal`
+ *   - Comentários de review via marker `senescal:review c<N>`
  *
  * Saída plana legível. Sem --json novo. Sem next_command (é leitura).
  */
@@ -26,7 +26,7 @@ export default {
   when: ['manual'],
   supports_dry_run: false,
   usage: [
-    'prismanage github check cycle 15',
+    'senescal github check cycle 15',
   ],
 
   async run(ctx) {
@@ -51,7 +51,7 @@ export default {
       );
     }
 
-    // Encontra o comentário-diário (marker prismanage:journal)
+    // Encontra o comentário-diário (marker senescal:journal)
     const journalComment = comments.find((c) => hasJournalMarker(c.body));
     const journalBody = journalComment?.body ?? '';
 

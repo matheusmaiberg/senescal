@@ -1,7 +1,7 @@
 /**
  * agent/phase/review.mjs — Fase 11: sinaliza que o PR está pronto para revisão.
  *
- * Comando: prismanage agent phase review
+ * Comando: senescal agent phase review
  *
  * Avança a fase de pr → review. A revisão real é delegada ao pr-reviewer (subagente)
  * que deve ser invocado separadamente pelo orquestrador.
@@ -24,7 +24,7 @@ export default {
         ok: false,
         message: `Fase atual (${currentPhase}) não é pr nem review`,
         details: [
-          'Use `prismanage agent phase current` para verificar',
+          'Use `senescal agent phase current` para verificar',
           'O review só pode ser executado após criar o PR',
         ],
         fix_hint: 'Crie o PR antes de solicitar review',
@@ -48,7 +48,7 @@ export default {
         message: 'Nenhum PR aberto encontrado',
         details: [
           'O review requer um PR aberto',
-          'Crie o PR primeiro com `prismanage github sync pr`',
+          'Crie o PR primeiro com `senescal github sync pr`',
         ],
         fix_hint: 'Crie o PR antes de solicitar review',
       };

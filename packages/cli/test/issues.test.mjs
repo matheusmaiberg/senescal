@@ -73,16 +73,16 @@ test('issueBody: plugin + repo inseridos no Contexto; null plugin → linha omit
 
   // plugin + repo presentes
   const bodyFull = issueBody(result, { plugin: 'github/check/pr-issues', repo: { owner: 'acme', name: 'myrepo' } });
-  assert.ok(bodyFull.includes('`prismanage github/check/pr-issues`'), 'deve incluir plugin no Contexto');
+  assert.ok(bodyFull.includes('`senescal github/check/pr-issues`'), 'deve incluir plugin no Contexto');
   assert.ok(bodyFull.includes('`acme/myrepo`'), 'deve incluir repo no Contexto');
 
   // plugin null → não aparece no Contexto
   const bodyNoPlugin = issueBody(result, { plugin: null, repo: { owner: 'acme', name: 'myrepo' } });
-  assert.ok(!bodyNoPlugin.includes('`prismanage'), 'NÃO deve incluir plugin quando null');
+  assert.ok(!bodyNoPlugin.includes('`senescal'), 'NÃO deve incluir plugin quando null');
   assert.ok(bodyNoPlugin.includes('`acme/myrepo`'), 'repo ainda aparece mesmo sem plugin');
 
   // repo null → não aparece no Contexto
   const bodyNoRepo = issueBody(result, { plugin: 'docs/check/conventions', repo: null });
-  assert.ok(bodyNoRepo.includes('`prismanage docs/check/conventions`'), 'plugin aparece mesmo sem repo');
+  assert.ok(bodyNoRepo.includes('`senescal docs/check/conventions`'), 'plugin aparece mesmo sem repo');
   assert.ok(!bodyNoRepo.includes('`acme/myrepo`'), 'NÃO deve incluir repo quando null');
 });

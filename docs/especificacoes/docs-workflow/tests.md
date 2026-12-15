@@ -47,7 +47,7 @@ pnpm --filter cli test
 pnpm --filter cli exec tsc -b
 
 # Validação manual do workflow em branch de teste
-prismanage agent sync start docs-workflow-test --feature docs-workflow-test --owner "Matheus Maiberg" --prefix TST
+senescal agent sync start docs-workflow-test --feature docs-workflow-test --owner "Matheus Maiberg" --prefix TST
 ```
 
 ## Fora de escopo (explícito)

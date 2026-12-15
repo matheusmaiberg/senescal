@@ -20,7 +20,7 @@ tags: [spec, guide, migration]
 # Migration Guide — Workflows determinísticos v2
 
 > Guia de migração para outros repos que queiram adotar a arquitetura
-> determinística do prismanage. Pressupõe que você já tem workflows com Agent
+> determinística do senescal. Pressupõe que você já tem workflows com Agent
 > SDK e quer eliminar duplicação de schemas, prompts e helpers.
 >
 > **Referência completa:** [arquitetura.md](arquitetura.md)
@@ -29,7 +29,7 @@ tags: [spec, guide, migration]
 
 | Item | Versão mínima | Como verificar |
 |---|---|---|
-| **prismanage CLI** | versão com `docs make spec` e `docs check conventions` | `prismanage --version` |
+| **senescal CLI** | versão com `docs make spec` e `docs check conventions` | `senescal --version` |
 | **Node.js** | 20+ | `node --version` |
 | **Agent SDK** | qualquer versão compatível com JSON Schema draft 7 | — |
 | **Estrutura base** | `.claude/workflows/` já existente | — |
@@ -55,7 +55,7 @@ mkdir -p .claude/workflows/lib
 | `lib/schemas.mjs` | Schemas canônicos + `extendSchema` + factory | Sempre (base de tudo) |
 | `lib/instructions.mjs` | Loader recursivo de `.md` com frontmatter | Sempre |
 | `lib/template.mjs` | Motor de template (`{{var}}`, `{{#if}}`, `{{#each}}`) | Sempre (dependência de instructions) |
-| `lib/cli.mjs` | Adapter pra invocar CLI local (ex.: `prismanage --json`) | Se seu workflow invoca CLI |
+| `lib/cli.mjs` | Adapter pra invocar CLI local (ex.: `senescal --json`) | Se seu workflow invoca CLI |
 | `lib/parsers.mjs` | Parsers puros (safeJsonParse, firstResult, etc.) | Se seu workflow parseia JSON |
 | `lib/packet.mjs` | Helper de auto-carga de contexto por papel | Se seu workflow usa subagentes |
 | `lib/personas.mjs` | Resolução de persona com herança | Se quiser personas (passo 5) |
@@ -268,7 +268,7 @@ Após a migração, rode as validações pra garantir que nada ficou pra trás.
 
 **1. Validação de convenções:**
 ```bash
-prismanage docs check conventions
+senescal docs check conventions
 ```
 Verifica que o núcleo da spec está completo (prd, ears, tasks, status, decisions,
 context, tests) e que os frontmatters estão válidos.
@@ -282,7 +282,7 @@ instructions e pros schemas.
 
 **3. Validação cross-repo (pós-F5):**
 ```bash
-prismanage setup check drift
+senescal setup check drift
 ```
 Compara o template (`.claude/agents/*.md` source) com os agents instalados em
 outros repos. Aponta drifts antes de virar bug.
@@ -294,6 +294,25 @@ outros repos. Aponta drifts antes de virar bug.
 - [ ] Frontmatter completo (name, version, vars.required, vars.optional)
 - [ ] `vars.required` ausente → throw (testado)
 - [ ] Personas (se usadas): `_base/default.md` existe, concretas têm `extends`
+
+**5. Validação pós-migração — zero órfãos (F5):**
+
+Em cada repo consumidor, rode o provisionamento (instala os agents a partir
+das personas do pacote senescal) e confirme zero órfãos:
+
+```bash
+senescal setup run claude
+ls .claude/agents/*.md
+```
+
+O conjunto de `.claude/agents/*.md` instalados deve ser **exatamente** o
+conjunto das personas concretas (`.md` de topo em
+`templates/claude/personas/*.md` do pacote senescal, sem `_base/`) — nenhum
+agent sem persona e nenhuma persona sem agent instalado. O antigo template
+congelado em `agents/` não existe mais pós-F5; se ele ainda aparecer no seu
+ambiente, você está numa versão pré-F5 do senescal — atualize o pacote.
+No próprio repo do senescal, essa invariante está travada em teste
+permanente (`packages/cli/test/workflows-f5-cleanup.test.mjs`, issue #359).
 
 ---
 

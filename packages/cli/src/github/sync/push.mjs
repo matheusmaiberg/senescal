@@ -1,9 +1,9 @@
 /**
  * github/sync/push.mjs — Push da branch atual com saída estruturada
  *
- * Comando: prismanage github sync push
+ * Comando: senescal github sync push
  *
- * Encapsula git push para que o AI use prismanage em vez de git direto,
+ * Encapsula git push para que o AI use senescal em vez de git direto,
  * garantindo output estruturado (sem ANSI) para leitura no chat.
  *
  * Comportamento:
@@ -74,7 +74,7 @@ export default {
     if (isFirstPush) {
       details.push(
         'Primeiro push concluído',
-        `Próximo: prismanage github sync pr <substring-do-titulo>`,
+        `Próximo: senescal github sync pr <substring-do-titulo>`,
       );
     } else {
       // Mostrar reviews abertos após push bem-sucedido

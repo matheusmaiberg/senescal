@@ -5,7 +5,7 @@
  * Sempre seguro rodar em qualquer contexto.
  *
  * Copiar para: scripts/src/<domain>/check/<nome>.mjs
- * Comando resultante: prismanage <domain> check <nome>
+ * Comando resultante: senescal <domain> check <nome>
  *
  * Uso:
  *   cp scripts/src/_templates/check.mjs scripts/src/content/check/meu-check.mjs
@@ -21,7 +21,7 @@ export default {
   /** Nome do plugin (snake-case, prefixo domain recomendado) */
   name: 'check-nome',
 
-  /** Descrição curta para prismanage --list */
+  /** Descrição curta para senescal --list */
   description: 'Descrição do que este check verifica',
 
   /**
@@ -45,7 +45,7 @@ export default {
    * @param {object} ctx — contexto injetado pelo engine
    * @param {object} ctx.log        — { info, warn, error, debug }
    * @param {object} ctx.paths      — { root, dist, content, scripts }
-   * @param {object} ctx.config     — conteúdo de .prismanage/config.json (ou manage.config.json legado)
+   * @param {object} ctx.config     — conteúdo de .senescal/config.json (ou manage.config.json legado)
    * @param {object} ctx.args       — { positional, flags, dryRun }
    *
    * @returns {Promise<{

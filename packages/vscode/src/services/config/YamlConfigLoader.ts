@@ -8,14 +8,14 @@ import { PathsConfigSchema, IntegrationsConfigSchema, QualityConfigSchema } from
  * Singleton que carrega, valida e sanitiza configurações YAML do Prisma.
  *
  * Implementa proteção contra path traversal (ADR-001, RS001-RS003).
- * Carrega YAMLs de `.prismanage/configuracoes/prisma/` e aplica validação Zod.
+ * Carrega YAMLs de `.senescal/configuracoes/prisma/` e aplica validação Zod.
  *
  * @example
  * ```typescript
  * const loader = YamlConfigLoader.getInstance();
  * const configs = await loader.loadAll('/path/to/workspace');
  * if (configs) {
- *   console.log(configs.paths.agents); // '.claude/agents/prismanage'
+ *   console.log(configs.paths.agents); // '.claude/agents/senescal'
  * }
  * ```
  */
@@ -63,7 +63,7 @@ export class YamlConfigLoader {
      * const configs = await loader.loadAll('/path/to/workspace');
      *
      * if (configs) {
-     *   console.log(configs.paths.agents);  // '.claude/agents/prismanage'
+     *   console.log(configs.paths.agents);  // '.claude/agents/senescal'
      *   console.log(configs.integrations.invocationMode); // 'cli'
      *   console.log(configs.quality.enabled); // true
      * }
@@ -75,7 +75,7 @@ export class YamlConfigLoader {
             return this.cachedConfigs;
         }
 
-        const configDir = path.join(workspaceRoot, '.prismanage/configuracoes/prismanage');
+        const configDir = path.join(workspaceRoot, '.senescal/configuracoes/senescal');
 
         try {
             // Verifica se diretório existe
@@ -257,11 +257,11 @@ export class YamlConfigLoader {
 
     private getDefaultPaths() {
         return {
-            agents: '.claude/agents/prismanage',
+            agents: '.claude/agents/senescal',
             prompts: '.claude/system-prompts',
-            commands: '.claude/commands/prismanage',
+            commands: '.claude/commands/senescal',
             templates: '.claude/templates',
-            specs: '.prismanage/projeto/especificacoes',
+            specs: '.senescal/projeto/especificacoes',
             steering: '.claude/steering',
             settings: '.claude/settings'
         };
@@ -287,22 +287,22 @@ export class YamlConfigLoader {
     }
 
     private getDefaultPathsYaml(): string {
-        return `# Configuração de Paths - Prismanage for Claude Code
+        return `# Configuração de Paths - Senescal for Claude Code
 # Paths são relativos ao workspace root
 
 paths:
-  agents: .claude/agents/prismanage
+  agents: .claude/agents/senescal
   prompts: .claude/system-prompts
-  commands: .claude/commands/prismanage
+  commands: .claude/commands/senescal
   templates: .claude/templates
-  specs: .prismanage/projeto/especificacoes
+  specs: .senescal/projeto/especificacoes
   steering: .claude/steering
   settings: .claude/settings
 `;
     }
 
     private getDefaultIntegrationsYaml(): string {
-        return `# Configuração de Integrações - Prismanage for Claude Code
+        return `# Configuração de Integrações - Senescal for Claude Code
 
 claude:
   invocationMode: cli  # cli | extension
@@ -313,7 +313,7 @@ claude:
     }
 
     private getDefaultQualityYaml(): string {
-        return `# Configuração de Validação - Prismanage for Claude Code
+        return `# Configuração de Validação - Senescal for Claude Code
 
 validation:
   enabled: true
@@ -340,9 +340,9 @@ export interface YamlConfigs {
      * @example
      * ```typescript
      * {
-     *   agents: '.claude/agents/prismanage',
+     *   agents: '.claude/agents/senescal',
      *   prompts: '.claude/system-prompts',
-     *   commands: '.claude/commands/prismanage'
+     *   commands: '.claude/commands/senescal'
      * }
      * ```
      */

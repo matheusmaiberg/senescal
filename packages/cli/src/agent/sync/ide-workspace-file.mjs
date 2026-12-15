@@ -1,6 +1,6 @@
 /**
- * agent/sync/ide-workspace-file.mjs — Gera .prismanage/registry/prismanage.code-workspace
- * a partir do registry consolidado (.prismanage/registry/worktrees.json).
+ * agent/sync/ide-workspace-file.mjs — Gera .senescal/registry/senescal.code-workspace
+ * a partir do registry consolidado (.senescal/registry/worktrees.json).
  *
  * ## Arquitetura (desacoplamento pragmático)
  *
@@ -19,8 +19,8 @@
  *   "settings": { ... }
  * }
  *
- * Comando: prismanage agent sync ide --workspace-file [--force]
- *          prismanage agent sync workspace [--force]
+ * Comando: senescal agent sync ide --workspace-file [--force]
+ *          senescal agent sync workspace [--force]
  *
  * severity: 'error'  ·  when: ['manual']
  */
@@ -139,11 +139,11 @@ export function generateWorkspaceFile(ctx, worktrees) {
  * @returns {string}
  */
 export function workspaceFilePath(rootPath) {
-  return path.join(rootPath, '.prismanage', 'registry', 'prismanage.code-workspace');
+  return path.join(rootPath, '.senescal', 'registry', 'senescal.code-workspace');
 }
 
 /**
- * Escreve .prismanage/registry/prismanage.code-workspace a partir do registry.
+ * Escreve .senescal/registry/senescal.code-workspace a partir do registry.
  *
  * Comportamento:
  *   - Lê worktrees ativas do registry (readWorktrees).
@@ -169,7 +169,7 @@ export function writeWorkspaceFile(ctx, { force = false } = {}) {
       message: `.code-workspace já existe em ${wsPath} (use --force para sobrescrever)`,
       details: [
         `Workspace: ${wsPath}`,
-        'Regenere com: prismanage agent sync workspace --force',
+        'Regenere com: senescal agent sync workspace --force',
       ],
     };
   }
@@ -181,7 +181,7 @@ export function writeWorkspaceFile(ctx, { force = false } = {}) {
   // Gera o conteúdo do workspace file.
   const workspace = generateWorkspaceFile(ctx, worktrees);
 
-  // Garante o diretório .prismanage/registry/.
+  // Garante o diretório .senescal/registry/.
   fs.mkdirSync(path.dirname(wsPath), { recursive: true });
 
   // Escreve de forma atômica (tmp + rename).
@@ -197,7 +197,7 @@ export function writeWorkspaceFile(ctx, { force = false } = {}) {
     details: [
       `Workspace: ${wsPath}`,
       `Folders: ${workspace.folders.map(f => f.name).join(', ')}`,
-      'Abra com: code .prismanage/registry/prismanage.code-workspace',
+      'Abra com: code .senescal/registry/senescal.code-workspace',
     ],
   };
 }

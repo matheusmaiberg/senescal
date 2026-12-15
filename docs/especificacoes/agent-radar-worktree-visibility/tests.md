@@ -49,7 +49,7 @@ cd packages/cli && node --test
 cd packages/cli && node --test test/agent-sessions.test.mjs
 
 # Gate de specs
-node packages/cli/bin/prismanage.mjs docs check conventions
+node packages/cli/bin/senescal.mjs docs check conventions
 ```
 
 ## Fora de escopo (explícito)

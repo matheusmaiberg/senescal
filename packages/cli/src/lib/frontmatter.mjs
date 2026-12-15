@@ -42,7 +42,7 @@ const FM_DELIM = /^---\s*$/m;
  *   - strings quoted ("..." ou '...') → string sem aspas
  *   - demais → string literal
  */
-export function parseValue(raw, sourceName) {
+export function parseValue(raw, _sourceName) {
   if (raw === 'true') return true;
   if (raw === 'false') return false;
   if (raw === 'null') return null;

@@ -1,6 +1,6 @@
 # Prisma CLI
 
-CLI para gerenciar sincronização de arquivos do Prisma com o Prismanage.
+CLI para gerenciar sincronização de arquivos do Prisma com o Senescal.
 
 ## 📦 Instalação
 
@@ -25,7 +25,7 @@ npm run prisma:cleanup  # Limpar arquivos
 
 ### Comando: sync
 
-Copia todos os arquivos de `.prismanage/` para `.claude/` e cria um arquivo de tracking.
+Copia todos os arquivos de `.senescal/` para `.claude/` e cria um arquivo de tracking.
 
 ```bash
 # Usando o binário global
@@ -46,7 +46,7 @@ npm run prisma:sync
 ✓ Copiado: .claude\agentes\arquiteto.md
 ...
 
-📝 Tracking salvo em: .vscode/scripts/prismanage-files.json
+📝 Tracking salvo em: .vscode/scripts/senescal-files.json
 ✅ Sincronização concluída!
 ℹ️     Arquivos copiados: 47
 ℹ️     Diretórios criados: 10
@@ -121,14 +121,14 @@ O CLI usa a seguinte configuração (hardcoded em `src/cli/commands/sync.ts`):
 {
     sourceDir: '.prisma',                            // Diretório fonte
     targetDir: '.claude',                            // Diretório destino
-    trackingFile: '.vscode/scripts/prismanage-files.json', // Arquivo de tracking
+    trackingFile: '.vscode/scripts/senescal-files.json', // Arquivo de tracking
     excludeDirs: ['.git', 'node_modules', '.vscode'] // Diretórios ignorados
 }
 ```
 
 ## 📝 Arquivo de Tracking
 
-O arquivo `prismanage-files.json` é gerado automaticamente e contém:
+O arquivo `senescal-files.json` é gerado automaticamente e contém:
 
 ```json
 {
@@ -222,7 +222,7 @@ No Windows, certifique-se de executar o terminal como administrador.
 
 ### Arquivos não copiados
 
-Verifique se o diretório `.prismanage/` existe e contém arquivos.
+Verifique se o diretório `.senescal/` existe e contém arquivos.
 
 ## 📄 Licença
 

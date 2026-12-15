@@ -63,7 +63,7 @@ tags: [spec, decisions]
 - **Tipo:** técnica
 - **Status:** aceita
 - **Decisão:** criar `listSessions(ctx)` em `src/agent/lib/worktree.mjs` — união dos agentes
-  prismanage (`listAgents`, branch `agent/*`) e das sessões Claude Code (worktrees git reais
+  senescal (`listAgents`, branch `agent/*`) e das sessões Claude Code (worktrees git reais
   sob `<principal>/.claude/worktrees/`), cada entrada com `source` e `id` únicos. Os checks
   de radar (`check list`, `check status`, `check session`) consomem SÓ esse helper;
   `listAgents` permanece intacto como fonte dos fluxos destrutivos.

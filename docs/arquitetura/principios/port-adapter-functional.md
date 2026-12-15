@@ -7,7 +7,7 @@
 > — este doc é o princípio; aquele é o runbook.
 >
 > **Replicação:** as seções `[MOLDE]` valem para qualquer repo que adote a
-> convenção; as `[ESPECÍFICO — prismanage]` são valores concretos deste repo.
+> convenção; as `[ESPECÍFICO — senescal]` são valores concretos deste repo.
 
 ---
 
@@ -74,7 +74,7 @@ Diferenças em relação à versão OOP clássica de Ports & Adapters
 
 ---
 
-## 4. Como se manifesta no repo `[ESPECÍFICO — prismanage]`
+## 4. Como se manifesta no repo `[ESPECÍFICO — senescal]`
 
 Três hotspots já diagnosticados (medição em `packages/cli/src/`, 203
 arquivos `.mjs`):
@@ -131,7 +131,7 @@ use-case está chamando `spawnSync` diretamente; deveria receber um
 
 ---
 
-## 6. Exemplos reais `[ESPECÍFICO — prismanage]`
+## 6. Exemplos reais `[ESPECÍFICO — senescal]`
 
 ### 6.1 Molde de port — `ReleaseTarget.mjs` (trecho)
 
@@ -241,4 +241,4 @@ forte, o molde OOP pode fazer mais sentido — o princípio (isolar I/O)
   princípio como invariante #1 e #3.
 - **Camada de agentes SDK-first** (consumidor principal do princípio —
   handoff por interface):
-  [issue #182](https://github.com/matheusmaiberg/prismanage.ai/issues/182).
+  [issue #182](https://github.com/matheusmaiberg/senescal/issues/182).

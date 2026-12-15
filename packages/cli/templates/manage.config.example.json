@@ -14,14 +14,14 @@
     "name": "seu-repo"
   },
   "paths": {
-    "_note": "Opcional. Paths do projeto relativos ao root (dir que contém .prismanage/). Estes sao os defaults — omita o bloco inteiro para usa-los. `scripts` NAO e configuravel: aponta sempre para o dir do proprio CLI.",
+    "_note": "Opcional. Paths do projeto relativos ao root (dir que contém .senescal/). Estes sao os defaults — omita o bloco inteiro para usa-los. `scripts` NAO e configuravel: aponta sempre para o dir do proprio CLI.",
     "app": "app",
     "dist": "app/dist",
     "data": "app/src/data",
     "content": "app/src/content",
     "docs": "docs",
     "cms": "backend",
-    "hooks": "prismanage/hooks"
+    "hooks": "senescal/hooks"
   },
   "githubProject": {
     "number": 1,
@@ -31,7 +31,7 @@
     "statusOptions": {},
     "typeOptions": {},
     "customFields": {},
-    "_note": "statusOptions/typeOptions devem bater com os campos reais do GitHub Project. Se review ficar vazio, o fluxo usa In Progress como fallback. customFields e opcional. Rode: prismanage setup check github"
+    "_note": "statusOptions/typeOptions devem bater com os campos reais do GitHub Project. Se review ficar vazio, o fluxo usa In Progress como fallback. customFields e opcional. Rode: senescal setup check github"
   },
   "agents": {
     "worktreesDir": "worktrees",
@@ -39,16 +39,16 @@
     "branchPrefix": "agent/",
     "defaultProvider": "anthropic",
     "providers": {},
-    "_providers_note": "Multi-provider OPCIONAL (Fase 1). `defaultProvider` define o provider da sessão (default: 'anthropic' = endpoint oficial, sem override). `providers` mescla sobre o registry canônico (lib/providers.mjs: anthropic, kimi-code, zai) — adicione novos ou sobrescreva baseUrl/apiKeyEnv/models. Cada provider só declara `apiKeyEnv` (NOME da env var); o valor nunca entra no config. Modo A: UM provider por sessão; modelos distintos por subagente via ANTHROPIC_DEFAULT_*_MODEL. Rode: prismanage setup run providers --provider <id> | prismanage agent check providers",
+    "_providers_note": "Multi-provider OPCIONAL (Fase 1). `defaultProvider` define o provider da sessão (default: 'anthropic' = endpoint oficial, sem override). `providers` mescla sobre o registry canônico (lib/providers.mjs: anthropic, kimi-code, zai) — adicione novos ou sobrescreva baseUrl/apiKeyEnv/models. Cada provider só declara `apiKeyEnv` (NOME da env var); o valor nunca entra no config. Modo A: UM provider por sessão; modelos distintos por subagente via ANTHROPIC_DEFAULT_*_MODEL. Rode: senescal setup run providers --provider <id> | senescal agent check providers",
     "personas": {},
-    "_personas_note": "Vazio no núcleo por design — nomes reais e credenciais vivem SÓ na config do projeto consumidor (nunca no CLI). Formato de cada entrada (chave = papel — reaproveite os IDs de journal.actors, ou crie novos): { \"<role>\": { \"group\": \"orchestrator|implementor|reviewer|...\" (opcional, usado por 'agent check roster --role-group'), \"name\": \"Nome de exibição\", \"title\": \"Cargo/título\" (opcional), \"voice\": \"descrição curta de tom/vocabulário\" (opcional), \"githubLogin\": \"login-da-conta-github-real\", \"email\": \"email-que-bate-com-a-conta@ex.com\" (opcional, usado no commit --author), \"tokenEnv\": \"NOME_DA_ENV_VAR_COM_O_PAT\", \"claudeAgent\": \"nome-do-arquivo-em-.claude/agents\" (opcional, default = role) } }. Campos obrigatórios: name, githubLogin, tokenEnv (nunca o token literal — só o nome da env var; o valor vive no .env local/secrets de CI). Papéis que NÃO existirem em journal.actors precisam de uma entrada lá também, senão renderActor() falha fail-loud quando a persona ainda não estiver configurada. Rode: prismanage setup check personas"
+    "_personas_note": "Vazio no núcleo por design — nomes reais e credenciais vivem SÓ na config do projeto consumidor (nunca no CLI). Formato de cada entrada (chave = papel — reaproveite os IDs de journal.actors, ou crie novos): { \"<role>\": { \"group\": \"orchestrator|implementor|reviewer|...\" (opcional, usado por 'agent check roster --role-group'), \"name\": \"Nome de exibição\", \"title\": \"Cargo/título\" (opcional), \"voice\": \"descrição curta de tom/vocabulário\" (opcional), \"githubLogin\": \"login-da-conta-github-real\", \"email\": \"email-que-bate-com-a-conta@ex.com\" (opcional, usado no commit --author), \"tokenEnv\": \"NOME_DA_ENV_VAR_COM_O_PAT\", \"claudeAgent\": \"nome-do-arquivo-em-.claude/agents\" (opcional, default = role) } }. Campos obrigatórios: name, githubLogin, tokenEnv (nunca o token literal — só o nome da env var; o valor vive no .env local/secrets de CI). Papéis que NÃO existirem em journal.actors precisam de uma entrada lá também, senão renderActor() falha fail-loud quando a persona ainda não estiver configurada. Rode: senescal setup check personas"
   },
   "git": {
     "autoSync": true,
     "remote": "origin"
   },
   "specs": {
-    "_note": "Convenção das specs de feature (docs/especificacoes/<feature>/). FONTE ÚNICA — antes vivia em .conventions.yml espalhados. Templates do núcleo: prismanage/templates/specs/. Scaffolder: prismanage docs make spec <feature>.",
+    "_note": "Convenção das specs de feature (docs/especificacoes/<feature>/). FONTE ÚNICA — antes vivia em .conventions.yml espalhados. Templates do núcleo: senescal/templates/specs/. Scaffolder: senescal docs make spec <feature>.",
     "root": "docs/especificacoes",
     "anchor": "prd.md",
     "required_files": [
@@ -84,7 +84,7 @@
     "stale_days": 60
   },
   "issues": {
-    "_note": "Config para criação automática de issues GitHub a partir de violações de check plugins. labels: mapa severity→GitHub label. title_prefix: prefixo opcional nos títulos (ex: '[prismanage] ').",
+    "_note": "Config para criação automática de issues GitHub a partir de violações de check plugins. labels: mapa severity→GitHub label. title_prefix: prefixo opcional nos títulos (ex: '[senescal] ').",
     "labels": {
       "error": "bug",
       "warn": "enhancement",

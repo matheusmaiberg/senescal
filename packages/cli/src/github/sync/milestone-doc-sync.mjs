@@ -1,7 +1,7 @@
 /**
  * github/sync/milestone-doc-sync.mjs — Atualiza frontmatter do doc de milestone
  *
- * Comando: prismanage github sync milestone-doc-sync
+ * Comando: senescal github sync milestone-doc-sync
  *
  * Fluxo:
  *   1. Lê milestone ativo de .milestone-active.json
@@ -101,7 +101,7 @@ export default {
     if (!active) {
       return {
         ok: false,
-        message: 'Nenhum milestone ativo — rode: prismanage github sync milestone-activate <query>',
+        message: 'Nenhum milestone ativo — rode: senescal github sync milestone-activate <query>',
         fix_hint: 'Defina um milestone ativo antes de sincronizar o doc',
       };
     }

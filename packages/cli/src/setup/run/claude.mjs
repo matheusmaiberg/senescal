@@ -1,7 +1,7 @@
 /**
- * setup/run/claude — Provisiona a integração Claude Code do prismanage num projeto.
+ * setup/run/claude — Provisiona a integração Claude Code do senescal num projeto.
  *
- * Comando: prismanage setup run claude [--dry-run] [--overwrite]
+ * Comando: senescal setup run claude [--dry-run] [--preserve-existing]
  *
  * O pacote do CLI (bin/src/hooks) NÃO carrega os recursos do Claude Code
  * (subagentes, slash command, skills, workflows, hooks anti-colisão) — eles
@@ -17,16 +17,17 @@
  * --porcelain`, 1ª entrada) — bakear paths.root travaria o path a uma
  * máquina/worktree específica (ver issue #69).
  *
- * Idempotente: pula arquivos que já existem (a menos de --overwrite). O
- * settings.json do Claude é MESCLADO (só adiciona os hooks do prismanage —
- * session-guard/session-rehydrate/pretool-guard/pretool-prismanage-lock/
- * pretool-package-manager/posttool-clear-hint — sem clobberar hooks
- * existentes). --dry-run reporta o que faria sem escrever nada.
+ * Força atualização por padrão (BREAKING, release-ops/f1): sobrescreve arquivos
+ * existentes. Use --preserve-existing para pular arquivos já presentes (comportamento
+ * antigo, escape hatch explícito). O settings.json do Claude é MESCLADO (só adiciona
+ * os hooks do senescal — session-guard/session-rehydrate/pretool-guard/
+ * pretool-senescal-lock/pretool-package-manager/posttool-clear-hint — sem clobberar
+ * hooks existentes). --dry-run reporta o que faria sem escrever nada.
  *
- * Pré-requisito: os hooks invocam o comando `prismanage` via PATH (spawnSync
+ * Pré-requisito: os hooks invocam o comando `senescal` via PATH (spawnSync
  * com shell:true) — o CLI precisa estar resolvível globalmente na máquina
- * (`npm install -g prismanage` ou, a partir do monorepo, `cd packages/cli &&
- * npm link`). NÃO é um vendoring dentro do projeto alvo. Ver `prismanage
+ * (`npm install -g senescal` ou, a partir do monorepo, `cd packages/cli &&
+ * npm link`). NÃO é um vendoring dentro do projeto alvo. Ver `senescal
  * setup check cli`. Fora do escopo (não portável): agentes específicos de
  * projeto (ex.: revisores de conteúdo).
  */
@@ -39,15 +40,16 @@ import { generateClaudeIndices } from '../lib/claude-index.mjs';
 import { loadManageConfig } from '#lib/manage-config';
 import { getRosterEntry, findRoleByClaudeAgent } from '#lib/roster';
 import { provisionTimezone } from '#lib/timezone';
+import { frontmatterVersion } from '#lib/agent-versioning';
 import { renderPersonas } from '../lib/personas-renderer.mjs';
 import { _clearCache as _clearPersonasCache } from '#lib/personas-loader';
 
 const TEMPLATES_DIR = nodePath.join(PACKAGE_ROOT, 'templates', 'claude');
 const SETTINGS_SNIPPET = 'settings.snippet.json';
 
-/** Versão do pacote — carimbada no frontmatter dos agents ({{PRISMANAGE_VERSION}})
+/** Versão do pacote — carimbada no frontmatter dos agents ({{SENESCAL_VERSION}})
  *  para detecção de staleness (instalado × template) no re-install. */
-const PRISMANAGE_VERSION = JSON.parse(
+const SENESCAL_VERSION = JSON.parse(
   fsSync.readFileSync(nodePath.join(PACKAGE_ROOT, 'package.json'), 'utf8'),
 ).version;
 
@@ -61,22 +63,13 @@ function listFiles(dir, base = dir, acc = []) {
   return acc;
 }
 
-/** Substitui os tokens {{REPO}}/{{OWNER}}/{{REPO_NAME}}/{{PRISMANAGE_VERSION}}. */
+/** Substitui os tokens {{REPO}}/{{OWNER}}/{{REPO_NAME}}/{{SENESCAL_VERSION}}. */
 function applyTokens(content, subs) {
   return content
     .replace(/\{\{REPO\}\}/g, subs.REPO)
     .replace(/\{\{OWNER\}\}/g, subs.OWNER)
     .replace(/\{\{REPO_NAME\}\}/g, subs.REPO_NAME)
-    .replace(/\{\{PRISMANAGE_VERSION\}\}/g, subs.PRISMANAGE_VERSION);
-}
-
-/** Extrai {version, revision} do frontmatter de um recurso versionado (agent).
- *  `null` se o recurso não declara versão. */
-function frontmatterVersion(content) {
-  const version = content.match(/^prismanage_version:\s*(.+)$/m)?.[1]?.trim();
-  if (!version) return null;
-  const rev = content.match(/^agent_revision:\s*(\d+)/m)?.[1];
-  return { version, revision: rev ? Number(rev) : 1 };
+    .replace(/\{\{SENESCAL_VERSION\}\}/g, subs.SENESCAL_VERSION);
 }
 
 /** Papel dono de agents/<claudeAgent>.md; null = rel não é um agent mapeado no roster. */
@@ -104,11 +97,11 @@ function commandsOf(entry) {
   return (entry?.hooks || []).map(h => h.command).filter(Boolean);
 }
 
-/** Os hooks copiados chamam `prismanage` via PATH (shell:true) — sem isso
+/** Os hooks copiados chamam `senescal` via PATH (shell:true) — sem isso
  *  resolvível globalmente, eles carregam mas rodam mudos (fail-open). Avisa
  *  já no provisionamento, que é o melhor momento pra pegar isso. */
-function isPrismanageOnPath() {
-  const r = spawnSync('prismanage --version', { shell: true, encoding: 'utf8', timeout: 5000 });
+function isSenescalOnPath() {
+  const r = spawnSync('senescal --version', { shell: true, encoding: 'utf8', timeout: 5000 });
   return !r.error && r.status === 0 && !!r.stdout;
 }
 
@@ -144,13 +137,16 @@ export default {
   async run(ctx) {
     const { log, paths, args } = ctx;
     const dryRun = !!args.dryRun;
-    const overwrite = args.flags?.overwrite === true;
+    // BREAKING (release-ops/f1, D-01): overwrite passa a ser o DEFAULT (força real).
+    // --preserve-existing restaura o comportamento antigo (pular arquivo existente) —
+    // escape hatch explícito e não-default, não uma "versão segura" alternativa.
+    const overwrite = args.flags?.['preserve-existing'] !== true;
 
     if (!fsSync.existsSync(TEMPLATES_DIR)) {
       return {
         ok: false,
         message: `Templates não encontrados em ${TEMPLATES_DIR}`,
-        fix_hint: 'o pacote do CLI está incompleto — reinstale/atualize o prismanage',
+        fix_hint: 'o pacote do CLI está incompleto — reinstale/atualize o senescal',
         details: [], steps: [], open_questions: [],
       };
     }
@@ -162,20 +158,20 @@ export default {
       REPO: owner && name ? `${owner}/${name}` : '',
       OWNER: owner,
       REPO_NAME: name,
-      PRISMANAGE_VERSION,
+      SENESCAL_VERSION,
     };
 
     const warnings = [];
     if (!owner || !name) {
-      warnings.push('repo.owner/repo.name ausentes em .prismanage/config.json — {{REPO}} ficará vazio nos recursos (preencha e rode de novo com --overwrite).');
+      warnings.push('repo.owner/repo.name ausentes em .senescal/config.json — {{REPO}} ficará vazio nos recursos (preencha e rode de novo sem --preserve-existing — overwrite já é o padrão).');
     }
-    if (!dryRun && !isPrismanageOnPath()) {
+    if (!dryRun && !isSenescalOnPath()) {
       warnings.push(
-        '`prismanage` não resolve no PATH desta máquina — os hooks recém-instalados ' +
-        '(session-guard/session-rehydrate/pretool-guard/pretool-prismanage-lock/' +
+        '`senescal` não resolve no PATH desta máquina — os hooks recém-instalados ' +
+        '(session-guard/session-rehydrate/pretool-guard/pretool-senescal-lock/' +
         'pretool-package-manager) vão rodar mudos até isso ser corrigido: ' +
-        'pnpm add -g prismanage (ou, no monorepo, cd packages/cli && pnpm link --global). ' +
-        'Rode "prismanage setup check cli" pra confirmar.'
+        'pnpm add -g senescal (ou, no monorepo, cd packages/cli && pnpm link --global). ' +
+        'Rode "senescal setup check cli" pra confirmar.'
       );
     }
 
@@ -193,11 +189,10 @@ export default {
     });
     _clearPersonasCache();
 
-    // agents/ (congelado na F3, removido na F5): NÃO copiar mais.
+    // agents/ foi removido na F5 (substituído pelas personas); nada a excluir aqui.
     // personas/: delegado ao renderPersonas() acima.
     const files = listFiles(TEMPLATES_DIR).filter(f =>
       f !== SETTINGS_SNIPPET &&
-      !f.startsWith('agents/') &&
       !f.startsWith('personas/'),
     );
     const created = [...personasResult.created];
@@ -216,7 +211,7 @@ export default {
         const installedContent = fsSync.readFileSync(dst, 'utf8');
         if (tplV) {
           const instV = frontmatterVersion(installedContent);
-          const want = `${subs.PRISMANAGE_VERSION}#${tplV.revision}`;
+          const want = `${subs.SENESCAL_VERSION}#${tplV.revision}`;
           const have = instV ? `${instV.version}#${instV.revision}` : 'sem-versão';
           if (have !== want) stale.push(`${rel} (${have} → ${want})`);
         }
@@ -241,7 +236,7 @@ export default {
       created.push(rel);
     }
 
-    // Merge do settings.json do Claude (só os hooks do prismanage).
+    // Merge do settings.json do Claude (só os hooks do senescal).
     const snippet = JSON.parse(fsSync.readFileSync(nodePath.join(TEMPLATES_DIR, SETTINGS_SNIPPET), 'utf8'));
     const settingsPath = nodePath.join(paths.root, '.claude', 'settings.json');
     let settingsMsg;
@@ -253,13 +248,13 @@ export default {
     let { merged, added } = mergeSettings(target, snippet);
 
     if (added.length === 0) {
-      settingsMsg = 'settings.json: hooks do prismanage já presentes (nada a mesclar)';
+      settingsMsg = 'settings.json: hooks do senescal já presentes (nada a mesclar)';
     } else if (dryRun) {
       settingsMsg = `settings.json: adicionaria ${added.length} hook(s) — ${added.map(a => a.event).join(', ')}`;
     } else {
       fsSync.mkdirSync(nodePath.dirname(settingsPath), { recursive: true });
       fsSync.writeFileSync(settingsPath, JSON.stringify(merged, null, 2) + '\n', 'utf8');
-      settingsMsg = `settings.json: +${added.length} hook(s) do prismanage (${added.map(a => a.event).join(', ')})`;
+      settingsMsg = `settings.json: +${added.length} hook(s) do senescal (${added.map(a => a.event).join(', ')})`;
     }
 
     // -------------------------------------------------------------------------
@@ -319,10 +314,10 @@ export default {
       dry_run: dryRun,
       message: `${prefix}${created.length} arquivo(s) ${dryRun ? 'seriam criados' : 'criados'}, ${skipped.length} pulado(s); ${settingsMsg}; ${indexMsg}`,
       fix_hint: stale.length
-        ? `${stale.length} agent(s) desatualizado(s) vs a versão ${subs.PRISMANAGE_VERSION} do CLI — rode com --overwrite para atualizar`
+        ? `${stale.length} agent(s) desatualizado(s) vs a versão ${subs.SENESCAL_VERSION} do CLI — rode sem --preserve-existing para atualizar (overwrite já é o padrão)`
         : (colorDrift.length
-          ? `${colorDrift.length} agent(s) com cor divergente do roster — rode com --overwrite para atualizar`
-          : (skipped.length && !overwrite ? 'use --overwrite para sobrescrever os pulados' : (warnings[0] || null))),
+          ? `${colorDrift.length} agent(s) com cor divergente do roster — rode sem --preserve-existing para atualizar (overwrite já é o padrão)`
+          : (skipped.length && !overwrite ? 'rode sem --preserve-existing para sobrescrever os pulados (overwrite já é o padrão)' : (warnings[0] || null))),
       details: [
         ...(created.length ? [`criados: ${created.join(', ')}`] : []),
         ...(skipped.length ? [`pulados (já existem): ${skipped.join(', ')}`] : []),
@@ -332,7 +327,7 @@ export default {
         indexMsg,
         ...(tzMsg ? [tzMsg] : []),
         `substituições: REPO=${subs.REPO || '(vazio)'}`,
-        'lembrete: os hooks invocam o comando `prismanage` via PATH — garanta o CLI instalado globalmente (pnpm add -g prismanage ou pnpm link --global)',
+        'lembrete: os hooks invocam o comando `senescal` via PATH — garanta o CLI instalado globalmente (pnpm add -g senescal ou pnpm link --global)',
         ...warnings,
       ],
       steps: [],

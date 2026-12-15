@@ -1,7 +1,7 @@
 /**
  * agent/check/status.mjs — Radar de colisão entre agentes.
  *
- * Comando: prismanage agent check status [<nome>] [--json]
+ * Comando: senescal agent check status [<nome>] [--json]
  *
  * Sem nome: cruza os arquivos tocados por cada agente e destaca os que 2+
  * agentes mexeram (risco de conflito no merge). Com nome: lista os arquivos
@@ -19,9 +19,9 @@ import { listSessions, agentFiles, detectOverlaps, mainDirAttachment } from '../
 function mainDirAdvisory(m) {
   if (!m.known || !m.attached) return null;
   if (m.holdsIntegration) {
-    return `⚠ dir principal: ATTACHED em ${m.branch} (segura a branch de integração — merges de agente vão dar 'pending'). Rode: prismanage agent sync detach`;
+    return `⚠ dir principal: ATTACHED em ${m.branch} (segura a branch de integração — merges de agente vão dar 'pending'). Rode: senescal agent sync detach`;
   }
-  return `⚠ dir principal: attached em ${m.branch} (modelo master-fixo espera detached no topo da integração). Rode: prismanage agent sync detach`;
+  return `⚠ dir principal: attached em ${m.branch} (modelo master-fixo espera detached no topo da integração). Rode: senescal agent sync detach`;
 }
 
 /**
@@ -75,7 +75,7 @@ export default {
         };
       }
       if (!a) {
-        return { ok: false, message: `Sessão não encontrada: ${target}`, fix_hint: 'Veja a lista: prismanage agent check list' };
+        return { ok: false, message: `Sessão não encontrada: ${target}`, fix_hint: 'Veja a lista: senescal agent check list' };
       }
       const files = agentFiles(ctx, a);
       return {

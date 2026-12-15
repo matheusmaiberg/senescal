@@ -1,19 +1,20 @@
 /**
  * github/lib/config.mjs — Configuracao do GitHub (repo + Projects v2).
  *
- * FONTE UNICA = .prismanage/config.json (blocos `repo` e `githubProject`),
+ * FONTE UNICA = .senescal/config.json (blocos `repo` e `githubProject`),
  * lida via lib/manage-config.mjs. Ordem de precedencia: env > config.
  *
  * Nao mantemos fallbacks magicos de projeto antigo. Se um campo obrigatorio
  * faltar, o CLI falha cedo com mensagem clara — mas a validacao e LAZY: nunca
- * lancamos em import-time. Um consumidor novo com o .prismanage/config.json ainda
+ * lancamos em import-time. Um consumidor novo com o .senescal/config.json ainda
  * em branco (template) precisa conseguir importar este modulo para rodar
- * `prismanage list`, `--help`, `setup check github`, etc. sem stack trace. O
+ * `senescal list`, `--help`, `setup check github`, etc. sem stack trace. O
  * throw acontece quando o valor faltante e REALMENTE consumido (via require*()),
  * nao quando o modulo carrega. [#475 — fixture sanitizado = template]
  */
 
 import { loadManageConfig } from '#lib/manage-config';
+import { ConfigError } from '#lib/errors';
 
 const cfg  = loadManageConfig();
 const repo = cfg.repo ?? {};
@@ -47,9 +48,10 @@ export function repoConfigMissing(owner, name) {
  */
 export function requireConfig(key, value) {
   if (isMissing(value)) {
-    throw new Error(
-      `Configuracao GitHub ausente em .prismanage/config.json: githubProject.${key}. ` +
-      `Rode: prismanage setup check github`
+    throw new ConfigError(
+      `Configuracao GitHub ausente em .senescal/config.json: githubProject.${key}. ` +
+      `Rode: senescal setup check github`,
+      { fixHint: 'senescal setup check github' }
     );
   }
   return value;
@@ -63,9 +65,10 @@ export function requireConfig(key, value) {
  */
 export function requireRepo(key, value) {
   if (isMissing(value)) {
-    throw new Error(
-      `Configuracao GitHub ausente em .prismanage/config.json: repo.${key}. ` +
-      `Rode: prismanage setup check github`
+    throw new ConfigError(
+      `Configuracao GitHub ausente em .senescal/config.json: repo.${key}. ` +
+      `Rode: senescal setup check github`,
+      { fixHint: 'senescal setup check github' }
     );
   }
   return value;

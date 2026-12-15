@@ -4,7 +4,7 @@ type: status
 title: "Context Layer — Status"
 status: in-progress  # draft | not-started | in-progress | blocked | shipped | done
 owner: "Matheus Maiberg"     # quem decide o que está bloqueado por decisão de negócio
-updated: "2026-07-17" # YYYY-MM-DD (última edição)
+updated: \"2026-12-14" # YYYY-MM-DD (última edição)
 created: "2026-07-13" # YYYY-MM-DD (não muda)
 branch: "agent/context-layer"   # branch de trabalho
 prefix: "CTX"   # prefixo EARS
@@ -24,6 +24,7 @@ ponteiros, `upsertContextComment`/`editContext`, `renderForRole` e cache do pack
 por ref. Fase 3 (clientes / dogfood, milestone #9) está **especificada e pronta para
 implementar**: as 4 issues (#55–#58) têm playbook completo (gate `check playbook` ✓)
 e NENHUMA está bloqueada — todas as dependências (#49, #51, #52, #53) fecharam com a f2.
+**Reconciliado em 2026-12-14:** a Fase 3 segue não implementada neste repo — a TG-11 (#56, renderer fino em `check/context.mjs`) está ausente em `origin/master` e o journal da #56 registra apenas `ready` (2026-07-17). O próximo passo continua a fila do milestone #9 (#55–#58). Os checkboxes das Fases 1–2 no `tasks.md` foram atualizados para refletir a entrega.
 
 ## Feito ✅
 ### Fase 1 — Fundação tipada e gates de contrato (milestone #7 — fechado)
@@ -42,7 +43,7 @@ e NENHUMA está bloqueada — todas as dependências (#49, #51, #52, #53) fechar
 
 ## Em progresso 🔄
 ### Fase 3 — Clientes / dogfood (milestone #9) — **especificada, pronta para implementar**
-Playbooks escritos e validados (`prismanage github check playbook <n>` ✓ nas quatro):
+Playbooks escritos e validados (`senescal github check playbook <n>` ✓ nas quatro):
 - [ ] TG-11 — `check context` vira renderer fino (`--role`/`--issue` → `readContext` + `renderForRole`; fallback classic anotado) — **#56** · CTX-013 · deps #49, #53 (fechadas) · **implementar PRIMEIRO** (entrega o campo `rendered` que o hook consome)
 - [ ] TG-10 — `session-rehydrate` troca a raspagem de 3 stdouts por UM comando (`check context --role <papel> --json`, campo `rendered` + fallback `message`) — **#55** · CTX-012 · deps #53 (fechada), #56 (nativa, promovida em 2026-07-17 — dependência funcional do campo `rendered`)
 - [ ] TG-12 — `issues-from-spec` semeia briefing por sub-issue (seção `ctx briefing` via `upsertContextComment`; ponteiro+instrução, nunca fato) — **#57** · CTX-014 · dep #51 (fechada)
@@ -71,13 +72,13 @@ nativas (a fila já a aponta sozinha):
    atenção apenas: #58 altera `context-write.mjs` e `cycle.mjs`, #57 apenas os consome).
 
 ```bash
-prismanage github check queue --milestone 9      # confirma a próxima READY
-prismanage github check playbook 56              # gate de executabilidade (✓ em 2026-07-17)
+senescal github check queue --milestone 9      # confirma a próxima READY
+senescal github check playbook 56              # gate de executabilidade (✓ em 2026-07-17)
 ```
-Cada uma: worktree isolada → `github-implementor` (sonnet) → gates (`prismanage github check gates <n>`) → `pr-reviewer` (opus) → PR → `sync done`. Fechar o milestone #9 quando as quatro mergearem.
+Cada uma: worktree isolada → `github-implementor` (sonnet) → gates (`senescal github check gates <n>`) → `pr-reviewer` (opus) → PR → `sync done`. Fechar o milestone #9 quando as quatro mergearem.
 
 ## Verificação
-- **f1:** cobertura EARS 8/8 (`prismanage github check ears --milestone 7` ✓, CTX-001→008); milestone #7 fechado.
+- **f1:** cobertura EARS 8/8 (`senescal github check ears --milestone 7` ✓, CTX-001→008); milestone #7 fechado.
 - **f2:** milestone #8 fechado 7/7 — #51 (TG-06), #52 (TG-07), #53 (TG-08), #54 (TG-09) mergeadas com gates verdes; código confirmado em master (`context-write.mjs` com `upsertContextComment`+`editContext`, `render.mjs`, `memoizePacketByRef` no `packet.mjs`/`context-read.mjs`).
-- **f3 (estado atual):** `prismanage github check playbook 55|56|57|58` ✓ (4/4, playbooks completos com gates); `prismanage github check ears --milestone 9` deve apontar CTX-012..015 cobertos por #55–#58.
+- **f3 (estado atual):** `senescal github check playbook 55|56|57|58` ✓ (4/4, playbooks completos com gates); `senescal github check ears --milestone 9` deve apontar CTX-012..015 cobertos por #55–#58.
 - **decisions.md:** D-01 (concorrência append vs CAS) e D-02 (namespace `ctx`) registrados; a #58 os herda explicitamente.

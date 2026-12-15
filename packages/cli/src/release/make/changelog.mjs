@@ -5,9 +5,9 @@
  * Com --write: prepend da seção no CHANGELOG.md.
  *
  * Uso:
- *   prismanage release make changelog                   # preview
- *   prismanage release make changelog --write           # escreve
- *   prismanage release make changelog --path packages/cli --write
+ *   senescal release make changelog                   # preview
+ *   senescal release make changelog --write           # escreve
+ *   senescal release make changelog --path packages/cli --write
  */
 
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
@@ -28,9 +28,9 @@ export default {
   when: ['manual'],
   supports_dry_run: false,
   usage: [
-    'prismanage release make changelog                          # preview da seção',
-    'prismanage release make changelog --write                  # escreve no CHANGELOG.md',
-    'prismanage release make changelog --path packages/cli --write',
+    'senescal release make changelog                          # preview da seção',
+    'senescal release make changelog --write                  # escreve no CHANGELOG.md',
+    'senescal release make changelog --path packages/cli --write',
   ],
 
   async run(ctx) {
@@ -98,7 +98,7 @@ export default {
         ok: true,
         message: `Preview do changelog para v${nextVer} (${commits.length} commit(s), bump: ${bump})`,
         details: section.split('\n'),
-        next_command: `prismanage release run pre --path ${relPath}`,
+        next_command: `senescal release run pre --path ${relPath}`,
       };
     }
 
@@ -113,7 +113,7 @@ export default {
       ok: true,
       message: `CHANGELOG.md atualizado com seção v${nextVer}`,
       details: section.split('\n'),
-      next_command: `prismanage release run pre --path ${relPath}`,
+      next_command: `senescal release run pre --path ${relPath}`,
     };
   },
 };

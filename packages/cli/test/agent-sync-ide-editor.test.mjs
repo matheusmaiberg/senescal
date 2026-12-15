@@ -242,7 +242,7 @@ test('defaultProcessPort: which retorna string|null (smoke)', () => {
   assert.equal(typeof port.spawn, 'function');
 
   // Binário que quase certamente não existe.
-  const result = port.which('prismanage-nonexistent-binary-xyz');
+  const result = port.which('senescal-nonexistent-binary-xyz');
   assert.equal(result, null);
 });
 
@@ -257,7 +257,7 @@ test('defaultProcessPort: which encontra binário real (node)', () => {
 test('defaultProcessPort: spawn retorna { ok: boolean }', () => {
   const port = defaultProcessPort();
   // Spawn de comando que não existe deve retornar ok: false.
-  const result = port.spawn('prismanage-nonexistent-cmd-xyz', [], {});
+  const result = port.spawn('senescal-nonexistent-cmd-xyz', [], {});
   assert.equal(typeof result, 'object');
   assert.equal(typeof result.ok, 'boolean');
   assert.equal(result.ok, false);

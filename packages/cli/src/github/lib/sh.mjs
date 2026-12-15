@@ -6,7 +6,7 @@
  *
  * Camada 1 do plano de migracao (PRD: docs/especificacoes/github-sync-refactor/prd.md).
  *
- * PRISMANAGE_PROFILE=1: loga cada spawn em stderr com duração e totaliza no fim.
+ * SENESCAL_PROFILE=1: loga cada spawn em stderr com duração e totaliza no fim.
  * Zero custo quando a var nao esta definida.
  */
 
@@ -28,13 +28,13 @@ export const PUSH_TIMEOUT_MS = 180_000;
 
 // ─── profile ──────────────────────────────────────────────────────────────────
 
-const PROFILE = process.env.PRISMANAGE_PROFILE === '1';
+const PROFILE = process.env.SENESCAL_PROFILE === '1';
 
 /** Acumulador de spawns para o sumário final. */
 const _profileSpawns = [];
 
 /**
- * Registra um spawn no acumulador de profile (só quando PRISMANAGE_PROFILE=1).
+ * Registra um spawn no acumulador de profile (só quando SENESCAL_PROFILE=1).
  * @param {string} program
  * @param {string[]} args
  * @param {number} durationMs

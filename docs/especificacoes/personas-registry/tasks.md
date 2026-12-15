@@ -35,29 +35,29 @@ Review);** commits semânticos ao fim de cada TG.
 
 ### TG-01 — `lib/roles.mjs`: registro + `resolveRoles` + projeções  ·  EARS: AP-009, AP-010, AP-013
 **Arquivos:** `packages/cli/src/lib/roles.mjs` (novo), `packages/cli/test/roles.test.mjs` (novo)
-- [ ] **Test:** `DEFAULT_ROLE_SPECS` cobre os 6 papéis de `ROSTER` + `humano`;
+- [x] **Test:** `DEFAULT_ROLE_SPECS` cobre os 6 papéis de `ROSTER` + `humano`;
       `project(specs, ['color','claudeAgent','kind'])` devolve shape **igual** ao `ROSTER`
       atual (snapshot); `allRoles()` devolve as mesmas chaves que `new Set([...personas,
       ...actors, ...ROSTER])` no config atual.
-- [ ] **Impl:** tipo `RoleSpec`; `DEFAULT_ROLE_SPECS` (um por papel de núcleo, **sem nomes
+- [x] **Impl:** tipo `RoleSpec`; `DEFAULT_ROLE_SPECS` (um por papel de núcleo, **sem nomes
       reais** — preserva invariante de `personas.mjs`); `resolveRoles(cfg)` com merge
       recursivo de `cfg.agents?.roles` sobre defaults; `getRoleSpec(role, cfg?)`,
       `allRoles(cfg?)`, `project(specs, fields)`. **Pure: nenhum import de config aqui** —
       `cfg` chega injetado (mesmo padrão de `personas.mjs`).
-- [ ] **Review:** `roles.mjs` é camada 0 (importável sem config carregado); nenhum nome
+- [x] **Review:** `roles.mjs` é camada 0 (importável sem config carregado); nenhum nome
       real aparece; `humano` tem `kind:'human'` sem `claudeAgent`/`model`.
 Depende de: —
 
 ### TG-02 — Schema declarativo para `Persona` e `RoleSpec`  ·  EARS: AP-016, AP-017
 **Arquivos:** `packages/cli/src/lib/schema.mjs` (novo) ou estende `roles.mjs`/`personas.mjs`;
 `packages/cli/test/schema.test.mjs` (novo)
-- [ ] **Test:** schema aceita `.prismanage/config.json` atual (backward-compat, AP-019 do
+- [x] **Test:** schema aceita `.senescal/config.json` atual (backward-compat, AP-019 do
       f1); rejeita RoleSpec com `kind:'foo'`, Persona sem `name`, Persona com `tokenEnv`
       sem `githubLogin`; modo `light|full` derivado corretamente.
-- [ ] **Impl:** descritor declarativo + `validatePersona`/`validateRoleSpec` reescritos
+- [x] **Impl:** descritor declarativo + `validatePersona`/`validateRoleSpec` reescritos
       sobre ele (substitui `personas.mjs:56-64`). Se D-01 = hand-rolled, ~50 linhas; se
       `zod`, adicionar dep e justificar.
-- [ ] **Review:** schema cobre **todos** os campos documentados em `prd.md §4`; mensagem
+- [x] **Review:** schema cobre **todos** os campos documentados em `prd.md §4`; mensagem
       de erro cita o campo + papel (ex.: `Persona "x" — faltam: name`).
 Depende de: TG-01
 
@@ -78,7 +78,7 @@ Depende de: TG-01
 ## FASE 2 — Migração + override + enums (afeta consumidores)
 
 ### TG-04 — Override `agents.roles` no config + ponto de mescla  ·  EARS: AP-011, AP-012
-**Arquivos:** `packages/cli/src/github/lib/github.mjs`, `.prismanage/config.json` (schema),
+**Arquivos:** `packages/cli/src/github/lib/github.mjs`, `.senescal/config.json` (schema),
 `packages/cli/src/lib/manage-config.mjs` (se validar schema no load)
 - [ ] **Test:** add `agents.roles.devops = {color:'teal', claudeAgent:'devops', kind:'llm',
       model:'sonnet'}` ao config → `allRoles()` inclui `devops`; persona só em
@@ -97,7 +97,7 @@ Depende de: TG-01, TG-02
       (incluindo overrides do config); fix-hint do instalador cita `agents.roles`.
 - [ ] **Impl:** trocar literal `"spec-planner, implementor, pr-reviewer, orquestrador,
       humano"` por `Object.keys(allRoles()).join(', ')` em ambos; atualizar fix-hint
-      `setup/run/claude.mjs:239` para `'adicione o papel em agents.roles (.prismanage/config.json)'`.
+      `setup/run/claude.mjs:239` para `'adicione o papel em agents.roles (.senescal/config.json)'`.
 - [ ] **Review:** nenhum outro enum hardcoded de papéis no codebase (grep
       `spec-planner.*implementor.*orquestrador`).
 Depende de: TG-01
@@ -129,7 +129,7 @@ Depende de: TG-06
 
 ### TG-08 — Doc: arquitetura do registry + guia "como adicionar papel"
 **Arquivos:** `packages/cli/docs/personas-e-versionamento.md` (ou novo
-`packages/cli/docs/roles-registry.md`), `.prismanage/config.json` (schema/comment)
+`packages/cli/docs/roles-registry.md`), `.senescal/config.json` (schema/comment)
 - [ ] **Test:** —
 - [ ] **Impl:** diagrama do registro + projeções; exemplo de config adicionando `devops`
       (cor+agent+modelo+view); tabela "onde cada atributo mora" atualizada (hoje em
@@ -160,7 +160,7 @@ Depende de: TG-06
 | TG-01 | AP-009, AP-010, AP-013 | `src/lib/roles.mjs` (novo) | ✅ agora |
 | TG-02 | AP-016, AP-017 | `src/lib/schema.mjs` (novo) | 🔒 TG-01 |
 | TG-03 | AP-013, AP-015 | `roster.mjs`, `actors.mjs`, `context/render.mjs` | 🔒 TG-01 |
-| TG-04 | AP-011, AP-012 | `github/lib/github.mjs`, `.prismanage/config.json` | 🔒 TG-01, TG-02 |
+| TG-04 | AP-011, AP-012 | `github/lib/github.mjs`, `.senescal/config.json` | 🔒 TG-01, TG-02 |
 | TG-05 | AP-018, AP-019 | `sync/{journal,state}.mjs`, `setup/run/claude.mjs` | 🔒 TG-01 |
 | TG-06 | AP-010, AP-014 | `agent/check/*`, `setup/run/claude.mjs`, `tokens.mjs` | 🔒 TG-03, TG-04, TG-05 |
 | TG-07 | AP-011, AP-013, AP-014, AP-017 | `test/roles.test.mjs`, `test/agent-check-roster.test.mjs` | 🔒 TG-06 |

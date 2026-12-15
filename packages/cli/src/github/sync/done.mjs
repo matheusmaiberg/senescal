@@ -1,7 +1,7 @@
 /**
  * github/sync/done.mjs — Merge do PR e finalização da task
  *
- * Comando: prismanage github sync done <#PR | #issue | substring>
+ * Comando: senescal github sync done <#PR | #issue | substring>
  *
  * Fluxo:
  *   1. Resolve o PR alvo: número de PR direto, número de ISSUE (resolve issue→PR
@@ -100,7 +100,7 @@ export function validatePR(pr, status, opts = {}) {
         return {
           ok: false,
           message: `PR #${pr.number}: CI indisponível (infra/billing) — checks presos: ${cls.offenders.join(', ')}`,
-          fix_hint: `CI indisponível: rode prismanage github sync done ${pr.number} --admin (override manual)`,
+          fix_hint: `CI indisponível: rode senescal github sync done ${pr.number} --admin (override manual)`,
         };
       }
       return { ok: true, action: action.action, admin: true };
@@ -111,7 +111,7 @@ export function validatePR(pr, status, opts = {}) {
         return {
           ok: false,
           message: `PR #${pr.number}: nenhum check reportado (rollup vazio) — "sem check" não é "aprovado"`,
-          fix_hint: `Sem sinal de CI: rode prismanage github sync done ${pr.number} --admin (merge sob sua responsabilidade)`,
+          fix_hint: `Sem sinal de CI: rode senescal github sync done ${pr.number} --admin (merge sob sua responsabilidade)`,
         };
       }
       return { ok: true, action: action.action, admin: true };
@@ -415,21 +415,22 @@ export function buildDeleteRefArgs(owner, name, branch) {
 
 /**
  * Extrai o número da issue a partir do nome da branch do PR.
- * Aceita: iN-slug (novo), issue-N (legacy), prefixo/issue-N (prefixo antigo).
+ * Aceita (no basename, com ou sem prefixo `<tipo>/`): i<N>-<slug> e i<N>
+ * (novo, via parseIssueWorktreeName), issue-<N> puro e issue-<N>-<sufixo>/
+ * issue-<N>_<sufixo> (legacy, ex.: feat/issue-42-fix — antes só o puro casava).
  * Pura — zero I/O, 100% testável.
  * @param {string} branchName
  * @returns {number|null}
  */
 export function extractIssueNumberFromBranch(branchName) {
   if (!branchName) return null;
-  // Padrão novo: i<N>-*
-  const newMatch = branchName.match(/^i(\d+)(?:-.+)?$/);
-  if (newMatch) return Number(newMatch[1]);
-  // Padrão legacy com prefixo: feat/issue-<N>, refactor/issue-<N>, etc.
-  const base = branchName.split('/').pop();
-  const legacyMatch = base.match(/^issue-(\d+)$/);
-  if (legacyMatch) return Number(legacyMatch[1]);
-  return null;
+  const base = String(branchName).split('/').pop() ?? '';
+  // Novo (i<N>[-slug]) e legacy puro (issue-<N>): parser único de worktree.
+  const parsed = parseIssueWorktreeName(base);
+  if (parsed !== null) return parsed;
+  // Legacy com sufixo descritivo no basename: issue-<N>-<sufixo> / _<sufixo>.
+  const legacyMatch = base.match(/^issue-(\d+)(?:[-_].+)?$/i);
+  return legacyMatch ? Number(legacyMatch[1]) : null;
 }
 
 // ── Cleanup automático de worktree de issue (#327) ────────────────────────────
@@ -447,26 +448,28 @@ export function extractIssueNumberFromBranch(branchName) {
  * @param {number} issueNumber
  * @returns {{ name: string, path: string, branch: string|null }|null}
  */
+export function findIssueWorktreesIn(worktrees, issueNumber) {
+  const list = Array.isArray(worktrees) ? worktrees : [];
+  const out = [];
+  list.forEach((wt, idx) => {
+    if (idx === 0) return; // 1ª entrada do `git worktree list` é a PRINCIPAL — nunca alvo de cleanup
+    if (!wt?.path) return;
+    const dirName = String(wt.path).split(/[\\/]/).pop();
+    // extractIssueNumberFromBranch (não só parseIssueWorktreeName): cobre o
+    // legacy COM sufixo (`agent/issue-<N>-fix`, `feat/issue-<N>-x`) que o
+    // parser de nome puro rejeita — eram worktrees órfãs para sempre.
+    if (
+      extractIssueNumberFromBranch(dirName) === issueNumber
+      || (wt.branch && extractIssueNumberFromBranch(wt.branch) === issueNumber)
+    ) {
+      out.push({ name: dirName, path: wt.path, branch: wt.branch ?? null });
+    }
+  });
+  return out;
+}
+
 export function findIssueWorktree(ctx, issueNumber) {
-  const worktrees = listAgentWorktrees(ctx);
-  for (const wt of worktrees) {
-    if (!wt.path) continue;
-    // Check pelo nome do diretório (basename)
-    const dirName = wt.path.split(/[\\/]/).pop();
-    const wtIssueNum = parseIssueWorktreeName(dirName);
-    if (wtIssueNum === issueNumber) {
-      return { name: dirName, path: wt.path, branch: wt.branch ?? null };
-    }
-    // Fallback: check pela branch (se a branch for `i<N>-<slug>` ou `issue-<N>`)
-    if (wt.branch) {
-      const branchBase = wt.branch.split('/').pop();
-      const branchIssueNum = parseIssueWorktreeName(branchBase);
-      if (branchIssueNum === issueNumber) {
-        return { name: dirName, path: wt.path, branch: wt.branch };
-      }
-    }
-  }
-  return null;
+  return findIssueWorktreesIn(listAgentWorktrees(ctx), issueNumber)[0] ?? null;
 }
 
 /**
@@ -480,51 +483,95 @@ export function findIssueWorktree(ctx, issueNumber) {
  */
 export function cleanupIssueWorktree(ctx, issueNumber) {
   const { log } = ctx;
-  const wt = findIssueWorktree(ctx, issueNumber);
-  if (!wt) {
+  // TODAS as worktrees da issue: duplicadas de naming (ex.: `i<N>-slug` do
+  // github sync start + `issue-<N>` do agent sync start) não podem deixar a
+  // segunda órfã para sempre só porque a primeira casou antes na lista.
+  const wts = findIssueWorktreesIn(listAgentWorktrees(ctx), issueNumber);
+  if (!wts.length) {
     return { removed: false, message: `Nenhuma worktree encontrada para a issue #${issueNumber}` };
   }
 
-  // Verifica se a árvore está limpa
-  const status = worktreeStatus(ctx, wt.path);
-  if (!status.exists) {
-    return { removed: false, message: `Worktree ${wt.name} já foi removida` };
-  }
-  if (!status.clean) {
-    const warn = `Worktree ${wt.name} tem mudanças não-commitadas (${status.staged} staged, ${status.modified} modified, ${status.untracked} untracked) — não removida`;
-    log.warn(warn);
-    return { removed: false, message: warn, worktreePath: wt.path };
-  }
-
-  // Desvincula node_modules ANTES de remover (data-loss guard — ver worktree.mjs)
-  const unlinked = unlinkNodeModulesLinks(wt.path);
-  if (unlinked.length) {
-    log.info(`node_modules desvinculado (junction) antes de remover: ${unlinked.map((r) => r || '.').join(', ')}`);
-  }
-
-  // Remove a worktree
-  const rmResult = agentGit(['worktree', 'remove', wt.path], { cwd: ctx.paths.root, allowFail: true });
-  if (!rmResult.ok) {
-    return { removed: false, message: `Falha ao remover worktree ${wt.name}: ${rmResult.stderr}`, worktreePath: wt.path };
-  }
-  agentGit(['worktree', 'prune'], { cwd: ctx.paths.root, allowFail: true });
-
-  // Deleta a branch local (se existir e não estiver checked-out)
-  let branchDeleted = false;
-  if (wt.branch) {
-    const branchBase = wt.branch.split('/').pop();
-    const branchExists = agentGit(['show-ref', '--verify', '--quiet', `refs/heads/${branchBase}`], {
-      cwd: ctx.paths.root, allowFail: true,
-    }).ok;
-    if (branchExists) {
-      const branchRm = agentGit(['branch', '-d', branchBase], { cwd: ctx.paths.root, allowFail: true });
-      branchDeleted = branchRm.ok;
+  const messages = [];
+  let anyRemoved = false;
+  let firstRemovedPath = null;
+  for (const wt of wts) {
+    // Verifica se a árvore está limpa
+    const status = worktreeStatus(ctx, wt.path);
+    if (!status.exists) {
+      messages.push(`Worktree ${wt.name} já foi removida`);
+      continue;
     }
+    if (!status.clean) {
+      const warn = `Worktree ${wt.name} tem mudanças não-commitadas (${status.staged} staged, ${status.modified} modified, ${status.untracked} untracked) — não removida`;
+      log.warn(warn);
+      messages.push(warn);
+      continue;
+    }
+
+    // Desvincula node_modules ANTES de remover (data-loss guard — ver worktree.mjs)
+    const unlinked = unlinkNodeModulesLinks(wt.path);
+    if (unlinked.length) {
+      log.info(`node_modules desvinculado (junction) antes de remover: ${unlinked.map((r) => r || '.').join(', ')}`);
+    }
+
+    // Remove a worktree
+    const rmResult = agentGit(['worktree', 'remove', wt.path], { cwd: ctx.paths.root, allowFail: true });
+    if (!rmResult.ok) {
+      messages.push(`Falha ao remover worktree ${wt.name}: ${rmResult.stderr}`);
+      continue;
+    }
+    agentGit(['worktree', 'prune'], { cwd: ctx.paths.root, allowFail: true });
+    anyRemoved = true;
+    firstRemovedPath ??= wt.path;
+
+    const actions = [`worktree removida: ${wt.path}`];
+    // Deleta a branch local COMPLETA (`agent/issue-<N>`, `feat/issue-<N>-x`):
+    // usar só o basename apagava a branch ERRADA (uma homônima
+    // `issue-<N>`) ou nenhuma — a ref real é `refs/heads/<branch>` inteira.
+    if (wt.branch) {
+      const branchExists = agentGit(['show-ref', '--verify', '--quiet', `refs/heads/${wt.branch}`], {
+        cwd: ctx.paths.root, allowFail: true,
+      }).ok;
+      if (branchExists) {
+        const branchRm = agentGit(['branch', '-d', wt.branch], { cwd: ctx.paths.root, allowFail: true });
+        actions.push(branchRm.ok
+          ? `branch apagada: ${wt.branch}`
+          : `branch local ${wt.branch} preservada (delete falhou: ${branchRm.stderr || branchRm.stdout})`);
+      }
+    }
+    messages.push(actions.join('; '));
   }
 
-  const actions = [`worktree removida: ${wt.path}`];
-  if (branchDeleted) actions.push(`branch apagada: ${wt.branch}`);
-  return { removed: true, message: actions.join('; '), worktreePath: wt.path };
+  return { removed: anyRemoved, message: messages.join('; '), worktreePath: firstRemovedPath ?? wts[0].path };
+}
+
+/**
+ * Interpreta `--no-cleanup`: a flag está em BOOLEAN_FLAGS (lib/args.mjs)
+ * desde a correção da raiz — `sync done --no-cleanup 473` dá flag `true` e
+ * posicional `['473']`. A tolerância abaixo cobre ctx programático legado
+ * (parser antigo consumia o posicional como valor da flag): valor
+ * não-booleano é devolvido como `consumed` para o caller recuperar o
+ * posicional engolido. Pura.
+ * @param {Record<string, unknown>|undefined|null} flags
+ * @returns {{ skip: boolean, consumed: string|null }}
+ */
+export function parseNoCleanupFlag(flags) {
+  const v = flags?.['no-cleanup'];
+  if (v === undefined || v === null || v === false || v === 'false') return { skip: false, consumed: null };
+  if (v === true || v === 'true') return { skip: true, consumed: null };
+  return { skip: true, consumed: String(v) };
+}
+
+/**
+ * Linha de detalhe do cleanup no dry-run do `sync done` (a promessa do
+ * dry-run deve incluir o que o run real fará). Pura.
+ * @param {{ noCleanup: boolean, headRefName?: string|null }} args
+ * @returns {string|null}
+ */
+export function buildCleanupDryRunDetail({ noCleanup, headRefName } = {}) {
+  if (noCleanup) return 'Cleanup: pulado (--no-cleanup)';
+  const n = extractIssueNumberFromBranch(headRefName);
+  return n ? `Cleanup: removeria a worktree da issue #${n} ao final (se limpa)` : null;
 }
 
 export default {
@@ -547,10 +594,13 @@ export default {
         ? false
         : undefined;
     // #327: cleanup automático de worktree de issue após merge.
-    // `--no-cleanup` pula a remoção (mantém worktree para debug).
-    const noCleanup = args.flags?.['no-cleanup'] === true;
+    // `--no-cleanup` pula a remoção (mantém worktree para debug). A flag é
+    // boolean no parser (não consome o posicional); parseNoCleanupFlag
+    // tolera ctx legado em que ela era consumida como valor.
+    const noCleanupFlag = parseNoCleanupFlag(args.flags);
+    const noCleanup = noCleanupFlag.skip;
 
-    const titleQuery = args.positional[0];
+    const titleQuery = args.positional[0] ?? noCleanupFlag.consumed ?? undefined;
     const repoRoot = paths.root;
 
     // Branch de integração (sincronizada após o merge); default 'master'.
@@ -585,7 +635,7 @@ export default {
         return {
           ok: false,
           message: `#${n} é uma issue vinculada a ${resolution.candidates.length} PRs (${list}) — ambíguo`,
-          fix_hint: `Rode com o número do PR: prismanage github sync done ${resolution.candidates[0].number}`,
+          fix_hint: `Rode com o número do PR: senescal github sync done ${resolution.candidates[0].number}`,
         };
       } else {
         // not-found: N não é PR e nenhum PR vinculado à issue #N foi encontrado.
@@ -632,7 +682,7 @@ export default {
       return {
         ok: false,
         message: titleQuery ? `PR não encontrado (open nem merged): ${searchHint}` : 'Nenhum PR para a branch atual',
-        fix_hint: 'Uso: prismanage github sync done <#PR | #issue | substring>  — resolve issue→PR pelo vínculo (Closes #N / branch issue-N); aceita PR já merged',
+        fix_hint: 'Uso: senescal github sync done <#PR | #issue | substring>  — resolve issue→PR pelo vínculo (Closes #N / branch issue-N); aceita PR já merged',
       };
     }
 
@@ -683,6 +733,7 @@ export default {
           isReconcile ? null : ciNote,
           `Sincroniza ${integ} (fetch + ff-only se seguro)`,
           'Resolve issues vinculadas (Closes #N), move board e limpa label pipeline:* órfã',
+          buildCleanupDryRunDetail({ noCleanup, headRefName: status.headRefName }),
         ].filter(Boolean),
       };
     }
@@ -717,7 +768,7 @@ export default {
 
       // PRs-filho abertos que usam esta branch como base (stacked). Deletar o
       // remoto com filhos vivos os órfã/fecha — nesse caso preservamos e mandamos
-      // retargetar antes (prismanage github sync retarget).
+      // retargetar antes (senescal github sync retarget).
       let openChildPRs = [];
       if (headBranchCheckedOut) {
         try {
@@ -759,8 +810,8 @@ export default {
       branchNote = plan.useGhDeleteFlag
         ? 'merged (--merge, delete-branch)'
         : plan.deleteRemoteViaRest
-          ? `merged (--merge); branch remoto deletado via REST; branch local '${status.headRefName}' preservada (em uso por worktree) — rode: prismanage agent sync prune`
-          : `merged (--merge); branch remoto '${status.headRefName}' PRESERVADO (${plan.childCount} PR(s)-filho o usam como base) — retargete antes: prismanage github sync retarget <#PR-filho> --base <nova-base>`;
+          ? `merged (--merge); branch remoto deletado via REST; branch local '${status.headRefName}' preservada (em uso por worktree) — rode: senescal agent sync prune`
+          : `merged (--merge); branch remoto '${status.headRefName}' PRESERVADO (${plan.childCount} PR(s)-filho o usam como base) — retargete antes: senescal github sync retarget <#PR-filho> --base <nova-base>`;
     } else {
       // CASO 4: PR já MERGED (ex.: auto-merge por workflow/app). Pula o
       // gh pr merge e o checkout pré-merge; só faz sync + reconcile.
@@ -834,9 +885,7 @@ export default {
     }
 
     const cleanupDetail = cleanupResult
-      ? cleanupResult.removed
-        ? `Cleanup: ${cleanupResult.message}`
-        : `Cleanup: ${cleanupResult.message} (use --no-cleanup para pular)`
+      ? `Cleanup: ${cleanupResult.message}`
       : noCleanup
         ? 'Cleanup: pulado (--no-cleanup)'
         : null;

@@ -63,7 +63,7 @@ async function startServer() {
     return nodes;
   }
 
-  // API endpoints to serve Prismanage documentation
+  // API endpoints to serve Senescal documentation
   app.get("/api/docs/tree", async (req, res) => {
     try {
       const workspaceRoot = path.join(process.cwd(), "..", "..");
@@ -100,7 +100,7 @@ async function startServer() {
 
   // AI analysis proxy route
   app.post("/api/ai/analyze", async (req, res) => {
-    const { docTitle, docContent, prompt } = req.body;
+    const { docTitle, docContent, prompt } = req.body ?? {};
     if (!docTitle || !docContent || !prompt) {
       return res.status(400).json({ error: "Missing required parameters (docTitle, docContent, prompt)" });
     }
@@ -124,7 +124,7 @@ async function startServer() {
     }
 
     try {
-      const fullPrompt = `Você é o Prismanage AI, um assistente especialista em especificações técnicas e regras de negócios para desenvolvimento orientado a agentes.
+      const fullPrompt = `Você é o Senescal AI, um assistente especialista em especificações técnicas e regras de negócios para desenvolvimento orientado a agentes.
 Analise o seguinte documento:
 
 Título: ${docTitle}

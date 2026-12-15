@@ -35,7 +35,7 @@ export function getPermissionManager(): PermissionManager {
 
 export async function activate(context: vscode.ExtensionContext) {
     // Create output channel for debugging
-    outputChannel = vscode.window.createOutputChannel('Prismanage - Debug');
+    outputChannel = vscode.window.createOutputChannel('Senescal - Debug');
 
     // Initialize PromptLoader
     try {
@@ -92,12 +92,12 @@ export async function activate(context: vscode.ExtensionContext) {
     steeringExplorer.setSteeringManager(steeringManager);
 
     context.subscriptions.push(
-        vscode.window.registerTreeDataProvider('prismanage.views.overview', overviewProvider),
-        vscode.window.registerTreeDataProvider('prismanage.views.specExplorer', specExplorer),
-        vscode.window.registerTreeDataProvider('prismanage.views.agentsExplorer', agentsExplorer),
-        vscode.window.registerTreeDataProvider('prismanage.views.steeringExplorer', steeringExplorer),
-        vscode.window.registerTreeDataProvider('prismanage.views.hooksStatus', hooksExplorer),
-        vscode.window.registerTreeDataProvider('prismanage.views.mcpServerStatus', mcpExplorer)
+        vscode.window.registerTreeDataProvider('senescal.views.overview', overviewProvider),
+        vscode.window.registerTreeDataProvider('senescal.views.specExplorer', specExplorer),
+        vscode.window.registerTreeDataProvider('senescal.views.agentsExplorer', agentsExplorer),
+        vscode.window.registerTreeDataProvider('senescal.views.steeringExplorer', steeringExplorer),
+        vscode.window.registerTreeDataProvider('senescal.views.hooksStatus', hooksExplorer),
+        vscode.window.registerTreeDataProvider('senescal.views.mcpServerStatus', mcpExplorer)
     );
 
     // Initialize update checker
@@ -118,7 +118,7 @@ export async function activate(context: vscode.ExtensionContext) {
 
     const specTaskCodeLensProvider = new SpecTaskCodeLensProvider();
 
-    let specDir = '.prismanage/specifications';
+    let specDir = '.senescal/specifications';
     try {
         const configuredSpecDir = configManager.getPath('specs');
         specDir = configuredSpecDir || specDir;
@@ -167,7 +167,7 @@ async function initializeDefaultSettings() {
         // Directory might already exist
     }
 
-    // Create prismanage.settings.json if it doesn't exist
+    // Create senescal.settings.json if it doesn't exist
     const settingsFile = vscode.Uri.joinPath(settingsDir, CONFIG_FILE_NAME);
 
     try {
@@ -244,14 +244,14 @@ function registerCommands(context: vscode.ExtensionContext, specExplorer: SpecEx
 
     // Notification commands
     context.subscriptions.push(
-        vscode.commands.registerCommand('prismanage.notification.configure', async () => {
+        vscode.commands.registerCommand('senescal.notification.configure', async () => {
             await NotificationManager.getInstance().openConfig();
         })
     );
 
     // Permission commands
     context.subscriptions.push(
-        vscode.commands.registerCommand('prismanage.permission.reset', async () => {
+        vscode.commands.registerCommand('senescal.permission.reset', async () => {
             const confirm = await vscode.window.showWarningMessage(
                 'Are you sure you want to reset Claude Code permissions? This will revoke the granted permissions.',
                 'Yes', 'No'
@@ -271,8 +271,8 @@ function registerCommands(context: vscode.ExtensionContext, specExplorer: SpecEx
     );
 
     // Spec commands
-    const createSpecCommand = vscode.commands.registerCommand('prismanage.spec.create', async () => {
-        outputChannel.appendLine('\n=== COMMAND prismanage.spec.create TRIGGERED ===');
+    const createSpecCommand = vscode.commands.registerCommand('senescal.spec.create', async () => {
+        outputChannel.appendLine('\n=== COMMAND senescal.spec.create TRIGGERED ===');
         outputChannel.appendLine(`Time: ${new Date().toLocaleTimeString()}`);
 
         try {
@@ -283,7 +283,7 @@ function registerCommands(context: vscode.ExtensionContext, specExplorer: SpecEx
         }
     });
 
-    const createSpecWithAgentsCommand = vscode.commands.registerCommand('prismanage.spec.createWithAgents', async () => {
+    const createSpecWithAgentsCommand = vscode.commands.registerCommand('senescal.spec.createWithAgents', async () => {
         try {
             await specManager.createWithAgents();
         } catch (error) {
@@ -295,19 +295,19 @@ function registerCommands(context: vscode.ExtensionContext, specExplorer: SpecEx
     context.subscriptions.push(createSpecCommand, createSpecWithAgentsCommand);
 
     context.subscriptions.push(
-        vscode.commands.registerCommand('prismanage.spec.navigate.requirements', async (specName: string) => {
+        vscode.commands.registerCommand('senescal.spec.navigate.requirements', async (specName: string) => {
             await specManager.navigateToDocument(specName, 'requirements');
         }),
 
-        vscode.commands.registerCommand('prismanage.spec.navigate.design', async (specName: string) => {
+        vscode.commands.registerCommand('senescal.spec.navigate.design', async (specName: string) => {
             await specManager.navigateToDocument(specName, 'design');
         }),
 
-        vscode.commands.registerCommand('prismanage.spec.navigate.tasks', async (specName: string) => {
+        vscode.commands.registerCommand('senescal.spec.navigate.tasks', async (specName: string) => {
             await specManager.navigateToDocument(specName, 'tasks');
         }),
 
-        vscode.commands.registerCommand('prismanage.spec.implTask', async (documentUri: vscode.Uri, lineNumber: number, taskDescription: string) => {
+        vscode.commands.registerCommand('senescal.spec.implTask', async (documentUri: vscode.Uri, lineNumber: number, taskDescription: string) => {
             outputChannel.appendLine(`[Task Execute] Line ${lineNumber + 1}: ${taskDescription}`);
 
             // 更新任务状态为已完成
@@ -322,7 +322,7 @@ function registerCommands(context: vscode.ExtensionContext, specExplorer: SpecEx
             // 使用 Claude Code 执行任务
             await specManager.implTask(documentUri.fsPath, taskDescription);
         }),
-        vscode.commands.registerCommand('prismanage.spec.refresh', async () => {
+        vscode.commands.registerCommand('senescal.spec.refresh', async () => {
             outputChannel.appendLine('[Manual Refresh] Refreshing spec explorer...');
             specExplorer.refresh();
         })
@@ -330,21 +330,21 @@ function registerCommands(context: vscode.ExtensionContext, specExplorer: SpecEx
 
     // Steering commands
     context.subscriptions.push(
-        vscode.commands.registerCommand('prismanage.steering.create', async () => {
+        vscode.commands.registerCommand('senescal.steering.create', async () => {
             await steeringManager.createCustom();
         }),
 
-        vscode.commands.registerCommand('prismanage.steering.generateInitial', async () => {
+        vscode.commands.registerCommand('senescal.steering.generateInitial', async () => {
             await steeringManager.init();
         }),
 
-        vscode.commands.registerCommand('prismanage.steering.refine', async (item: any) => {
+        vscode.commands.registerCommand('senescal.steering.refine', async (item: any) => {
             // Item is always from tree view
             const uri = vscode.Uri.file(item.resourcePath);
             await steeringManager.refine(uri);
         }),
 
-        vscode.commands.registerCommand('prismanage.steering.delete', async (item: any) => {
+        vscode.commands.registerCommand('senescal.steering.delete', async (item: any) => {
             outputChannel.appendLine(`[Steering] Deleting: ${item.label}`);
 
             // Use SteeringManager to delete the document and update CLAUDE.md
@@ -356,21 +356,21 @@ function registerCommands(context: vscode.ExtensionContext, specExplorer: SpecEx
         }),
 
         // CLAUDE.md commands
-        vscode.commands.registerCommand('prismanage.steering.createUserRule', async () => {
+        vscode.commands.registerCommand('senescal.steering.createUserRule', async () => {
             await steeringManager.createUserClaudeMd();
         }),
 
-        vscode.commands.registerCommand('prismanage.steering.createProjectRule', async () => {
+        vscode.commands.registerCommand('senescal.steering.createProjectRule', async () => {
             await steeringManager.createProjectClaudeMd();
         }),
 
-        vscode.commands.registerCommand('prismanage.steering.refresh', async () => {
+        vscode.commands.registerCommand('senescal.steering.refresh', async () => {
             outputChannel.appendLine('[Manual Refresh] Refreshing steering explorer...');
             steeringExplorer.refresh();
         }),
 
         // Agents commands
-        vscode.commands.registerCommand('prismanage.agents.refresh', async () => {
+        vscode.commands.registerCommand('senescal.agents.refresh', async () => {
             outputChannel.appendLine('[Manual Refresh] Refreshing agents explorer...');
             agentsExplorer.refresh();
         })
@@ -402,7 +402,7 @@ function registerCommands(context: vscode.ExtensionContext, specExplorer: SpecEx
 
     // Spec delete command
     context.subscriptions.push(
-        vscode.commands.registerCommand('prismanage.spec.delete', async (item: any) => {
+        vscode.commands.registerCommand('senescal.spec.delete', async (item: any) => {
             await specManager.delete(item.label);
         })
     );
@@ -412,30 +412,30 @@ function registerCommands(context: vscode.ExtensionContext, specExplorer: SpecEx
 
     // Hooks commands (only refresh for Claude Code hooks)
     context.subscriptions.push(
-        vscode.commands.registerCommand('prismanage.hooks.refresh', () => {
+        vscode.commands.registerCommand('senescal.hooks.refresh', () => {
             hooksExplorer.refresh();
         }),
 
-        vscode.commands.registerCommand('prismanage.hooks.copyCommand', async (command: string) => {
+        vscode.commands.registerCommand('senescal.hooks.copyCommand', async (command: string) => {
             await vscode.env.clipboard.writeText(command);
         })
     );
 
     // MCP commands
     context.subscriptions.push(
-        vscode.commands.registerCommand('prismanage.mcp.refresh', () => {
+        vscode.commands.registerCommand('senescal.mcp.refresh', () => {
             mcpExplorer.refresh();
         }),
 
         // Update checker command
-        vscode.commands.registerCommand('prismanage.checkForUpdates', async () => {
+        vscode.commands.registerCommand('senescal.checkForUpdates', async () => {
             outputChannel.appendLine('Manual update check requested');
             await updateChecker.checkForUpdates(true); // Force check
         }),
 
         // Overview and settings commands
-        vscode.commands.registerCommand('prismanage.settings.open', async () => {
-            outputChannel.appendLine('Opening Prismanagesettings...');
+        vscode.commands.registerCommand('senescal.settings.open', async () => {
+            outputChannel.appendLine('Opening Senescalsettings...');
 
             const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
             if (!workspaceFolder) {
@@ -454,7 +454,7 @@ function registerCommands(context: vscode.ExtensionContext, specExplorer: SpecEx
                 // Directory might already exist
             }
 
-            // Create or open prismanage.settings.json
+            // Create or open senescal.settings.json
             const settingsFile = vscode.Uri.joinPath(settingsDir, CONFIG_FILE_NAME);
 
             try {
@@ -476,19 +476,19 @@ function registerCommands(context: vscode.ExtensionContext, specExplorer: SpecEx
             await vscode.window.showTextDocument(document);
         }),
 
-        vscode.commands.registerCommand('prismanage.help.open', async () => {
-            outputChannel.appendLine('Opening Prismanagehelp...');
-            const helpUrl = 'https://github.com/matheusmaiberg/prismanage.ai#readme';
+        vscode.commands.registerCommand('senescal.help.open', async () => {
+            outputChannel.appendLine('Opening Senescalhelp...');
+            const helpUrl = 'https://github.com/matheusmaiberg/senescal#readme';
             vscode.env.openExternal(vscode.Uri.parse(helpUrl));
         }),
 
-        vscode.commands.registerCommand('prismanage.menu.open', async () => {
-            outputChannel.appendLine('Opening Prismanagemenu...');
+        vscode.commands.registerCommand('senescal.menu.open', async () => {
+            outputChannel.appendLine('Opening Senescalmenu...');
             await toggleViews();
         }),
 
         // Permission debug commands
-        vscode.commands.registerCommand('prismanage.permission.check', async () => {
+        vscode.commands.registerCommand('senescal.permission.check', async () => {
             // 使用新的 PermissionManager 检查真实的权限状态
             const hasPermission = await permissionManager.checkPermission();
             const configPath = require('os').homedir() + '/.claude.json';

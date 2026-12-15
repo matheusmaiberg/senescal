@@ -1,7 +1,7 @@
 /**
  * agent/phase/start.mjs — Fase 5: iniciar implementação.
  *
- * Comando: prismanage agent phase start
+ * Comando: senescal agent phase start
  *
  * Inicia a fase de implementação (delegar ao implementador).
  * Avança a fase de validate → start.
@@ -23,7 +23,7 @@ export default {
         ok: false,
         message: 'Nenhuma fase ativa',
         details: [
-          'Use `prismanage agent phase discover` para iniciar',
+          'Use `senescal agent phase discover` para iniciar',
           'Complete as fases: discover → context → create → validate',
         ],
         fix_hint: 'Siga a ordem: discover → context → create → validate → start',
@@ -35,7 +35,7 @@ export default {
         ok: false,
         message: `Fase atual (${currentPhase}) já passou de start`,
         details: ['O start só pode ser executado após validate'],
-        fix_hint: 'Use `prismanage agent phase current` para verificar o estado',
+        fix_hint: 'Use `senescal agent phase current` para verificar o estado',
       };
     }
 
@@ -45,7 +45,7 @@ export default {
         message: `Fase atual (${currentPhase}) não é validate`,
         details: [
           'O start requer gates validados',
-          'Use `prismanage agent phase validate` primeiro',
+          'Use `senescal agent phase validate` primeiro',
         ],
         fix_hint: 'Valide os gates antes de iniciar a implementação',
       };
@@ -61,7 +61,7 @@ export default {
       details: [
         'Agora delegue ao implementador:',
         '  Agent(github-implementor) com "#N + papel (implementor) + task + branch"',
-        '  O subagente auto-carrega contexto via: prismanage github check packet #N --role implementor',
+        '  O subagente auto-carrega contexto via: senescal github check packet #N --role implementor',
         `Próximo comando sugerido: ${suggestNextCommand('start')}`,
       ],
     };

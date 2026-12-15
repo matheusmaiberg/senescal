@@ -180,7 +180,7 @@ test('buildQueueNextCommand: ramo needsDepsSync retorna comando PURO sem anotaç
     queue: [],
     titleOf: () => null,
   });
-  assert.equal(result, 'prismanage github sync deps --milestone 5');
+  assert.equal(result, 'senescal github sync deps --milestone 5');
 });
 
 test('buildQueueNextCommand: ramo firstBroken (playbook incompleto)', () => {
@@ -211,7 +211,7 @@ test('buildQueueNextCommand: ramo next contém "— alvo: #N ..." e milestone', 
     titleOf: () => null,
   });
   const ms = `milestone #12 "${truncTitle('rehydrate-meaning — snapshot com significado')}"`;
-  assert.equal(result, `prismanage github check playbook 31 — alvo: ${issueRef(31, next.title)} · ${ms}`);
+  assert.equal(result, `senescal github check playbook 31 — alvo: ${issueRef(31, next.title)} · ${ms}`);
   assert.ok(result.includes('— alvo: #31'));
   assert.ok(result.includes(ms));
 });

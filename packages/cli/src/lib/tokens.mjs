@@ -6,6 +6,9 @@
  * { name, ok, detail, fix?, optional? }.
  */
 
+import fsSync from 'node:fs';
+import nodePath from 'node:path';
+
 import { requireToken } from '../github/lib/auth.mjs';
 import { sh, ghCli, shAsync, ghCliAsync } from '../github/lib/sh.mjs';
 import { resolvePersonas } from '../github/lib/github.mjs';
@@ -95,6 +98,77 @@ export function checkPersonaTokens() {
       fix: has ? null : `defina ${persona.tokenEnv} no .env ou nos secrets de CI`,
     };
   });
+}
+
+/**
+ * Detectivo read-only: subagentes (Agent SDK) usam o modelo default
+ * claude-sonnet-4-5 salvo remapeamento ANTHROPIC_DEFAULT_SONNET_MODEL no env
+ * do .claude/settings.json — inexistente em provider não-Anthropic.
+ * Nunca escreve arquivo. Root não-string/vazio → resultado "ausente/pulado";
+ * valores só-espaços (SONNET/BASE_URL, settings ou env) tratados como ausentes.
+ *
+ * @returns {{name: string, ok: boolean, detail: string, fix?: string, optional?: boolean}}
+ */
+export function checkSettingsProviderEnv(root, env = process.env) {
+  const name = 'settings:provider-env';
+  if (typeof root !== 'string' || root.length === 0) {
+    return { name, ok: true, optional: true, detail: 'settings.json ausente — check de provider env pulado' };
+  }
+  const settingsPath = nodePath.join(root, '.claude', 'settings.json');
+
+  if (!fsSync.existsSync(settingsPath)) {
+    return { name, ok: true, optional: true, detail: 'settings.json ausente — check de provider env pulado' };
+  }
+
+  let parsed;
+  try {
+    parsed = JSON.parse(fsSync.readFileSync(settingsPath, 'utf8'));
+  } catch (err) {
+    const code = err?.code ?? err?.name ?? 'erro';
+    return {
+      name, ok: false,
+      detail: `settings.json ilegível ou inválido (${code})`,
+      fix: 'corrija o .claude/settings.json e rode de novo',
+    };
+  }
+
+  const envSettings = parsed?.env ?? {};
+  const nonEmptyTrimmed = (value) => (typeof value === 'string' && value.trim().length > 0 ? value.trim() : null);
+  const hasSonnet = nonEmptyTrimmed(envSettings.ANTHROPIC_DEFAULT_SONNET_MODEL) !== null;
+
+  const settingsBaseUrl = nonEmptyTrimmed(envSettings.ANTHROPIC_BASE_URL);
+  const envBaseUrl = nonEmptyTrimmed(env?.ANTHROPIC_BASE_URL);
+  const baseUrl = settingsBaseUrl ?? envBaseUrl;
+
+  if (hasSonnet) {
+    return { name, ok: true, detail: 'settings.json com ANTHROPIC_DEFAULT_SONNET_MODEL' };
+  }
+
+  if (baseUrl) {
+    const url = baseUrl.toLowerCase();
+    let detected;
+    if (url.includes('aliyuncs')) detected = 'qwen';
+    else if (url.includes('openai')) detected = 'openai';
+    else if (url.includes('google')) detected = 'gemini';
+    else if (url.includes('3456') || url.includes('ccr')) detected = 'ccr';
+    else {
+      detected = 'custom';
+      try {
+        const hostname = new URL(baseUrl).hostname;
+        if (hostname) detected = `custom (${hostname})`;
+      } catch { /* URL não parseável — mantém 'custom' */ }
+    }
+    return {
+      name, ok: false,
+      detail: `settings.json sem ANTHROPIC_DEFAULT_SONNET_MODEL (provider ${detected} via ANTHROPIC_BASE_URL) — subagentes usarão o modelo default claude-sonnet-4-5, inexistente nesse provider`,
+      fix: 'adicione "ANTHROPIC_DEFAULT_SONNET_MODEL": "<modelo-do-provider>" ao bloco env do .claude/settings.json',
+    };
+  }
+
+  return {
+    name, ok: true, optional: true,
+    detail: 'settings.json sem provider env — se usar provider não-Anthropic, subagentes podem falhar com "Model not exist"; adicione ANTHROPIC_DEFAULT_SONNET_MODEL ao env',
+  };
 }
 
 export function checkNpm(root, { optional = true } = {}) {

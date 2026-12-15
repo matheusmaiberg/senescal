@@ -95,7 +95,7 @@ export function extractJournalItems(comments) {
 const REVIEW_HEADER_RE = /^## 🔍 Review c(\d+) — (.+) — (approve|needs_fixes|reject)\b/;
 
 /**
- * Extrai reviews assinados (`<!-- prismanage:review c<N> -->`) de uma lista de
+ * Extrai reviews assinados (`<!-- senescal:review c<N> -->`) de uma lista de
  * comentários. Marcador reconhecido via `parseMarker` (CTX-002 — sem regex de
  * marcador reimplementada); só o header/verdict usa a regex local acima.
  * Comentário com marker mas header não-parseável OU ciclo < 1 é descartado

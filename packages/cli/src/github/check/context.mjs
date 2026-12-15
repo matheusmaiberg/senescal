@@ -1,8 +1,8 @@
 /**
  * github/check/context.mjs — Contexto da sessão de trabalho
  *
- * Comando: prismanage github check context
- *          prismanage github check context --agent-format
+ * Comando: senescal github check context
+ *          senescal github check context --agent-format
  *
  * Agrega em uma chamada:
  *   - Branch atual (ou `detached (master-fixo)` quando em detached HEAD)
@@ -38,6 +38,7 @@ import { normPath } from '../../agent/lib/paths.mjs';
 import { execRESTAsync } from '../lib/transport/graphql.mjs';
 import { getActiveMilestone, getActiveMilestoneDocPath, listMilestonesAsync, resolveMilestoneDocPath, milestoneSlug } from '../lib/milestones.mjs';
 import { HEADER_RE } from '../sync/review.mjs';
+import { parseIssueNumberFromBranch } from '../sync/pr.mjs';
 import { issueRef, truncTitle, ageLabel } from '../lib/text.mjs';
 import { parseJournalEntries } from '../lib/cycle.mjs';
 
@@ -429,10 +430,8 @@ export default {
         const activeIssue = getAgentState({ paths }, normPath(paths.root))?.active_issue ?? null;
         const activeIssueNumber = activeIssue ? Number(String(activeIssue).replace(/^#+/, '')) : null;
         if (activeIssueNumber) {
-          const candidates = openPRs.filter((p) => {
-            const m = String(p.head ?? '').match(/[/-]issue-(\d+)(?:[-_]|$)/i);
-            return m && Number(m[1]) === activeIssueNumber;
-          });
+          const candidates = openPRs.filter((p) =>
+            parseIssueNumberFromBranch(p.head) === activeIssueNumber);
           if (candidates.length === 1) {
             const c = candidates[0];
             pr = { number: c.number, title: c.title, url: `https://github.com/${repo}/pull/${c.number}`, isDraft: c.draft ?? false };
@@ -508,11 +507,10 @@ export default {
       inProgress = allBoardItems.filter(i => i.status === 'In Progress');
 
       // Tenta associar task à branch pelo número da issue no nome da branch.
-      // Padrao do projeto: <prefix>/issue-<numero>[-descricao]
-      const branchNumMatch = branch.match(/[/-]issue-(\d+)(?:[-_]|$)/i);
-      if (branchNumMatch) {
-        const n = branchNumMatch[1];
-        const linked = inProgress.filter(i => boardIssueNumber(i) === Number(n));
+      // Padrao do projeto: <prefix>/issue-<numero>[-descricao] ou i<numero>[-slug] (#327)
+      const branchIssueNum = parseIssueNumberFromBranch(branch);
+      if (branchIssueNum !== null) {
+        const linked = inProgress.filter(i => boardIssueNumber(i) === branchIssueNum);
         if (linked.length) inProgress = linked; // prioriza task vinculada
       }
     } catch { /* best-effort */ }
@@ -632,7 +630,7 @@ export default {
       details.push(`PR #${pr.number}${draftLabel}: ${pr.title}`);
       details.push(`  ${pr.url}`);
     } else {
-      details.push(`PR: nenhum aberto → prismanage github sync pr <substring> para criar`);
+      details.push(`PR: nenhum aberto → senescal github sync pr <substring> para criar`);
     }
 
     // Merge-ready (issue #27): oportunidade PARALELA no topo — PRs verdes esperando
@@ -644,7 +642,7 @@ export default {
         const title = truncTitle(p.title, 50);
         const q = p.title.trim().split(/\s+/).filter(Boolean).slice(0, 3).join(' ');
         details.push(`  • PR #${p.number} MERGEABLE ✓ checks verdes — ${title}`);
-        details.push(`    → prismanage github sync done "${q}"`);
+        details.push(`    → senescal github sync done "${q}"`);
       }
     }
 
@@ -665,7 +663,7 @@ export default {
       for (const t of drift) {
         const tNum = boardIssueNumber(t);
         const num = tNum ? `#${tNum} ` : '';
-        details.push(`⚠ Board drift: ${num}${t.title} está CLOSED mas In Progress no board → prismanage github sync reconcile --closed-issues`);
+        details.push(`⚠ Board drift: ${num}${t.title} está CLOSED mas In Progress no board → senescal github sync reconcile --closed-issues`);
       }
     }
 
@@ -678,7 +676,7 @@ export default {
     const activeMilestone = getActiveMilestone();
     try {
       if (allMilestones.length === 0) {
-        details.push('Milestones: nenhum → prismanage github sync milestone <nome>');
+        details.push('Milestones: nenhum → senescal github sync milestone <nome>');
       } else {
         details.push(`Milestones: ${allMilestones.length} encontrado(s)`);
         const sorted = allMilestones.sort((a, b) => b.number - a.number);
@@ -700,7 +698,7 @@ export default {
         details.push(`Milestone: #${activeMilestone.number} "${activeMilestone.title}"`);
         details.push(`  → ${milestoneDocPath(activeMilestone.title, paths.root)}`);
       } else {
-        details.push('Milestones: nenhum ativo → prismanage github sync milestone <nome>');
+        details.push('Milestones: nenhum ativo → senescal github sync milestone <nome>');
       }
     }
 
@@ -711,7 +709,7 @@ export default {
     } else if (reviewSummary.count === 0) {
       details.push('Reviews: nenhuma pendente');
     } else {
-      const blk = reviewSummary.blocking ? ' ✗ BLOQUEANTE → prismanage github check reviews' : '';
+      const blk = reviewSummary.blocking ? ' ✗ BLOQUEANTE → senescal github check reviews' : '';
       details.push(`Reviews: ${reviewSummary.label}${blk}`);
     }
 
@@ -720,7 +718,7 @@ export default {
     if (age) {
       details.push(`Build: dist/ gerado ${age}`);
     } else {
-      details.push(`Build: dist/ não encontrado → prismanage build run full`);
+      details.push(`Build: dist/ não encontrado → senescal build run full`);
     }
 
     // CI — cada falha atribuída à branch + flag stale (branch mergeada/deletada) (issue #27)

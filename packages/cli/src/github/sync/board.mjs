@@ -1,7 +1,7 @@
 /**
  * github/sync/board.mjs — Backfill determinístico do GitHub Projects board
  *
- * Comando: prismanage github sync board [--milestone <n>] [--dry-run]
+ * Comando: senescal github sync board [--milestone <n>] [--dry-run]
  *
  * Para TODAS as issues do milestone (abertas e fechadas), garante que cada
  * uma está no board e que o status é coerente com o estado atual:
@@ -56,9 +56,9 @@ export default {
   when: ['manual'],
   supports_dry_run: true,
   usage: [
-    'prismanage github sync board                      # usa milestone ativo',
-    'prismanage github sync board --milestone 2        # milestone específico',
-    'prismanage github sync board --milestone 2 --dry-run',
+    'senescal github sync board                      # usa milestone ativo',
+    'senescal github sync board --milestone 2        # milestone específico',
+    'senescal github sync board --milestone 2 --dry-run',
   ],
 
   async run(ctx) {

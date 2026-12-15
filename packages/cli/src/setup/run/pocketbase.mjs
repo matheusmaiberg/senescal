@@ -1,7 +1,7 @@
 /**
  * setup/run/pocketbase — Aplica o schema do PocketBase (migrations).
  *
- * Comando: prismanage setup run pocketbase [--dry-run]
+ * Comando: senescal setup run pocketbase [--dry-run]
  *
  * REUSA o runner existente em /migrations (não reimplementa migrations).
  * Requer PB_URL + credencial de superuser (PB_SUPERUSER_EMAIL/PASSWORD ou

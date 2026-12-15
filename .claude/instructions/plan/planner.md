@@ -28,12 +28,12 @@ Roteiro:
 1. PARSE REAL: leia docs/especificacoes/{{feature}}/ (tasks.md da fase {{fase}}, ears.md, prd.md)
    e os arquivos de código que a fase toca (Read/Grep — nunca de memória).
 2. Crie a issue GUARDA-CHUVA da fase (tabela de ordem de execução + playbook de orquestração):
-   prismanage github make issue --title "[{{feature}}][f{{fase}}] <título>" --milestone {{milestoneNumber}} --body "..."
+   senescal github make issue --title "[{{feature}}][f{{fase}}] <título>" --milestone {{milestoneNumber}} --body "..."
 3. Para cada task group da fase, crie a sub-issue playbook (formato acima, linha
    "Depende de: #N" e "EARS: <IDs>"):
-   prismanage github make issue --title "..." --milestone {{milestoneNumber}} --body "..."
-4. Vincule: prismanage github sync subtasks <guarda-chuva> --link <n> (cada uma)
-5. Materialize dependências: prismanage github sync deps --milestone {{milestoneNumber}}
-6. Marque a primeira como pronta: prismanage github sync state <n> ready
+   senescal github make issue --title "..." --milestone {{milestoneNumber}} --body "..."
+4. Vincule: senescal github sync subtasks <guarda-chuva> --link <n> (cada uma)
+5. Materialize dependências: senescal github sync deps --milestone {{milestoneNumber}}
+6. Marque a primeira como pronta: senescal github sync state <n> ready
 
 Retorne { umbrella_issue, issues: [números na ordem], notes }.

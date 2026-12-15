@@ -27,13 +27,13 @@ tags: [spec, requirements]
 
 ## 1. Registry (schema)
 
-**RP-001** — O sistema deve persistir estado de sessões em `.prismanage/registry/sessions.json` com schema versionado (`version: 1`, campo `sessions`).
+**RP-001** — O sistema deve persistir estado de sessões em `.senescal/registry/sessions.json` com schema versionado (`version: 1`, campo `sessions`).
 
-**RP-002** — O sistema deve persistir estado de worktrees em `.prismanage/registry/worktrees.json` com schema versionado (`version: 1`, campo `worktrees`).
+**RP-002** — O sistema deve persistir estado de worktrees em `.senescal/registry/worktrees.json` com schema versionado (`version: 1`, campo `worktrees`).
 
-**RP-003** — O sistema deve persistir estado de agents em `.prismanage/registry/agents.json` com schema versionado (`version: 1`, campos `agents` e `personas`).
+**RP-003** — O sistema deve persistir estado de agents em `.senescal/registry/agents.json` com schema versionado (`version: 1`, campos `agents` e `personas`).
 
-**RP-004** — O sistema deve persistir estado de milestones em `.prismanage/registry/milestones.json` com schema versionado (`version: 1`, campo `milestones`).
+**RP-004** — O sistema deve persistir estado de milestones em `.senescal/registry/milestones.json` com schema versionado (`version: 1`, campo `milestones`).
 
 **RP-005** — O sistema deve garantir write atômico por arquivo (tmp+rename+lock). SE crash ocorrer durante write, o arquivo alvo não deve ser corrompido. Teste: 100 escritas concorrentes + kill -9 no meio → zero arquivos corrompidos.
 
@@ -99,9 +99,9 @@ tags: [spec, requirements]
 
 ## 8. Estratégia "stale" (com critérios objetivos)
 
-**RP-023** — ONDE flag `--legacy` é usada em comando prismanage, o sistema deve marcar comando como "stale" no log.
+**RP-023** — ONDE flag `--legacy` é usada em comando senescal, o sistema deve marcar comando como "stale" no log.
 
-**RP-024** — ONDE comando "stale" é executado, o sistema deve logar uso em `.prismanage/registry/usage.log` com timestamp, comando, e metadata.
+**RP-024** — ONDE comando "stale" é executado, o sistema deve logar uso em `.senescal/registry/usage.log` com timestamp, comando, e metadata.
 
 **RP-025** — ONDE metadata é fornecida (issueId, milestoneId, etc.), o sistema deve persistir em `sessions.json` como JSON livre (campo `metadata`).
 
@@ -125,13 +125,13 @@ tags: [spec, requirements]
 
 ## 10. Migração e compatibilidade
 
-**RP-032** — QUANDO a migração é executada, o sistema deve migrar dados de `.prismanage/sessions.json` para `.prismanage/registry/sessions.json` sem perda (adicionar campos phase/type/links defaults).
+**RP-032** — QUANDO a migração é executada, o sistema deve migrar dados de `.senescal/sessions.json` para `.senescal/registry/sessions.json` sem perda (adicionar campos phase/type/links defaults).
 
-**RP-033** — QUANDO a migração é executada, o sistema deve migrar dados de `.prismanage/agents-state.json` para `.prismanage/registry/agents.json` sem perda.
+**RP-033** — QUANDO a migração é executada, o sistema deve migrar dados de `.senescal/agents-state.json` para `.senescal/registry/agents.json` sem perda.
 
-**RP-034** — QUANDO a migração é executada, o sistema deve migrar personas de `.prismanage/agents.json` para `.prismanage/registry/agents.json` (campo `personas`) sem perda.
+**RP-034** — QUANDO a migração é executada, o sistema deve migrar personas de `.senescal/agents.json` para `.senescal/registry/agents.json` (campo `personas`) sem perda.
 
-**RP-035** — DURANTE 60 dias após migração, o sistema deve manter arquivos antigos (`.prismanage/sessions.json`, `agents-state.json`, `agents.json`) legíveis por comandos antigos (compatibilidade).
+**RP-035** — DURANTE 60 dias após migração, o sistema deve manter arquivos antigos (`.senescal/sessions.json`, `agents-state.json`, `agents.json`) legíveis por comandos antigos (compatibilidade).
 
 ---
 
@@ -153,7 +153,7 @@ tags: [spec, requirements]
 
 | Requisito | Domínio | Arquivo(s) afetado(s) |
 |---|---|---|
-| RP-001..RP-006 | Registry (schema) | `.prismanage/registry/*.json` |
+| RP-001..RP-006 | Registry (schema) | `.senescal/registry/*.json` |
 | RP-007..RP-010 | Sessões e fases | `packages/cli/src/agent/phase/phase.mjs` |
 | RP-011..RP-012 | Worktrees | `packages/cli/src/agent/phase/registry-worktrees.mjs` |
 | RP-013..RP-014 | Agents | `packages/cli/src/agent/phase/registry-agents.mjs` |

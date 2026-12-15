@@ -16,12 +16,12 @@
  * `lib/git.mjs` neste arquivo. Callers inalterados (default factories).
  */
 
-import { join, dirname, isAbsolute, resolve } from 'node:path';
+import { join, dirname, isAbsolute, resolve, relative, sep } from 'node:path';
 import { spawn } from 'node:child_process';
 
 import { generateNonce, claimSession } from './session.mjs';
 import { provisionNodeModules } from './node-modules-link.mjs';
-import { agentConfig, mainWorktreePath, worktreePath } from './worktree.mjs';
+import { agentConfig, mainWorktreePath, worktreePath, worktreesRoot, sameDir } from './worktree.mjs';
 import { createDefaultGitPort, createDefaultShellPort } from './contracts/worktree-ports.mjs';
 
 // ─── helpers de install ───────────────────────────────────────────────────────
@@ -170,13 +170,34 @@ export async function provisionWorktree(ctx, opts, deps = {}) {
   // DRY: caller (ex.: agent/sync/start.mjs) já calculou wtPath — aceita-o como
   // parâmetro e só recalcula como fallback (backward compat com github/sync/start.mjs
   // e outros callers que não passam wtPath). Fix #373.
-  const wtPath = optsWtPath ?? worktreePath(ctx, name || branch);
+  let wtPath;
+  try {
+    wtPath = optsWtPath ?? worktreePath(ctx, name || branch);
+  } catch (err) {
+    return { ok: false, message: `provision: ${err.message}`, fix_hint: 'Use um nome simples de agente (sem /, .. ou caminho absoluto).' };
+  }
   const repoRoot = mainRoot;
+
+  // Contenção: wtPath (derivado OU fornecido pelo caller) SEMPRE dentro de
+  // worktrees/ da raiz principal. Sem isto, um caller com path escapado criava
+  // worktree fora da árvore gerenciada (remove/prune nunca a encontrariam).
+  {
+    const wtRoot = worktreesRoot(ctx);
+    const rel = relative(resolve(wtRoot), resolve(wtPath));
+    if (!rel || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
+      return {
+        ok: false,
+        message: `provision: worktree path "${wtPath}" está fora de ${wtRoot}`,
+        fix_hint: 'A worktree deve nascer em worktrees/<nome> sob a raiz principal do repo.',
+      };
+    }
+  }
 
   // Hard-fail de âncora (substitui warn do PR #366): CWD DIFERENTE da raiz principal
   // é erro de programação do caller — retornar ok:false evita worktree aninhada silenciosa.
   // Fora de repo git, mainWorktreePath cai em paths.root (fallback) e o check passa.
-  if (resolve(paths.root) !== resolve(mainRoot)) {
+  // sameDir: no Windows paths.root pode vir com case diferente do git (falso hard-fail).
+  if (!sameDir(paths.root, mainRoot)) {
     return {
       ok: false,
       message: `provision: CWD nao e raiz principal (CWD=${paths.root} → main=${mainRoot}); worktree nasceria aninhada`,
@@ -186,7 +207,57 @@ export async function provisionWorktree(ctx, opts, deps = {}) {
 
   // Base da worktree: --base explicito vence; senao, com autoSync, faz git fetch
   // e nasce de origin/<branch de integracao> (worktree fresca). --no-sync desliga.
-  const base = explicitBase ?? (noSync ? cfg.integrationBranch : gitPort.freshBaseRef(ctx, cfg.integrationBranch, { cwd: repoRoot, log }));
+  const explicitBaseTrimmed = explicitBase == null ? null : String(explicitBase).trim();
+  if (explicitBase != null && !explicitBaseTrimmed) {
+    return {
+      ok: false,
+      message: 'provision: base explícita vazia ("--base" sem ref).',
+      fix_hint: `Informe uma ref existente ou omita --base (padrão: ${cfg.integrationBranch}).`,
+    };
+  }
+  const base = explicitBaseTrimmed ?? (noSync ? cfg.integrationBranch : gitPort.freshBaseRef(ctx, cfg.integrationBranch, { cwd: repoRoot, log }));
+  // Base local silenciosa (—no-sync ou fetch indisponível): o caller só exibe
+  // "base master" e ninguém percebe que pode estar stale. Vira detalhe visível.
+  let baseNote = null;
+  if (!explicitBaseTrimmed && noSync) {
+    baseNote = `Base local "${base}" (--no-sync: sem fetch; pode estar desatualizada em relação ao remoto)`;
+    log.warn(`provision: ${baseNote}`);
+  } else if (!explicitBaseTrimmed && !noSync && base === cfg.integrationBranch) {
+    baseNote = `AVISO: base local "${base}" (fetch indisponível; pode estar desatualizada)`;
+  }
+
+  // Base inexistente: falha ANTES de qualquer criação, com mensagem clara
+  // (sem depender do stderr do `worktree add`).
+  const baseCheck = gitPort.exec(['rev-parse', '--verify', '--quiet', `${base}^{commit}`], { cwd: repoRoot, allowFail: true });
+  if (!baseCheck.ok) {
+    return {
+      ok: false,
+      message: `provision: base "${base}" não existe localmente.`,
+      fix_hint: `Confira a ref (git rev-parse ${base}) ou sincronize: git fetch origin ${cfg.integrationBranch}.`,
+    };
+  }
+
+  // Branch remota homônima (remote-tracking) que NÃO é ancestral da base:
+  // criar a local aqui nasceria condenada — o push posterior seria rejeitado
+  // (non-fast-forward) e o trabalho remoto ficaria invisível. Bloqueia antes
+  // de criar qualquer coisa. Ancestral/igual à base → push seria FF, libera.
+  if (branch) {
+    const allRefs = gitPort.exec(['for-each-ref', '--format=%(refname)'], { cwd: repoRoot, allowFail: true });
+    const remoteRef = allRefs.ok
+      ? allRefs.stdout.split(/\r?\n/).map((s) => s.trim()).find((r) => r.startsWith('refs/remotes/') && r.endsWith(`/${branch}`))
+      : null;
+    if (remoteRef) {
+      const anc = gitPort.exec(['merge-base', '--is-ancestor', remoteRef, base], { cwd: repoRoot, allowFail: true });
+      if (!anc.ok) {
+        const remoteBranch = remoteRef.replace('refs/remotes/', '');
+        return {
+          ok: false,
+          message: `provision: branch remota ${remoteBranch} já existe e não é ancestral da base "${base}" — criar ${branch} aqui quebraria o push depois.`,
+          fix_hint: `Recupere a branch remota (ex.: git checkout -t ${remoteBranch}) ou apague-a no remoto se o trabalho dela deve ser descartado.`,
+        };
+      }
+    }
+  }
 
   // git worktree add -b <branch> <path> <base>
   const res = gitPort.exec(['worktree', 'add', '-b', branch, wtPath, base], { cwd: repoRoot, allowFail: true });
@@ -206,10 +277,11 @@ export async function provisionWorktree(ctx, opts, deps = {}) {
 
   // Acumula detalhes opcionais (.env, node_modules, install) p/ exibir no final.
   const details = [];
+  if (baseNote) details.push(baseNote);
 
   // .agent-owner: marca a posse da worktree com nonce único por sessão.
   // O pre-commit BLOQUEIA commits de qualquer sessão que não possua o nonce
-  // em ~/.prismanage/sessions/<nonce>. Arquivo local (não commitado).
+  // em ~/.senescal/sessions/<nonce>. Arquivo local (não commitado).
   const nonce = generateNonce();
   try {
     const ownerFile = join(wtPath, '.agent-owner');
@@ -238,11 +310,21 @@ export async function provisionWorktree(ctx, opts, deps = {}) {
       // best-effort, mas NUNCA mudo: falha aparece no resultado do comando.
       excludeNote = `aviso: exclude do .agent-owner falhou (${err.message})`;
     }
-    if (excludeNote) log.warn(excludeNote);
+    if (excludeNote) {
+      log.warn(excludeNote);
+      details.push(`AVISO: ${excludeNote}`);
+    }
 
-    // Registra o nonce no disco da máquina criadora (~/.prismanage/sessions/<nonce>)
-    claimSession(nonce);
-  } catch { /* best-effort — não impede a criação da worktree */ }
+    // Registra o nonce no disco da máquina criadora (~/.senescal/sessions/<nonce>)
+    // claimSession devolve false em falha — tratar como erro (cai no catch abaixo).
+    if (!claimSession(nonce)) throw new Error('claimSession falhou ao registrar o nonce em ~/.senescal/sessions/');
+  } catch (err) {
+    // Best-effort (não desfaz a worktree), mas NUNCA mudo: sem .agent-owner o
+    // pre-commit bloqueia todo commit na worktree — o dono precisa saber.
+    const msg = `aviso: .agent-owner falhou (${err.message}) — commits na worktree serão bloqueados pelo pre-commit`;
+    log.warn(msg);
+    details.push(`AVISO: ${msg}`);
+  }
 
   // ── Cópia de .env (best-effort, default ativo; --no-env desliga) ──────────
   if (!noEnv) {

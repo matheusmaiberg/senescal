@@ -164,5 +164,5 @@ test('unlink: NÃO toca num node_modules REAL da worktree (não-symlink)', () =>
 });
 
 test('unlink: path inexistente → [] sem lançar', () => {
-  assert.deepEqual(unlinkNodeModulesLinks(path.join(os.tmpdir(), 'prismanage-teardown-nao-existe')), []);
+  assert.deepEqual(unlinkNodeModulesLinks(path.join(os.tmpdir(), 'senescal-teardown-nao-existe')), []);
 });
