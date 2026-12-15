@@ -182,13 +182,15 @@ function isGhApiWrite(words) {
 }
 
 /**
- * Corpos de substituições de comando `$(...)` que EXECUTAM: fora de aspas
- * simples (nelas, literal) e não escapados. Dentro de aspas duplas o shell
- * executa a substituição, mas o tokenizador mascara todo o conteúdo citado —
- * sem esta extração, `git commit -m "$(gh pr create ...)"` escaparia do lock.
+ * Corpos de substituições de comando `$(...)` e por crases `` `...` `` que
+ * EXECUTAM: fora de aspas simples (nelas, literal) e não escapados. Dentro de
+ * aspas duplas o shell executa a substituição, mas o tokenizador mascara todo
+ * o conteúdo citado — sem esta extração, `git commit -m "$(gh pr create ...)"`
+ * (e a forma com crases, #522) escaparia do lock.
  * Local a esta rule (como o strip de heredoc, #493): a semântica global do
- * tokenizador não muda. Parênteses aninhados e aspas internas são respeitados;
- * `$(` sem fechamento não rende corpo confiável e é ignorado.
+ * tokenizador não muda. Parênteses aninhados e aspas internas são respeitados
+ * no `$(...)`; a crase fecha na próxima não escapada; abertura sem fechamento
+ * não rende corpo confiável e é ignorada.
  * @param {string} cmd
  * @returns {string[]}
  */
@@ -205,6 +207,19 @@ function commandSubstitutionBodies(cmd) {
     if (ch === '\\') { i++; continue; } // escapado: não abre aspas nem $(...)
     if (quote === null && (ch === '"' || ch === "'")) { quote = ch; continue; }
     if (quote === '"' && ch === '"') { quote = null; continue; }
+    if (ch === '`') {
+      // Crases EXECUTAM como $(...) (inclusive dentro de aspas duplas, onde o
+      // tokenizador mascara o corpo) — fecha na próxima crase não escapada.
+      let j = i + 1;
+      for (; j < s.length; j++) {
+        if (s[j] === '\\') { j++; continue; }
+        if (s[j] === '`') break;
+      }
+      if (j >= s.length) break; // sem fechamento: nada confiável a extrair
+      bodies.push(s.slice(i + 1, j));
+      i = j;
+      continue;
+    }
     if (ch !== '$' || s[i + 1] !== '(') continue;
     let depth = 1;
     let innerQuote = null;
@@ -235,8 +250,8 @@ function commandSubstitutionBodies(cmd) {
  */
 export function decide(cmd) {
   const cleaned = stripHeredocBodies(cmd);
-  // Substituição $(...) EXECUTA o corpo (inclusive dentro de aspas duplas,
-  // onde o tokenizador o mascara) — decide cada corpo antes do bypass senescal.
+  // Substituições $(...) e por crases EXECUTAM o corpo (inclusive dentro de
+  // aspas duplas, onde o tokenizador o mascara) — decide cada corpo antes do bypass senescal.
   for (const body of commandSubstitutionBodies(cleaned)) {
     const hit = decide(body);
     if (hit) return hit;
