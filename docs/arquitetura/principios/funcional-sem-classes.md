@@ -69,9 +69,12 @@ Caminhos canônicos dentro de `packages/cli/`:
 | `src/agent/lib/session-registry.mjs`              | **Molde de factory**: `createSessionRegistry`      |
 | `src/_engine/discover.mjs`                        | **Módulo que exporta função** — "o arquivo existir é o registro" |
 
-**Medição (baseline):** ~2 classes em 203 arquivos `.mjs` de `src/`. As duas
-exceções (`ConfigPersonaSource` e `JsonFileSessionRegistry`) estão **ambas** em
-`session-registry.mjs` — herança histórica, não regra. O texto do próprio
+**Medição (baseline de 2026-07-19):** ~2 classes em 203 arquivos `.mjs` de
+`src/`; as duas exceções de então (`ConfigPersonaSource` e
+`JsonFileSessionRegistry`) estavam **ambas** em `session-registry.mjs` —
+herança histórica, não regra. **Re-medição de 2026-12-15:** 252 `.mjs` e 4
+classes exportadas em `src/` — as duas históricas mais `ConfigError`
+(`lib/errors.mjs`) e `GhApiError` (`github/lib/gh-write.mjs`). O texto do próprio
 `ReleaseTarget.mjs` é explícito:
 
 > *"Nenhuma classe — apenas JSDoc typedef + função de validação."*

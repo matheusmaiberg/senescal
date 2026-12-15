@@ -56,7 +56,7 @@ Repositório é monorepo; o pacote executável é `packages/cli/`. Dentro dele,
 | Pasta | Responsabilidade | Arquivo-canônico |
 |---|---|---|
 | `src/_engine/` | Routing por file-system, descoberta de plugins, orquestração de ações, resolução de raiz | `_engine/discover.mjs` ("o arquivo existir é o registro") |
-| `src/_templates/` | Gestão de templates (agents, hooks, skills, specs) — `check`/`make`/`run`/`sync` | `_templates/sync.mjs` |
+| `src/_templates/` | Moldes de código para **criar plugin novo** — copiar para `src/<domain>/<action>/<nome>.mjs` (`check`/`make`/`run`/`sync`); não provisiona agentes/hooks (isso é `setup run claude`) | `_templates/sync.mjs` |
 | `bin/senescal.mjs` | Entry-point CLI; roteamento `domain/action/subcommand`; seta `SENESCAL_ROOT` | — |
 
 ### 3.2 Bibliotecas compartilhadas
@@ -120,7 +120,7 @@ gera worktrees órfãs e estado espalhado — a cura é desambiguar, não unific
 
 | Diretório | Dono | Gatilho | Versionado? |
 |---|---|---|---|
-| `.claude/` | Harness do Claude Code | Sessão Claude / `setup run claude` (templates) | Parcial (templates sim; runtime não) |
+| `.claude/` | Harness do Claude Code | Sessão Claude / `setup run claude` (templates) | Sim — versionado tracked; só locais gitignored via `.claude/.gitignore` interno |
 | `.senescal/` | O sistema de coordenação | `setup` / execução dos comandos | Config sim; estado efêmero não |
 | `worktrees/` | O sistema (multi-CLI manual) | `agent sync start <nome>` | Não (gitignored) |
 

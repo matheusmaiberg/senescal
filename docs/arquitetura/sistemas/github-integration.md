@@ -14,8 +14,11 @@
 
 A integração com GitHub é o **domínio `src/github/`** — a camada que traduz
 comandos do senescal (`check`, `sync`, `make`) em chamadas GraphQL/REST ao
-GitHub. Não usa `fetch` direto com API token exportado: usa `gh` (credential
-helper) como transporte primário, com fetch nativo como otimização assíncrona.
+GitHub. No caminho **assíncrono**, o transporte primário é `fetch` nativo com
+o token de `requireToken()` (env → `gh auth token`); sem token (ou em falha de
+rede), cai para o `gh` CLI como fallback. As variantes **síncronas**
+(`execGraphQL`/`execREST`) seguem via `gh`, porque o contrato síncrono não
+admite `fetch` (ver §3).
 
 A pergunta que este doc responde: **onde cada tipo de chamada vive, como o
 estado da issue (pipeline:*) é mantido, e como o diário (journal) sobrevive a
@@ -41,7 +44,7 @@ de `transport/graphql.mjs`, `queries.mjs` ou `mutations.mjs`.
 
 ---
 
-## 3. Transport — `gh api graphql` via `execFileSync` `[MOLDE]`
+## 3. Transport — async: token→fetch primeiro, `gh` fallback; sync: `gh` `[MOLDE]`
 
 O transport (`lib/transport/graphql.mjs`) é a **Camada 1** — a única que toca a
 rede. Duas estratégias coexistem:
@@ -83,11 +86,12 @@ export async function execGraphQLAsync(query, variables = {}, opts = {}) {
 }
 ```
 
-**Por que não usar API token direto?** O `gh auth` gerencia o token (keyring,
-socket OAuth, `GH_TOKEN`/`GITHUB_TOKEN` do ambiente). O senescal **nunca**
-pede token ao usuário — resolve via `requireToken()` (env primeiro, fallback
-`gh auth token`). Isto elimina ~143ms de spawn por processo quando a env está
-setada, e preserva compatibilidade com auth via socket sem token exportável.
+**De onde vem o token do fetch?** O senescal **nunca** pede token ao usuário —
+resolve via `requireToken()` (env primeiro, fallback `gh auth token`; ver §8).
+Com token em mãos, o caminho async usa `fetch` nativo direto (sem spawn).
+Sem token exportável (auth via socket/keyring do `gh`), o async cai para o
+fallback `gh` — é a compatibilidade que o caminho síncrono preserva sempre.
+A env setada elimina ainda os ~143ms de spawn de `gh auth token` por processo.
 
 **REST paginado:** `execREST`/`execRESTAsync` usam `gh api --paginate --slurp`
 (síncrono) ou fetch nativo com parse de header `Link` (assíncrono). O `--slurp`
@@ -193,8 +197,9 @@ CAMADA 4: plugins
 ### 5.2 Por que é hotspot de desacoplamento
 
 O `desacoplamento-pragmatico.md` §3 identifica `github.mjs` como **passo 2** do
-plano: 723 linhas de facade de rede **sem nenhum port formal**; 9 consumidores
-importam o arquivo inteiro em vez de um contrato. A solução prevista:
+plano: 723 linhas de facade de rede **sem nenhum port formal**; 42 consumidores
+em `github/{check,sync,make}` importam o arquivo inteiro em vez de um contrato
+(medição de 2026-12-15 por grep de imports; 48 em `src/` no total). A solução prevista:
 
 1. Definir `github.port` (typedef JSDoc + `assert*` de validação).
 2. O facade implementa o port; consumidores passam a depender do **contrato**.
@@ -416,8 +421,9 @@ Azure DevOps):
 2. **Queries/Mutations** (`queries.mjs`, `mutations.mjs`): reescrever as
    strings GraphQL — o schema do GitLab difere (IssueV2 vs ProjectV2, campos
    diferentes). As funções de paginação (cursor-based) são reutilizáveis.
-3. **Facade** (`github.mjs`): renomear para o provider; os 9 consumidores
-   continuam importando a facade — a mudança é transparente pra eles.
+3. **Facade** (`github.mjs`): renomear para o provider; os consumidores
+   (42 em `github/{check,sync,make}`, medição de 2026-12-15) continuam
+   importando a facade — a mudança é transparente pra eles.
 4. **Auth** (`auth.mjs`): adaptar `requireToken()` à estratégia do provider
    (GitLab usa `GITLAB_TOKEN`; Bitbucket usa app passwords).
 5. **Cycle/Journal** (`cycle.mjs`, `journal.mjs`, `markers.mjs`): são **puros**
@@ -448,8 +454,10 @@ Azure DevOps):
 | Cycle (parsing puro) | `packages/cli/src/github/lib/cycle.mjs` | 237 |
 | Journal (concorrência) | `packages/cli/src/github/lib/journal.mjs` | 404 |
 | Markers (HTML invisível) | `packages/cli/src/github/lib/markers.mjs` | 147 |
-| Packet (handoff por papel) | `packages/cli/src/github/check/packet.mjs` | ~80 |
-| Plano de desacoplamento | `packages/cli/docs/desacoplamento-pragmatico.md` | ~120 |
+| Packet (handoff por papel) | `packages/cli/src/github/check/packet.mjs` | 124 |
+| Plano de desacoplamento | `packages/cli/docs/desacoplamento-pragmatico.md` | 260 |
+
+(Tamanhos re-medidos em 2026-12-15; os demais conferem ±1 linha.)
 
 ---
 
@@ -457,8 +465,8 @@ Azure DevOps):
 
 - **Vai implementar um novo comando `github sync X`?** Leia este doc +
   `desacoplamento-pragmatico.md` §3 (ordem de execução: folha → raiz).
-- **Vai tocar `github.mjs`?** Leia o §5 deste doc + o PRD
-  `docs/especificacoes/github-sync-refactor/prd.md` (Camada 3).
+- **Vai tocar `github.mjs`?** Leia o §5 deste doc (Camada 3) + o passo 2 em
+  `desacoplamento-pragmatico.md` §3.
 - **Vai adicionar um novo provider?** Leia o §10 (replicação) + o §2 de
   `desacoplamento-pragmatico.md` (princípios: funcional sem classes, port =
   typedef + assert).

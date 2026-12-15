@@ -64,8 +64,10 @@ Diferenças em relação à versão OOP clássica de Ports & Adapters
 
 **O que foi descartado conscientemente:**
 
-- **Classes novas.** O repo tem ~2 classes em 203 arquivos. Introduzir
-  `DelegateTaskService` com `constructor({...})` seria corpo estranho.
+- **Classes novas.** Na baseline de 2026-07-19 o repo tinha ~2 classes em 203
+  arquivos (re-medição de 2026-12-15: 4 classes exportadas em 252 `.mjs` de
+  `src/`). Introduzir `DelegateTaskService` com `constructor({...})` seria
+  corpo estranho.
 - **DI container.** Wiring é função — rastreável em grep, sem magia.
 - **5 pastas por feature.** 5 saltos de arquivo por comando fazem o
   agente perder contexto — o oposto do objetivo de ser AI-friendly.
@@ -76,13 +78,13 @@ Diferenças em relação à versão OOP clássica de Ports & Adapters
 
 ## 4. Como se manifesta no repo `[ESPECÍFICO — senescal]`
 
-Três hotspots já diagnosticados (medição em `packages/cli/src/`, 203
-arquivos `.mjs`):
+Três hotspots diagnosticados na baseline de 2026-07-19 (`packages/cli/src/`,
+203 arquivos `.mjs`; re-medição de 2026-12-15: 252 `.mjs`):
 
 | Arquivo | Sintoma | Ação |
 |---|---|---|
-| `src/agent/lib/worktree.mjs` | 26 chamadas de shell (`spawnSync`) + 10 de disco (`fs`) no mesmo arquivo | Extrair `ShellPort` / `GitPort` — worktree passa a **receber** o adapter |
-| `src/github/lib/github.mjs` | 723 linhas de facade de rede, **sem nenhum port** formal; 9 consumidores importam o arquivo inteiro | Definir `github.port` (typedef); facade implementa; consumidores dependem do contrato |
+| `src/agent/lib/worktree.mjs` | 26 chamadas de shell (`spawnSync`) + 10 de disco (`fs`) no mesmo arquivo | **Passo 1 feito (#372):** `ShellPort`/`GitPort` em `agent/lib/contracts/worktree-ports.mjs`, injetados em `provision.mjs` — o provisionamento **recebe** o adapter |
+| `src/github/lib/github.mjs` | 723 linhas de facade de rede, **sem nenhum port** formal; 42 consumidores em `github/{check,sync,make}` importam o arquivo inteiro (medição de 2026-12-15) | **Passo 2 (aberto):** definir `github.port` (typedef); facade implementa; consumidores dependem do contrato |
 | `src/github/make/issues-from-spec.mjs` | Trinca completa: ~7 rede + ~5 shell + ~7 disco | Separar leitura de spec (disco) / criação de issue (rede) / git (shell) atrás dos ports dos dois passos anteriores |
 
 **Molde canônico já existente:**
@@ -167,7 +169,7 @@ export function assertTarget(obj) {
 fail-loud, adapter é objeto (não instância). Wiring é factory function
 em `release/lib/pipeline.mjs`.
 
-### 6.2 Hotspot sem port — `worktree.mjs` (trecho)
+### 6.2 Hotspot sem port — `worktree.mjs` (diagnóstico pré-#372)
 
 ```js
 import fs from 'node:fs';
@@ -178,24 +180,27 @@ import { git, listWorktrees as sharedListWorktrees } from '../../lib/git.mjs';
 // do plano de desacoplamento.
 ```
 
-O uso-case (criar worktree, listar, remover) **chama shell e disco
-diretamente**. O passo 1 do plano extrai `ShellPort` / `GitPort`; o
-use-case passa a recebê-los — e o teste pode injetar fake.
+À época do diagnóstico, o use-case (criar worktree, listar, remover)
+**chamava shell e disco diretamente**. O passo 1 foi entregue (#372):
+`GitPort`/`ShellPort` vivem em `agent/lib/contracts/worktree-ports.mjs`
+(typedef + `assert*` + factories default) e são injetados em
+`provision.mjs` — o provisionamento os recebe e o teste pode injetar fake.
+O trecho acima é o diagnóstico pré-#372, preservado como contraste.
 
 ### 6.3 Facade sem port — `github.mjs` (trecho)
 
 ```js
-// 723 linhas. 9 consumidores (sync/*.mjs, check/*.mjs) importam o
-// arquivo inteiro. Não há typedef de contrato — os consumidores
-// dependem do implementation detail.
+// 723 linhas. 42 consumidores em github/{check,sync,make}
+// (medição de 2026-12-15) importam o arquivo inteiro. Não há typedef
+// de contrato — os consumidores dependem do implementation detail.
 import { PROJECT_ID, REPO_OWNER, REPO_NAME, ... } from './config.mjs';
 import { memoizeSync, memoizeAsync } from '#lib/cache';
 import { getProjectId as _getProjectId } from './auth.mjs';
 // ...
 ```
 
-O passo 2 define `github.port` (typedef); o facade passa a
-implementá-lo; os 9 consumidores trocam a dependência do facade pela
+O passo 2 (aberto) define `github.port` (typedef); o facade passa a
+implementá-lo; os 42 consumidores trocam a dependência do facade pela
 dependência do contrato. `queries.mjs` (678 linhas de strings puras)
 **fica como está** — não há I/O a isolar.
 

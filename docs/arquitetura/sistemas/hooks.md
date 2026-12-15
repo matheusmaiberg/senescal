@@ -373,7 +373,7 @@ Hooks e plugins `when:` são coisas diferentes, embora ambos sejam gatilhos:
 | **Quem dispara** | Harness do Claude Code (eventos de sessão) | CLI `senescal` (comandos manuais ou automáticos) |
 | **Onde vivem** | `.claude/hooks/` (provisionados) | `src/<domain>/<action>/<subcommand>.mjs` |
 | **Formato** | Rules modulares (engine config-driven) | Plugin com `export default { run(ctx) }` |
-| **Gatilhos** | `SessionStart`, `PreToolUse`, `PostToolUse`, `SessionEnd` | `['manual']`, `['pre-commit']`, `['pre-push']`, `['post-build']` |
+| **Gatilhos** | `SessionStart`, `PreToolUse`, `PostToolUse`, `SessionEnd` | `['manual']`, `['pre-commit']`, `['pre-push']`, `['post-build']`, `['ci']`, `['pre-deploy']`, `['post-deploy']` (conjunto aberto — `validate.mjs` só exige array) |
 | **Efeito** | Bloqueio/injeção de contexto no harness | Check/validation no pipeline do CLI |
 
 **Integração:** rules podem **invocar** plugins `when:` via `senescal`.

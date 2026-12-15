@@ -50,7 +50,7 @@ Construído em `_engine/context.mjs → buildContext()`.
 | `log` | `{ info, warn, error, debug, success }` | `makeLogger(jsonMode)` — silencia em `--json` |
 | `paths` | `object` | `resolvePaths(root, cfg)` — raízes, workdirs, config |
 | `config` | `object` | `loadManageConfig()` — `.senescal/config.json` |
-| `args` | `{ positional: string[], flags: object, raw: string[] }` | `parseArgs(argv)` |
+| `args` | `{ positional: string[], flags: object, dryRun: boolean }` | `parseArgs(argv)` (`src/lib/args.mjs` — chave `positional`, singular) |
 | `env` | `object` | `process.env` (referência direta) |
 | `envSources` | `object` | mapa `{ VAR: 'file:/path/.env' \| 'process' }` — origem vencedora de cada variável |
 | `envFiles` | `string[]` | paths absolutos dos .env carregados |

@@ -12,7 +12,7 @@
 
 A proposta original foi submetida a dois pareceres independentes, ambos ancorados em medição do repositório real:
 
-- Um **crítico cético** demonstrou que a *forma* da proposta é overengineering: a régua de "500 linhas" já está ~97% cumprida (só 5 de 203 arquivos violam), o repo já tem 77 suites de teste, e itens como refatorar o router primeiro ou pôr hexágono num `check/status` de 76 linhas destroem o que já é bom.
+- Um **crítico cético** demonstrou que a *forma* da proposta é overengineering: a régua de "500 linhas" já está ~97% cumprida (medição de 2026-07-19, baseline: só 5 de 203 arquivos violam), o repo já tem 77 suites de teste, e itens como refatorar o router primeiro ou pôr hexágono num `check/status` de 76 linhas destroem o que já é bom.
 - Um **advogado de defesa** demonstrou que o crítico mediu o eixo errado: o problema real não é tamanho, é **acoplamento de I/O**; a régua de linhas não enxerga os offenders reais; e o **handoff por interface** é infraestrutura de coordenação essencial para um repo tocado por agentes paralelos — que o corte "80/20" do crítico deixaria na mesa.
 
 Os dois convergem numa conclusão só: **manter o diagnóstico, jogar fora a embalagem.** É isso que este documento codifica.
@@ -23,16 +23,18 @@ Os dois convergem numa conclusão só: **manter o diagnóstico, jogar fora a emb
 
 Tamanho de arquivo e acoplamento são eixos **independentes**. A proposta original perseguiu o eixo errado; este plano persegue o certo.
 
-**Medição no repo (`packages/cli/src/`, 203 arquivos `.mjs`):**
+**Medição no repo (`packages/cli/src/` — baseline de 2026-07-19, 203 arquivos `.mjs`; re-medição de 2026-12-15: 252 `.mjs`, ver nota no fim da lista):**
 
 - **Hotspots reais de I/O acoplado** (é aqui que dói para testar e para um LLM entender):
   - `src/agent/lib/worktree.mjs` — 26 chamadas de shell + 10 de disco no mesmo arquivo.
   - `src/github/make/issues-from-spec.mjs` — a trinca completa: ~7 de rede + 5 de shell + 7 de disco.
-  - `src/github/lib/github.mjs` — 723 linhas de *facade* de rede **sem nenhum port** formal; 9 consumidores importam o arquivo inteiro em vez de um contrato.
+  - `src/github/lib/github.mjs` — 723 linhas de *facade* de rede **sem nenhum port** formal; 42 consumidores em `github/{check,sync,make}` importam o arquivo inteiro em vez de um contrato (re-medição de 2026-12-15 por grep de imports de `lib/github.mjs`: 42 nesses três dirs, 48 em `src/` no total — o "9" original era a contagem da baseline de 2026-07-19).
 - **A régua de 500 linhas mede o sintoma errado:**
   - `src/github/lib/queries.mjs` tem 678 linhas e **zero** rede/shell/disco — são só strings GraphQL. A régua o mandaria quebrar por ganho nulo de testabilidade.
   - Existem arquivos **abaixo de 500 linhas que misturam 2+ tipos de I/O** e passariam batido: `src/lib/github-secrets.mjs` (~70 linhas, rede+shell), `src/setup/check/cli.mjs` (~85, shell+disco), `src/agent/lib/provision.mjs` (~254, shell+disco), `src/github/make/issue.mjs` (~266, shell+disco).
 - **O buraco de testabilidade é real, apesar dos 77 testes:** dos 77 arquivos de teste, **1** usa `mock.fn`/`mock.method` (mock de porta). ~38 são puros, ~34 tocam disco real, ~11 sobem processo/rede/`gh` real. Os hotspots de I/O (`github.mjs`, `queries.mjs`, `issues-from-spec.mjs`) **não têm teste unitário dedicado** — só integração lenta ou nenhum. O que já é testado é a lógica pura já extraída (parsing, resolver, sessions).
+
+> **Re-medição de 2026-12-15** (`packages/cli/src/`): 252 arquivos `.mjs` e 4 classes exportadas (`ConfigError` em `lib/errors.mjs`, `GhApiError` em `github/lib/gh-write.mjs`, `ConfigPersonaSource`/`JsonFileSessionRegistry` em `agent/lib/session-registry.mjs`) — contra o baseline de 2026-07-19 (203 `.mjs`, ~2 classes). Os hotspots e a régua acima são o diagnóstico daquela data; só os números citados como atuais foram re-medidos.
 
 > **Domínio removido — providers:** `src/lib/providers-toml.mjs` e `src/lib/providers.mjs` existiram até `c84541d` (2026-08-06) e saíram da lista de hotspots porque já não estão na árvore — o histórico e o padrão desenhado a partir deles estão em §6.
 
@@ -47,7 +49,7 @@ O repo **já pratica** Ports & Adapters — em estilo funcional, não em classe.
 1. **Estilo funcional, zero classe nova.** Port = `@typedef` (JSDoc) + função `assert*` de validação. Adapter = módulo/objeto. Wiring = *factory function*, nunca `new Service(...)`.
    - Molde de port já existente: `src/release/lib/contracts/ReleaseTarget.mjs` (textualmente: *"Nenhuma classe — apenas JSDoc typedef + função de validação"*).
    - Molde de wiring já existente: `createSessionRegistry` em `src/agent/lib/session-registry.mjs`.
-   - Justificativa: só há ~2 classes em 203 arquivos. `DelegateTaskService` com `constructor({...})` (§4 da proposta original) seria um corpo estranho ao código.
+   - Justificativa: na baseline de 2026-07-19 havia só ~2 classes em 203 arquivos (re-medição de 2026-12-15: 4 classes exportadas em 252 `.mjs` — ver §1). `DelegateTaskService` com `constructor({...})` (§4 da proposta original) seria um corpo estranho ao código.
 2. **Só duas camadas ficam: `ports/` e `adapters/`.** As camadas `core/` + `application/` + `delivery/` como pastas **obrigatórias por feature** são descartadas. Vira pasta de módulo **apenas quando há I/O real a isolar**.
 3. **Comando read-only continua arquivo único.** Isso preserva o *file-system routing* — `src/_engine/discover.mjs`: *"Nenhum registro manual. O arquivo existir é o registro."* Nada de "factory tree" que reintroduza wiring central.
 4. **A régua de linhas vira um gate de acoplamento.** Substituir "≤ 500 linhas (bloqueia)" por: **"nenhum use-case chama shell/rede/disco direto — só via adapter"** (a Revisora já quase checa isso). Tamanho passa a ser **aviso**, não bloqueio.
@@ -61,9 +63,9 @@ O erro mais caro da proposta original era começar pelo router (`bin/senescal.mj
 
 | Passo | Alvo | Ação | Rede de segurança |
 |---|---|---|---|
-| 1 | `src/agent/lib/worktree.mjs` (26 shell + 10 disco) | Extrair `ShellPort` / `GitPort` (typedef + assert); worktree passa a **receber** o adapter. | Já tem integração `sync-start-worktree.test.mjs`. Maior ganho, risco isolado. |
-| 2 | `src/github/lib/github.mjs` (723, facade sem port) | Definir `github.port` (typedef) e o facade implementá-lo; os 9 consumidores dependem do **contrato**. `queries.mjs` **fica como está** (dado puro). | Novo teste unitário mockando o port (usa o 1 mock existente como molde). |
-| 3 | `src/github/make/issues-from-spec.mjs` (trinca) | Separar leitura de spec (disco) / criação de issue (rede) / git (shell) atrás dos ports dos passos 1–2. | Reaproveita os ports já criados. |
+| 1 | `src/agent/lib/worktree.mjs` (26 shell + 10 disco) | Extrair `ShellPort` / `GitPort` (typedef + assert); worktree passa a **receber** o adapter. **Feito (#372):** `src/agent/lib/contracts/worktree-ports.mjs` (`GitPort`/`ShellPort` + asserts + factories default), injetado em `provision.mjs` (`createDefaultGitPort`/`createDefaultShellPort`). | Já tem integração `sync-start-worktree.test.mjs`. Maior ganho, risco isolado. |
+| 2 | `src/github/lib/github.mjs` (723, facade sem port) | Definir `github.port` (typedef) e o facade implementá-lo; os 42 consumidores em `github/{check,sync,make}` (medição de 2026-12-15) dependem do **contrato**. `queries.mjs` **fica como está** (dado puro). **Segue aberto.** | Novo teste unitário mockando o port (usa o 1 mock existente como molde). |
+| 3 | `src/github/make/issues-from-spec.mjs` (trinca) | Separar leitura de spec (disco) / criação de issue (rede) / git (shell) atrás dos ports dos passos 1–2. **Segue aberto** (o passo 1 já está disponível para reuso). | Reaproveita os ports já criados. |
 | 4 | `_engine/` + `bin/senescal.mjs` | **Só se** os passos 1–3 provarem ganho. E ainda assim **preservando** o file-system routing — sem factory de DI central. | — |
 
 **Regra de strangler seguro:** nunca deixar dois arquivos resolvendo para o **mesmo path de rota** ao mesmo tempo (o auto-discovery colide). Migração de um comando = mover o comportamento para o adapter e **apagar o legado no mesmo PR**, não "na última etapa".
@@ -75,7 +77,7 @@ O erro mais caro da proposta original era começar pelo router (`bin/senescal.mj
 | Item da proposta original | Decisão aqui | Motivo (ancorado no repo) |
 |---|---|---|
 | Régua "≤ 500 linhas" (bloqueante) | **Cortada** → vira gate de acoplamento | 97% já cumprem; geraria trabalho inútil (`queries.mjs` 678 puro) e perde offenders < 500 com I/O. |
-| DI por **classe** com `constructor({...})` | **Cortada** → factory funcional (`typedef+assert`) | Repo tem ~2 classes em 203 arquivos; `ReleaseTarget.mjs` proíbe classe explicitamente. |
+| DI por **classe** com `constructor({...})` | **Cortada** → factory funcional (`typedef+assert`) | Na baseline de 2026-07-19 o repo tinha ~2 classes em 203 arquivos (re-medição de 2026-12-15: 4 classes exportadas em 252 `.mjs`); `ReleaseTarget.mjs` proíbe classe explicitamente. |
 | 5 pastas (`core/ports/adapters/application/delivery`) por módulo | **Cortada** → só `ports/` + `adapters/`, e só onde há I/O | 5 saltos de arquivo por feature fazem o agente **perder** contexto, o oposto do objetivo. |
 | Refatorar router **primeiro** (Top 30 item #1) | **Invertida** → router por último | Big-bang na raiz destrói o file-system routing (`discover.mjs`). |
 | Hexágono em `check/status`, `queue` read-only | **Cortada** → arquivo único / Layered | A própria §0 da proposta já mandava Layered para leitura simples; a §2 se contradizia. |
@@ -88,7 +90,9 @@ O erro mais caro da proposta original era começar pelo router (`bin/senescal.mj
 
 ## 5. Primeiro PR (mínimo e verificável)
 
-**Escopo:** passo 1 da tabela — `worktree.mjs` recebendo `ShellPort`/`GitPort` (typedef + assert + factory), sem tocar em rota nenhuma.
+> **Status (2026-12-15): passo 1 entregue (#372)** — `contracts/worktree-ports.mjs` injetado em `provision.mjs`. O texto abaixo é o plano original desse PR, preservado como registro do padrão provado; os passos 2–3 seguem abertos (§3).
+
+**Escopo (plano original):** passo 1 da tabela — `worktree.mjs` recebendo `ShellPort`/`GitPort` (typedef + assert + factory), sem tocar em rota nenhuma.
 
 **Verificação (não só testes):**
 - `node --test` verde (rodar como `cd packages/cli && node --test` — o literal do bloco de gates quebra no Windows).
@@ -188,9 +192,11 @@ Tipo mínimo usado pelos ports (campos observados no domínio removido; detalhes
 
 ### 6.3 Error classification no engine
 
-Hoje **não há classificação**: o catch de execução de plugin (`src/_engine/runner.mjs:84-91`) devolve sempre `unexpected: true`, `"Erro não mapeado no plugin"` e fix hint de bug do senescal ("abra uma issue"), e nenhum erro de domínio carrega `err.kind` (grep `err.kind` em `src/`: 0 ocorrências). Todo throw vira "bug do produto" — foi assim que o throw do registry do domínio removido (§6.1) se apresentou ao usuário.
+**Hoje a classificação existe (TG-02, #61)** — o trecho abaixo é o caso de estudo que a motivou. Na época do domínio de providers (§6.1) **não havia classificação**: o catch de execução de plugin devolvia sempre `unexpected: true`, `"Erro não mapeado no plugin"` e fix hint de bug do senescal ("abra uma issue"), e nenhum erro de domínio carrega `err.kind` (grep `err.kind` em `src/`: 0 ocorrências). Todo throw virava "bug do produto" — foi assim que o throw do registry do domínio removido se apresentou ao usuário.
 
-Desenho (trecho abreviado — a assinatura real de `makeErrorResponse` exige também `domain`/`action`/`subcommand`/`retryCommand`/`startMs`/`dryRun`/`rawError`, cf. `runner.mjs:85-91`):
+A implementação real tem **dois caminhos classificados** (não `err.kind`): `ConfigError` (`src/lib/errors.mjs`, contrato de config/env ausente — `err instanceof ConfigError` ⇒ `unexpected: false` + `fixHint` acionável) **e** erro esperado (`err.expected === true`, ex.: `GhApiError` — mensagem já clara com `fixHint` próprio ⇒ `unexpected: false`); só o throw genérico restante mantém o comportamento histórico (`unexpected: true`). O desenho com `err.kind` abaixo fica como molde/contraste, não como descrição do código atual.
+
+Desenho (trecho abreviado — a lógica mora hoje em `makePluginErrorResponse` (`runner.mjs:187-216`), que delega a `makeErrorResponse` (`runner.mjs:218-…`), cuja assinatura exige também `domain`/`action`/`subcommand`/`retryCommand`/`startMs`/`dryRun`/`rawError`):
 
 ```js
 catch (err) {
@@ -208,7 +214,7 @@ catch (err) {
 
 **Ponte `errors[]` → catch (quem converte): ninguém, por desenho.** Coerente com §6.2 ("registry NUNCA throwa"): o `ProviderRegistry` retorna `errors[]` e **nunca alcança este catch** — quem consome o registry trata `errors[]` como resultado normal (status `error` com as mensagens, sem exceção). O ramo `err.kind === 'config'` vale apenas para adapters/use-cases que **optem por lançar** um erro já classificado (ex.: um adapter de I/O que falha de forma irrecuperável e prefere throw a diagnostics): nesse caso, quem lança carrega `err.kind = 'config'` e `err.fixHint` no próprio erro, e o engine apenas repassa. Sem conversor implícito entre `errors[]` e throw — as duas vias são alternativas declaradas, não uma ponte automática.
 
-`err.kind` (string no erro) em vez de subclasse de `Error` — subclasse colidiria com o princípio "zero classe nova" da §2.
+`err.kind` (string no erro) em vez de subclasse de `Error` — subclasse colidiria com o princípio "zero classe nova" da §2. (A implementação real, #61, tomou o caminho inverso para o erro de config: subclasse `ConfigError` + `instanceof` no runner — exceção pontual e deliberada, não molde geral de erro de domínio.)
 
 ### 6.4 Detection rica
 
@@ -236,7 +242,7 @@ Hoje `detectProvider(env = process.env)` (`session-registry.mjs:42-50`) tem **um
 | 2 | registry (ex.: o antigo `providers.mjs`) | Adapter + port `ProviderRegistry` (§6.2); em vez de throw, `errors[]` + `provenance` (bundled/config/toml) |
 | 3 | consumidores (ex.: o antigo `models.mjs` e use-cases) | Consomem os ports de §6.2; sem imports diretos dos adapters |
 | 4 | use-case de inspeção (ex.: o antigo `agent/check/providers.mjs`) | Exibe proveniência + diagnostics + errors |
-| 5 | `_engine/runner.mjs` (existente) | Error classification (§6.3): `err.kind === 'config'` ⇒ `unexpected: false` — por último, só se os passos 1–4 provarem ganho |
+| 5 | `_engine/runner.mjs` (existente) | Error classification (§6.3) — **já entregue (#61)** via `ConfigError` → `unexpected: false`; num domínio reintroduzido, reusar esse caminho em vez de criar outro |
 | 6 | Scaffold + robustez | Setup de provider, regex de `apiKeyEnv`, VS Code profiles — só depois dos passos 1–5 |
 
 ---

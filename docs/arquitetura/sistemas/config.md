@@ -91,7 +91,7 @@ campo):
 | `repo` | Identidade do repositório | `owner`, `name` |
 | `paths` | Overrides dos defaults de diretório | `app`, `dist`, `data`, `content`, `docs`, `cms`, `hooks` |
 | `githubProject` | Mapeamento do GitHub Project Board | `number`, `projectId`, `repoId`, `statusFieldId`, `statusOptions`, `typeOptions`, `customFields` |
-| `agents` | Orquestração multi-agente | `worktreesDir`, `integrationBranch`, `branchPrefix`, `defaultProvider`, `providers`, `personas` |
+| `agents` | Orquestração multi-agente | `worktreesDir`, `integrationBranch`, `branchPrefix`, `personas` (fallback depreciado — fonte é `.senescal/agents.json`) |
 | `git` | Comportamento git | `autoSync`, `remote` |
 | `specs` | Convenção das specs de feature | `root`, `anchor`, `required_files`, `status_enum`, `required_frontmatter`, `stale_days` |
 | `issues` | Criação automática de issues | `labels` (severity→label), `default_assignee`, `title_prefix` |
@@ -101,6 +101,13 @@ campo):
 
 Blocos desconhecidos são **preservados** (forward-compat): o CLI não remove
 chaves que não reconhece ao fazer `updateManageConfig()`.
+
+> **Inertes:** `agents.defaultProvider` e `agents.providers.*` não são lidos
+> por nenhum código em `src/` (o domínio de providers foi removido em
+> `c84541d`; `lib/schema.mjs` não declara essas chaves) — ver
+> `packages/cli/docs/providers.md` §Config (`agents.*`) e o contrato em
+> `../contratos/config-contract.md` §4. Se existirem num config antigo, são
+> silenciosamente ignoradas.
 
 **Documentação inline:** campos iniciados com `_` (ex.: `_metadata`) ou
 terminados em `_note` (ex.: `paths_note`) são **ignorados pelo merge e pelo

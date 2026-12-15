@@ -49,7 +49,7 @@ O `default export` de um plugin é um objeto. Campos **obrigatórios** e
 | `name` | `string` | não | Identificador curto (ex.: `'agent-check-list'`). Usado em logs. |
 | `description` | `string` | não | Texto livre que aparece em `senescal list`. |
 | `severity` | `'error' \| 'warn' \| 'info'` | não | Severidade default do plugin. Valida contra `VALID_SEVERITIES`. |
-| `when` | `string[]` | não | Gatilhos em que o plugin roda: `'manual'`, `'pre-commit'`, `'pre-push'`, `'post-build'`. |
+| `when` | `string[]` | não | Gatilhos em que o plugin roda. Conjunto **aberto** — `validate.mjs` só exige array, sem enum; valores em uso no repo: `'manual'`, `'pre-commit'`, `'pre-push'`, `'post-build'`, `'ci'`, `'pre-deploy'`, `'post-deploy'`. |
 | `supports_dry_run` | `boolean` | não | Declara suporte a `--dry-run`. Default `true` para actions `sync`/`run`. |
 
 **Exemplo mínimo** (campos obrigatórios + 1 opcional):
@@ -130,7 +130,7 @@ O `ctx` é a **única interface** entre o engine e os plugins. Construído por
 | `log` | `{ info, warn, error, debug, success }` | Logger com cores em TTY, texto puro em pipe (agente/CI). |
 | `paths` | `object` | Paths canônicos do projeto: `repoRoot`, `distDir`, `configDir`, `docsDir`, etc. Resolvidos por `resolvePaths(root, cfg)`. |
 | `config` | `object` | `.senescal/config.json` carregado e mergeado (via `loadManageConfig()`). |
-| `args` | `{ positionals: string[], flags: object }` | Argumentos parseados após domain/action/subcommand. `parseArgs()` separa flags (`--json`, `--dry-run`, etc.) de positionals. |
+| `args` | `{ positional: string[], flags: object, dryRun: boolean }` | Argumentos parseados após domain/action/subcommand. `parseArgs()` separa flags (`--json`, `--dry-run`, etc.) de `positional` (chave real em `src/lib/args.mjs`, singular). |
 | `env` | `object` | `process.env` — acesso direto quando necessário. |
 | `envSources` | `object` | Mapa `{ VAR: 'file:/caminho/.env' \| 'process' }` — origem de cada variável carregada. |
 | `envFiles` | `string[]` | Paths dos arquivos de ambiente efetivamente lidos. |
@@ -223,7 +223,10 @@ export default {
 ## 7. Manifesto (`[ESPECÍFICO — senescal]`)
 
 O arquivo `.plugin-manifest.json` (na raiz de `packages/cli/`) é a saída
-**materializada** do discovery. Cada entrada tem `domain`, `action`,
+**materializada** do discovery — gerado por
+`packages/cli/scripts/generate-plugin-manifest.mjs` (executado no
+`postinstall`; o discovery só o lê/invalida, e `tools/check/plugins.mjs`
+apenas valida contratos, não gera manifesto). Cada entrada tem `domain`, `action`,
 `subcommand`, `pluginPath` — todos **derivados do caminho** do arquivo, não
 declarados no plugin:
 
@@ -249,7 +252,8 @@ declarados no plugin:
 **Função:** evitar importar 110+ módulos a cada invocação do CLI. O discovery
 tenta carregar o manifesto primeiro; se o mtime do manifesto for maior que o
 mtime de todos os plugins listados, usa os metadados cacheados. Qualquer
-alteração num plugin invalida o manifesto (o discovery recalcula e reescreve).
+alteração num plugin invalida o manifesto (o discovery re-varre do disco;
+a regeneração do arquivo é o script de postinstall acima, não o discovery).
 
 **`pluginPath` é derivado, não declarado:** o plugin não sabe em que domain ou
 action está — o discovery infere do caminho `src/<domain>/<action>/<subcommand>.mjs`.
