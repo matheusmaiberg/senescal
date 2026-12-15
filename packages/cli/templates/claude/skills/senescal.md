@@ -3,7 +3,7 @@ name: senescal
 description: |
   Contexto específico do projeto {{REPO_NAME}} para uso do CLI senescal — WORKDIR, REPO, comandos mais usados, convenções de branch/commit/PR e invariantes do repositório. Carregue SEMPRE que for trabalhar neste repositório com o CLI senescal: "cria uma issue", "abre o PR", "qual a fila", "erro de push", "sync done travou", "qual o próximo passo". Tarefa orquestrada ponta-a-ponta com subagentes (da issue ao merge) NÃO é esta skill — é a skill senescal-orchestrator.
 senescal_version: {{SENESCAL_VERSION}}
-agent_revision: 1
+agent_revision: 2
 ---
 
 > **Fonte única (canônica).** Este skill é a referência canônica de **ambiente**
@@ -83,25 +83,12 @@ Cada papel tem uma **persona nomeada** (`agents.personas` no config) — refira-
 
 ## Modelo de providers
 
-O senescal opera em **Modo A**: um provider por sessão. Toda a sessão usa o `agents.defaultProvider` do config (`.senescal/config.json`), independentemente do que cada `persona.provider` declare.
+O senescal opera em **Modo A**: um `ANTHROPIC_BASE_URL` por processo do Claude Code ⇒ um endpoint por sessão. O roteamento multi-provider real é **externo** — o CCR (Claude Code Router), acessado via `ANTHROPIC_BASE_URL`; o senescal só detecta o rótulo da sessão (`ccr`/`custom`/`anthropic`/`unknown`, em `src/agent/lib/session-registry.mjs`) e não configura upstream nenhum.
 
-- **`persona.provider` hoje é ignorado** — é um pedido honrado só na Fase 2 (router/proxy multi-provider, sem timeline). Enquanto isso, configure só o `defaultProvider` da sessão.
-- **`persona.model` é honrado**: pode ser estampado no frontmatter do agent instalado (ver doc de providers).
-- O gate do Modo A e o mapeamento papel→provider→modelo estão documentados na fonte canônica `packages/cli/docs/providers.md` (§ Modo A e § Gate do Modo A) — não redeclare aqui.
-
-```jsonc
-// .senescal/config.json (recorte)
-{
-  "agents": {
-    "defaultProvider": "zai",
-    "personas": {
-      "implementor": { "provider": "anthropic" }  // ← IGNORADO no Modo A (Fase 2)
-    }
-  }
-}
-```
-
-Com esse config, a sessão inteira usa `zai`; o `provider` da persona só terá efeito quando a Fase 2 for implementada — sem comando de migração, a configuração atual já está preparada.
+- **`agents.defaultProvider` / `agents.providers` são inertes** — nenhum código os lê (sem warning, sem migração). Não configure provider por aí.
+- **`persona.provider` é inerte, sem warning** — o upstream da sessão é o do `ANTHROPIC_BASE_URL` vigente, não o da persona nem do config. (O campo distinto `preferred_provider` é só hint de round-robin do registro de sessões.)
+- **`persona.model` NÃO é estampado** no frontmatter do agent instalado — o renderer serializa só o frontmatter do template (o `_cfg` de model-pin é morto). Nenhum papel pina modelo: todos herdam o da sessão.
+- Fonte canônica: `packages/cli/docs/providers.md` (§ Modo A e § Gate do Modo A) — não redeclare aqui.
 
 ## Comandos mais usados
 

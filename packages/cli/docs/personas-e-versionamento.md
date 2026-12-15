@@ -40,13 +40,15 @@ Cada papel do pipeline tem uma **persona nomeada** (Nome Sobrenome + função). 
   "githubLogin": "<login-real>",       // MODO COMPLETO: conta própria (colaboradora, permissão Write)
   "tokenEnv": "GH_TOKEN_BRUNO",        // MODO COMPLETO: env var do PAT dessa conta
   "email": "<email>",                  // opcional
-  "provider": "zai",                   // opcional: override do agents.defaultProvider p/ ESTE papel
-  "model": "glm-4.7"                   // opcional: model ID explícito (bypassa o tier/alias)
+  "provider": "zai",                   // INERTE hoje: sem leitor no código e sem warning (ver providers.md § Gate do Modo A)
+  "model": "glm-4.7"                   // INERTE hoje: não é estampado no frontmatter (ver providers.md § Estampagem física)
 }
 ```
 
-> `model` é estampado fisicamente no frontmatter do agent `.md` por `setup run claude`
-> (ver `providers.md` § Estampagem física) — não é só um valor de inspeção.
+> `provider`/`model` acima são legado inerte: nenhum código os lê —
+> o upstream da sessão vem do `ANTHROPIC_BASE_URL` vigente (CCR externo) e
+> nenhum papel pina modelo (todos herdam o da sessão). Ver `providers.md`
+> § Gate do Modo A e § Estampagem física.
 
 ### Checklist do modo Completo (por persona)
 
@@ -89,6 +91,6 @@ A persona (nome + função) é a mesma; muda só o spawn (o modelo é herdado da
 | Rita Salles / Ravi Costa (revisar) | `pr-reviewer` / `seo-content-reviewer` | `review` |
 | Otto Rios (orquestrar) | `senescal-orchestrator` | orquestração equivalente |
 
-## 5. Provider/modelo por papel (opcional)
+## 5. Provider/modelo por papel (hoje inertes)
 
-Cada persona pode forçar `provider` e/ou `model` (ver shape acima). Sem esses campos, o papel herda `agents.defaultProvider` e resolve o modelo pelo tier/alias (`opus`/`sonnet`/`haiku`). A fonte de verdade dos providers e o modo A (um provider por sessão, modelos distintos por subagente) estão em [`docs/providers.md`](./providers.md) — ver em especial a seção "Gate do Modo A" daquele doc para o efeito (hoje ignorado) de `persona.provider`.
+`provider`/`model` da persona são **inertes** hoje (ver shape acima): `persona.provider` não tem leitor nem warning, `persona.model` não é estampado, e `agents.defaultProvider`/`agents.providers` também não têm leitor — o upstream da sessão é o do `ANTHROPIC_BASE_URL` vigente (CCR externo, detecção em `src/agent/lib/session-registry.mjs`) e todo papel herda o modelo da sessão. A fonte de verdade dos providers e o modo A (um endpoint por sessão, modelos distintos por subagente) estão em [`docs/providers.md`](./providers.md) — ver em especial "Gate do Modo A" e "Estampagem física" daquele doc.
