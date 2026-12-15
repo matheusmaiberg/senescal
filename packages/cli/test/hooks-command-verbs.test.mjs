@@ -135,6 +135,68 @@ test('lock decide: BLOQUEIA verbo de publicação em linha posterior (\\n é fro
   assert.ok(lockDecide(cmd), 'deveria bloquear o gh pr create real da 2a linha');
 });
 
+// ─── 3b. gh api de escrita + heredoc (#493) ────────────────────────────────────
+
+test('lock decide: BLOQUEIA gh api de escrita (-X POST/PATCH, --input, -f implicito)', () => {
+  assert.ok(lockDecide('gh api repos/o/r/issues -X POST -f title=x'));
+  assert.ok(lockDecide('gh api repos/o/r/issues/1 -X PATCH'));
+  assert.ok(lockDecide('gh api repos/o/r --input payload.json'));
+  assert.ok(lockDecide('gh api repos/o/r/issues -f title=x')); // -f ⇒ POST implícito
+  assert.ok(lockDecide('gh api repos/o/r/issues --field title=x'));
+  assert.ok(lockDecide('gh api repos/o/r/issues --raw-field title=x'));
+  assert.ok(lockDecide('gh api repos/o/r/issues -X PUT'));
+  assert.ok(lockDecide('gh api repos/o/r/issues/1 -X DELETE'));
+  assert.ok(lockDecide('gh api repos/o/r/issues -X post')); // case-insensitive
+  assert.ok(lockDecide('gh api repos/o/r/issues --method PATCH'));
+  assert.ok(lockDecide('gh api repos/o/r/issues --method=POST'));
+  assert.ok(lockDecide('gh api repos/o/r/issues -XPOST')); // forma grudada
+});
+
+test('lock decide: PERMITE gh api de leitura (GET puro, -X GET)', () => {
+  assert.equal(lockDecide('gh api repos/o/r/issues -X GET'), null);
+  assert.equal(lockDecide('gh api repos/o/r/issues'), null); // GET puro sem flags
+  assert.equal(lockDecide('gh api repos/o/r/issues -X GET -f per_page=100'), null); // -X GET explícito vence o -f
+  assert.equal(lockDecide('gh api repos/o/r/issues --method GET --input payload.json'), null);
+});
+
+test('lock decide: heredoc — corpo NÃO é comando; header continua detectável', () => {
+  // header gh api de escrita bloqueia; o "gh pr create" do corpo é só payload
+  assert.ok(lockDecide("gh api repos/o/r/issues -X POST <<'EOF'\n{\"title\":\"gh pr create\"}\nEOF"));
+  // corpo com linha de comando NÃO bloqueia por si (base inofensiva)
+  assert.equal(lockDecide('cat <<EOF\ngh pr create\nEOF'), null);
+  assert.equal(lockDecide('cat <<-EOF\n\tgh pr create\n\tEOF'), null);
+  assert.equal(lockDecide('cat <<"EOF"\ngit push\nEOF'), null);
+  assert.equal(lockDecide("cat <<'EOF'\ngh api repos/o/r -X POST\nEOF"), null);
+  // comando REAL depois do terminador continua bloqueável
+  assert.ok(lockDecide('cat <<EOF\ngh pr create\nEOF\ngit push'));
+});
+
+test('lock decide: PERMITE literal "gh api -X POST" entre aspas', () => {
+  assert.equal(lockDecide('echo "gh api -X POST"'), null);
+});
+
+test('lock decide: BLOQUEIA gh api de escrita com flags globais antes do sub (#493 P1)', () => {
+  assert.ok(lockDecide('gh -R o/r api -X POST -f title=x'));
+  assert.ok(lockDecide('gh --repo o/r api -f title=x'));
+  assert.ok(lockDecide('gh --repo=o/r api --input payload.json'));
+  assert.ok(lockDecide('gh --hostname h api -X DELETE'));
+  assert.ok(lockDecide('gh --repo "o/r" api -X POST')); // valor citado some dos words mascarados
+});
+
+test('lock decide: PERMITE quando o sub efetivo NÃO é api (#493 P1, sem FP por adjacência)', () => {
+  assert.equal(lockDecide('gh repo view api -X POST'), null);
+  assert.equal(lockDecide('gh --repo o/r repo view api -X POST'), null);
+  // --repo consome 'api' como VALOR (sem aspas): sub efetivo é o token seguinte, não api
+  assert.equal(lockDecide('gh --repo api -X POST'), null);
+});
+
+test('lock decide: método duplicado — o ÚLTIMO -X vence (#493 P3)', () => {
+  assert.ok(lockDecide('gh api repos/o/r -X GET -X POST'));
+  assert.equal(lockDecide('gh api repos/o/r -X POST -X GET'), null);
+  assert.equal(lockDecide('gh api repos/o/r -XPOST -XGET'), null);
+  assert.ok(lockDecide('gh api repos/o/r --method GET --method=DELETE'));
+});
+
 // ─── 4. gates dirty-tree (isRisky) / protected-branch (isStarting) ───────────
 // Eram classifyCommand() do monólito pretool-guard.mjs; a migração separou os
 // 2 gates em rules independentes. RISKY_GIT_SUBS virou privado da rule — a
