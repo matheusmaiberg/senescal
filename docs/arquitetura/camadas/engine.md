@@ -3,7 +3,7 @@
 > **Pergunta-canônica:** "Como o CLI descobre, roteia e executa comandos?"
 >
 > O motor do senescal é a camada que transforma `argv` em `plugin.run(ctx)`.
-> Vive em `packages/cli/src/_engine/` — oito arquivos com responsabilidade
+> Vive em `packages/cli/src/_engine/` — nove arquivos com responsabilidade
 > única, nenhum registro manual. Este documento complementa o princípio
 > [`file-system-routing.md`](../principios/file-system-routing.md): lá está o
 > *por que* file-system routing; aqui está o *como* por dentro.
@@ -29,7 +29,7 @@ e consolidou três listas duplicadas de actions válidas num único set
 
 ---
 
-## 2. Os 8 arquivos `[ESPECÍFICO — senescal]`
+## 2. Os 9 arquivos `[ESPECÍFICO — senescal]`
 
 | Arquivo | Responsabilidade | Fonte-de-verdade |
 |---|---|---|
@@ -41,6 +41,7 @@ e consolidou três listas duplicadas de actions válidas num único set
 | [`list.mjs`](../../../packages/cli/src/_engine/list.mjs) | Listagem de plugins/domains/actions para `senescal list`. | `listPlugins()`, `printList()` |
 | [`status.mjs`](../../../packages/cli/src/_engine/status.mjs) | Snapshot do projeto: git, plugins por domain, wrangler, milestone ativo. | `getStatus()` |
 | [`validate.mjs`](../../../packages/cli/src/_engine/validate.mjs) | Validação de contrato de plugin (`run()`, `severity`, `when`) e de resultado. | `validatePlugin()`, `validateResultItem()` |
+| [`runner.mjs`](../../../packages/cli/src/_engine/runner.mjs) | Execução do plugin: chama `plugin.run(ctx)`, monta o envelope de resultado e classifica erros em error-response (`ConfigError`/esperados ⇒ `unexpected: false`; genérico ⇒ `true`). | `runPlugin()`, `makePluginErrorResponse()` |
 
 ---
 
@@ -252,7 +253,7 @@ da execução.
 
 Para adotar este motor num CLI diferente:
 
-1. **Copie os 8 arquivos** do `_engine/` — são ~700 linhas no total, sem
+1. **Copie os 9 arquivos** do `_engine/` — são ~1.230 linhas no total, sem
    dependências externas além de `node:*` e `src/lib/` (cores, args,
    env-loader, manage-config).
 2. **Troque `DEFAULT_PATHS`** pelas convenções do seu projeto.

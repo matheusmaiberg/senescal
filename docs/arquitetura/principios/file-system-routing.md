@@ -80,7 +80,10 @@ src/
 ### 3.2 Cache por manifesto
 
 Importar 110+ módulos a cada execução é caro. O motor tenta primeiro ler
-`.plugin-manifest.json` (gerado por `tools/check/plugins.mjs`). O manifesto só
+`.plugin-manifest.json` (gerado por
+`packages/cli/scripts/generate-plugin-manifest.mjs`, executado no
+`postinstall` — `tools/check/plugins.mjs` apenas valida os contratos dos
+plugins, não gera manifesto). O manifesto só
 é usado se cada plugin listado tiver `mtime` e `size` iguais ao disco — caso
 contrário, descarta e re-varre. `invalidateManifest()` força re-descoberta.
 
@@ -228,7 +231,8 @@ no repositório sabe que ele existe — até alguém rodar `senescal list agent`
 ### 6.3 O manifesto gerado
 
 [`plugin-manifest.json`](../../../packages/cli/.plugin-manifest.json) é a
-saída materializada do discovery. Cada entrada tem `domain`/`action`/
+saída materializada do discovery (gerada pelo script de postinstall —
+ver §3.2 —; o discovery só a lê e invalida). Cada entrada tem `domain`/`action`/
 `subcommand`/`pluginPath` **derivados do caminho**, não declarados no plugin.
 O plugin só declara `description`, `severity`, `when` e `run()`.
 

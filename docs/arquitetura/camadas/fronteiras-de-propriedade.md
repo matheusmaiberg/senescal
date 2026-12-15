@@ -16,7 +16,7 @@ unificar**: um dono e um gatilho claros para cada diretório.
 
 | Diretório | Dono | Gatilho que cria | Versionado? |
 |---|---|---|---|
-| `.claude/` | Harness do Claude Code | Sessão Claude / `senescal setup run claude` (só templates) | Parcial (templates sim; runtime não) |
+| `.claude/` | Harness do Claude Code | Sessão Claude / `senescal setup run claude` (só templates) | Sim — versionado tracked (110 arquivos, medição 2026-12-15); só locais gitignored via `.claude/.gitignore` interno (`settings.local.json`, `worktrees/`, `plans/`, locks) |
 | `.senescal/` | senescal | `senescal setup` / execução dos comandos | Config sim; estado efêmero não |
 | `worktrees/` | senescal (multi-CLI manual) | `senescal agent sync start` | Não (gitignored) |
 
@@ -31,12 +31,20 @@ runtime**.
   destruídas pelo SDK). É o caminho **padrão** para trabalho isolado de agentes
   Claude.
 - `.claude/agents/`, `.claude/workflows/`, `.claude/hooks/` — personas, workflows
-  e hooks vivos. Os `.md`/`.mjs` vivos podem ficar gitignored e defasar até um
-  `senescal setup run claude` (default sobrescreve; `--preserve-existing`
-  pula) — a **fonte** deles são os templates
-  em `packages/cli/templates/claude/`.
-- Estado de runtime (checkpoints, mailbox, registry, locks, scheduled tasks) —
-  gitignored via `.git/info/exclude` / `.gitignore`.
+  e hooks vivos. São **versionados tracked** (compartilhados entre worktrees via
+  git), materializados a partir dos templates em
+  `packages/cli/templates/claude/` por `senescal setup run claude` (default
+  sobrescreve; `--preserve-existing` pula). Edição direta em `.claude/` defasa
+  do template — a **fonte** é o template, não a cópia provisionada.
+- Estado local do harness em `.claude/` — gitignored **só** via
+  `.claude/.gitignore` interno (versionado), que tem 5 entradas:
+  `.agent-seen.json`, `scheduled_tasks.lock`, `settings.local.json`, `plans/`,
+  `worktrees/`. O resto de `.claude/` é tracked.
+- Estado efêmero do **senescal** (mailboxes `agent-comms/`, `registry/`,
+  `sessions.json`, `agents-state.json`) **não** mora em `.claude/` — mora em
+  `.senescal/` e é ignorado pela raiz (`.gitignore:40` agent-comms, `:60`
+  registry, `:32`/`:45` sessions/agents-state; conferido com
+  `git check-ignore -v`) — ver a seção `.senescal/` abaixo.
 
 **Regra:** o senescal lê `.claude/worktrees/` para **observar** (radar,
 reconciliação de órfãos), mas quem cria/destrói é o SDK.

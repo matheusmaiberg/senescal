@@ -153,8 +153,11 @@ No skill `senescal.md`:
 
 ### 4.5 Templates fora do JS
 
-O diretório `packages/cli/templates/claude/` contém **6 agents, 7 hooks,
-3 skills, 5 workflows** — todos `.md` ou `.mjs` próprios. O código do
+O diretório `packages/cli/templates/claude/` contém **6 personas (agents)
++ 3 bases `_base/` de herança** (as bases não são gravadas como agents —
+são só templates de herança, `personas-renderer.mjs:13`), **13 rules em
+`hooks/rules/`, 3 skills, 6 workflows** (medição de 2026-12-15 nos
+diretórios) — todos `.md` ou `.mjs` próprios. O código do
 senescal (`src/setup/run/claude.mjs` + `renderPersonas()` em
 `src/setup/lib/personas-renderer.mjs`) só os provisiona/renderiza; o conteúdo é
 revisável sem abrir JS. Quando um agent muda, o diff é no `.md`, não

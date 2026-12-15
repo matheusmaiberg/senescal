@@ -15,7 +15,7 @@ O contrato entre o time e o CLI: um JSON versionado (`.senescal/config.json`) + 
 | `repo` | Identificação GitHub | `owner`, `name` |
 | `paths` | Paths relativos ao root (merge sobre `DEFAULT_PATHS`) | `app`, `dist`, `data`, `content`, `docs`, `cms`, `hooks` |
 | `githubProject` | IDs do GitHub Projects board | `number`, `projectId`, `repoId`, `statusFieldId`, `statusOptions`, `typeOptions`, `customFields` |
-| `agents` | Multi-agente (worktrees, personas, providers) | `worktreesDir`, `integrationBranch`, `branchPrefix`, `defaultProvider`, `providers`, `personas` |
+| `agents` | Multi-agente (worktrees, personas) | `worktreesDir`, `integrationBranch`, `branchPrefix`, `personas` (fallback) |
 | `git` | Auto-sync / remote | `autoSync` (bool), `remote` (string) |
 | `specs` | Convenção de `docs/especificacoes/<feature>/` | `root`, `anchor`, `required_files`, `optional_files`, `status_enum`, `required_frontmatter`, `frontmatter_file`, `skip_dirs`, `stale_days` |
 | `issues` | Criação automática de issues | `labels` (severity→GitHub label), `default_assignee`, `title_prefix` |
@@ -47,9 +47,8 @@ Merge raso: `DEFAULT_PATHS ← cfg.paths`. Qualquer chave omitida usa o default.
 | `worktreesDir` | string | `worktrees` | dir das worktrees isoladas (gitignorado) |
 | `integrationBranch` | string | `master` | branch-alvo de merge dos agentes |
 | `branchPrefix` | string | `agent/` | prefixo das branches criadas por `agent sync start` |
-| `defaultProvider` | string | `anthropic` | provider da sessão |
-| `providers` | object | `{}` | mescla sobre registry canônico (`lib/providers.mjs`: `anthropic`, `kimi-code`, `zai`) — adicionar novo ou sobrescrever `baseUrl`/`apiKeyEnv`/`models` |
-| `personas` | object | `{}` | **Fallback depreciado** — fonte canônica é `.senescal/agents.json#personas` (`src/lib/agents-registry.mjs`, `resolvePersonasSource()`). Mapa `role → { group?, name, title?, voice?, githubLogin, email?, tokenEnv, claudeAgent?, provider?, model? }`. Obrigatórios: `name`, `githubLogin`, `tokenEnv` (NOME da env var, nunca o valor) |
+| `defaultProvider` / `providers` | — | — | **Inertes/removidos.** Nenhum código em `src/` lê essas chaves (grep sem ocorrências; `lib/schema.mjs` não as declara) — o domínio de providers foi removido em `c84541d`; a fonte vigente é `packages/cli/docs/providers.md` §Config (`agents.*`). Se existirem num config antigo, são silenciosamente ignoradas e podem ser removidas sem mudança de comportamento |
+| `personas` | object | `{}` | **Fallback depreciado** — fonte canônica é `.senescal/agents.json#personas` (`src/lib/agents-registry.mjs`, `resolvePersonasSource()`). Mapa `role → { group?, name, title?, voice?, githubLogin?, tokenEnv?, email?, claudeAgent?, provider?, model? }`. **Modo leve:** só `name` é obrigatório (± `title`/`voice`); **modo completo:** `tokenEnv` declarado (NOME da env var, nunca o valor) exige `githubLogin` — é atômico (`src/lib/personas.mjs`) |
 
 ## 5. Bloco `specs`
 
@@ -97,7 +96,7 @@ Merge raso: `DEFAULT_PATHS ← cfg.paths`. Qualquer chave omitida usa o default.
 | Campo/estrutura | Comportamento se ausente |
 |---|---|
 | Bloco `paths` | Usa `DEFAULT_PATHS` inteirinho (`app`, `dist`, `data`, `content`, `docs`, `cms`, `hooks`) |
-| Bloco `agents` | Usa defaults literais da tabela §4 (`worktrees`, `master`, `agent/`, `anthropic`, `{}`, `{}`) |
+| Bloco `agents` | Usa defaults literais da tabela §4 (`worktrees`, `master`, `agent/`, `{}`) — `defaultProvider`/`providers` não têm default porque são inertes (ver §4) |
 | Bloco `git` | `autoSync: true`, `remote: origin` |
 | Bloco `specs` | Valores da tabela §5 |
 | Bloco `issues.labels` | Mapa severity→label default (`error`→`bug`, `warn`→`enhancement`, `info`→`documentation`) |
