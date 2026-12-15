@@ -615,6 +615,7 @@ Contrato completo:
 
 ```javascript
 // .claude/hooks/rules-custom/minha-rule.mjs
+import { deny } from '../actions/deny.mjs';
 
 /**
  * meta: metadados da rule
@@ -626,7 +627,7 @@ Contrato completo:
  *   - 70-99: estado (contexto de sessão)
  *   - 30-69: hints (sugestões)
  *   - 1-29: setup (inicialização)
- * - outputMode: 'first-match' (default, PreToolUse/PostToolUse) ou 'combine' (SessionStart/SessionEnd)
+ * - outputMode: 'first-match' (default) ou 'combine' (ver "Output modes" abaixo)
  */
 export const meta = {
   name: 'minha-rule',
@@ -638,7 +639,9 @@ export const meta = {
 /**
  * matches: decide se a rule deve rodar para este input.
  * @param {object} input — payload do Claude Code (tool_name, tool_input, etc.)
- * @param {object} ctx — contexto (config, cwd, rule)
+ * @param {object} ctx — { ...config, cwd, rule } (engine/runner.mjs:134,139-140):
+ *   config inteira espalhada no topo; cwd = input.cwd || process.cwd();
+ *   rule = config desta rule no config.json (ex.: ctx.rule.message)
  * @returns {boolean} — true se a rule deve rodar
  */
 export function matches(input, ctx) {
@@ -650,7 +653,9 @@ export function matches(input, ctx) {
 /**
  * execute: produz o output JSON (deny, hint, additionalContext, etc.)
  * @param {object} input — payload do Claude Code
- * @param {object} ctx — contexto (config, cwd, rule)
+ * @param {object} ctx — { ...config, cwd, rule } (engine/runner.mjs:134,139-140):
+ *   config inteira espalhada no topo; cwd = input.cwd || process.cwd();
+ *   rule = config desta rule no config.json (ex.: ctx.rule.message)
  * @returns {object|null} — output JSON para stdout, ou null para permitir
  */
 export function execute(input, ctx) {
@@ -670,6 +675,7 @@ export function execute(input, ctx) {
 ```javascript
 // .claude/hooks/rules-custom/no-force-push.mjs
 import { parseCommand } from '../conditions/command-matches.mjs';
+import { checkSessionFast, getBranch } from '../conditions/session-state.mjs';
 import { deny } from '../actions/deny.mjs';
 
 export const meta = {
@@ -678,35 +684,60 @@ export const meta = {
   priority: 170, // alta — segurança
 };
 
-export function matches(input) {
-  if (input.tool_name !== 'Bash') return false;
-  const cmd = String(input.tool_input?.command || '');
-  return cmd.includes('git push') && cmd.includes('--force');
+// Convenção do exemplo: '*' final é glob simples de prefixo (ex.: 'release/*').
+const PROTECTED_BRANCHES = ['main', 'production', 'release/*'];
+
+function isProtectedBranch(branch) {
+  return PROTECTED_BRANCHES.some((pattern) =>
+    pattern.endsWith('*') ? branch.startsWith(pattern.slice(0, -1)) : branch === pattern,
+  );
 }
 
-export function execute(input, { cwd }) {
-  // Verifica branch atual (exemplo simplificado)
-  const branch = /* ... lógica para obter branch ... */;
-  const protectedBranches = ['main', 'production', 'release/*'];
+// `git push` com --force/--force-with-lease (ou -f em cluster) em algum segmento,
+// via parseCommand (molde: rules/repo-invariants.mjs).
+function isForcePushCommand(cmd) {
+  return parseCommand(cmd).some((seg) => {
+    if (seg.cmd !== 'git' || seg.sub !== 'push') return false;
+    const idx = seg.words.indexOf(seg.sub);
+    const args = idx >= 0 ? seg.words.slice(idx + 1) : [];
+    const sep = args.indexOf('--'); // depois de '--' tudo é refspec, nunca flag
+    const flags = sep >= 0 ? args.slice(0, sep) : args;
+    return flags.some(
+      (w) => w === '--force' || w.startsWith('--force-with-lease') || (/^-[a-zA-Z]+$/.test(w) && w.includes('f')),
+    );
+  });
+}
 
-  if (protectedBranches.some(b => branch === b || branch.startsWith(b.replace('*', '')))) {
-    return deny(`no-force-push: --force não é permitido em ${branch}`);
-  }
+export function matches(input) {
+  if (input?.tool_name !== 'Bash') return false;
+  return isForcePushCommand(String(input.tool_input?.command || ''));
+}
 
-  return null; // permite em outras branches
+export function execute(input, { cwd } = {}) {
+  const branch = getBranch(checkSessionFast(cwd));
+  if (!branch) return null; // fail-open: sem branch determinável, permite
+  if (!isProtectedBranch(branch)) return null;
+  return deny(`no-force-push: --force não é permitido em ${branch}`);
 }
 ```
 
-**Fail-open**: qualquer erro em `matches()` ou `execute()` é engolido pelo runner
-(try/catch). Se a rule quebrar, o hook permite (não bloqueia). Isso é intencional:
-melhor permitir do que travar o projeto inteiro.
+**Fail-open**: o runner envolve `matches()` e `execute()` no mesmo try/catch
+por rule (`engine/runner.mjs:138-150`) — erro em qualquer um dos dois pula a
+rule e tenta a próxima. Se todas quebrarem, o hook permite (não bloqueia).
+Isso é intencional: melhor permitir do que travar o projeto inteiro.
 
 **Output modes**:
 
-- `first-match` (default): primeira rule que produz output NON-NULL ganha.
-  PreToolUse/PostToolUse usam esse modo (deny prioritário).
-- `combine`: todas as rules que produzem output são combinadas.
-  SessionStart/SessionEnd usam esse modo (múltiplas rules podem produzir hints).
+- `first-match` (default): primeira rule que produz output NON-NULL ganha e o
+  runner retorna na hora. PreToolUse/PostToolUse usam esse modo (deny prioritário).
+- `combine`: vale se **qualquer** rule carregada do evento declara
+  `outputMode: 'combine'` (`engine/runner.mjs:131`) — uma única rule combine
+  muda o comportamento do evento inteiro, não só o dela. Nesse modo só
+  sobrevivem outputs com `hookSpecificOutput.additionalContext`
+  (`engine/runner.mjs:155-158`): um `deny` retornado em modo combine é
+  descartado silenciosamente (esse output não emite nada).
+  Deny, portanto, exige `first-match`. SessionStart/SessionEnd usam combine
+  (múltiplas rules podem produzir hints).
 
 ---
 
