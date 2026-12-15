@@ -548,3 +548,10 @@ _Mantidos como histórico (append-only) — cada um confirmado corrigido por lei
 - Fix: isBranchUpToDateWithRemote(localSha, remoteSha) compara git rev-parse HEAD com a 1ª coluna de git ls-remote origin refs/heads/<branch>; se já sincronizada, pula o push (elimina a classe inteira de push redundante); senão, push dentro de try/catch retornando {ok:false, message, fix_hint} igual ao padrão já usado em sync/push.mjs
 - Casa: app-layer/f2
 - Verificado: sim · 2026-09-11 · packages/cli/test/sync-pr-body.test.mjs (4 casos novos para isBranchUpToDateWithRemote); node --test confirma 1657/1657 verdes
+
+### [P2] ci-logs-sem-comando — diagnosticar CI exigia gh run view cru
+- Onde: packages/cli/src/github/check/context.mjs (secao CI)
+- Sintoma: diagnosticar falha de CI exigia gh run view --log-failed cru (PR #473); check context so lista nome/branch/url das falhas, sem jobs/steps
+- Fix: novo plugin github check ci via REST (actions/runs + jobs) resume conclusao, jobs/steps falhados nomeados e html_url, sem logs completos (#541)
+- Casa: app-layer/f1
+- Verificado: sim · 2026-12-15 · node --test test/github-check-ci.test.mjs 6/6 + gate senescal github check ci (branch sem run -> mensagem acionavel)
