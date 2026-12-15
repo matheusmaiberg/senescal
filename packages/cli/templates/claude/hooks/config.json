@@ -83,6 +83,15 @@
     "repo-invariants": {
       "enabled": true,
       "priority": 85
+    },
+    "env-var-leak": {
+      "enabled": true,
+      "priority": 180,
+      "sensitiveVars": {
+        "ANTHROPIC_API_KEY": "Anthropic é OAuth (claude.ai), sem API key; exportar key capturada vaza key de outro provider → 401",
+        "CLOUDFLARE_API_TOKEN": "use wrangler auth (config/cache.json); exportar token em clear é risco de segurança",
+        "GITHUB_TOKEN": "use gh auth (token já configurado); exportar em clear é risco de segurança"
+      }
     }
   }
 }
