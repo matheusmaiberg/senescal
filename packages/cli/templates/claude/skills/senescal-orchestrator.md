@@ -1,9 +1,9 @@
 ---
 name: senescal-orchestrator
 description: |
-  Skill resumido de orquestração do fluxo senescal. Use quando for conduzir
-  uma tarefa de implementação no repositório {{REPO_NAME}}, especialmente
-  com subagentes. Funciona no Claude Code e no Kimi Code CLI.
+  Orquestre a tarefa ponta-a-ponta com subagentes no repositório {{REPO_NAME}}: "toca a issue 42 até o merge", "roda a fila do milestone", "delega pro implementador", "leva essa issue até o done". Use quando VOCÊ é o agente principal e vai delegar planejar/testar/implementar/revisar (funciona no Claude Code e no Kimi Code CLI). Tarefa única SEM delegação → skill senescal, não esta.
+senescal_version: {{SENESCAL_VERSION}}
+agent_revision: 1
 ---
 
 # senescal-orchestrator
@@ -23,13 +23,18 @@ Skill complementar ao `senescal`. Use quando você for o agente **principal**.
 | Implementar | `github-implementor` | `coder` | seguir a issue à risca; PARAR em ambiguidade |
 | Revisar | `pr-reviewer` | review | bloquear bug E violação de arquitetura |
 
-Nenhum papel pina modelo — cada um herda o modelo da sessão (`CLAUDE_CODE_SUBAGENT_MODEL='inherit'`).
+Nenhum papel pina modelo — cada um herda o modelo da sessão (mecanismo do Modo A documentado em `packages/cli/docs/providers.md` § Modo A). Exceção documentada: `persona.model`, quando definido, é estampado no frontmatter do agent instalado (providers.md § Modo A).
 
 **Planejamento por padrão é direto:** no caso comum, VOCÊ (agente principal/orquestrador) escreve a issue-playbook — sem convocar o `spec-planner` (economia de chamada de subagente). Siga o mesmo formato obrigatório (Estado atual parseado + Especificação + Critérios de aceite + Perguntas bloqueantes) e os mesmos princípios de arquitetura abaixo. **Escale para o `spec-planner`** quando: a issue for ambígua ou você não tiver certeza da arquitetura; a implementação/revisão reprovar pela 3ª vez; ou uma verificação determinística (`check ears`/`check playbook`/`check queue`) reprovar o playbook que você escreveu.
 
 Regras duras: código de produção só pelo implementador; nenhum diff vira PR sem `approve` do revisor; issue sem formato playbook (escrita por você ou pelo spec-planner) precisa ser corrigida antes de implementar; todo handoff carrega só `#N + papel + task` (NUNCA o body na sua janela) — o subagente auto-carrega o contexto com `senescal github check packet #N --role <papel>` (fallback se degradar: `gh issue view #N --json state,body`). A issue segue sendo o contrato, nunca memória de sessão.
 
 Princípios de arquitetura que toda issue-playbook precisa impor e o revisor bloqueia: **ports & adapters, factory/registry, ISP (capacidades segregadas), DRY absoluto, data layer isolada, sempre expansível** — mesmo em código pequeno.
+
+**Micro-exemplo de delegação (prompt → retorno):**
+
+> "Implemente a issue #42. Papel: implementor. Branch: fix/issue-42. Carregue o contexto com `senescal github check packet 42 --role implementor` e siga o playbook; pare em ambiguidade."
+> Retorno esperado: "PR #N aberto, gates verdes, desvios: nenhum" — ou a dúvida registrada no journal. Nunca o body colado de volta.
 
 ## Fases do fluxo
 
@@ -39,7 +44,7 @@ Princípios de arquitetura que toda issue-playbook precisa impor e o revisor blo
 4. **Testar (opcional, TDD)**: SE a issue tiver seção `## TDD` → delegue ao `test-author` (mesma branch, `#N + papel test-author + task`); ao terminar ele registra `sync journal N --stage testing --text "test-lock: <sha>" --actor test-author` — rode `senescal github check test-lock N` ANTES de liberar o implementador (deve passar limpo, sem violação ainda). SE a issue NÃO tiver `## TDD` → pule este passo, siga direto pro próximo (comportamento idêntico a hoje)
 5. **Implementar**: delegue ao implementador com `#N + papel (implementor) + task + branch` (você NÃO cola o body) — o subagente auto-carrega o contexto via `senescal github check packet #N --role implementor`
    - devolveu ambiguidade → volta ao planner, não force
-6. **Gates**: `tsc --noEmit` · testes · `prisma validate` (se schema) — falhou → volta ao implementador com o output
+6. **Gates**: `senescal github check gates N` — tudo verde ANTES do commit; falhou → volta ao implementador com o output. (Os checks concretos do projeto — ex.: tsc, prisma validate, suíte de testes — são declarados no bloco gates da issue; aqui o mecanismo canônico é o comando, não uma lista hardcoded.)
    - SE esta issue passou pelo passo 4 (TDD): rode `senescal github check test-lock N` de novo, DEPOIS do implementor commitar — deve continuar passando (nenhum arquivo de teste tocado); falhou → devolva ao implementador (é bloqueante, igual a um teste que quebrou)
 7. **Commit**: `git add <arquivos>` + `git commit -m "tipo(escopo): ..."`
 8. **Push**: `senescal github sync push`
@@ -92,13 +97,12 @@ O Kimi não tem workflows/hooks nativos. Use a ferramenta `Agent` mapeando a MES
 
 - `subagent_type: explore` — contexto e pesquisa (parse de arquivos p/ o planner)
 - `subagent_type: plan` — papel do spec-planner
+- `subagent_type: test` — papel do test-author (TDD, só com seção `## TDD` na issue)
 - `subagent_type: coder` — papel do github-implementor
+- `subagent_type: review` — papel do pr-reviewer
 
 Siga as mesmas fases e gates acima, executando os comandos `senescal` manualmente ou via subagentes. Os contratos JSON de input/output dos agentes (ver `.claude/agents/*.md`) valem idênticos no Kimi.
 
 ## Invariantes
 
-Os invariantes do repositório (branch base `master`, branches `<tipo>/issue-<N>`,
-stage por arquivo, push/PR/done via `senescal`, merge normal nunca squash,
-Conventional Commits, nunca `--no-verify`) são canônicos no skill `senescal`
-(`.claude/skills/senescal.md`). Não os repita aqui.
+Ver skill `senescal` (`.claude/skills/senescal.md`) — fonte única. Não redeclare aqui.
