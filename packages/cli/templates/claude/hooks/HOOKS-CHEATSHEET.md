@@ -32,12 +32,12 @@ Comandos `senescal` **SÃO SEMPRE PERMITIDOS**, exceto:
 - `git status`, `git log`, `git diff`, `git show` — read-only
 - `git checkout -b <branch>` em worktree isolada
 - `gh issue view`, `gh pr view` — read-only
-- `senescal ...` — **SEMPRE PERMITIDO** (exceto os 3 sensíveis acima)
+- `senescal ...` — **SEMPRE PERMITIDO** (exceto os sensíveis acima: os 3 do `persona-guard` + os 2 do `issue-state-check`)
 
 ## Se você é um agente
 
 1. **Registre-se no início**: `senescal agent check persona <role>`
-   - Roles disponíveis: `orquestrador`, `implementor`, `pr-reviewer`, `spec-planner`
+   - Roles disponíveis (8): `orquestrador`, `spec-planner`, `test-author`, `implementor`, `pr-reviewer`, `quality-gate`, `analista`, `humano` — ou consulte `senescal agent check persona <role>`
 2. **Use `senescal` para tudo** (nunca git/gh cru de publicação)
 3. **Se blocked**: leia a mensagem de deny inteira — ela diz o comando correto
 4. **Na dúvida**: `senescal list` mostra todos os comandos disponíveis
@@ -62,6 +62,7 @@ Cada mensagem de deny tem:
 | `dirty-tree` | git cru de sync/reescrita em árvore suja | **NÃO** — `senescal` passa livremente |
 | `protected-branch` | git commit/checkout -b/switch -c em master (dir principal) | **NÃO** — `senescal` passa livremente |
 | `package-manager` | npm/yarn/bun | **NÃO** — `senescal` passa livremente |
+| `master-write-guard` (priority 85) | Write/Edit/MultiEdit/NotebookEdit no dir principal — **BLOQUEIA** a escrita de arquivo no dir principal (use worktree isolada), exceto `.senescal/**` (permitido) | **NÃO** — comandos `senescal` passam; a escrita de arquivo é negada |
 
 ## Exemplos práticos
 

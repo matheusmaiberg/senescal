@@ -49,7 +49,7 @@ Merge raso: `DEFAULT_PATHS ← cfg.paths`. Qualquer chave omitida usa o default.
 | `branchPrefix` | string | `agent/` | prefixo das branches criadas por `agent sync start` |
 | `defaultProvider` | string | `anthropic` | provider da sessão |
 | `providers` | object | `{}` | mescla sobre registry canônico (`lib/providers.mjs`: `anthropic`, `kimi-code`, `zai`) — adicionar novo ou sobrescrever `baseUrl`/`apiKeyEnv`/`models` |
-| `personas` | object | `{}` | mapa `role → { group?, name, title?, voice?, githubLogin, email?, tokenEnv, claudeAgent? }`. Obrigatórios: `name`, `githubLogin`, `tokenEnv` (NOME da env var, nunca o valor) |
+| `personas` | object | `{}` | **Fallback depreciado** — fonte canônica é `.senescal/agents.json#personas` (`src/lib/agents-registry.mjs`, `resolvePersonasSource()`). Mapa `role → { group?, name, title?, voice?, githubLogin, email?, tokenEnv, claudeAgent?, provider?, model? }`. Obrigatórios: `name`, `githubLogin`, `tokenEnv` (NOME da env var, nunca o valor) |
 
 ## 5. Bloco `specs`
 

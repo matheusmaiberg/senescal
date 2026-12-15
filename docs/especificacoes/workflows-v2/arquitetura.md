@@ -550,7 +550,7 @@ ou similar) detecta:
 | Personas duplicadas | Duas personas com o mesmo `name` em paths diferentes | Apontar ambos os paths |
 | Instructions duplicadas | Duas instructions com o mesmo `name` em subpastas diferentes | Apontar ambos os paths |
 | `.claude/agents/` redundante | Agents que duplicam capability já coberta por persona + agent canônico | Apontar agente |
-| Templates desalinhados | `.claude/agents/*.md` (source) vs agents instalados em outros repos | Sugerir `senescal setup run claude --overwrite` |
+| Templates desalinhados | `templates/claude/personas/*.md` (source, no pacote) vs agents instalados (`.claude/agents/*.md`) em outros repos | Sugerir `senescal setup run claude` (default sobrescreve; `--preserve-existing` pula) |
 
 **Saída:** JSON com lista de violações (`{ type, file, line?, detail }`). Zero
 violações = migração completa.
@@ -575,9 +575,11 @@ A F5 adiciona um check que compara o **template** (`.claude/agents/*.md` no
 repo fonte) com os agents **instalados** (em repos consumidores). Se o template
 mudou e o consumer não rodou `setup run`, aponta drift.
 
-**Comando associado:**
+**Conferência real** (não existe `setup check drift`): re-provisionar e
+conferir o diretório destino —
 ```bash
-senescal setup check drift   # compara template vs instalado
+senescal setup run claude   # default sobrescreve; --preserve-existing pula
+ls .claude/agents           # personas de templates/claude/personas/ renderizadas
 ```
 
 #### Diagrama atualizado (pós-F5-alvo)

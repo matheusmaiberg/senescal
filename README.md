@@ -76,7 +76,8 @@ senescal github sync done                       # merge, close, clean up
 
 Commands are `senescal <domain> <action> <subcommand>`. Valid actions: `check`
 (read-only validation), `make` (generate artifacts), `run` (pipelines / side
-effects), `sync` (git and GitHub), `list`, `guard`.
+effects), `sync` (git and GitHub), `list`, `create`, `guard`, `phase`
+(agent-session phases).
 
 | Domain | What it covers | Example |
 |---|---|---|

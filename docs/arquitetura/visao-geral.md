@@ -88,7 +88,8 @@ file-system routing do `_engine/discover.mjs` transforma isso em comando CLI.
 
 **Convenção de actions** (o nome da pasta intermediária **é** o contrato):
 `check` (read-only), `make` (cria artefato), `sync` (sincroniza estado), `run`
-(executa processo), `list` (enumera). Fonte única: `_engine/actions.mjs`.
+(executa processo), `list` (enumera), `create`, `guard` (protege invariante) e
+`phase` (fases da sessão do agente) — 8 no total. Fonte única: `_engine/actions.mjs`.
 
 ---
 
@@ -187,8 +188,8 @@ Depende da pergunta:
 | Como o config é carregado e mergeado | `src/config/index.mjs` + `src/lib/manage-config.mjs` |
 | Como a integração com GitHub funciona | `src/github/lib/transport/graphql.mjs` + `src/github/lib/mutations.mjs` |
 | Como worktrees são criadas e mergeadas | `src/agent/lib/worktree.mjs` + `src/agent/sync/merge.mjs` |
-| Como um agente recebe contexto | `packages/cli/templates/claude/agents/github-implementor.md` (exemplo de contract) |
-| Como hooks bloqueiam comandos arriscados | `packages/cli/templates/claude/hooks/pretool-guard.mjs` |
+| Como um agente recebe contexto | `packages/cli/templates/claude/personas/github-implementor.md` (exemplo de contract; renderiza em `.claude/agents/`) |
+| Como hooks bloqueiam comandos arriscados | `packages/cli/templates/claude/hooks/entry-points/run.mjs` + `rules/` (engine config-driven; ver `sistemas/hooks.md`) |
 | Como o release é publicado | `src/release/lib/pipeline.mjs` + `src/release/lib/targets/npm.mjs` |
 
 ---

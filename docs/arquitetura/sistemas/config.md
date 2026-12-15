@@ -202,8 +202,8 @@ sobrescreva o token do `.env` do projeto (útil para testes/CI).
 
 O parser é determinístico (`KEY=VALUE`, sem expansão de variáveis, `#` comenta)
 e o loader rastreia a **origem vencedora** de cada chave (`process`,
-`cli-global`, `project`) — comandos como `setup check env` e `agent check
-providers` mostram de onde a variável veio **sem expor o valor**.
+`cli-global`, `project`) — `senescal setup check env` mostra de onde a
+variável veio **sem expor o valor**.
 
 **Resolução do `.env` global** (primeiro que existir):
 

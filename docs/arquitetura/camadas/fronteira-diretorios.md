@@ -14,7 +14,7 @@
 
 ### `.claude/` — Claude Code (harness)
 
-- **Runtime**: hooks (`pretool-guard.mjs`, `session-guard.mjs`, etc.), agents (`.claude/agents/`), workflows (`.claude/workflows/`), skills, commands, instructions.
+- **Runtime**: hooks modulares (entry-point `entry-points/run.mjs` + engine + `rules/` em `.claude/hooks/`), agents (`.claude/agents/`, render das personas), workflows (`.claude/workflows/`), skills, commands, instructions.
 - **Provisionamento**: `senescal setup run claude` copia templates de `packages/cli/templates/claude/` para `.claude/`. Depois disso, o Claude Code é dono — o senescal não toca.
 - **Worktrees SDK**: `.claude/worktrees/` é criado pelo Agent SDK (`isolation: 'worktree'`). Nomes opacos (`agent-<task-id>`), ciclo automático (cria/remove sozinho).
 - **Settings**: `settings.json` (versionado, compartilhado), `settings.local.json` (gitignored, por máquina).

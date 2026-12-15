@@ -32,7 +32,8 @@ runtime**.
   Claude.
 - `.claude/agents/`, `.claude/workflows/`, `.claude/hooks/` — personas, workflows
   e hooks vivos. Os `.md`/`.mjs` vivos podem ficar gitignored e defasar até um
-  `senescal setup run claude --overwrite` — a **fonte** deles são os templates
+  `senescal setup run claude` (default sobrescreve; `--preserve-existing`
+  pula) — a **fonte** deles são os templates
   em `packages/cli/templates/claude/`.
 - Estado de runtime (checkpoints, mailbox, registry, locks, scheduled tasks) —
   gitignored via `.git/info/exclude` / `.gitignore`.
@@ -44,10 +45,14 @@ reconciliação de órfãos), mas quem cria/destrói é o SDK.
 
 - `config.json` — configuração **versionada** (blocos `agents`, `issues`,
   `journal`, `git`, `specs`…).
-- `sessions.json`, `agents-state.json`, `.milestone-active.json` — estado
+- `agents.json` — personas **versionadas** (fonte primária; campo `personas`).
+  `config.json:agents.personas` é só fallback depreciado
+  (`src/lib/agents-registry.mjs`).
+- `sessions.json`, `agents-state.json`, `milestone-active.json` — estado
   **efêmero por máquina** (registry de personas por sessão, `active_issue`,
-  milestone ativo). **Gitignored.** São escritos por **código do senescal**
-  (`src/agent/sync/session.mjs`, `src/agent/lib/state.mjs`, `lib/resolver.mjs`),
+  milestone ativo; sem ponto no nome do arquivo). **Gitignored.** São escritos
+  por **código do senescal** (`src/agent/sync/session.mjs`,
+  `src/agent/lib/state.mjs`, compostos via `src/agent/lib/resolver.mjs`),
   não pelo SDK/harness.
 
 **Regra:** config é histórico do produto (commita); estado é da máquina (não

@@ -132,7 +132,7 @@ Cada domínio é auto-contido e segue a estrutura `<domain>/<action>/<sub>.mjs`:
 |---|---|---|
 | `github/` | `check/`, `sync/`, `make/`, `lib/` | `check context`, `sync push`, `make issue` |
 | `agent/` | `check/`, `guard/`, `sync/`, `lib/` | `check status`, `guard here`, `sync start` |
-| `release/` | `check/`, `make/`, `run/`, `lib/` | `check status`, `make release`, `run deploy` |
+| `release/` | `check/`, `make/`, `run/`, `lib/` | `check ready`, `make changelog`, `run publish` |
 | `wrangler/` | `check/`, `run/`, `sync/`, `lib/` | `check status`, `run dev`, `sync deploy` |
 | `setup/` | `check/`, `run/`, `lib/` | `check tokens`, `run claude`, `run hooks` |
 | `tools/` | ações variadas | `make flaw`, `list` |

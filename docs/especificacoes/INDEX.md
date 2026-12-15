@@ -7,14 +7,15 @@ o detalhe do que mudou em cada PRD está no bloco "Reconciliado em 2026-12-14" d
 
 Contagens de tasks = checkboxes `[x]` / total do `tasks.md` (inclui itens de pré-requisito onde existirem).
 
-## Shipped (2)
+## Shipped (3)
 
 | PRD | Milestone/issue | Tasks | Próximo passo |
 |---|---|---|---|
 | [agent-radar-worktree-visibility](agent-radar-worktree-visibility/status.md) | — (entregue na branch `worktree-caso7-radar-worktree`) | 21/28 | nenhum — encerrado |
 | [sync-fluxo-fixes](sync-fluxo-fixes/status.md) | milestone #18 (`sync-fluxo-fixes/f1`) fechado 11/11 | 19/33 | FASES 2–3 (TG-10..TG-19) são backlog pós-f1: exigem novo milestone |
+| [workflows-v2](workflows-v2/status.md) | milestone #29 ativo (26/28) | 36/40 | nenhum — encerrado (spec já é `shipped`) |
 
-## In-progress (5)
+## In-progress (4)
 
 | PRD | Milestone/issue | Tasks | Próximo passo |
 |---|---|---|---|
@@ -22,7 +23,6 @@ Contagens de tasks = checkboxes `[x]` / total do `tasks.md` (inclui itens de pr�
 | [docs-workflow](docs-workflow/status.md) | issue #85, milestone `docs-workflow/f1` | 6/49 | decidir o destino da TG-11 (`docs-audit` desativado); depois TG-12 |
 | [personas-registry](personas-registry/status.md) | — (sem milestone próprio; #17 foi a fundação f1) | 6/30 | TG-03..TG-08; TG-04 (override `agents.roles`) pendente |
 | [registry-phases](registry-phases/status.md) | issue #436 (sem milestone) | 13/70 | concluir Fase 2/3 (migração + módulos `registry-*`); Fase 4 entregue |
-| [workflows-v2](workflows-v2/status.md) | milestone #29 ativo (26/28) | 33/40 | completar o playbook da #359 (F5 cleanup) e fechar o guarda-chuva #348 |
 
 ## Draft (2)
 

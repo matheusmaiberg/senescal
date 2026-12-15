@@ -87,8 +87,9 @@ ela é a exceção para piping. (Fonte: `skills/senescal.md`, bloco
 
 Personas de agente, hooks, skills e workflows **não** são strings dentro
 de `.mjs`. São arquivos `.md`/`.mjs` próprios em
-`packages/cli/templates/claude/{agents,hooks,skills,workflows}/`. O
-código que os instala (`src/_templates/sync.mjs`) só os **copia**; o
+`packages/cli/templates/claude/{personas,hooks,skills,workflows}/` (personas renderizam em `.claude/agents/`). O
+instalador (`src/setup/run/claude.mjs`; personas via `renderPersonas()` em
+`src/setup/lib/personas-renderer.mjs`) só os **provisiona/renderiza**; o
 conteúdo é revisão humana/IA independente do JS.
 
 ---
@@ -154,7 +155,8 @@ No skill `senescal.md`:
 
 O diretório `packages/cli/templates/claude/` contém **6 agents, 7 hooks,
 3 skills, 5 workflows** — todos `.md` ou `.mjs` próprios. O código do
-senescal (`src/_templates/sync.mjs`) só os provisiona; o conteúdo é
+senescal (`src/setup/run/claude.mjs` + `renderPersonas()` em
+`src/setup/lib/personas-renderer.mjs`) só os provisiona/renderiza; o conteúdo é
 revisável sem abrir JS. Quando um agent muda, o diff é no `.md`, não
 dentro de uma string template-literal.
 
@@ -235,10 +237,10 @@ Recebe issue_number, title e branch...
 Certo (é assim que o repo faz):
 
 ```
-packages/cli/templates/claude/agents/github-implementor.md
+packages/cli/templates/claude/personas/github-implementor.md
   ← arquivo .md próprio, frontmatter YAML + body markdown
-packages/cli/src/_templates/sync.mjs
-  ← só copia o arquivo para .claude/agents/; zero string de prompt
+src/setup/lib/personas-renderer.mjs
+  ← renderiza (extends/tokens/cor) para .claude/agents/; zero string de prompt
 ```
 
 ---

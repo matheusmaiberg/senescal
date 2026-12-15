@@ -69,7 +69,7 @@ src/
    `IGNORED_DIRS`).
 2. **Action tem que ser válida.** A fonte única é
    [`_engine/actions.mjs`](../../../packages/cli/src/_engine/actions.mjs):
-   `check`, `make`, `sync`, `run`, `list`, `create`, `guard`. Qualquer
+   `check`, `make`, `sync`, `run`, `list`, `create`, `guard`, `phase`. Qualquer
    subpasta com outro nome é ignorada.
 3. **Nome de arquivo seguro.** `isSafeName()` rejeita `..`, paths absolutos,
    e qualquer caractere fora de `[A-Za-z0-9_.-]` — proteção contra path
@@ -109,6 +109,7 @@ contrato. Cada nome de pasta intermediária **é** o contrato semântico:
 | `list` | Enumera (agentes, plugins, specs). |
 | `create` | Cria recurso externo (equivalente a `make`, usado em alguns domínios). |
 | `guard` | Protege invariante local (ex.: guarda anti-colisão). |
+| `phase` | Avança/inspeciona a fase da sessão do agente (ex.: `agent phase next`). |
 
 ### 4.2 Domínios existentes
 
