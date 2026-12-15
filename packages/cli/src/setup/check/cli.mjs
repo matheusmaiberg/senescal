@@ -4,11 +4,13 @@
  * Comando: senescal setup check cli
  *
  * Os hooks do Claude Code provisionados por `setup run claude`
- * (.claude/hooks/session-guard.mjs, session-rehydrate.mjs, pretool-guard.mjs,
- * pretool-senescal-lock.mjs) invocam `senescal` via PATH (spawnSync +
- * shell:true) — se o comando não resolver nesta máquina, os hooks carregam
- * normalmente e rodam mudos (fail-open por design), sem nenhum sinal visível
- * na sessão. Esse silêncio é fácil de confundir com "os hooks não existem".
+ * (.claude/hooks/entry-points/run.mjs, que delega ao engine e às suas
+ * conditions/rules) invocam `senescal` via PATH (spawnSync + shell:true
+ * nas conditions — ex.: `conditions/session-state.mjs` spawna
+ * `senescal agent check session`) — se o comando não resolver nesta
+ * máquina, os hooks carregam normalmente e rodam mudos (fail-open por
+ * design), sem nenhum sinal visível na sessão. Esse silêncio é fácil de
+ * confundir com "os hooks não existem".
  *
  * Read-only. severity: 'warn' — só é relevante quando o projeto já provisionou
  * os hooks; sem eles, esta checagem não se aplica (ok:true, no-op).
@@ -35,12 +37,12 @@ export default {
 
   async run(ctx) {
     const root = ctx?.paths?.root;
-    const hooksMarker = root ? nodePath.join(root, '.claude', 'hooks', 'session-guard.mjs') : null;
+    const hooksMarker = root ? nodePath.join(root, '.claude', 'hooks', 'entry-points', 'run.mjs') : null;
 
     if (!hooksMarker || !existsSync(hooksMarker)) {
       return {
         ok: true,
-        message: '.claude/hooks/session-guard.mjs não encontrado — projeto não provisionou os hooks do senescal (nada a checar)',
+        message: '.claude/hooks/entry-points/run.mjs não encontrado — projeto não provisionou os hooks do senescal (nada a checar)',
         fix_hint: null,
         details: [],
         open_questions: [],
@@ -55,7 +57,7 @@ export default {
         message: '`senescal` não resolve no PATH desta máquina',
         fix_hint: 'npm install -g senescal  (ou, a partir do monorepo: cd packages/cli && npm link)',
         details: [
-          '✗ .claude/hooks/session-guard.mjs, session-rehydrate.mjs, pretool-guard.mjs e pretool-senescal-lock.mjs invocam `senescal` via PATH',
+          '✗ .claude/hooks/entry-points/run.mjs (engine + conditions/rules provisionados) invoca `senescal` via PATH',
           '✗ sem o comando resolvível, esses hooks carregam e rodam mudos (fail-open) — nenhum aviso aparece na sessão',
         ],
         open_questions: [],

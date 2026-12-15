@@ -372,7 +372,7 @@ _Mantidos como histórico (append-only) — cada um confirmado corrigido por lei
 - Sintoma: Apos a migracao modular dos hooks (9731fff/PR #408), setup run claude provisiona entry-points/run.mjs + rules/ e NUNCA MAIS cria session-guard.mjs; o check usa esse arquivo como marker entao em projetos recem-provisionados ele retorna ok:true com 'nao provisionou os hooks (nada a checar)' mesmo com hooks instalados — e o diagnostico de senescal fora do PATH silencia. Drift relacionado: textos citando os hooks antigos em src/setup/run/claude.mjs:175-177 e src/setup/check/cli.mjs:58.
 - Fix: Trocar o marker para um arquivo que o provisionamento atual cria (ex.: .claude/hooks/entry-points/run.mjs ou .claude/hooks/config.json) e atualizar os textos que citam os monolitos removidos
 - Casa: 451
-- Verificado: não
+- Verificado: sim · 2026-12-15 · marker entry-points/run.mjs + caso legado-no-op em setup-check-cli.test.mjs
 
 ### [P1] migracao-hooks-regride-checksession-cwd — Migracao modular de hooks regride o fix checksession-cwd-ignorado: session-state.mjs nao passa cwd ao spawn do check session
 - Origem: resultado-errado
