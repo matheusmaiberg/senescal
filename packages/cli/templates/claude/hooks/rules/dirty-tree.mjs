@@ -72,7 +72,7 @@ export function matches(input, { cwd }) {
 
 export function execute(input, { cwd }) {
   const cmd = String(input.tool_input?.command || '');
-  const session = checkSessionFast();
+  const session = checkSessionFast(cwd);
 
   // Só bloqueia no dir principal (worktree isolada = dono da árvore)
   if (!session || !isMainWorktree(session)) return null;
