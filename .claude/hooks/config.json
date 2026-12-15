@@ -74,6 +74,10 @@
       "priority": 85,
       "branches": ["master", "main"],
       "exemptPrefixes": [".senescal/"]
+    },
+    "repo-invariants": {
+      "enabled": true,
+      "priority": 85
     }
   }
 }
