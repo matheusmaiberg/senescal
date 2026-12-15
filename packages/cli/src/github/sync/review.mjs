@@ -24,7 +24,9 @@
  *
  * Próximo passo condicional:
  *   needs_fixes → sugere despachar fixer apontando para a URL do comentário
- *   approve     → sugere senescal github sync push / sync pr
+ *   approve     → com PR aberto, sugere senescal github sync done "<título-da-issue>"
+ *                 (merge — o fluxo canônico é push → pr → review → done);
+ *                 sem PR aberto, sugere senescal github sync push / sync pr
  *   reject      → sugere retornar ao spec-planner
  */
 
@@ -36,6 +38,7 @@ import {
   patchIssueComment,
   checkJournalBodyLength,
   resolveCommentIdentity,
+  findPR,
 } from '../lib/github.mjs';
 import { buildMarker } from '../lib/markers.mjs';
 
@@ -88,6 +91,34 @@ export function replaceVerdictInHeader(existingBody, cycleNum, newVerdict) {
   if (!m) return existingBody; // nunca deveria acontecer — HEADER_RE é superset da anterior
   const [, , signature] = m;
   return existingBody.replace(HEADER_RE, reviewHeader(cycleNum, newVerdict, signature));
+}
+
+/**
+ * Decisão pura do próximo passo (`next_command`) por verdict — exportada p/
+ * teste direto, sem rede (mesmo padrão das funções puras acima).
+ *
+ * approve (#515): o review é pós-PR no fluxo canônico, então com PR aberto o
+ * próximo passo é o merge (`sync done "<título>"`, que resolve o PR pelo
+ * título) — nunca recriar o PR. Sem PR aberto, volta o push/pr. O probe de
+ * existência do PR (findPR) fica no run(); aqui só a decisão, a partir de
+ * `hasOpenPr`. Sem título da issue, o alvo do done é o número da issue
+ * (o sync done também resolve issue → PR pelo vínculo).
+ * @param {{verdict:string, cycleNum:number, issueNumber:number, issueTitle?:string, url?:string, hasOpenPr?:boolean}} p
+ * @returns {string}
+ */
+export function reviewNextCommand({ verdict, cycleNum, issueNumber, issueTitle, url, hasOpenPr }) {
+  if (verdict === 'approve') {
+    if (hasOpenPr) {
+      const target = issueTitle ? `"${issueTitle.replace(/"/g, '')}"` : String(issueNumber);
+      return `senescal github sync done ${target}`;
+    }
+    return 'senescal github sync push && senescal github sync pr';
+  }
+  if (verdict === 'needs_fixes') {
+    return `Agent(github-implementor): "leia o comentário review c${cycleNum} da issue #${issueNumber} em ${url} e aplique as correções"`;
+  }
+  // reject
+  return `Agent(spec-planner): re-especifique a issue #${issueNumber} — review c${cycleNum} rejeitou a implementação`;
 }
 
 // ─── Plugin ───────────────────────────────────────────────────────────────────
@@ -248,15 +279,26 @@ export default {
     const url = commentResult.html_url;
 
     // ─── Próximo passo condicional ────────────────────────────────────────────
-    let next_command;
-    if (verdict === 'approve') {
-      next_command = `senescal github sync push && senescal github sync pr`;
-    } else if (verdict === 'needs_fixes') {
-      next_command = `Agent(github-implementor): "leia o comentário review c${cycleNum} da issue #${issue.number} em ${url} e aplique as correções"`;
-    } else {
-      // reject
-      next_command = `Agent(spec-planner): re-especifique a issue #${issue.number} — review c${cycleNum} rejeitou a implementação`;
+    // approve (#515): probeia o PR aberto da issue — o sync pr cria o PR com
+    // title === issue.title, então findPR(issue.title) o encontra. Qualquer
+    // falha do probe (sem PR, ambíguo, rede) cai no fallback push/pr.
+    let hasOpenPr = false;
+    if (verdict === 'approve' && issue.title) {
+      try {
+        findPR(issue.title);
+        hasOpenPr = true;
+      } catch {
+        hasOpenPr = false;
+      }
     }
+    const next_command = reviewNextCommand({
+      verdict,
+      cycleNum,
+      issueNumber: issue.number,
+      issueTitle: issue.title,
+      url,
+      hasOpenPr,
+    });
 
     return succeed(
       `#${issue.number}: review c${cycleNum} ${action} [${verdict}] — ${url}`,

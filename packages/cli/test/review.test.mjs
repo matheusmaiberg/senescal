@@ -11,7 +11,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { reviewHeader, reviewMarker, HEADER_RE, replaceVerdictInHeader } from '../src/github/sync/review.mjs';
+import { reviewHeader, reviewMarker, HEADER_RE, replaceVerdictInHeader, reviewNextCommand } from '../src/github/sync/review.mjs';
 
 // ─── reviewHeader ───────────────────────────────────────────────────────────────
 
@@ -91,4 +91,48 @@ test('replaceVerdictInHeader: só substitui a primeira linha, preserva o resto d
   const updated = replaceVerdictInHeader(body, 1, 'approve');
   assert.ok(updated.startsWith('## 🔍 Review c1 — X · opus — approve\n'));
   assert.ok(updated.endsWith('muitas\nlinhas\nde findings'));
+});
+
+// ─── reviewNextCommand (#515) — decisão pura; o probe findPR do run() é rede ──
+
+test('reviewNextCommand approve com PR aberto: aponta p/ sync done com o título, sem sync pr', () => {
+  const cmd = reviewNextCommand({
+    verdict: 'approve', cycleNum: 1, issueNumber: 455,
+    issueTitle: 'next_command pós-approve defasado', url: 'https://example/c1', hasOpenPr: true,
+  });
+  assert.equal(cmd, 'senescal github sync done "next_command pós-approve defasado"');
+  assert.ok(cmd.includes('sync done'));
+  assert.ok(!cmd.includes('sync pr'));
+});
+
+test('reviewNextCommand approve sem PR aberto: mantém push && pr', () => {
+  const cmd = reviewNextCommand({
+    verdict: 'approve', cycleNum: 1, issueNumber: 455,
+    issueTitle: 'qualquer título', url: 'https://example/c1', hasOpenPr: false,
+  });
+  assert.equal(cmd, 'senescal github sync push && senescal github sync pr');
+});
+
+test('reviewNextCommand approve com PR aberto e sem título: alvo é o número da issue', () => {
+  const cmd = reviewNextCommand({
+    verdict: 'approve', cycleNum: 2, issueNumber: 455,
+    url: 'https://example/c2', hasOpenPr: true,
+  });
+  assert.equal(cmd, 'senescal github sync done 455');
+});
+
+test('reviewNextCommand needs_fixes: inalterado (despacha fixer p/ a URL do comentário)', () => {
+  const cmd = reviewNextCommand({
+    verdict: 'needs_fixes', cycleNum: 3, issueNumber: 455,
+    issueTitle: 'qualquer', url: 'https://example/c3', hasOpenPr: true,
+  });
+  assert.equal(cmd, 'Agent(github-implementor): "leia o comentário review c3 da issue #455 em https://example/c3 e aplique as correções"');
+});
+
+test('reviewNextCommand reject: inalterado (retorna ao spec-planner)', () => {
+  const cmd = reviewNextCommand({
+    verdict: 'reject', cycleNum: 1, issueNumber: 455,
+    issueTitle: 'qualquer', url: 'https://example/c1', hasOpenPr: false,
+  });
+  assert.equal(cmd, 'Agent(spec-planner): re-especifique a issue #455 — review c1 rejeitou a implementação');
 });
