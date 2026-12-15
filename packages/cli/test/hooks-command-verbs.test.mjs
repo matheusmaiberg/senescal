@@ -245,6 +245,33 @@ test('lock decide: PERMITE literal $(...) entre aspas simples ou escapado (#403)
   assert.equal(lockDecide('git commit -m "\\$(gh pr create --title x)"'), null);
 });
 
+// ─── 3d. lock decide: substituição por crases (#522, resíduo do review #403) ───
+// Crases executam como $(...) — inclusive dentro de aspas duplas, onde o
+// tokenizador mascara o corpo (falso-negativo). Aspas simples e escape tornam
+// a crase literal; corpo inofensivo ou senescal não bloqueia.
+
+test('lock decide: BLOQUEIA substituição por crases executada em mensagem de commit (#522)', () => {
+  assert.ok(lockDecide('git commit -m "`gh pr merge`"'));
+  assert.ok(lockDecide('echo `gh pr merge`')); // sem aspas também executa
+});
+
+test('lock decide: crases entre aspas simples não bloqueiam (#522)', () => {
+  assert.equal(lockDecide("git commit -m '`gh pr merge`'"), null);
+});
+
+test('lock decide: crases escapadas em aspas duplas não bloqueiam (#522)', () => {
+  assert.equal(lockDecide('git commit -m "\\`gh pr merge\\`"'), null);
+});
+
+test('lock decide: crases inofensivas não bloqueiam (#522)', () => {
+  assert.equal(lockDecide('echo `date`'), null);
+  assert.equal(lockDecide('git commit -m "docs: cita `code` em markdown"'), null);
+});
+
+test('lock decide: crases com senescal dentro não bloqueiam (#522)', () => {
+  assert.equal(lockDecide('`senescal github sync pr x`'), null);
+});
+
 // ─── 4. gates dirty-tree (isRisky) / protected-branch (isStarting) ───────────
 // Eram classifyCommand() do monólito pretool-guard.mjs; a migração separou os
 // 2 gates em rules independentes. RISKY_GIT_SUBS virou privado da rule — a
