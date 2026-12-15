@@ -3,7 +3,7 @@ name: senescal-orchestrator
 description: |
   Orquestre a tarefa ponta-a-ponta com subagentes no repositório {{REPO_NAME}}: "toca a issue 42 até o merge", "roda a fila do milestone", "delega pro implementador", "leva essa issue até o done". Use quando VOCÊ é o agente principal e vai delegar planejar/testar/implementar/revisar (funciona no Claude Code e no Kimi Code CLI). Tarefa única SEM delegação → skill senescal, não esta.
 senescal_version: {{SENESCAL_VERSION}}
-agent_revision: 1
+agent_revision: 2
 ---
 
 # senescal-orchestrator
@@ -23,7 +23,7 @@ Skill complementar ao `senescal`. Use quando você for o agente **principal**.
 | Implementar | `github-implementor` | `coder` | seguir a issue à risca; PARAR em ambiguidade |
 | Revisar | `pr-reviewer` | review | bloquear bug E violação de arquitetura |
 
-Nenhum papel pina modelo — cada um herda o modelo da sessão (mecanismo do Modo A documentado em `packages/cli/docs/providers.md` § Modo A). Exceção documentada: `persona.model`, quando definido, é estampado no frontmatter do agent instalado (providers.md § Modo A).
+Nenhum papel pina modelo — cada um herda o modelo da sessão (mecanismo do Modo A documentado em `packages/cli/docs/providers.md` § Modo A e § Gate do Modo A).
 
 **Planejamento por padrão é direto:** no caso comum, VOCÊ (agente principal/orquestrador) escreve a issue-playbook — sem convocar o `spec-planner` (economia de chamada de subagente). Siga o mesmo formato obrigatório (Estado atual parseado + Especificação + Critérios de aceite + Perguntas bloqueantes) e os mesmos princípios de arquitetura abaixo. **Escale para o `spec-planner`** quando: a issue for ambígua ou você não tiver certeza da arquitetura; a implementação/revisão reprovar pela 3ª vez; ou uma verificação determinística (`check ears`/`check playbook`/`check queue`) reprovar o playbook que você escreveu.
 
