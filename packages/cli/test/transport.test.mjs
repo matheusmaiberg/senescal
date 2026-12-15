@@ -224,7 +224,7 @@ test('execGraphQL síncrono com maxAttempts:1 → exatamente 1 invocação de gh
       /GraphQL error/,
     );
     assert.equal(
-      fs.readFileSync(counter, 'utf8'), '1',
+      fs.readFileSync(counter, 'utf8').trim(), '1',
       'maxAttempts:1 → 1 invocação (3 = retry genérico duplicaria a mutation em falha ambígua)',
     );
   } finally {
