@@ -1,0 +1,5 @@
+{
+  "rules": {
+    "issue-state-check": { "enabled": false }
+  }
+}

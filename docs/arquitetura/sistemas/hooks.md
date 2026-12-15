@@ -218,9 +218,10 @@ Declaração central das rules. Cada rule tem:
 }
 ```
 
-**Overrides por máquina:** `.senescal/hooks-overrides.json` (fora do git) é
-mergeado por cima do config canônico — útil para ajustes locais sem tocar no
-arquivo commitado. Fonte: `engine/config-loader.mjs` → `mergeConfigs()`.
+**Overrides por máquina:** `.senescal/hooks-overrides.json` (local, não
+versionado por padrão) é mergeado por cima do config canônico — útil para
+ajustes locais sem tocar no arquivo commitado. Fonte:
+`engine/config-loader.mjs` → `mergeConfigs()`; semântica completa em `9.5.1`.
 
 ### 5.4 Contrato de uma rule
 
@@ -487,54 +488,125 @@ Rode com `cd packages/cli && node --test test/hooks-<nome>.test.mjs`.
 
 ### 9.5 Customização para multi-projetos `[MOLDE]`
 
-O sistema de hooks suporta customização por projeto consumidor sem fork do
-template. Dois mecanismos:
+O sistema suporta customização por projeto consumidor sem fork do template e
+sem tocar nos arquivos provisionados (que o `senescal setup run claude` pode
+sobrescrever). São dois mecanismos complementares: **overrides** (config,
+`9.5.1`) para desligar/ajustar rules existentes, e **rules-custom** (código,
+`9.5.2`) para rules novas ou substitutas do projeto.
 
-**1. Overrides via `.senescal/hooks-overrides.json` (gitignored)**
+#### 9.5.1 Overrides via `.senescal/hooks-overrides.json`
 
-O `config-loader.mjs` carrega overrides de `.senescal/hooks-overrides.json`
-(não commitado) se existir. Este arquivo tem prioridade sobre `config.json`
-provisionado. Use para:
+**Onde:** na raiz do projeto consumidor: `.senescal/hooks-overrides.json`.
+O loader resolve o path como `HOOKS_DIR/../../.senescal/hooks-overrides.json`
+(`engine/config-loader.mjs:68`) — dois níveis acima de `.claude/hooks/` (a
+cópia provisionada) — e lê o `config.json` canônico de
+`.claude/hooks/config.json` (`:67`). Copie o exemplo provisionado
+`.claude/hooks/hooks-overrides.example.json` (template:
+`packages/cli/templates/claude/hooks/hooks-overrides.example.json`) para esse
+path e edite. JSON não aceita comentários (`//`): o loader faz `JSON.parse`
+(`:34`) e comentário vira erro de parse silencioso (ver fail-open abaixo).
 
-- Desabilitar rules que não fazem sentido (ex.: `issue-state-check` em projeto
-  sem GitHub)
-- Mudar prioridades (ex.: dar prioridade maior a uma rule específica do projeto)
-- Ajustar parâmetros (ex.: lista de branches protegidas)
+**Gitignore:** o arquivo **não** está ignorado por padrão — nem neste repo
+(`.gitignore` lista outros `.senescal/*`, mas não este) nem no template.
+Adicione a linha `.senescal/hooks-overrides.json` ao `.gitignore` do projeto
+consumidor se não quiser versionar o override local.
 
-Exemplo:
+**Precedência/merge real** (`mergeConfigs`, `engine/config-loader.mjs:48-59`),
+conferido contra o código:
+
+- Arquivo ausente ou JSON inválido → `safeReadJson` devolve `null`
+  (`:32-38`) e o override é ignorado (fail-open por leitura, `:66-70`).
+- Chaves de topo diferentes de `rules` **substituem inteiras**
+  (`out[key] = val`, `:55`) — ex.: um `defaults` parcial perde os demais
+  campos do `defaults` base, em vez de mesclar campo a campo.
+- `rules` é mergeada **por nome de rule, com substituição do objeto inteiro**
+  (`out.rules = { ...base.rules, ...val }`, `:53`): NÃO é deep-merge campo a
+  campo. Campos omitidos no override (`enabled`, `message`, parâmetros)
+  somem da config efetiva — repita no override tudo o que quer manter.
+  Arrays substituem (não concatenam), como consequência direta.
+- Rule citada no override mas inexistente no `config.json` base é
+  **adicionada** à config (`:53`) sem erro — mas fica inerte enquanto não
+  houver um arquivo de rule com `meta.name` correspondente (o runner
+  descobre rules por arquivo, `engine/runner.mjs:77-97`).
+
+Exemplo (idêntico ao `hooks-overrides.example.json`; nome conferido contra
+o `config.json` atual) — só a entrada plenamente efetiva hoje:
 
 ```json
-// .senescal/hooks-overrides.json (não commitado)
 {
   "rules": {
-    "issue-state-check": { "enabled": false },
-    "protected-branch": { "branches": ["main", "production"] },
-    "senescal-lock": { "priority": 150 }
+    "issue-state-check": { "enabled": false }
   }
 }
 ```
 
-**2. Rules customizadas via `.claude/hooks/rules-custom/`**
+**Por que o exemplo tem só essa entrada** — o loader grava na config o que
+estiver no arquivo, mas quem consome é a rule/runner, e nem todos os campos
+são lidos. As candidatas naturais a `branches`/`priority` **não** entram no
+exemplo porque são inertes hoje (e copiá-las ainda teria efeito colateral):
 
-O runner carrega rules de múltiplos diretórios, em ordem:
+| Entrada | Efeito real |
+|---|---|
+| `issue-state-check: { enabled: false }` | Desabilita a rule: o runner pula rule com `enabled === false` (`engine/runner.mjs:84-85`). É o caso de uso principal — ex.: projeto sem GitHub. |
+| `protected-branch: { branches: [...] }` (**não** incluída no exemplo) | Hoje **inerte**: a rule não lê `config.branches` (`rules/protected-branch.mjs:65` usa só `cwd`; o sinal vem de `isOnProtected`, `conditions/session-state.mjs:85-87`, calculado sobre lista hardcoded `PROTECTED` em `src/agent/check/session.mjs:69`). E como o objeto substitui inteiro, `enabled`/`priority`/`message` do base somem da config (a rule ignora `message`; só o `enabled` ausente trata-se como ligado). |
+| `senescal-lock: { priority: 150 }` (**não** incluída no exemplo) | Hoje **inerte para ordenação**: o runner ordena por `meta.priority ?? config.priority` (`engine/runner.mjs:105`) e toda rule canônica declara `meta.priority` (`senescal-lock` = 100, `rules/senescal-lock.mjs:46-50`) — o `meta` vence o config. E copiar essa entrada ainda perderia a `message` longa do base no `config.json` (substituição inteira do objeto, `:53` do loader), caindo no fallback de mensagem da rule (`rules/senescal-lock.mjs:297-298`) — sem nenhum ganho de ordenação. `priority` de config só tem efeito em rule **sem** `meta.priority` (ex.: custom em `rules-custom/`). |
 
-1. `.claude/hooks/rules-custom/` (prioridade alta, customizações do projeto)
-2. `.claude/hooks/rules/` (padrão, provisionado)
+Regra prática: antes de escrever um override, leia o arquivo da rule —
+confirme se ela lê o campo (params via `rule`, `enabled`) e se não há
+`meta.priority` quando a intenção é reordenar. Desabilitar via override:
+`enabled: false` é consultado **por `meta.name`**
+(`engine/runner.mjs:84-85`), de forma idêntica para `rules-custom/` e
+`rules/` — desliga a rule inteira, tenha counterpart em `rules/` (mesmo
+nome, substituída por custom) ou não; nesse gate o `seenNames` do dedup é
+irrelevante, porque as duas caem no mesmo `continue`.
 
-Se uma rule com o mesmo `meta.name` existe em ambos, a de `rules-custom/`
-sobrescreve a de `rules/`. Se `rules-custom/` não existe, ignora silenciosamente
-(fail-open).
+#### 9.5.2 Rules customizadas via `.claude/hooks/rules-custom/`
 
-Use `rules-custom/` para rules específicas do projeto que não devem ser
-sobrescritas no próximo `senescal setup run claude` (o setup não provisiona
-`rules-custom/` — o default sobrescreve só o provisionado). Exemplos:
+Crie `.claude/hooks/rules-custom/<nome>.mjs` no projeto consumidor (não vem
+do template — o setup não o provisiona; é mantido pelo projeto). O runner
+carrega, nesta ordem, `rules-custom/` depois `rules/`
+(`engine/runner.mjs:37-40`); diretório ausente é ignorado (fail-open,
+`:71-75`). Havendo `meta.name` igual nos dois diretórios, o runner distingue
+dois tipos de gate, **antes** do dedup (`:88-90`, dedup `:67`):
 
-- Validar padrões de branch específicos do projeto
-- Bloquear comandos específicos do domínio (ex.: `rm -rf /data`)
-- Injetar contexto adicional (ex.: variáveis de ambiente do projeto)
+- **Gates por-arquivo** — `meta` inválido (`:80`), `events` sem interseção
+  com o evento atual (`:82`), `matches`/`execute` não-função (`:86`) e
+  import quebrado (catch `:98-100`): custom reprovada num desses **não**
+  marca `seenNames`, então a canônica de `rules/` carrega (fallback de fato).
+- **Gate `enabled`** — consultado por nome (`:84-85`): `enabled: false`
+  desliga a custom **e** a canônica de mesmo `meta.name` (as duas caem no
+  `continue`); não é fallback para a canônica.
 
-**Importante**: `rules-custom/` não é provisionado pelo `senescal setup run claude`
-— é responsabilidade do projeto consumidor criar e manter.
+Passando a custom em todos os gates, ela entra em `seenNames` e a canônica
+é pulada no dedup — a custom substitui. Esqueleto mínimo — contrato completo
+em `9.6`:
+
+```javascript
+export const meta = { name: 'minha-rule', events: ['PreToolUse'] };
+export function matches(input, ctx) { /* predicado puro */ return false; }
+export function execute(input, ctx) { /* deny/hint ou null */ return null; }
+```
+
+Rule custom sem entrada no config roda com `ruleConfig || {}` e só é pulada
+com `enabled === false` explícito (`engine/runner.mjs:84-85`, `:96`).
+Desligar de vez é `enabled: false` no override (`9.5.1`, via `meta.name`):
+por ser consultado por nome, desliga a custom **e** a canônica counterpart
+de mesmo `meta.name`. Remover/renomear o arquivo custom faz o oposto —
+a canônica de `rules/` volta a rodar.
+
+#### 9.5.3 Quando NÃO usar override
+
+- **Comportamento novo vale para todos:** mudança no template (rule, engine,
+  `config.json` canônico) — issue/PR no senescal. Override é local por
+  projeto/máquina, não versionado por padrão e não se propaga a outros clones.
+- **A rule não lê o campo:** se o parâmetro/prioridade desejados são ignorados
+  hoje (ver tabela em `9.5.1`: `protected-branch.branches`,
+  `priority` com `meta.priority`), override não resolve — é mudança de
+  template/rule, não de config local.
+- **Editar o provisionado:** nunca edite `.claude/hooks/config.json` esperando
+  persistir; o próximo `setup run claude` (sobrescreve por default) apaga.
+  Override em `.senescal/` sobrevive à re-provisão justamente por ficar fora
+  de `.claude/`.
 
 ### 9.6 Como criar uma rule customizada `[MOLDE]`
 
