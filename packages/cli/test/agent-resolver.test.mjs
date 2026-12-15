@@ -55,6 +55,12 @@ function makeCtx({ root, config = {} }) {
   return { log: noopLog, paths: { root }, config, args: { positional: [], flags: {}, dryRun: false } };
 }
 
+/** ISO fresco relativo a Date.now (dentro do TTL de 24h do agents-state, #509) —
+ *  timestamps fixos antigos expiram na leitura e a entrada some do resolver. */
+function freshIso(offsetMs = 0) {
+  return new Date(Date.now() + offsetMs).toISOString();
+}
+
 function addAgent(ctx, root, name) {
   git(['branch', '-q', `agent/${name}`], { cwd: root });
   git(['worktree', 'add', '-q', worktreePath(ctx, name), `agent/${name}`], { cwd: root });
@@ -131,12 +137,13 @@ test('resolveAssignments: mergeia persona (agents.json) + active_issue/heartbeat
       addAgent(ctx, root, 'foo');
       const wtPath = worktreePath(ctx, 'foo');
 
+      const hb = freshIso(-60 * 1000);
       upsertAgentState(ctx, {
         session_id: 'sess-1',
         persona: 'implementor',
         worktree_path: wtPath,
         active_issue: '#173',
-        last_heartbeat: '2026-07-17T10:00:00.000Z',
+        last_heartbeat: hb,
       });
 
       const [assignment] = resolveAssignments(ctx);
@@ -144,7 +151,7 @@ test('resolveAssignments: mergeia persona (agents.json) + active_issue/heartbeat
       assert.equal(assignment.role, 'implementor');
       assert.equal(assignment.persona.name, 'Bruno Teixeira');
       assert.equal(assignment.active_issue, '#173');
-      assert.equal(assignment.last_heartbeat, '2026-07-17T10:00:00.000Z');
+      assert.equal(assignment.last_heartbeat, hb);
     });
   } finally {
     fsSync.rmSync(root, { recursive: true, force: true });
@@ -223,11 +230,11 @@ test('detectPersonaCollisions: 2 sessões com o mesmo role -> 1 colisão; ativa 
       addAgent(ctx, root, 'bar');
       upsertAgentState(ctx, {
         session_id: 's-foo', persona: 'implementor', worktree_path: worktreePath(ctx, 'foo'),
-        last_heartbeat: '2026-07-17T09:00:00.000Z',
+        last_heartbeat: freshIso(-3 * 60 * 1000),
       });
       upsertAgentState(ctx, {
         session_id: 's-bar', persona: 'implementor', worktree_path: worktreePath(ctx, 'bar'),
-        last_heartbeat: '2026-07-17T11:00:00.000Z', // mais recente
+        last_heartbeat: freshIso(-60 * 1000), // mais recente
       });
 
       const assignments = resolveAssignments(ctx);
@@ -243,24 +250,17 @@ test('detectPersonaCollisions: 2 sessões com o mesmo role -> 1 colisão; ativa 
   }
 });
 
+// Via store pública não existe mais entrada "sem sinal" (upsert carimba
+// heartbeat, #509 ciclo 2) — via resolveAssignments o branch "sem sinal" não é
+// mais alcançável, então ele é exercitado aqui na unidade pura (a função é
+// exportada e só lê role/last_heartbeat/mailbox_last_activity dos assignments).
 test('detectPersonaCollisions: sem nenhum sinal de atividade -> ativa = primeira do grupo (determinístico)', () => {
-  const root = repoOnMaster('resolver-collision-no-signal-');
-  try {
-    withIsolatedRoot(root, () => {
-      const ctx = makeCtx({ root });
-      addAgent(ctx, root, 'aaa');
-      addAgent(ctx, root, 'zzz');
-      upsertAgentState(ctx, { session_id: 's-aaa', persona: 'implementor', worktree_path: worktreePath(ctx, 'aaa') });
-      upsertAgentState(ctx, { session_id: 's-zzz', persona: 'implementor', worktree_path: worktreePath(ctx, 'zzz') });
-
-      const assignments = resolveAssignments(ctx);
-      const [collision] = detectPersonaCollisions(assignments);
-      // listSessions ordena por nome (localeCompare) -> 'aaa' vem antes de 'zzz'.
-      assert.equal(collision.active.name, 'aaa');
-    });
-  } finally {
-    fsSync.rmSync(root, { recursive: true, force: true });
-  }
+  const assignments = [
+    { name: 'aaa', role: 'implementor', last_heartbeat: null, mailbox_last_activity: null },
+    { name: 'zzz', role: 'implementor', last_heartbeat: null, mailbox_last_activity: null },
+  ];
+  const [collision] = detectPersonaCollisions(assignments);
+  assert.equal(collision.active.name, 'aaa');
 });
 
 test('lastSignal: null sem heartbeat nem atividade de mailbox; prefere o mais recente entre os dois', () => {

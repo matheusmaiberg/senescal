@@ -31,6 +31,11 @@ import { mainWorktreePath } from './worktree.mjs';
 
 const STATE_FILENAME = 'agents-state.json';
 
+/** TTL de expiração (issue #509): mesmo valor do session-registry (24h sobre
+ *  `last_heartbeat`) — constante local, sem importar o registry (sem acoplamento
+ *  state→registry por um número só). */
+export const AGENTS_STATE_TTL_MS = 24 * 60 * 60 * 1000;
+
 /**
  * Estado vazio SEMPRE fresco (nova instância a cada chamada) — um singleton
  * `{ agents: [] }` compartilhado seria mutado pelo `push` de upsertAgentState
@@ -50,10 +55,32 @@ export function stateFilePath(ctx) {
  * sobrevivem, deduplicados por `session_id` (última ocorrência vence). Sem
  * isto, uma entrada `null`/sem-id fazia get/upsert/remove lançarem TypeError
  * para sempre (o fail-soft do parse não bastava — o shape era o problema).
+ *
+ * Expiração por TTL (issue #509): entrada cujo heartbeat está além do TTL sai
+ * da view — como todo write passa por aqui (readStateFile podado alimenta
+ * upsert/remove; writeState sanitiza antes de gravar), a poda em memória vira
+ * purga física no próximo write real, sem a LEITURA escrever nada (readState
+ * continua puro). Ordem: dedup PRIMEIRO, poda depois — a última ocorrência é a
+ * versão autoritativa da sessão, então é o heartbeat DELA que decide ficar/sair
+ * (podar durante a varredura manteria uma ocorrência antiga "fresca" que a
+ * última, stale, deveria ter aposentado).
+ *
+ * Predicado espelha `_pruneStale` do session-registry.mjs:
+ * `Date.parse(last_heartbeat ?? started_at ?? '')` finito e `>= cutoff` fica.
+ * Sem timestamp legível (ausente ou string inválida) ⇒ `NaN` ⇒ FORA — mesma
+ * decisão do registry; note que `??` só cai p/ `started_at` quando
+ * `last_heartbeat` é null/undefined (heartbeat ilegível NÃO é salvo pelo
+ * fallback). Nenhum escritor atual grava `started_at` em agents-state (shape:
+ * session_id/persona/worktree_path/active_issue/last_heartbeat) — o fallback
+ * é defensivo p/ arquivos legados, igual ao registry.
+ *
  * @param {unknown} raw
+ * @param {{ now?: number|(() => number), ttlMs?: number }} [opts] `now` aceita
+ *   instante fixo (teste) ou relógio injetado (padrão do registry); produção
+ *   usa os defaults (Date.now, AGENTS_STATE_TTL_MS).
  * @returns {object[]}
  */
-function sanitizeAgents(raw) {
+export function sanitizeAgents(raw, { now = Date.now, ttlMs = AGENTS_STATE_TTL_MS } = {}) {
   if (!Array.isArray(raw)) return [];
   const byId = new Map();
   for (const a of raw) {
@@ -61,13 +88,23 @@ function sanitizeAgents(raw) {
     if (typeof a.session_id !== 'string' || !a.session_id) continue;
     byId.set(a.session_id, a);
   }
-  return [...byId.values()];
+  const cutoff = resolveNowMs(now) - ttlMs;
+  return [...byId.values()].filter((a) => {
+    const beat = Date.parse(a?.last_heartbeat ?? a?.started_at ?? '');
+    return Number.isFinite(beat) && beat >= cutoff;
+  });
 }
 
-function readStateFile(file) {
+/** Resolve o relógio injetável (`opts.now`: função, instante fixo ou ausente ⇒ Date.now). */
+function resolveNowMs(now) {
+  const v = typeof now === 'function' ? now() : now;
+  return v ?? Date.now();
+}
+
+function readStateFile(file, opts) {
   try {
     const parsed = JSON.parse(fs.readFileSync(file, 'utf-8'));
-    return { agents: sanitizeAgents(parsed?.agents) };
+    return { agents: sanitizeAgents(parsed?.agents, opts) };
   } catch {
     return emptyState();
   }
@@ -120,17 +157,22 @@ function withStateLock(file, fn, lockOpts = {}) {
  * (`upsertAgentState`/`writeState`). Fail-soft: JSON corrompido também degrada
  * para `{ agents: [] }` (nunca lança) — este store é estado descartável de
  * coordenação, não fonte de verdade de nada crítico; preferimos "esquecer" a
- * travar o CLI. Entradas malformadas/duplicadas dentro de `agents` são
- * filtradas/dedupadas na leitura (sanitizeAgents) — shape podre não pode
- * derrubar consumidores (`getAgentState`/resolver) com TypeError.
+ * travar o CLI. Entradas malformadas/duplicadas/expiradas (TTL, issue #509)
+ * dentro de `agents` são filtradas/dedupadas/podadas na leitura
+ * (sanitizeAgents) — shape podre não pode derrubar consumidores
+ * (`getAgentState`/resolver) com TypeError, e a view podada não é persistida
+ * aqui: só o próximo write real purga o disco.
  *
  * @param {object} ctx
+ * @param {{ now?: number|(() => number), ttlMs?: number }} [opts] relógio/TTL
+ *   de expiração — só teste; produção omite. Assinatura externa estável
+ *   (parâmetro opcional aditivo) e leitura continua PURA (nada é escrito).
  * @returns {{ agents: Array<{ session_id: string, persona?: string|null,
  *             worktree_path?: string|null, active_issue?: string|null,
  *             last_heartbeat?: string|null }> }}
  */
-export function readState(ctx) {
-  return readStateFile(stateFilePath(ctx));
+export function readState(ctx, opts) {
+  return readStateFile(stateFilePath(ctx), opts);
 }
 
 /**
@@ -139,9 +181,9 @@ export function readState(ctx) {
  * @param {object} ctx
  * @param {{ agents: object[] }} state
  */
-export function writeState(ctx, state, lockOpts = {}) {
+export function writeState(ctx, state, lockOpts = {}, opts) {
   const file = stateFilePath(ctx);
-  const clean = { agents: sanitizeAgents(state?.agents) };
+  const clean = { agents: sanitizeAgents(state?.agents, opts) };
   withStateLock(file, () => writeRaw(file, clean), lockOpts);
 }
 
@@ -153,21 +195,34 @@ export function writeState(ctx, state, lockOpts = {}) {
  * git — segurá-lo na seção crítica serializaria todos os writers atrás de um
  * spawn); dentro do lock relê-se o arquivo direto.
  *
+ * Carimbo de heartbeat (#509, ciclo 2): upsert é atividade da sessão, então se
+ * a entrada resultante não tiver `last_heartbeat` legível (ausente ou
+ * `Date.parse` não-finito — ex.: `recordActiveIssue` em
+ * github/lib/issue-switch.mjs, que grava só session_id/worktree_path/
+ * active_issue), estampa `last_heartbeat = agora` (relógio de `opts.now`).
+ * Sem isto a entrada nasceria já podável pelo TTL e sumiria de
+ * resolver/`agent check list` na leitura seguinte. Heartbeat válido dado pelo
+ * chamador (ou herdado do merge) é PRESERVADO — nunca sobrescrito.
+ *
  * @param {object} ctx
  * @param {{ session_id: string, persona?: string, worktree_path?: string,
  *           active_issue?: string, last_heartbeat?: string }} entry
  * @param {{ timeoutMs?: number, staleMs?: number, retryDelayMs?: number }} [lockOpts]
- * @returns {object} a entrada resultante (já mesclada)
+ * @param {{ now?: number|(() => number), ttlMs?: number }} [opts]
+ * @returns {object} a entrada resultante (já mesclada, com carimbo se aplicado)
  */
-export function upsertAgentState(ctx, entry, lockOpts = {}) {
+export function upsertAgentState(ctx, entry, lockOpts = {}, opts) {
   if (!entry?.session_id) {
     throw new Error('upsertAgentState: campo "session_id" é obrigatório');
   }
   const file = stateFilePath(ctx);
   return withStateLock(file, () => {
-    const state = readStateFile(file);
+    const state = readStateFile(file, opts);
     const idx = state.agents.findIndex((a) => a.session_id === entry.session_id);
     const merged = { ...(idx >= 0 ? state.agents[idx] : {}), ...entry };
+    if (!Number.isFinite(Date.parse(merged.last_heartbeat ?? ''))) {
+      merged.last_heartbeat = new Date(resolveNowMs(opts?.now)).toISOString();
+    }
     if (idx >= 0) state.agents[idx] = merged;
     else state.agents.push(merged);
     writeRaw(file, state);
@@ -181,10 +236,10 @@ export function upsertAgentState(ctx, entry, lockOpts = {}) {
  * @param {string} sessionId
  * @returns {boolean} true se algo foi removido
  */
-export function removeAgentState(ctx, sessionId, lockOpts = {}) {
+export function removeAgentState(ctx, sessionId, lockOpts = {}, opts) {
   const file = stateFilePath(ctx);
   return withStateLock(file, () => {
-    const state = readStateFile(file);
+    const state = readStateFile(file, opts);
     const before = state.agents.length;
     state.agents = state.agents.filter((a) => a.session_id !== sessionId);
     if (state.agents.length !== before) writeRaw(file, state);
@@ -198,6 +253,6 @@ export function removeAgentState(ctx, sessionId, lockOpts = {}) {
  * @param {string} sessionId
  * @returns {object|null}
  */
-export function getAgentState(ctx, sessionId) {
-  return readState(ctx).agents.find((a) => a.session_id === sessionId) ?? null;
+export function getAgentState(ctx, sessionId, opts) {
+  return readState(ctx, opts).agents.find((a) => a.session_id === sessionId) ?? null;
 }

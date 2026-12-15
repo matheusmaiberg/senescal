@@ -149,10 +149,11 @@ test('state: entradas malformadas em agents não lançam em get/upsert/remove (s
   const root = tmpRoot('bugs-state-poison-');
   try {
     const ctx = makeCtx(root);
+    const hb = new Date().toISOString(); // fresco: sem timestamp legível a entrada expira no TTL (#509)
     writeJson(stateFilePath(ctx), {
-      agents: [null, 'lixo', { persona: 'sem-id' }, { session_id: 's1', persona: 'implementor' }],
+      agents: [null, 'lixo', { persona: 'sem-id' }, { session_id: 's1', persona: 'implementor', last_heartbeat: hb }],
     });
-    assert.deepEqual(readState(ctx).agents, [{ session_id: 's1', persona: 'implementor' }]);
+    assert.deepEqual(readState(ctx).agents, [{ session_id: 's1', persona: 'implementor', last_heartbeat: hb }]);
     assert.equal(getAgentState(ctx, 's1').persona, 'implementor');
     upsertAgentState(ctx, { session_id: 's2', persona: 'pr-reviewer' });
     assert.equal(removeAgentState(ctx, 's1'), true);
@@ -265,7 +266,7 @@ test('state sem cache: escrita externa no arquivo é relida na próxima chamada'
   try {
     const ctx = makeCtx(root);
     upsertAgentState(ctx, { session_id: 's1', active_issue: '#1' });
-    writeJson(stateFilePath(ctx), { agents: [{ session_id: 's1', active_issue: '#999' }] });
+    writeJson(stateFilePath(ctx), { agents: [{ session_id: 's1', active_issue: '#999', last_heartbeat: new Date().toISOString() }] });
     assert.equal(getAgentState(ctx, 's1').active_issue, '#999', 'nenhum memo pode esconder a mudança');
   } finally { cleanup(root); }
 });

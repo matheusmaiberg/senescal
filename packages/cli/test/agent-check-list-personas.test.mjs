@@ -48,6 +48,12 @@ function makeCtx({ root, config = {} }) {
   return { log: noopLog, paths: { root }, config, args: { positional: [], flags: {}, dryRun: false } };
 }
 
+/** ISO fresco relativo a Date.now (dentro do TTL de 24h do agents-state, #509) —
+ *  timestamps fixos antigos expiram na leitura e a entrada some do resolver. */
+function freshIso(offsetMs = 0) {
+  return new Date(Date.now() + offsetMs).toISOString();
+}
+
 function addAgent(ctx, root, name) {
   git(['branch', '-q', `agent/${name}`], { cwd: root });
   git(['worktree', 'add', '-q', worktreePath(ctx, name), `agent/${name}`], { cwd: root });
@@ -124,11 +130,11 @@ test('agent check list: 2 agentes com a MESMA persona — detecta colisão e mar
       addAgent(ctx, root, 'zzz');
       upsertAgentState(ctx, {
         session_id: 's-aaa', persona: 'implementor', worktree_path: worktreePath(ctx, 'aaa'),
-        last_heartbeat: '2026-07-17T09:00:00.000Z',
+        last_heartbeat: freshIso(-3 * 60 * 1000),
       });
       upsertAgentState(ctx, {
         session_id: 's-zzz', persona: 'implementor', worktree_path: worktreePath(ctx, 'zzz'),
-        last_heartbeat: '2026-07-17T11:00:00.000Z',
+        last_heartbeat: freshIso(-60 * 1000), // mais recente — ativa (asserts abaixo)
       });
 
       const result = await listCmd.run(ctx);
