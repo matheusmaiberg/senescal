@@ -123,10 +123,10 @@ function sleepAsync(ms) {
 }
 
 /** Avisa no stderr a cada retry (raro; explica latência extra num outage). */
-function retryNotice(program, args, attempt, err) {
+function retryNotice(program, args, attempt, err, total = MAX_TRANSIENT_ATTEMPTS) {
   const firstLine = String(err?.message ?? '').split('\n')[0].slice(0, 100);
   const label = `${program} ${args.slice(0, 3).join(' ')}`.slice(0, 60);
-  process.stderr.write(`[sh] erro transitório em \`${label}\` (${firstLine}); retry ${attempt + 1}/${MAX_TRANSIENT_ATTEMPTS}…\n`);
+  process.stderr.write(`[sh] erro transitório em \`${label}\` (${firstLine}); retry ${attempt + 1}/${total}…\n`);
 }
 
 // ─── sh ───────────────────────────────────────────────────────────────────────
@@ -252,16 +252,16 @@ export const getCurrentBranch = memoizeSync(function getCurrentBranch(repoRoot) 
  * @returns {Promise<string>}
  */
 export function shAsync(program, args, opts = {}) {
-  const { cwd, timeout = DEFAULT_TIMEOUT_MS, input, env } = opts;
+  const { cwd, timeout = DEFAULT_TIMEOUT_MS, input, env, maxAttempts = MAX_TRANSIENT_ATTEMPTS } = opts;
   return (async () => {
     let lastErr;
-    for (let attempt = 1; attempt <= MAX_TRANSIENT_ATTEMPTS; attempt++) {
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       try {
         return await spawnOnceAsync(program, args, { cwd, timeout, input, env });
       } catch (err) {
         lastErr = err;
-        if (attempt === MAX_TRANSIENT_ATTEMPTS || !isTransientError(err)) throw err;
-        retryNotice(program, args, attempt, err);
+        if (attempt === maxAttempts || !isTransientError(err)) throw err;
+        retryNotice(program, args, attempt, err, maxAttempts);
         await sleepAsync(backoffMs(attempt));
       }
     }

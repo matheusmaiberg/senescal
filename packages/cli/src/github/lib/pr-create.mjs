@@ -16,15 +16,32 @@ import { withRecovery, retryConfig, toExpectedError } from './gh-write.mjs';
  * @returns {string} URL do PR (criado agora ou já existente)
  * @throws {import('./gh-write.mjs').GhApiError}
  */
+/** Base do PR a partir de prArgs (`--base <b>` ou `--base=<b>`), ou null. */
+export function prBaseFromArgs(prArgs) {
+  for (let i = 0; i < prArgs.length; i++) {
+    if (prArgs[i] === '--base') return String(prArgs[i + 1] ?? '') || null;
+    if (String(prArgs[i]).startsWith('--base=')) return String(prArgs[i]).slice('--base='.length) || null;
+  }
+  return null;
+}
+
 export function createPullRequest({ prArgs, branch, cwd, timeout = 30_000 }, deps = {}) {
   const { sh = defaultSh, sleep, cfg = retryConfig(), notify } = deps;
+  const base = prBaseFromArgs(prArgs);
 
   const run = () => sh('gh', prArgs, { cwd, timeout, maxAttempts: 1 });
 
   const verify = () => {
-    const raw = sh('gh', ['pr', 'list', '--head', branch, '--state', 'open', '--json', 'url', '--limit', '1'], { cwd, timeout: 20_000, maxAttempts: 1 });
+    // Filtra pela base (servidor via --base + conferência de baseRefName quando
+    // presente): um PR aberto da mesma head para OUTRA base não é este recurso.
+    const listArgs = ['pr', 'list', '--head', branch, '--state', 'open', '--json', 'url,baseRefName', '--limit', '10'];
+    if (base) listArgs.push('--base', base);
+    const raw = sh('gh', listArgs, { cwd, timeout: 20_000, maxAttempts: 1 });
     const list = JSON.parse(raw);
-    return Array.isArray(list) && list[0]?.url ? { value: String(list[0].url) } : null;
+    const hit = Array.isArray(list)
+      ? list.find((p) => p?.url && (!base || !p.baseRefName || p.baseRefName === base))
+      : null;
+    return hit ? { value: String(hit.url) } : null;
   };
 
   try {

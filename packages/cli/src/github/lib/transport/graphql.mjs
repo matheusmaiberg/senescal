@@ -96,7 +96,7 @@ export function execGraphQL(query, variables = {}, opts = {}) {
     args.push('-H', 'GraphQL-Features: sub_issues');
   }
   try {
-    const result = ghCli(args, { input: payload, timeout: 30000 });
+    const result = ghCli(args, { input: payload, timeout: 30000, maxAttempts: opts.maxAttempts });
     const data = parseJson('GraphQL', result);
     return assertNoGraphQLErrors('GraphQL', data);
   } catch (err) {
@@ -163,7 +163,7 @@ async function execGraphQLFallbackAsync(query, variables = {}, opts = {}) {
     args.push('-H', 'GraphQL-Features: sub_issues');
   }
   try {
-    const result = await ghCliAsync(args, { input: payload, timeout: 30000 });
+    const result = await ghCliAsync(args, { input: payload, timeout: 30000, maxAttempts: opts.maxAttempts });
     const data = parseJson('GraphQL', result);
     return assertNoGraphQLErrors('GraphQL', data);
   } catch (err) {
@@ -181,8 +181,8 @@ async function execGraphQLFallbackAsync(query, variables = {}, opts = {}) {
  * @param {object} variables
  * @returns {object}
  */
-export function execGraphQLSubIssues(query, variables = {}) {
-  return execGraphQL(query, variables, { subIssues: true });
+export function execGraphQLSubIssues(query, variables = {}, opts = {}) {
+  return execGraphQL(query, variables, { subIssues: true, maxAttempts: opts.maxAttempts });
 }
 
 // ─── REST fetch (primário para hot paths) ────────────────────────────────────

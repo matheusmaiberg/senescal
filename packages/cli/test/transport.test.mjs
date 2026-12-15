@@ -7,6 +7,9 @@
 
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
 import { parseLinkNext } from '../src/github/lib/transport/graphql.mjs';
 
@@ -65,7 +68,7 @@ test('parseLinkNext: prev/first/next em qualquer ordem — retorna next', () => 
 // Alternativa: patch de globalThis.fetch via mock.method — usamos assignação direta
 // pois fetch é uma propriedade configurável de globalThis.
 
-import { execRESTAsync } from '../src/github/lib/transport/graphql.mjs';
+import { execRESTAsync, execGraphQL } from '../src/github/lib/transport/graphql.mjs';
 
 // Helper: cria uma Response fake com status e body opcionais.
 function makeFakeResponse({ status = 200, body = '[]', headers = {} } = {}) {
@@ -181,6 +184,53 @@ test('execRESTAsync: falha de rede (ECONNREFUSED) aciona fallback gh', async () 
     // Se não lançou (gh funcionou no ambiente), tudo bem.
   } finally {
     globalThis.fetch = _originalFetch;
+  }
+});
+
+// ── P1 residual: execGraphQL síncrono honra opts.maxAttempts ─────────────────
+// ghCli não é injetável em transport/graphql.mjs → shim `gh` no PATH contando
+// invocações (arquivo contador). win32: Node 24 bloqueia spawn direto de
+// .cmd/.bat sem shell, então o shim é `gh.exe` = cópia do node executando o
+// script `api` no cwd temporário (execGraphQL não passa cwd ao filho).
+// POSIX: script shell `gh` executável.
+
+test('execGraphQL síncrono com maxAttempts:1 → exatamente 1 invocação de gh (sem retry genérico)', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'graphql-gh-shim-'));
+  const bin = path.join(dir, 'bin');
+  fs.mkdirSync(bin);
+  const counter = path.join(dir, 'n.txt');
+  fs.writeFileSync(counter, '0');
+  const origPath = process.env.PATH;
+  const origCwd = process.cwd();
+  try {
+    if (process.platform === 'win32') {
+      fs.copyFileSync(process.execPath, path.join(bin, 'gh.exe'));
+      fs.writeFileSync(
+        path.join(dir, 'api'),
+        'const fs=require("fs");const c=' + JSON.stringify(counter) +
+          ';let n=parseInt(fs.readFileSync(c,"utf8")||"0",10)+1;fs.writeFileSync(c,String(n));' +
+          'process.stderr.write("HTTP 503 Service Unavailable");process.exit(1);',
+      );
+      process.chdir(dir); // execGraphQL não passa cwd → o filho herda o nosso
+    } else {
+      const script = '#!/bin/sh\n' +
+        `n=$(cat ${JSON.stringify(counter)}); n=$((n+1)); echo $n > ${JSON.stringify(counter)}\n` +
+        'echo "HTTP 503 Service Unavailable" >&2; exit 1\n';
+      fs.writeFileSync(path.join(bin, 'gh'), script, { mode: 0o755 });
+    }
+    process.env.PATH = bin + path.delimiter + (origPath || '');
+    assert.throws(
+      () => execGraphQL('mutation { createIssue(input:{}) { issue { id } } }', {}, { subIssues: true, maxAttempts: 1 }),
+      /GraphQL error/,
+    );
+    assert.equal(
+      fs.readFileSync(counter, 'utf8'), '1',
+      'maxAttempts:1 → 1 invocação (3 = retry genérico duplicaria a mutation em falha ambígua)',
+    );
+  } finally {
+    process.chdir(origCwd);
+    if (origPath === undefined) delete process.env.PATH; else process.env.PATH = origPath;
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 });
 

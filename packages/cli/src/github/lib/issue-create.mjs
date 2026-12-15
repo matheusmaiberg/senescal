@@ -19,13 +19,13 @@ import { withRecovery, retryConfig, toExpectedError } from './gh-write.mjs';
  * Cria uma issue GitHub simples (title + body + labels + assignee) via `gh issue create`.
  * Não faz milestone, dedup por título aberto, nem board — primitivo reusável.
  *
- * @param {{ title: string, body: string, labels?: string[], assignee?: string|null, cwd: string, _sh?: Function,
+ * @param {{ title: string, body: string, labels?: string[], assignee?: string|null, milestone?: string|null, cwd: string, _sh?: Function,
  *           _sleep?: (ms:number)=>void, _cfg?: {retries:number,baseMs:number}, _notify?: (l:string)=>void }} opts
  *   `_sh`/`_sleep`/`_cfg` são seams de teste. Produção nunca os usa.
  * @returns {{ number: number, url: string }}
  * @throws {Error} se `gh issue create` falhar
  */
-export function createSimpleIssue({ title, body, labels = [], assignee = null, cwd, _sh = defaultSh, _sleep, _cfg, _notify }) {
+export function createSimpleIssue({ title, body, labels = [], assignee = null, milestone = null, cwd, _sh = defaultSh, _sleep, _cfg, _notify }) {
   const tmpPath = join(tmpdir(), `senescal-issue-${Date.now()}-${Math.random().toString(36).slice(2)}.md`);
   const cfg = _cfg ?? retryConfig();
   const startedAt = Date.now();
@@ -33,10 +33,11 @@ export function createSimpleIssue({ title, body, labels = [], assignee = null, c
     writeFileSync(tmpPath, body, 'utf-8');
     const labelArgs = labels.flatMap((l) => ['--label', l]);
     const assigneeArgs = assignee ? ['--assignee', assignee] : [];
+    const milestoneArgs = milestone ? ['--milestone', milestone] : [];
 
     const run = () => _sh(
       'gh',
-      ['issue', 'create', '--title', title, '--body-file', tmpPath, ...labelArgs, ...assigneeArgs],
+      ['issue', 'create', '--title', title, '--body-file', tmpPath, ...labelArgs, ...assigneeArgs, ...milestoneArgs],
       { cwd, maxAttempts: 1 },
     );
     // A tentativa "falha" pode ter criado a issue: procura a recém-criada (mesmo título).

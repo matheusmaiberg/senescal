@@ -8,6 +8,9 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import {
   parseIncluded,
@@ -21,6 +24,7 @@ import {
   toExpectedError,
 } from '../src/github/lib/gh-write.mjs';
 import { isTransientError } from '../src/github/lib/sh.mjs';
+import { createSimpleIssue } from '../src/github/lib/issue-create.mjs';
 import { makePluginErrorResponse } from '../src/_engine/runner.mjs';
 
 const CFG = { retries: 3, baseMs: 0 };
@@ -311,4 +315,163 @@ test('runner: erro esperado vira "✗ mensagem + Dica" (não "Erro não mapeado 
   const raw = makePluginErrorResponse(new Error('boom'), base);
   assert.equal(raw.unexpected, true);
   assert.equal(raw.results[0].message, 'Erro não mapeado no plugin');
+});
+
+// ─── P1-2: POST ambíguo sem verifier não retenta ─────────────────────────────
+
+test('P1-2: POST genérico (sem verifier) com 500 de corpo vazio → exatamente 1 POST', () => {
+  const args = ['api', 'repos/o/r/labels', '-X', 'POST', '-f', 'name=nova'];
+  const { exec, calls } = makeExec({ writes: [EMPTY_500] });
+  let err;
+  try { run(args, exec); } catch (e) { err = e; }
+  assert.ok(err instanceof GhApiError);
+  assert.equal(calls.write, 1, 'não retenta às cegas (poderia duplicar)');
+  assert.equal(err.transient, false);
+  assert.match(err.fixHint, /sem verificador de idempotência/);
+});
+
+test('P1-2: POST genérico com 5xx COM corpo (inequívoco) ainda retenta', () => {
+  const args = ['api', 'repos/o/r/labels', '-X', 'POST', '-f', 'name=nova'];
+  const withBody = { status: 1, stdout: http(500, 'Internal Server Error', '{"message":"boom"}'), stderr: 'gh: boom (HTTP 500)' };
+  const { exec, calls } = makeExec({ writes: [withBody, OK_COMMENT] });
+  assert.equal(JSON.parse(run(args, exec)).id, 7);
+  assert.equal(calls.write, 2);
+});
+
+test('P1-2: PATCH/DELETE genéricos seguem retentáveis em 500 de corpo vazio', () => {
+  const p = makeExec({ writes: [EMPTY_500, OK_COMMENT] });
+  run(['api', 'repos/o/r/labels/x', '-X', 'PATCH', '-f', 'name=y'], p.exec);
+  assert.equal(p.calls.write, 2);
+});
+
+// ─── P1-3: rate-limit (429 sempre; 403 secondary; RA acima do teto) ──────────
+
+test('P1-3: 429 sem Retry-After é transiente (backoff) e retenta', () => {
+  const r429 = { status: 1, stdout: http(429, 'Too Many Requests', '{"message":"rate"}'), stderr: 'gh: rate (HTTP 429)' };
+  assert.equal(classifyAttempt(r429, 'POST').transient, true);
+  const { exec, calls } = makeExec({ writes: [r429, OK_COMMENT] });
+  run(POST_ARGS, exec);
+  assert.equal(calls.write, 2);
+});
+
+test('P1-3: 403 secondary rate limit sem Retry-After é transiente e retenta', () => {
+  const r403 = { status: 1, stdout: http(403, 'Forbidden', '{"message":"You have exceeded a secondary rate limit"}'), stderr: 'gh: secondary rate limit (HTTP 403)' };
+  const c = classifyAttempt(r403, 'POST');
+  assert.equal(c.rateLimited, true);
+  assert.equal(c.transient, true);
+  const { exec, calls } = makeExec({ writes: [r403, OK_COMMENT] });
+  run(POST_ARGS, exec);
+  assert.equal(calls.write, 2);
+});
+
+test('P1-3: 429 com Retry-After acima do teto NÃO retenta; hint traz 120s e o reset', () => {
+  const long = { status: 1, stdout: http(429, 'Too Many Requests', '{"message":"rate"}', 'Retry-After: 120\r\nX-RateLimit-Reset: 1893456000\r\n'), stderr: 'gh: rate (HTTP 429)' };
+  const { exec, calls } = makeExec({ writes: [long] });
+  let err;
+  try { run(POST_ARGS, exec); } catch (e) { err = e; }
+  assert.equal(calls.write, 1);
+  assert.equal(err.transient, false);
+  assert.match(err.fixHint, /120s/);
+  assert.match(err.fixHint, /1893456000/);
+  assert.match(err.fixHint, /reset/i);
+});
+
+// ─── P2-4: timeout/signal com verifier roda verify uma vez ───────────────────
+
+test('P2-4: timeout (signal) com verifier → verify uma vez devolve o recurso já criado', () => {
+  const created = { id: 99, body: 'olá mundo', html_url: 'https://x/99' };
+  const timedOut = { status: null, stdout: '', stderr: '', signal: 'SIGTERM' };
+  const { exec, calls } = makeExec({
+    writes: [timedOut],
+    onGet: () => ({ status: 0, stdout: JSON.stringify([created]), stderr: '' }),
+  });
+  const out = run(POST_ARGS, exec);
+  assert.equal(JSON.parse(out).id, 99);
+  assert.equal(calls.write, 1, 'sem 2º POST');
+  assert.equal(calls.get, 1, 'verify rodou exatamente uma vez');
+});
+
+test('P2-4: timeout com verifier sem recurso → erro original, 1 POST e 1 verify', () => {
+  const timedOut = { status: null, stdout: '', stderr: '', signal: 'SIGTERM' };
+  const { exec, calls } = makeExec({ writes: [timedOut] });
+  let err;
+  try { run(POST_ARGS, exec); } catch (e) { err = e; }
+  assert.ok(err instanceof GhApiError);
+  assert.match(err.message, /terminado por sinal SIGTERM/);
+  assert.equal(calls.write, 1);
+  assert.equal(calls.get, 1);
+});
+
+test('P2-4: withRecovery genérico — erro de sinal roda verify uma vez ao desistir', () => {
+  let verified = 0;
+  let runs = 0;
+  const out = withRecovery({
+    run: () => { runs++; const e = new Error('sh(gh pr create) terminado por sinal SIGTERM (timeout 30000ms?)'); throw e; },
+    verify: () => { verified++; return { value: 'https://github.com/o/r/pull/5' }; },
+    cfg: CFG, sleep: () => {}, notify: () => {},
+  });
+  assert.equal(out, 'https://github.com/o/r/pull/5');
+  assert.equal(runs, 1);
+  assert.equal(verified, 1);
+});
+
+test('P2-4: createSimpleIssue com spawn ETIMEDOUT (shape real do sh) → 1 escrita + 1 verify, devolve a issue já criada', () => {
+  // O shape real do erro de spawn do sh é `sh(gh): spawnSync gh ETIMEDOUT` —
+  // isTransientError (usado pelo helper) classifica ETIMEDOUT como transiente,
+  // então sem a checagem de timeout-like ANTES do retry haveria um 2º POST.
+  const now = new Date().toISOString();
+  let creates = 0;
+  let lists = 0;
+  const _sh = (_p, args) => {
+    if (args[1] === 'list') { lists++; return JSON.stringify([{ url: 'https://github.com/o/r/issues/12', title: 'Bug: x', createdAt: now }]); }
+    creates++;
+    throw new Error('sh(gh): spawnSync gh ETIMEDOUT');
+  };
+  const r = createSimpleIssue({ title: 'Bug: x', body: 'b', cwd: '/r', _sh, _sleep: () => {}, _cfg: CFG, _notify: () => {} });
+  assert.equal(r.number, 12);
+  assert.equal(creates, 1, 'timeout-like sai do loop direto p/ o verify: sem 2º POST');
+  assert.equal(lists, 1, 'verify rodou exatamente uma vez');
+});
+
+test('P2-4: createSimpleIssue com spawn ETIMEDOUT sem issue criada → 1 escrita + 1 verify e relança', () => {
+  let creates = 0;
+  let lists = 0;
+  const _sh = (_p, args) => {
+    if (args[1] === 'list') { lists++; return '[]'; }
+    creates++;
+    throw new Error('sh(gh): spawnSync gh ETIMEDOUT');
+  };
+  assert.throws(
+    () => createSimpleIssue({ title: 'Bug: x', body: 'b', cwd: '/r', _sh, _sleep: () => {}, _cfg: CFG, _notify: () => {} }),
+    /ETIMEDOUT/,
+  );
+  assert.equal(creates, 1, 'sem 2º POST em falha timeout-like');
+  assert.equal(lists, 1, 'verify rodou exatamente uma vez antes de desistir');
+});
+
+// ─── P2-6 / rename de env ─────────────────────────────────────────────────────
+
+test('P2-6/rename: SENESCAL_GH_* vence; legado PRISMANAGE_GH_* é fallback; backoff tem teto de 10000ms', () => {
+  assert.equal(retryConfig({ SENESCAL_GH_BACKOFF_MS: '99999' }).baseMs, 10_000);
+  assert.equal(retryConfig({ SENESCAL_GH_BACKOFF_MS: '5', PRISMANAGE_GH_BACKOFF_MS: '7' }).baseMs, 5);
+  assert.equal(retryConfig({ PRISMANAGE_GH_BACKOFF_MS: '7' }).baseMs, 7);
+  assert.equal(retryConfig({ SENESCAL_GH_RETRIES: '2', PRISMANAGE_GH_RETRIES: '9' }).retries, 2);
+  assert.equal(retryConfig({ PRISMANAGE_GH_RETRIES: '9' }).retries, 9);
+});
+
+// ─── P3-7: extractPayload --input relativo contra cwd ────────────────────────
+
+test('P3-7: extractPayload resolve --input relativo contra opts.cwd', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'gh-write-payload-'));
+  try {
+    writeFileSync(join(dir, 'payload.json'), '{"head":"feat/a","base":"master"}', 'utf-8');
+    assert.deepEqual(
+      extractPayload(['api', 'repos/o/r/pulls', '--input', 'payload.json'], undefined, dir),
+      { head: 'feat/a', base: 'master' },
+    );
+    // sem cwd, o comportamento antigo (relativo ao process.cwd) é preservado (não lê)
+    assert.deepEqual(extractPayload(['api', 'x', '--input', 'payload.json']), {});
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

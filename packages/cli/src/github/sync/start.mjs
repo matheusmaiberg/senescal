@@ -12,9 +12,7 @@
  *   6. Cria branch <type>/issue-<N>
  */
 
-import { writeFileSync, unlinkSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { resolve } from 'node:path';
 
 import {
   requireToken,
@@ -35,7 +33,8 @@ import { requireOpenIssue } from '../lib/plugin-kit.mjs';
 import { inferType } from '../lib/text.mjs';
 
 import { STATUS_OPTIONS, START_DATE_FIELD_ID, REQUIRE_MILESTONE, TYPE_OPTIONS, PROJECT_NUMBER } from '../lib/config.mjs';
-import { ghCli, git } from '../lib/sh.mjs';
+import { git } from '../lib/sh.mjs';
+import { createSimpleIssue } from '../lib/issue-create.mjs';
 import { findWorktreeForBranch, listWorktrees, git as sharedGit } from '../../lib/git.mjs';
 import { getActiveMilestone, setIssueMilestone } from '../lib/milestones.mjs';
 import { assertNonEmpty } from '../../lib/validation.mjs';
@@ -504,15 +503,10 @@ export default {
     // 2. Criar issue real
     log.info('Criando issue real no repo...');
     const issueBody = draft.body || '(sem descrição)';
-    const tmpFile = join(tmpdir(), `issue-body-${Date.now()}.md`);
-    writeFileSync(tmpFile, issueBody, 'utf-8');
 
-    let issueUrl;
-    try {
-      issueUrl = ghCli(['issue', 'create', '--title', draft.title, '--body-file', tmpFile], { cwd: repoRoot });
-    } finally {
-      try { unlinkSync(tmpFile); } catch { /* ignorar */ }
-    }
+    // createSimpleIssue: retry transiente com verify (não duplica se a 1ª
+    // tentativa criou a issue mas o GitHub respondeu 5xx/corpo vazio).
+    const { url: issueUrl } = createSimpleIssue({ title: draft.title, body: issueBody, cwd: repoRoot });
 
     const issueNumber = issueUrl.match(/\/issues\/(\d+)$/)?.[1];
     if (!issueNumber) {

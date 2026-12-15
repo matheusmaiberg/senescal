@@ -141,6 +141,26 @@ test('PR: 5xx persistente → erro claro (GhApiError) após 4 tentativas, não "
   assert.match(err.fixHint, /githubstatus\.com/);
 });
 
+test('P2-5: verify do PR filtra pela base (--base na listagem + baseRefName)', () => {
+  const listCalls = [];
+  let creates = 0;
+  const sh = (_p, args) => {
+    if (args[1] === 'list') {
+      listCalls.push(args);
+      return JSON.stringify([
+        { url: 'https://github.com/o/r/pull/1', baseRefName: 'develop' },
+        { url: 'https://github.com/o/r/pull/9', baseRefName: 'master' },
+      ]);
+    }
+    creates++;
+    throw opaque();
+  };
+  const url = createPullRequest({ prArgs: PR_ARGS, branch: 'feat/x', cwd: '/r' }, { sh, sleep: () => {}, cfg: CFG, notify: () => {} });
+  assert.equal(url, 'https://github.com/o/r/pull/9', 'reusa o PR da MESMA base (master), não o de develop');
+  assert.equal(creates, 1);
+  assert.ok(listCalls[0].includes('--base') && listCalls[0].includes('master'), 'gh pr list recebe --base master');
+});
+
 test('PR: erro 4xx/validação não é retentado', () => {
   const f = fakeSh({ creates: [new Error('sh(gh pr create ...) saiu com status 1\nstderr: GraphQL: Validation Failed (createPullRequest) No commits between master and feat/x')] });
   let err;
