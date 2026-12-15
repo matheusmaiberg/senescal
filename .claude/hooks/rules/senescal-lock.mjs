@@ -9,6 +9,7 @@
  *   gh pr create     → senescal github sync pr
  *   gh pr merge      → senescal github sync done
  *   gh issue create  → senescal github make issue
+ *   gh api <escrita> → senescal github sync pr/done, make issue, sync comment…
  *   git push         → senescal github sync pr / sync push
  *   git worktree add → senescal agent sync start
  *
@@ -54,7 +55,7 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
-import { parseCommand, invokesSenescal, observesRawGitGh, nextWordAfterSub } from '../conditions/command-matches.mjs';
+import { parseCommand, commandSegments, invokesSenescal, observesRawGitGh, nextWordAfterSub } from '../conditions/command-matches.mjs';
 import { logCruObservation } from '../actions/log.mjs';
 import { deny } from '../actions/deny.mjs';
 
@@ -69,9 +70,132 @@ const RULES_USE = {
   ghPrCreate: 'senescal github sync pr <substring-do-titulo>',
   ghPrMerge: 'senescal github sync done',
   ghIssueCreate: 'senescal github make issue …',
+  ghApiWrite: 'senescal github sync pr/done, github make issue ou github sync comment (gh api de escrita — equivalente senescal conforme o endpoint)',
   gitPush: 'senescal github sync pr <substring>  (ou sync push)',
   worktreeAdd: 'senescal agent sync start <issue> (cria worktree REGISTRADA no radar de colisao)',
 };
+
+/**
+ * Marcadores de heredoc abertos numa linha (`<<EOF`, `<<'EOF'`, `<<"EOF"`,
+ * `<<-EOF`). `<<<` (here-string) NÃO é heredoc. O scanner ignora `<<` dentro
+ * de aspas; marcador citado é lido cru (a máscara de aspas o apagaria).
+ * @param {string} line
+ * @returns {string[]}
+ */
+function heredocMarkersOnLine(line) {
+  const markers = [];
+  let quote = null;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (quote) {
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'") { quote = ch; continue; }
+    if (ch !== '<' || line[i + 1] !== '<') continue;
+    if (line[i + 2] === '<') { i += 2; continue; } // <<< here-string
+    let j = i + 2;
+    if (line[j] === '-') j++; // <<- (permite tab antes do terminador)
+    while (line[j] === ' ' || line[j] === '\t') j++;
+    let marker = null;
+    if (line[j] === "'" || line[j] === '"') {
+      const end = line.indexOf(line[j], j + 1);
+      if (end > j + 1) { marker = line.slice(j + 1, end); j = end + 1; }
+    } else {
+      const m = /^[A-Za-z_][A-Za-z0-9_]*/.exec(line.slice(j));
+      if (m) { marker = m[0]; j += marker.length; }
+    }
+    if (marker) { markers.push(marker); i = j - 1; }
+  }
+  return markers;
+}
+
+/**
+ * Neutraliza os CORPOS de heredoc (linhas entre o operador e a linha só com o
+ * marcador): corpo é payload, nunca comando — um literal `gh pr create` dentro
+ * dele não pode disparar deny. A linha-header fica intacta (detectável).
+ * Sem terminador: o resto é corpo, mas o header já emitido nunca é derrubado.
+ * Local a esta rule — a semântica global do tokenizador não muda (#493).
+ * @param {string} cmd
+ * @returns {string}
+ */
+function stripHeredocBodies(cmd) {
+  const pending = [];
+  const out = [];
+  for (const raw of String(cmd ?? '').split('\n')) {
+    const line = raw.endsWith('\r') ? raw.slice(0, -1) : raw;
+    if (pending.length) {
+      if (line.trim() === pending[0]) pending.shift();
+      out.push('');
+      continue;
+    }
+    out.push(line);
+    pending.push(...heredocMarkersOnLine(line));
+  }
+  return out.join('\n');
+}
+
+const GH_API_WRITE_METHODS = new Set(['POST', 'PATCH', 'PUT', 'DELETE']);
+
+/**
+ * Método explícito de um `gh api` (-X V | --method V | --method=V | -XV), ou null.
+ * Repetido, vale o ÚLTIMO (semântica do pflag do gh) — `-X GET -X POST` é POST.
+ */
+function ghApiExplicitMethod(words) {
+  let method = null;
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i];
+    if (w === '-X' || w === '--method') {
+      if (words[i + 1]) method = words[i + 1].toUpperCase();
+      continue;
+    }
+    const m = /^--method=(.+)$/.exec(w) || /^-X=(.+)$/.exec(w) || /^-X([A-Za-z]+)$/.exec(w);
+    if (m) method = m[1].toUpperCase();
+  }
+  return method;
+}
+
+/** Tokens crus de um segmento (aspas preservadas; trecho citado = 1 token). */
+function rawTokens(segment) {
+  return String(segment ?? '').match(/"(?:[^"\\]|\\.)*"|'(?:[^']*)'|\S+/g) ?? [];
+}
+
+const GH_GLOBAL_VALUE_FLAGS = new Set(['-R', '--repo', '--hostname']);
+
+/**
+ * Subcomando EFETIVO do `gh`: pula as flags globais (-R/--repo/--hostname,
+ * separadas consomem o próximo token; --flag=valor e -Rvalor não consomem;
+ * -h/--help/--version são booleanas) e devolve o 1º posicional. Opera nos
+ * tokens CRUS do segmento: neles o valor citado (`--repo "o/r"`) continua um
+ * token, então o pulo é exato — nos `words` mascarados ele some e
+ * `--repo api` (valor `api`, sem aspas) ficaria indistinguível de
+ * `--repo "o/r" api`. Sem segmento cru (fallback), usa os `words`.
+ * `gh repo view api` → 'repo' (nunca 'api' por adjacência).
+ */
+function ghEffectiveSub(seg, rawSegment) {
+  const tokens = rawSegment ? rawTokens(rawSegment) : seg.words;
+  let i = tokens[0] === 'gh' ? 1 : 0;
+  for (; i < tokens.length; i++) {
+    const w = tokens[i];
+    if (GH_GLOBAL_VALUE_FLAGS.has(w)) { i++; continue; } // +1 do loop = consome o valor
+    if (w.startsWith('--repo=') || w.startsWith('--hostname=') || /^-R.+/.test(w)) continue;
+    if (w === '-h' || w === '--help' || w === '--version') continue;
+    if (w.startsWith('-')) continue; // global desconhecida: pula só a flag
+    return w;
+  }
+  return null;
+}
+
+/** `gh api` é escrita? Método de escrita explícito, ou -f/--field/--raw-field/--input (POST implícito do gh, salvo -X GET explícito). */
+function isGhApiWrite(words) {
+  const method = ghApiExplicitMethod(words);
+  if (method !== null) return GH_API_WRITE_METHODS.has(method);
+  return words.some((w) =>
+    w === '--input' || w.startsWith('--input=') ||
+    w === '--field' || w.startsWith('--field=') ||
+    w === '--raw-field' || w.startsWith('--raw-field=') ||
+    /^-[fF]/.test(w));
+}
 
 /**
  * Decisão pura: devolve { use } do 1º verbo cru encontrado, ou null se permite.
@@ -79,8 +203,12 @@ const RULES_USE = {
  * @returns {{ use: string } | null}
  */
 export function decide(cmd) {
-  if (invokesSenescal(cmd)) return null;
-  for (const seg of parseCommand(cmd)) {
+  const cleaned = stripHeredocBodies(cmd);
+  if (invokesSenescal(cleaned)) return null;
+  const segs = parseCommand(cleaned);
+  const raws = commandSegments(cleaned); // segmentos crus, mesma ordem (p/ ghEffectiveSub)
+  for (let idx = 0; idx < segs.length; idx++) {
+    const seg = segs[idx];
     if (seg.cmd === 'gh') {
       // Match por ADJACÊNCIA (não posição fixa): flags globais antes do
       // subcomando (`gh -R owner/repo pr create`) deslocam os índices e
@@ -91,6 +219,7 @@ export function decide(cmd) {
       if (hasPrCreate) return { use: RULES_USE.ghPrCreate };
       if (hasPrMerge) return { use: RULES_USE.ghPrMerge };
       if (hasIssueCreate) return { use: RULES_USE.ghIssueCreate };
+      if (ghEffectiveSub(seg, raws[idx]) === 'api' && isGhApiWrite(seg.words)) return { use: RULES_USE.ghApiWrite };
     }
     if (seg.cmd === 'git' && seg.sub === 'push') return { use: RULES_USE.gitPush };
     if (seg.cmd === 'git' && seg.sub === 'worktree' && nextWordAfterSub(seg) === 'add') return { use: RULES_USE.worktreeAdd };
