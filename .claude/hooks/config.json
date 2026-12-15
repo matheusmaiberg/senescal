@@ -69,6 +69,11 @@
       "enabled": true,
       "priority": 160
     },
+    "positional-before-flags": {
+      "enabled": true,
+      "priority": 140,
+      "booleanFlags": ["--admin", "--agent-format", "--all", "--append", "--apply", "--check", "--closes", "--dry-run", "--for-agent", "--force", "--here", "--json", "--list", "--local", "--no-activate", "--no-cleanup", "--no-close", "--no-env", "--no-node-modules", "--no-sync", "--overwrite", "--preserve-existing", "--skip-protection", "--verbose", "--vscode"]
+    },
     "master-write-guard": {
       "enabled": true,
       "priority": 85,
