@@ -63,7 +63,7 @@ export function matches(input, { cwd }) {
 }
 
 export function execute(input, { cwd }) {
-  const session = checkSessionFast();
+  const session = checkSessionFast(cwd);
   if (!session || !isMainWorktree(session)) return null;
 
   const protected_ = isOnProtected(session);
