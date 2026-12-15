@@ -28,57 +28,57 @@ Plano de implementação em **grupos de tarefa (TG)**, em ordem de dependência,
 
 ### TG-01 — Camada de tom semântico  ·  EARS: VIEW-001
 **Arquivos:** `src/lib/colors.mjs`, `src/lib/view.mjs`
-- [ ] **Test:** tom resolve para cor em TTY e string crua fora de TTY / `NO_COLOR`
-- [ ] **Impl:** `tone.danger/warn/ok/muted/accent` sobre os paints do colors.mjs
-- [ ] **Review:** nenhum plugin importa `red/yellow` cru depois
+- [x] **Test:** tom resolve para cor em TTY e string crua fora de TTY / `NO_COLOR`
+- [x] **Impl:** `tone.danger/warn/ok/muted/accent` sobre os paints do colors.mjs
+- [x] **Review:** nenhum plugin importa `red/yellow` cru depois
 
 ### TG-02 — Componente table()  ·  EARS: VIEW-004
 **Arquivos:** `src/lib/view.mjs`
-- [ ] **Test:** alinhamento por largura máxima + truncamento na largura do terminal
-- [ ] **Impl:** `table(cols, rows, opts)` retornando `string[]`
-- [ ] **Review:** pipe (não-TTY) sai sem ANSI
+- [x] **Test:** alinhamento por largura máxima + truncamento na largura do terminal
+- [x] **Impl:** `table(cols, rows, opts)` retornando `string[]`
+- [x] **Review:** pipe (não-TTY) sai sem ANSI
 Depende de: TG-01
 
 ### TG-03 — Componentes group() + tree()  ·  EARS: VIEW-005, VIEW-006
 **Arquivos:** `src/lib/view.mjs`
-- [ ] **Test:** group agrupa por chave; tree usa `├─/└─` em TTY e indent fora
-- [ ] **Impl:** `group(items, keyFn)` e `tree(nodes)`
-- [ ] **Review:** conectores degradam para indentação simples em pipe
+- [x] **Test:** group agrupa por chave; tree usa `├─/└─` em TTY e indent fora
+- [x] **Impl:** `group(items, keyFn)` e `tree(nodes)`
+- [x] **Review:** conectores degradam para indentação simples em pipe
 Depende de: TG-01
 
 ### TG-04 — Componentes badges() · kv() · progress()  ·  EARS: VIEW-007
 **Arquivos:** `src/lib/view.mjs`
-- [ ] **Test:** badges com tom; kv alinha chaves; progress mostra `x% (c/t)`
-- [ ] **Impl:** os três componentes retornando `string[]`
-- [ ] **Review:** progress vira barra só em TTY
+- [x] **Test:** badges com tom; kv alinha chaves; progress mostra `x% (c/t)`
+- [x] **Impl:** os três componentes retornando `string[]`
+- [x] **Review:** progress vira barra só em TTY
 Depende de: TG-01
 
 ### TG-05 — Piloto: github check milestones → table()  ·  EARS: VIEW-008
 **Arquivos:** `src/github/check/milestones.mjs`
-- [ ] **Test:** snapshot plano igual ao output atual
-- [ ] **Impl:** migrar o desenho inline para `table()` + `badges()` + `progress()`
-- [ ] **Review:** `--json` continua retornando o dado estruturado
+- [x] **Test:** snapshot plano igual ao output atual
+- [x] **Impl:** migrar o desenho inline para `table()` + `badges()` + `progress()`
+- [x] **Review:** `--json` continua retornando o dado estruturado
 Depende de: TG-02, TG-04
 
-### TG-06 — Piloto: senescal list → group() + tree()  ·  EARS: VIEW-008
+### TG-06 — Piloto: senescal list → tree()  ·  EARS: VIEW-008
 **Arquivos:** `src/_engine/list.mjs`
-- [ ] **Test:** snapshot plano do agrupamento por namespace
-- [ ] **Impl:** migrar o agrupamento por categoria para `group()` + `tree()`
-- [ ] **Review:** `load_error` continua sinalizado
+- [x] **Test:** snapshot plano do agrupamento por namespace
+- [x] **Impl:** migrar o agrupamento por categoria para `tree()` — decisão TG-06: só `tree()` (3 níveis domain→action→subcommand), sem `group()` (#40)
+- [x] **Review:** `load_error` continua sinalizado
 Depende de: TG-03
 
 ### TG-07 — Testes de render (TTY vs pipe vs snapshot)  ·  EARS: VIEW-002, VIEW-003
 **Arquivos:** `test/view.test.mjs`
-- [ ] **Test:** força TTY on/off e `NO_COLOR`; valida ausência de ANSI em pipe
-- [ ] **Impl:** helpers de teste + snapshots dos pilotos
-- [ ] **Review:** cobre `--json` ignorando a view
+- [x] **Test:** força TTY on/off e `NO_COLOR`; valida ausência de ANSI em pipe
+- [x] **Impl:** helpers de teste + snapshots dos pilotos
+- [x] **Review:** cobre `--json` ignorando a view
 Depende de: TG-05, TG-06
 
 ### TG-08 — Doc do contrato view + guia de migração
 **Arquivos:** `packages/cli/docs/`, `templates/specs/`
-- [ ] **Test:** —
-- [ ] **Impl:** documenta assinaturas dos componentes + como migrar um plugin
-- [ ] **Review:** exemplo antes/depois de um plugin
+- [x] **Test:** —
+- [x] **Impl:** documenta assinaturas dos componentes + como migrar um plugin
+- [x] **Review:** exemplo antes/depois de um plugin
 Depende de: TG-05, TG-06
 
 ---
@@ -93,11 +93,11 @@ Depende de: TG-05, TG-06
 
 | TG | EARS | Arquivos | Pronto p/ buildar |
 |----|------|----------|-------------------|
-| TG-01 | VIEW-001 | `src/lib/colors.mjs`, `src/lib/view.mjs` | ✅ agora |
-| TG-02 | VIEW-004 | `src/lib/view.mjs` | 🔒 TG-01 |
-| TG-03 | VIEW-005, VIEW-006 | `src/lib/view.mjs` | 🔒 TG-01 |
-| TG-04 | VIEW-007 | `src/lib/view.mjs` | 🔒 TG-01 |
-| TG-05 | VIEW-008 | `src/github/check/milestones.mjs` | 🔒 TG-02, TG-04 |
-| TG-06 | VIEW-008 | `src/_engine/list.mjs` | 🔒 TG-03 |
-| TG-07 | VIEW-002, VIEW-003 | `test/view.test.mjs` | 🔒 TG-05, TG-06 |
-| TG-08 | — | `docs/`, `templates/specs/` | 🔒 TG-05, TG-06 |
+| TG-01 | VIEW-001 | `src/lib/colors.mjs`, `src/lib/view.mjs` | ✅ entregue |
+| TG-02 | VIEW-004 | `src/lib/view.mjs` | ✅ entregue |
+| TG-03 | VIEW-005, VIEW-006 | `src/lib/view.mjs` | ✅ entregue |
+| TG-04 | VIEW-007 | `src/lib/view.mjs` | ✅ entregue |
+| TG-05 | VIEW-008 | `src/github/check/milestones.mjs` | ✅ entregue |
+| TG-06 | VIEW-008 | `src/_engine/list.mjs` | ✅ entregue (só `tree()` — decisão #40) |
+| TG-07 | VIEW-002, VIEW-003 | `test/view.test.mjs` | ✅ entregue |
+| TG-08 | — | `docs/`, `templates/specs/` | ✅ entregue (`packages/cli/docs/view-layer.md`; `templates/specs/` não tocado) |
