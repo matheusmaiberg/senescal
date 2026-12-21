@@ -410,7 +410,7 @@
     "zod": "^3.25.76"
   },
   "devDependencies": {
-    "@jest/globals": "^29.7.0",
+    "@jest/globals": "^30.5.2",
     "@types/glob": "^8.1.0",
     "@types/handlebars": "^4.1.0",
     "@types/jest": "^30.0.0",
